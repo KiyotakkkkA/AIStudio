@@ -493,9 +493,15 @@ select:focus-visible,
   transition-duration: 0ms;
 }
 
-@media (max-width: 1250px) {
+@media (width < 1250px) {
   .chat-workspace-grid[data-right-open="true"] {
     --chat-right-width: 240px;
+  }
+}
+
+@media (width < 1100px) {
+  .chat-workspace-grid[data-right-open="true"] {
+    --chat-right-width: 0px;
   }
 }
 

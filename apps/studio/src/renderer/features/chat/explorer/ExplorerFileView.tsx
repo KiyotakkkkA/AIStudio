@@ -94,7 +94,7 @@ export default observer(function ExplorerFileView({
     <section
       aria-label={FILE_VIEW_LABEL}
       style={{ width: `${String(explorer.viewWidth)}px` }}
-      className="relative flex min-h-0 min-w-0 flex-none flex-col border-l border-line bg-main-900 max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
+      className="relative flex min-h-0 min-w-0 flex-col border-l border-line bg-main-900 max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
     >
       <div
         role="separator"

@@ -279,7 +279,7 @@ function ViewerDock() {
       className={`@container flex min-h-0 min-w-0 flex-col bg-main-900 outline-none ${
         viewer.expanded
           ? "fixed inset-0 z-40"
-          : "relative flex-none border-l border-line max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
+          : "relative border-l border-line max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
       }`}
     >
       {viewer.expanded ? null : (
