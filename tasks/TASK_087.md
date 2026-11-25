@@ -2,7 +2,7 @@
 task: TASK_087
 title: Add shared AI Studio resources and rename the Desktop app
 phase: C — Shared dialogs and standalone CLI
-status: in-progress
+status: done
 depends_on: [TASK_086]
 unblocks: [TASK_088]
 estimate: 1–2 engineer-weeks
@@ -90,11 +90,11 @@ Run the shared initializer independently and verify it resolves the same resourc
 
 ## Definition of done
 
-- [ ] Desktop and shared roots have explicit owners and versioned, restart-safe boot handling.
-- [ ] The public product name is AI Studio Desktop and upgrade and launch entry points work.
-- [ ] Shared skills and eligible provider sign-ins are accessible through common code.
+- [x] Desktop and shared roots have explicit owners and versioned, restart-safe boot handling.
+- [x] The public product name is AI Studio Desktop and upgrade and launch entry points work.
+- [x] Shared skills and eligible provider sign-ins are accessible through common code.
   Secrets and Desktop browser profiles retain their storage boundaries.
-- [ ] Verification passes, Handoff is filled in, status is set to `done` and `INDEX.md` is ticked.
+- [x] Verification passes, Handoff is filled in, status is set to `done` and `INDEX.md` is ticked.
 
 ## Handoff
 
