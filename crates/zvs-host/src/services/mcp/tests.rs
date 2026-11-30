@@ -863,7 +863,7 @@ async fn a_run_calls_an_mcp_tool_only_within_the_registered_ceiling() {
     let start = |node_type: &str, input: Value| {
         runs.start(
             zvs_contract::parse(json!({
-                "kind": "scenario",
+                "kind": "skill",
                 "subjectId": "s1",
                 "graph": { "nodes": [{ "id": "a", "type": node_type, "input": input }] },
             }))

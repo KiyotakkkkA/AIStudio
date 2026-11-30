@@ -113,7 +113,7 @@ function account(
     status: enabled ? "running" : "disabled",
     statusDetail: null,
     lastActivityAt: null,
-    counters: { events: 0, duplicates: 0, runs: 0, toolCalls: 0, errors: 0 },
+    counters: { toolCalls: 0, errors: 0 },
     createdAt: 1,
     updatedAt: 1,
   };

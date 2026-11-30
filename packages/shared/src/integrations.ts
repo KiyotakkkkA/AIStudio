@@ -61,9 +61,6 @@ export const IntegrationConfig = z
 export type IntegrationConfig = z.infer<typeof IntegrationConfig>;
 
 export const IntegrationCountersDto = z.object({
-  events: count,
-  duplicates: count,
-  runs: count,
   toolCalls: count,
   errors: count,
 });
@@ -84,13 +81,6 @@ export const IntegrationAccountDto = z.object({
 });
 export type IntegrationAccountDto = z.infer<typeof IntegrationAccountDto>;
 
-export const IntegrationTriggerDto = z.object({
-  name: CapabilityName,
-  label: trimmedName(200),
-  description: z.string().max(2000),
-});
-export type IntegrationTriggerDto = z.infer<typeof IntegrationTriggerDto>;
-
 export const IntegrationToolDto = z.object({
   name: CapabilityName,
   label: trimmedName(200),
@@ -103,7 +93,6 @@ export const IntegrationAccountToolDto = IntegrationToolDto.extend({ key: Capabi
 export type IntegrationAccountToolDto = z.infer<typeof IntegrationAccountToolDto>;
 
 export const IntegrationAccountDetailDto = IntegrationAccountDto.extend({
-  triggers: z.array(IntegrationTriggerDto),
   tools: z.array(IntegrationAccountToolDto),
 });
 export type IntegrationAccountDetailDto = z.infer<typeof IntegrationAccountDetailDto>;
@@ -112,7 +101,6 @@ export const IntegrationKindDto = z.object({
   kind: IntegrationKind,
   label: trimmedName(200),
   fields: z.array(FieldDescriptor),
-  triggers: z.array(IntegrationTriggerDto),
   tools: z.array(IntegrationToolDto),
 });
 export type IntegrationKindDto = z.infer<typeof IntegrationKindDto>;

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use serde_json::{Value, json};
+use serde_json::json;
 use zvs_contract::TransferCategory::{Connections, Conversations, Memory, Settings};
 
 use super::*;
@@ -198,7 +198,7 @@ fn dialog_runs_are_exported_once_and_keep_branch_activity_deduplicated() {
     let branch = uuid::Uuid::new_v4().to_string();
     let run = uuid::Uuid::new_v4().to_string();
     let unrelated = uuid::Uuid::new_v4().to_string();
-    let scenario = uuid::Uuid::new_v4().to_string();
+    let job = uuid::Uuid::new_v4().to_string();
     let active = uuid::Uuid::new_v4().to_string();
     source.database.with_connection(|connection| {
         connection.execute(
@@ -210,7 +210,7 @@ fn dialog_runs_are_exported_once_and_keep_branch_activity_deduplicated() {
         for (id, kind, status, finished_at) in [
             (&run, "chat", "succeeded", Some(3)),
             (&unrelated, "chat", "succeeded", Some(3)),
-            (&scenario, "scenario", "succeeded", Some(3)),
+            (&job, "job", "succeeded", Some(3)),
             (&active, "chat", "running", None),
         ] {
             connection.execute(
@@ -222,7 +222,7 @@ fn dialog_runs_are_exported_once_and_keep_branch_activity_deduplicated() {
         for (owner, id, partial) in [
             (CONVERSATION, &run, 0),
             (branch.as_str(), &run, 0),
-            (CONVERSATION, &scenario, 1),
+            (CONVERSATION, &job, 1),
             (CONVERSATION, &active, 1),
         ] {
             connection.execute(
@@ -508,22 +508,24 @@ fn dialogs_with_removed_providers_import_without_blocking_preview_or_empty_depen
 }
 
 #[test]
-fn structured_scenario_fields_still_reject_plain_text() {
-    use crate::data::repositories::data_transfer::validate_fields;
-
-    for (kind, field) in [("scenario", "trigger"), ("scenario_version", "summary")] {
-        let mut record = Record {
-            kind: kind.to_owned(),
-            fields: Default::default(),
-        };
-        set(&mut record, field, "plain text");
-        assert_eq!(
-            validate_fields(&record).expect_err("JSON required").code,
-            AppErrorCode::UnsupportedFormat
-        );
-        set(&mut record, field, "{}");
-        validate_fields(&record).expect("valid JSON");
-    }
+fn archives_with_scenarios_can_still_import_supported_categories() {
+    let source = fixture();
+    seed(&source);
+    let blobs = source._directory.join("blobs");
+    let original = package(&source, vec![Conversations], &blobs);
+    let mut old = serde_json::to_value(&original).expect("serializes package");
+    old["categories"]
+        .as_array_mut()
+        .expect("categories")
+        .push(json!("scenarios"));
+    old["records"].as_array_mut().expect("records").push(json!({
+        "kind": "scenario",
+        "fields": {"name": "Old workflow"},
+    }));
+    let decoded: archive::Package = serde_json::from_value(old).expect("reads older package");
+    decoded.validate().expect("supported records validate");
+    assert_eq!(decoded.categories, original.categories);
+    assert_eq!(decoded.records.len(), original.records.len());
 }
 
 #[test]
@@ -712,8 +714,6 @@ fn all_categories_restore_disabled_configuration_and_reindexable_document_copies
     let source = fixture();
     seed(&source);
     let skill = uuid::Uuid::new_v4().to_string();
-    let scenario = uuid::Uuid::new_v4().to_string();
-    let version = uuid::Uuid::new_v4().to_string();
     let store = uuid::Uuid::new_v4().to_string();
     let document = uuid::Uuid::new_v4().to_string();
     let skill_path = source.paths.skills_dir.join("sample");
@@ -725,18 +725,10 @@ fn all_categories_restore_disabled_configuration_and_reindexable_document_copies
     .expect("skill");
     let document_path = source._directory.join("document.txt");
     fs::write(&document_path, "Document text").expect("document");
-    let summary: serde_json::Value = serde_json::from_str(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/shared/fixtures/scenarios/ScenarioDiffDto.valid.json"
-    )))
-    .expect("summary fixture");
-    let graph = json!({ "nodes": [{ "id": PROVIDER, "type": "model.chat", "position": {"x":0,"y":0}, "params": {"providerId":PROVIDER,"modelId":MODEL,"tools":["local.call"]} }], "edges":[], "attachments":[] });
     source.database.with_connection(|connection| {
         connection.execute("INSERT INTO mcp_server (id,name,namespace,transport,command,created_at,updated_at) VALUES (?1,'Connector','local','stdio','node',1,2)", [uuid::Uuid::new_v4().to_string()])?;
         connection.execute("INSERT INTO integration_account (id,kind,name,config,created_at,updated_at) VALUES (?1,'telegram','Telegram','{}',1,2)", [uuid::Uuid::new_v4().to_string()])?;
         connection.execute("INSERT INTO skill (id,key,name,description,content_hash,path,file_count,created_at,updated_at) VALUES (?1,'sample','Sample','Test',?2,?3,1,1,2)", rusqlite::params![skill, "0".repeat(64), source.paths.stored_paths().encode(&skill_path)])?;
-        connection.execute("INSERT INTO scenario (id,name,active,current_version_id,created_at,updated_at) VALUES (?1,'Scenario',1,?2,1,2)", rusqlite::params![scenario, version])?;
-        connection.execute("INSERT INTO scenario_version (id,scenario_id,version,graph,summary,created_at) VALUES (?1,?2,1,?3,?4,1)", rusqlite::params![version,scenario,graph.to_string(),summary[0]["value"].to_string()])?;
         connection.execute("INSERT INTO memory (id,scope,conversation_id,content,source,created_at,updated_at) VALUES (?1,'conversation',?2,'Memory','user',1,2)", rusqlite::params![uuid::Uuid::new_v4().to_string(),CONVERSATION])?;
         connection.execute("INSERT INTO vector_store (id,name,embedding_provider_id,embedding_model_id,dimension,metric,chunk_size,chunk_overlap,created_at,updated_at) VALUES (?1,'Knowledge',?2,'embedding',3,'cosine',512,64,1,2)", rusqlite::params![store,PROVIDER])?;
         connection.execute("INSERT INTO vector_document (id,store_id,source_path,content_hash,chunk_count,bytes,indexed_at) VALUES (?1,?2,?3,?4,1,13,1)", rusqlite::params![document,store,document_path.to_string_lossy(),"0".repeat(64)])?;
@@ -788,7 +780,6 @@ fn all_categories_restore_disabled_configuration_and_reindexable_document_copies
                 ("mcp_server", "enabled"),
                 ("integration_account", "enabled"),
                 ("skill", "enabled"),
-                ("scenario", "active"),
             ] {
                 let active: i64 = connection.query_row(
                     &format!("SELECT sum({flag}) FROM {kind}"),
@@ -797,15 +788,6 @@ fn all_categories_restore_disabled_configuration_and_reindexable_document_copies
                 )?;
                 assert_eq!(active, 0, "{kind}");
             }
-            let provider: String =
-                connection.query_row("SELECT id FROM provider", [], |row| row.get(0))?;
-            let graph: String =
-                connection.query_row("SELECT graph FROM scenario_version", [], |row| row.get(0))?;
-            let graph: Value = serde_json::from_str(&graph).expect("graph");
-            assert_eq!(graph["nodes"][0]["params"]["providerId"], provider);
-            assert_eq!(graph["nodes"][0]["id"], PROVIDER);
-            assert_eq!(graph["nodes"][0]["params"]["modelId"], MODEL);
-            assert_eq!(graph["nodes"][0]["params"]["tools"][0], "local2.call");
             let document: String =
                 connection.query_row("SELECT path FROM vector_source", [], |row| row.get(0))?;
             assert_eq!(

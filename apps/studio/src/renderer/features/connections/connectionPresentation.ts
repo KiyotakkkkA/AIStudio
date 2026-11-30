@@ -90,10 +90,6 @@ function resourcesWord(count: number): string {
   return plural(count, "ресурс", "ресурса", "ресурсов");
 }
 
-export function scenariosWord(count: number): string {
-  return plural(count, "сценарий", "сценария", "сценариев");
-}
-
 export function serverLine(server: McpServerDto, state: ServerState): string {
   if (state !== "connected") return STATE_LABELS[state];
   const parts = [STATE_LABELS.connected, toolsWord(server.toolCount)];

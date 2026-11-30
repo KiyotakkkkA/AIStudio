@@ -6,11 +6,8 @@ pub const ALLOWED_CHATS_LABEL: &str = "Разрешённые чаты";
 pub const ALLOWED_CHATS_HELP: &str = "Идентификаторы чатов или имена @username через запятую. Приём и отправка сообщений разрешены только для указанных чатов. Пустое поле — без ограничений.";
 pub const ACCESS_HELP: &str = "«Только чтение» — без отправки сообщений и файлов. «Чтение и запись» — каждая отправка с подтверждением.";
 
-pub const MESSAGE_LABEL: &str = "Новое сообщение";
-pub const MESSAGE_DESCRIPTION: &str = "Срабатывает один раз на каждое новое сообщение, адресованное боту. Текст, подпись и имя отправителя — недоверенные данные.";
-
 pub const SEND_MESSAGE_LABEL: &str = "Отправить сообщение";
-pub const SEND_MESSAGE_DESCRIPTION: &str = "Отправляет текстовое сообщение от имени бота. chatId — идентификатор чата из события telegram.message или из telegram.recentMessages, либо @username канала. Каждый вызов выполняется после подтверждения пользователем.";
+pub const SEND_MESSAGE_DESCRIPTION: &str = "Отправляет текстовое сообщение от имени бота. chatId — идентификатор чата из telegram.recentMessages, либо @username канала. Каждый вызов выполняется после подтверждения пользователем.";
 pub const SEND_FILE_LABEL: &str = "Отправить файл";
 pub const SEND_FILE_DESCRIPTION: &str = "Отправляет локальный файл документом от имени бота, до 50 МБ. Каждый вызов выполняется после подтверждения пользователем.";
 pub const RECENT_LABEL: &str = "Последние сообщения";

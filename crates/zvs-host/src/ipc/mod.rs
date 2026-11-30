@@ -1,6 +1,5 @@
 pub mod access;
 pub mod accounts;
-pub mod agentic;
 pub mod artifacts;
 pub mod browser_library;
 pub mod browser_settings;
@@ -25,7 +24,6 @@ pub mod profile;
 pub mod providers;
 pub mod runs;
 pub mod runtimes;
-pub mod scenarios;
 pub mod secrets;
 mod server;
 pub mod settings;
@@ -66,14 +64,12 @@ pub fn register(server: &mut IpcServer) {
     skills::register(server);
     sites::register(server);
     exec_policy::register(server);
-    scenarios::register(server);
     toolchain::register(server);
     chat::register(server);
     cli::register(server);
     folders::register(server);
     memory::register(server);
     notes::register(server);
-    agentic::register(server);
     workspace::register(server);
     terminal::register(server);
     shells::register(server);
@@ -124,15 +120,6 @@ mod tests {
                 "accounts.openUsage",
                 "accounts.refresh",
                 "accounts.unlink",
-                "agentic.cancel",
-                "agentic.create",
-                "agentic.extend",
-                "agentic.get",
-                "agentic.instruct",
-                "agentic.list",
-                "agentic.remove",
-                "agentic.setMode",
-                "agentic.updatePlan",
                 "artifacts.application",
                 "artifacts.browsers",
                 "artifacts.open",
@@ -338,21 +325,6 @@ mod tests {
                 "runtimes.list",
                 "runtimes.remove",
                 "runtimes.stop",
-                "scenarios.activate",
-                "scenarios.catalogue",
-                "scenarios.create",
-                "scenarios.discardDraft",
-                "scenarios.draft",
-                "scenarios.get",
-                "scenarios.list",
-                "scenarios.remove",
-                "scenarios.retryStep",
-                "scenarios.run",
-                "scenarios.runNode",
-                "scenarios.saveDraft",
-                "scenarios.update",
-                "scenarios.validate",
-                "scenarios.versions",
                 "secrets.create",
                 "secrets.get",
                 "secrets.list",

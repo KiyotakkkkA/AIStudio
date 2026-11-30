@@ -1,7 +1,7 @@
 use rusqlite::Row;
 use rusqlite::types::Type;
 use serde_json::Value;
-use zvs_contract::{Timestamp, ToolReferenceKind, ToolSource, ToolTier};
+use zvs_contract::{Timestamp, ToolSource, ToolTier};
 
 use super::columns::EnumColumn;
 
@@ -67,29 +67,6 @@ impl ToolRow {
             call_count: u64::try_from(row.get::<_, i64>("call_count")?).unwrap_or(0),
             registered_at: row.get("registered_at")?,
             updated_at: row.get("updated_at")?,
-        })
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ToolReferenceRow {
-    pub id: String,
-    pub tool_id: String,
-    pub kind: ToolReferenceKind,
-    pub ref_id: String,
-    pub name: String,
-}
-
-impl ToolReferenceRow {
-    pub const COLUMNS: &str = "id, tool_id, kind, ref_id, name";
-
-    pub fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
-        Ok(Self {
-            id: row.get("id")?,
-            tool_id: row.get("tool_id")?,
-            kind: row.get::<_, EnumColumn<ToolReferenceKind>>("kind")?.0,
-            ref_id: row.get("ref_id")?,
-            name: row.get("name")?,
         })
     }
 }

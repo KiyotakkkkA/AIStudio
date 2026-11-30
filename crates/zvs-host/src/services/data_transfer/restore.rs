@@ -120,7 +120,6 @@ fn rewrite_json(
                     | "storeIds"
                     | "attachedStoreIds"
                     | "accountId"
-                    | "scenarioId"
                     | "versionId"
                     | "boundaryMessageId"
             ) && let Some(next) = ids.get(value)
@@ -195,7 +194,6 @@ fn prepare(
                     | "default_model_id"
                     | "embedding_provider_id"
                     | "store_id"
-                    | "scenario_id"
                     | "current_version_id"
                     | "conversation_id"
                     | "message_id"
@@ -240,7 +238,7 @@ fn prepare(
                     | "rerank"
                     | "ocr"
                     | "event"
-            ) && is_json_field(&record.kind, field)
+            ) && is_json_field(field)
                 && !value.is_null()
             {
                 let mut json: Value =

@@ -40,12 +40,6 @@ export type ConversationId = z.infer<typeof ConversationId>;
 export const MessageId = brandedId("MessageId");
 export type MessageId = z.infer<typeof MessageId>;
 
-export const ScenarioId = brandedId("ScenarioId");
-export type ScenarioId = z.infer<typeof ScenarioId>;
-
-export const ScenarioVersionId = brandedId("ScenarioVersionId");
-export type ScenarioVersionId = z.infer<typeof ScenarioVersionId>;
-
 export const RunId = brandedId("RunId");
 export type RunId = z.infer<typeof RunId>;
 
@@ -84,9 +78,6 @@ export type TerminalId = z.infer<typeof TerminalId>;
 
 export const MemoryId = brandedId("MemoryId");
 export type MemoryId = z.infer<typeof MemoryId>;
-
-export const AgenticSessionId = brandedId("AgenticSessionId");
-export type AgenticSessionId = z.infer<typeof AgenticSessionId>;
 
 export const BackgroundShellId = brandedId("BackgroundShellId");
 export type BackgroundShellId = z.infer<typeof BackgroundShellId>;

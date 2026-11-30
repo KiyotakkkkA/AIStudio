@@ -63,8 +63,6 @@ branded_ids!(
     GraphEdgeId,
     ConversationId,
     MessageId,
-    ScenarioId,
-    ScenarioVersionId,
     RunId,
     StepId,
     SkillId,
@@ -79,7 +77,6 @@ branded_ids!(
     FolderGrantId,
     TerminalId,
     MemoryId,
-    AgenticSessionId,
     BackgroundShellId,
     NoteId,
 );

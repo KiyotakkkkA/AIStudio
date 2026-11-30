@@ -1,11 +1,11 @@
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use serde_json::Value;
-use zvs_contract::{Timestamp, ToolReferenceKind, ToolSource, ToolTier};
+use zvs_contract::{Timestamp, ToolSource, ToolTier};
 
+use crate::data::schema::ToolRow;
 use crate::data::schema::columns::EnumColumn;
 use crate::data::schema::tool::nullable_json_text;
-use crate::data::schema::{ToolReferenceRow, ToolRow};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ToolPatch {
@@ -173,57 +173,6 @@ impl<'c> ToolRepository<'c> {
             .execute(params![id, used_at])?;
         Ok(())
     }
-
-    pub fn references(&self, tool_id: &str) -> rusqlite::Result<Vec<ToolReferenceRow>> {
-        self.connection
-            .prepare_cached(&format!(
-                "SELECT {} FROM tool_reference WHERE tool_id = ?1 ORDER BY kind, name",
-                ToolReferenceRow::COLUMNS
-            ))?
-            .query_map([tool_id], ToolReferenceRow::from_row)?
-            .collect()
-    }
-
-    pub fn link_reference(&self, row: &ToolReferenceRow) -> rusqlite::Result<()> {
-        self.connection
-            .prepare_cached(
-                "INSERT INTO tool_reference (id, tool_id, kind, ref_id, name) \
-                 VALUES (?1, ?2, ?3, ?4, ?5) \
-                 ON CONFLICT (tool_id, kind, ref_id) DO UPDATE SET name = excluded.name",
-            )?
-            .execute(params![
-                row.id,
-                row.tool_id,
-                EnumColumn(row.kind),
-                row.ref_id,
-                row.name
-            ])?;
-        Ok(())
-    }
-
-    pub fn clear_references(
-        &self,
-        kind: ToolReferenceKind,
-        ref_id: &str,
-        keep_tool_ids: &[String],
-    ) -> rusqlite::Result<()> {
-        let mut values = vec![
-            SqlValue::Text(kind.as_str().to_owned()),
-            SqlValue::Text(ref_id.to_owned()),
-        ];
-        let mut sql = "DELETE FROM tool_reference WHERE kind = ? AND ref_id = ?".to_owned();
-        if !keep_tool_ids.is_empty() {
-            sql.push_str(&format!(
-                " AND tool_id NOT IN ({})",
-                vec!["?"; keep_tool_ids.len()].join(", ")
-            ));
-            values.extend(keep_tool_ids.iter().cloned().map(SqlValue::Text));
-        }
-        self.connection
-            .prepare(&sql)?
-            .execute(params_from_iter(values))?;
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -291,41 +240,6 @@ mod tests {
                     ["fs.read", "mail.send"]
                 );
                 assert_eq!(tools.list_by_source(ToolSource::Mcp, None)?.len(), 2);
-                Ok(())
-            })
-            .expect("the repository works");
-    }
-
-    #[test]
-    fn references_upsert_by_subject_and_clear_all_but_the_kept_tools() {
-        let database = temporary_database();
-        database
-            .with_connection(|connection| {
-                let tools = Repositories::new(connection).tools;
-                tools.insert(&row("t1", "mail.send", None))?;
-                tools.insert(&row("t2", "fs.read", None))?;
-                for (id, tool) in [("r1", "t1"), ("r2", "t2")] {
-                    tools.link_reference(&ToolReferenceRow {
-                        id: id.to_owned(),
-                        tool_id: tool.to_owned(),
-                        kind: ToolReferenceKind::Scenario,
-                        ref_id: "s1".to_owned(),
-                        name: "Триаж".to_owned(),
-                    })?;
-                }
-                tools.link_reference(&ToolReferenceRow {
-                    id: "r3".to_owned(),
-                    tool_id: "t1".to_owned(),
-                    kind: ToolReferenceKind::Scenario,
-                    ref_id: "s1".to_owned(),
-                    name: "Новое имя".to_owned(),
-                })?;
-                assert_eq!(tools.references("t1")?[0].name, "Новое имя");
-                tools.clear_references(ToolReferenceKind::Scenario, "s1", &["t2".to_owned()])?;
-                assert!(tools.references("t1")?.is_empty());
-                assert_eq!(tools.references("t2")?.len(), 1);
-                tools.clear_references(ToolReferenceKind::Scenario, "s1", &[])?;
-                assert!(tools.references("t2")?.is_empty());
                 Ok(())
             })
             .expect("the repository works");

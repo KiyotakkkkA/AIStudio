@@ -155,23 +155,12 @@ impl MailServer {
         uid
     }
 
-    pub fn seen(&self, folder: &str, uid: u32) -> bool {
-        self.lock().folders[folder]
-            .messages
-            .iter()
-            .any(|message| message.uid == uid && message.seen)
-    }
-
     pub fn sent(&self) -> Vec<String> {
         self.lock().sent.clone()
     }
 
     pub fn logins(&self) -> Vec<String> {
         self.lock().logins.clone()
-    }
-
-    pub fn idles(&self) -> usize {
-        self.lock().idles
     }
 
     async fn imap_session<S>(&self, stream: S)

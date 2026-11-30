@@ -124,7 +124,7 @@ export default observer(function TasksWorkspace() {
                 <EmptyState
                   icon={mdiClockOutline}
                   title="Активных задач нет"
-                  description="Активные ходы чата и сценарии отображаются здесь."
+                  description="Активные запуски отображаются здесь."
                 />
               </div>
             ) : null}

@@ -1,7 +1,6 @@
 #![deny(clippy::await_holding_lock)]
 
 pub mod access;
-pub mod agentic;
 pub mod artifact_pages;
 pub mod artifacts;
 pub mod background;
@@ -30,7 +29,6 @@ pub mod notifications;
 pub mod platform;
 pub mod policy;
 pub mod runtimes;
-pub mod scenarios;
 pub mod services;
 pub mod sites;
 pub mod skills;

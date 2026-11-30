@@ -79,7 +79,6 @@ pub struct StudioPaths {
     pub data_dir: PathBuf,
     pub db_path: PathBuf,
     pub conversations_dir: PathBuf,
-    pub scenarios_dir: PathBuf,
     pub imports_dir: PathBuf,
     pub transfer_journals_dir: PathBuf,
     pub skills_dir: PathBuf,
@@ -165,7 +164,6 @@ impl StudioPaths {
             root: root.clone(),
             db_path: data.join(DATABASE_FILE),
             conversations_dir: Self::conversation_root(root),
-            scenarios_dir: data.join("scenarios"),
             imports_dir: data.join("imports"),
             transfer_journals_dir: data.join("transfer-journals"),
             skills_dir: nested(&data, &["library", "skills"]),
@@ -495,7 +493,6 @@ mod tests {
             paths.policy_dir,
             root.join("data").join("library").join("policy")
         );
-        assert_eq!(paths.scenarios_dir, root.join("data").join("scenarios"));
         assert_eq!(
             paths.cli_settings_dir,
             root.join("data").join("settings").join("cli")

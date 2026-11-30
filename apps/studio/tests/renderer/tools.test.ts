@@ -251,7 +251,6 @@ function fakeHost(rows: ToolDto[] = REGISTRY) {
   bridge.handle("mcp.list", () => SERVERS);
   bridge.handle("tools.get", ({ id: toolId }) => ({
     ...registry.get(toolId)!,
-    references: [{ kind: "scenario", refId: "s1", name: "Support triage bot" }],
   }));
   bridge.handle("tools.setTier", ({ id: toolId, tier }) => {
     const next = { ...registry.get(toolId)!, tier };
@@ -267,7 +266,7 @@ function fakeHost(rows: ToolDto[] = REGISTRY) {
   return { bridge, store, registry };
 }
 
-test("the store loads the registry, selects the first visible tool and its references", async () => {
+test("the store loads the registry, selects the first visible tool and its detail", async () => {
   const { store } = fakeHost();
   await store.load();
   expect(store.tools).toHaveLength(7);
@@ -275,9 +274,7 @@ test("the store loads the registry, selects the first visible tool and its refer
   store.setSource(`mcp:${QDRANT}`);
   expect(store.visible.map((row) => row.key)).toEqual(["qdrant.deleteCollection", "qdrant.search"]);
   await store.select(id(3));
-  expect(store.detail?.references).toEqual([
-    { kind: "scenario", refId: "s1", name: "Support triage bot" },
-  ]);
+  expect(store.detail?.id).toBe(store.selectedId);
   store.setTierFilter("auto");
   expect(store.tier).toBe("auto");
   store.setTierFilter("auto");

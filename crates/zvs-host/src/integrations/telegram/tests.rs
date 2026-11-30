@@ -169,7 +169,7 @@ async fn eventually(mut check: impl FnMut() -> bool) {
 }
 
 #[tokio::test]
-async fn a_message_fires_the_trigger_once_skips_the_backlog_and_survives_a_restart() {
+async fn recent_messages_skip_the_backlog_and_survive_a_restart() {
     let rig = rig().await;
     rig.server
         .queue(&path("getUpdates"), ok(json!([update(10, 42, "старое")])))
@@ -178,7 +178,7 @@ async fn a_message_fires_the_trigger_once_skips_the_backlog_and_survives_a_resta
             ok(json!([update(11, 42, "Не работает вход")])),
         );
     let account = rig.account(rig.config(READ_ONLY, ""), true).await;
-    eventually(|| rig.reload(&account).counters.events == 1).await;
+    eventually(|| rig.server.calls_to(&path("getUpdates")).len() >= 3).await;
 
     let first = rig.server.calls_to(&path("getUpdates"));
     assert_eq!(first[0].json()["offset"], json!(-1));
@@ -206,21 +206,25 @@ async fn a_message_fires_the_trigger_once_skips_the_backlog_and_survives_a_resta
         ok(json!([update(11, 42, "Не работает вход")])),
     );
     rig.service.enable(&id).await.expect("enables");
-    eventually(|| rig.reload(&account).counters.duplicates == 1).await;
+    eventually(|| rig.server.calls_to(&path("getUpdates")).len() >= before + 2).await;
     let resumed = &rig.server.calls_to(&path("getUpdates"))[before];
     assert_eq!(resumed.json()["offset"], json!(12));
-    assert_eq!(rig.reload(&account).counters.events, 1);
+    let recent = rig
+        .call(&account, RECENT, json!({}))
+        .await
+        .expect("recent messages");
+    assert_eq!(recent["messages"].as_array().map(Vec::len), Some(1));
 }
 
 #[tokio::test]
-async fn messages_from_chats_outside_the_list_are_not_emitted() {
+async fn messages_from_chats_outside_the_list_are_not_cached() {
     let rig = rig().await;
     rig.server.queue(&path("getUpdates"), ok(json!([]))).queue(
         &path("getUpdates"),
         ok(json!([update(1, 7, "чужой"), update(2, 42, "свой")])),
     );
     let account = rig.account(rig.config(READ_ONLY, "42"), true).await;
-    eventually(|| rig.reload(&account).counters.events == 1).await;
+    eventually(|| rig.server.calls_to(&path("getUpdates")).len() >= 3).await;
     let recent = rig
         .call(&account, RECENT, json!({}))
         .await
@@ -355,7 +359,7 @@ async fn a_rate_limited_poll_backs_off_and_carries_on() {
             ok(json!([update(3, 42, "после паузы")])),
         );
     let account = rig.account(rig.config(READ_ONLY, ""), true).await;
-    eventually(|| rig.reload(&account).counters.events == 1).await;
+    eventually(|| rig.server.calls_to(&path("getUpdates")).len() >= 4).await;
     let account = rig.reload(&account);
     assert_eq!(account.status, IntegrationStatus::Running);
     assert_eq!(account.counters.errors, 0);

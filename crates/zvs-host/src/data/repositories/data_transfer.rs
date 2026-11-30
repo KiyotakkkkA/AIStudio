@@ -22,7 +22,7 @@ pub struct Table {
     pub primary: bool,
 }
 
-use TransferCategory::{Connections, Conversations, Memory, Scenarios, Settings, Skills, Stores};
+use TransferCategory::{Connections, Conversations, Memory, Settings, Skills, Stores};
 
 const PORTABLE_CHAT_RUN: &str = "kind = 'chat' AND status IN ('succeeded','failed','cancelled','interrupted') AND finished_at IS NOT NULL";
 
@@ -91,24 +91,6 @@ pub const TABLES: &[Table] = &[
         name: "chat_compaction",
         category: Conversations,
         columns: "id,conversation_id,boundary_message_id,summary,messages,tokens_before,tokens_after,provider_id,model_id,trigger,created_at",
-        primary: false,
-    },
-    Table {
-        name: "scenario",
-        category: Scenarios,
-        columns: "id,name,tags,overlap,current_version_id,trigger,created_at,updated_at",
-        primary: true,
-    },
-    Table {
-        name: "scenario_version",
-        category: Scenarios,
-        columns: "id,scenario_id,version,graph,note,summary,created_at",
-        primary: false,
-    },
-    Table {
-        name: "scenario_draft",
-        category: Scenarios,
-        columns: "scenario_id,graph,saved_at",
         primary: false,
     },
     Table {
@@ -206,36 +188,32 @@ pub fn set(record: &mut Record, key: &str, value: impl Into<Value>) {
     record.fields.insert(key.to_owned(), value.into());
 }
 
-pub fn is_json_field(kind: &str, field: &str) -> bool {
-    match field {
-        "summary" => kind == "scenario_version",
-        "trigger" => kind == "scenario",
-        _ => matches!(
-            field,
-            "settings"
-                | "capabilities"
-                | "env"
-                | "headers"
-                | "args"
-                | "config"
-                | "tags"
-                | "rerank"
-                | "ocr"
-                | "attached_store_ids"
-                | "sources"
-                | "images"
-                | "selections"
-                | "commands"
-                | "plugins"
-                | "offered_tools"
-                | "rounds"
-                | "event"
-                | "graph"
-                | "issues"
-                | "call"
-                | "value"
-        ),
-    }
+pub fn is_json_field(field: &str) -> bool {
+    matches!(
+        field,
+        "settings"
+            | "capabilities"
+            | "env"
+            | "headers"
+            | "args"
+            | "config"
+            | "tags"
+            | "rerank"
+            | "ocr"
+            | "attached_store_ids"
+            | "sources"
+            | "images"
+            | "selections"
+            | "commands"
+            | "plugins"
+            | "offered_tools"
+            | "rounds"
+            | "event"
+            | "graph"
+            | "issues"
+            | "call"
+            | "value"
+    )
 }
 
 pub fn validate_fields(record: &Record) -> Result<(), AppError> {
@@ -312,7 +290,7 @@ pub fn validate_fields(record: &Record) -> Result<(), AppError> {
         {
             return Err(invalid_package());
         }
-        if is_json_field(&record.kind, key) && !value.is_null() {
+        if is_json_field(key) && !value.is_null() {
             let _: Value = serde_json::from_str(value.as_str().ok_or_else(invalid_package)?)
                 .map_err(|_| invalid_package())?;
         }
@@ -583,7 +561,6 @@ impl<'a> TransferRepository<'a> {
         let placeholders = vec!["?"; columns.len()].join(",");
         let (extra, extra_value) = match spec.name {
             "provider" | "mcp_server" | "integration_account" | "skill" => (",enabled", ",0"),
-            "scenario" => (",active", ",0"),
             "run" => {
                 values.push(uuid::Uuid::new_v4().to_string().into());
                 values.push(
@@ -720,20 +697,6 @@ impl<'a> TransferRepository<'a> {
                 let row = row!(IntegrationAccountRow);
                 for value in row.config.values() {
                     value.validate()?;
-                }
-            }
-            "scenario" => {
-                let row = row!(ScenarioRow);
-                row.trigger.validate()?;
-            }
-            "scenario_version" | "scenario_draft" => {
-                let graph: Value =
-                    serde_json::from_str(text(record, "graph")?).map_err(|_| invalid_package())?;
-                zvs_contract::validate::parse::<zvs_contract::ScenarioGraphDto>(graph)
-                    .map_err(|_| invalid_package())?;
-                if record.kind == "scenario_version" {
-                    let row = row!(ScenarioVersionRow);
-                    row.summary.validate()?;
                 }
             }
             "skill" => {

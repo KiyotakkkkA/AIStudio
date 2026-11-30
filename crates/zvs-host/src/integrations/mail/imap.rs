@@ -1,12 +1,10 @@
 use std::time::Duration;
 
-use async_imap::extensions::idle::IdleResponse;
 use async_imap::types::{Fetch, Flag};
 use async_imap::{Client, Session};
 use futures::TryStreamExt;
 use tokio::net::TcpStream;
 use tokio_rustls::client::TlsStream;
-use tokio_util::sync::CancellationToken;
 use zvs_contract::{AppError, AppErrorCode, MailRefDto};
 
 use super::copy;
@@ -17,7 +15,6 @@ use super::tls::MailTrust;
 
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
-pub const IDLE_REFRESH: Duration = Duration::from_secs(25 * 60);
 pub const FULL_FETCH_MAX: u32 = 2 * 1024 * 1024;
 const FETCH_BATCH: usize = 50;
 
@@ -25,13 +22,6 @@ type Stream = TlsStream<TcpStream>;
 
 pub struct Mailbox {
     pub uid_validity: u32,
-    pub uid_next: Option<u32>,
-}
-
-pub enum Woken {
-    Changed,
-    Quiet,
-    Cancelled,
 }
 
 pub struct ImapConnection {
@@ -145,42 +135,24 @@ impl ImapConnection {
         .await
     }
 
-    pub async fn supports_idle(&mut self) -> bool {
+    pub async fn examine(&mut self, folder: &str) -> Result<Mailbox, AppError> {
         within(COMMAND_TIMEOUT, async {
-            self.session.capabilities().await.map_err(imap_error)
-        })
-        .await
-        .is_ok_and(|capabilities| capabilities.has_str("IDLE"))
-    }
-
-    async fn open_folder(&mut self, folder: &str, writable: bool) -> Result<Mailbox, AppError> {
-        within(COMMAND_TIMEOUT, async {
-            let mailbox = if writable {
-                self.session.select(folder).await
-            } else {
-                self.session.examine(folder).await
-            }
-            .map_err(|error| match error {
-                async_imap::error::Error::No(_) | async_imap::error::Error::Bad(_) => {
-                    AppError::new(AppErrorCode::NotFound, copy::FOLDER_MISSING)
-                        .with_detail("folder", folder)
-                }
-                other => imap_error(other),
-            })?;
+            let mailbox = self
+                .session
+                .examine(folder)
+                .await
+                .map_err(|error| match error {
+                    async_imap::error::Error::No(_) | async_imap::error::Error::Bad(_) => {
+                        AppError::new(AppErrorCode::NotFound, copy::FOLDER_MISSING)
+                            .with_detail("folder", folder)
+                    }
+                    other => imap_error(other),
+                })?;
             Ok(Mailbox {
                 uid_validity: mailbox.uid_validity.unwrap_or(0),
-                uid_next: mailbox.uid_next,
             })
         })
         .await
-    }
-
-    pub async fn examine(&mut self, folder: &str) -> Result<Mailbox, AppError> {
-        self.open_folder(folder, false).await
-    }
-
-    pub async fn select(&mut self, folder: &str) -> Result<Mailbox, AppError> {
-        self.open_folder(folder, true).await
     }
 
     pub async fn search(&mut self, query: &str) -> Result<Vec<u32>, AppError> {
@@ -274,44 +246,6 @@ impl ImapConnection {
         }
         fetched.sort_by_key(|item| item.reference.uid);
         Ok(fetched)
-    }
-
-    pub async fn mark_seen(&mut self, uid: u32) -> Result<(), AppError> {
-        within(COMMAND_TIMEOUT, async {
-            let _: Vec<_> = self
-                .session
-                .uid_store(uid.to_string(), "+FLAGS.SILENT (\\Seen)")
-                .await
-                .map_err(imap_error)?
-                .try_collect()
-                .await
-                .map_err(imap_error)?;
-            Ok(())
-        })
-        .await
-    }
-
-    pub async fn idle(self, cancel: &CancellationToken) -> Result<(Self, Woken), AppError> {
-        let mut handle = self.session.idle();
-        within(COMMAND_TIMEOUT, async {
-            handle.init().await.map_err(imap_error)
-        })
-        .await?;
-        let woken = {
-            let (wait, _stop) = handle.wait_with_timeout(IDLE_REFRESH);
-            tokio::select! {
-                outcome = wait => match outcome.map_err(imap_error)? {
-                    IdleResponse::NewData(_) => Woken::Changed,
-                    IdleResponse::Timeout | IdleResponse::ManualInterrupt => Woken::Quiet,
-                },
-                () = cancel.cancelled() => Woken::Cancelled,
-            }
-        };
-        let session = within(COMMAND_TIMEOUT, async {
-            handle.done().await.map_err(imap_error)
-        })
-        .await?;
-        Ok((Self { session }, woken))
     }
 
     pub async fn logout(mut self) {

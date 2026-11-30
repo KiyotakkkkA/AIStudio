@@ -11,7 +11,7 @@ export const DATA_IMPORT_HINT = "Добавление данных из файл
 export const DATA_EXPORT_GUIDANCE =
   "В архив включаются выбранные категории данных. Учётные данные и сеансы входа не экспортируются.";
 export const DATA_IMPORT_GUIDANCE =
-  "Данные добавляются к существующим, выбранные настройки заменяются. Провайдеры, коннекторы, сценарии и навыки импортируются отключёнными; хранилищам требуется переиндексация.";
+  "Данные добавляются к существующим, выбранные настройки заменяются. Провайдеры, коннекторы и навыки импортируются отключёнными; хранилищам требуется переиндексация.";
 export const DATA_EXPORT_ACTION = "Экспортировать";
 export const DATA_IMPORT_ACTION = "Импортировать";
 export const DATA_SELECT_FILE = "Выбрать файл";
@@ -50,7 +50,6 @@ export const DATA_SELECTED = "Выбрано";
 export const DATA_CATEGORIES: readonly TransferCategory[] = [
   "conversations",
   "stores",
-  "scenarios",
   "skills",
   "memory",
   "connections",
@@ -63,7 +62,6 @@ export const DATA_CATEGORY_COPY: Record<TransferCategory, { label: string; hint:
     hint: "Сообщения, статистика, вложения, заметки и созданные файлы",
   },
   stores: { label: "Хранилища", hint: "Настройки и проиндексированные документы" },
-  scenarios: { label: "Сценарии", hint: "Версии и черновики" },
   skills: { label: "Навыки", hint: "Инструкции и файлы" },
   memory: { label: "Память", hint: "Общая память и память диалогов" },
   connections: {

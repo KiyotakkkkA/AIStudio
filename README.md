@@ -2,7 +2,7 @@
 
 Local-first desktop AI studio for Windows: chat with API, local and account-based models,
 knowledge stores with hybrid search, tools and MCP servers, file and process tools under an
-execution policy, a built-in browser and computer use for the model, scenarios (automations),
+execution policy, a built-in browser and computer use for the model,
 plugins (Telegram, mail, GitHub/GitLab), skills, dashboards, voice input, and an `aistudio`
 terminal client.
 
@@ -77,7 +77,7 @@ Markdown.
 | Models and connections | [drivers](crates/zvs-host/src/drivers/README.md) · [drivers/ai](crates/zvs-host/src/drivers/ai/README.md) · [drivers/mcp](crates/zvs-host/src/drivers/mcp/README.md) · [runtimes](crates/zvs-host/src/runtimes/README.md) · [downloads](crates/zvs-host/src/downloads/README.md)                                                                                         |
 | Knowledge              | [indexing](crates/zvs-host/src/indexing/README.md) · [documents](crates/zvs-host/src/documents/README.md) · [images](crates/zvs-host/src/images/README.md)                                                                                                                                                                                                               |
 | Tools and safety       | [tools](crates/zvs-host/src/tools/README.md) · [policy](crates/zvs-host/src/policy/README.md) · [workspace](crates/zvs-host/src/workspace/README.md) · [files](crates/zvs-host/src/files/README.md) · [commands](crates/zvs-host/src/commands/README.md) · [background](crates/zvs-host/src/background/README.md) · [toolchain](crates/zvs-host/src/toolchain/README.md) |
-| Agents and automation  | [agentic](crates/zvs-host/src/agentic/README.md) · [scenarios](crates/zvs-host/src/scenarios/README.md) · [integrations](crates/zvs-host/src/integrations/README.md) · [skills](crates/zvs-host/src/skills/README.md) · [computer](crates/zvs-host/src/computer/README.md)                                                                                               |
+| Agents and automation  | [integrations](crates/zvs-host/src/integrations/README.md) · [skills](crates/zvs-host/src/skills/README.md) · [computer](crates/zvs-host/src/computer/README.md)                                                                                                                                                                                                         |
 | Outputs                | [artifacts](crates/zvs-host/src/artifacts/README.md) · [dashboards](crates/zvs-host/src/dashboards/README.md) · [chat_files](crates/zvs-host/src/chat_files/README.md)                                                                                                                                                                                                   |
 | User surfaces          | [cli](crates/zvs-host/src/cli/README.md) · [terminal](crates/zvs-host/src/terminal/README.md) · [voice](crates/zvs-host/src/voice/README.md) · [notifications](crates/zvs-host/src/notifications/README.md) · [sites](crates/zvs-host/src/sites/README.md)                                                                                                               |
 

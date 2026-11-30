@@ -447,19 +447,6 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
         clock: clock.clone(),
         ..crate::tools::ToolRegistryOptions::new(database.shared())
     });
-    let scenario_effects = crate::scenarios::EffectsSlot::default();
-    crate::scenarios::register_scenario_nodes(
-        &nodes,
-        &crate::scenarios::ScenarioNodeOptions {
-            effects: scenario_effects.clone(),
-            tools: Some(tools.clone()),
-            memory: Some(std::sync::Arc::new(crate::services::MemoryService::new(
-                database.shared(),
-                clock.clone(),
-            ))),
-        },
-    )
-    .expect("registers the scenario nodes");
     let skill_library = crate::skills::SkillLibrary::new(crate::skills::SkillLibraryOptions {
         clock: clock.clone(),
         ..crate::skills::SkillLibraryOptions::new(
@@ -511,12 +498,6 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
         picker: Some(picker.clone()),
         ..crate::skills::SkillServiceOptions::new(skill_library, database.shared())
     });
-    let scenarios =
-        crate::scenarios::ScenarioService::new(crate::scenarios::ScenarioServiceOptions {
-            tools: Some(tools.clone()),
-            clock: clock.clone(),
-            ..crate::scenarios::ScenarioServiceOptions::new(database.shared(), Arc::clone(&nodes))
-        });
     let folders = crate::workspace::FolderAccessService::new(
         database.shared(),
         runs.approvals(),
@@ -555,17 +536,6 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
     )
     .expect("registers the command nodes");
     crate::tools::register_kernel_tools(&nodes, &tools).expect("registers the file tools");
-    let agentic = crate::agentic::AgenticService::new(crate::agentic::AgenticServiceOptions {
-        clock: clock.clone(),
-        ..crate::agentic::AgenticServiceOptions::new(
-            database.shared(),
-            runs.clone(),
-            folders.clone(),
-            tools.clone(),
-        )
-    });
-    crate::agentic::register_agentic_nodes(&nodes, agentic.store(), tools.clone())
-        .expect("registers the agentic node");
     let subagents = crate::services::SubagentService::new(database.shared(), clock.clone());
     let assistant = crate::services::AssistantService::new(database.shared(), clock.clone());
     let browser_settings = crate::browser::BrowserSettings::new(settings.clone());
@@ -606,10 +576,6 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
         ),
     );
     runs.watch(notifications.watcher());
-    let scenario_runs = crate::scenarios::ScenarioRunner::new(
-        crate::scenarios::ScenarioRunnerOptions::new(scenarios.clone(), runs.clone()),
-    );
-    chat.on_message(scenario_runs.chat_listener());
     let workers = crate::workers::WorkerSupervisor::new(clock.clone(), silent_logger());
     let integrations = crate::integrations::IntegrationService::new(
         crate::integrations::IntegrationServiceOptions {
@@ -624,13 +590,6 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
         },
     )
     .expect("an integration service");
-    integrations.attach_sink(scenario_runs.integration_sink());
-    runs.watch(integrations.run_watcher());
-    scenario_effects.attach(Arc::new(crate::scenarios::HostScenarioEffects {
-        chat: chat.clone(),
-        notifications: Some(notifications.clone()),
-        files_dir: workspace.join("scenario-files"),
-    }));
     let paths =
         crate::platform::paths::StudioPaths::resolve(&crate::platform::paths::PathEnvironment {
             state_dir: workspace.join("state"),
@@ -679,11 +638,8 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
             integrations,
             workers,
             skills,
-            scenarios,
-            scenario_runs,
             memory: chat.memory(),
             notes: notes.clone(),
-            agentic,
             chat,
             explorer: crate::workspace::ExplorerService::with_debounce(
                 folders.clone(),

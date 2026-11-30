@@ -9,7 +9,6 @@ pub const TRANSFER_MAX_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 wire_enum!(TransferCategory {
     Conversations => "conversations",
     Stores => "stores",
-    Scenarios => "scenarios",
     Skills => "skills",
     Memory => "memory",
     Connections => "connections",

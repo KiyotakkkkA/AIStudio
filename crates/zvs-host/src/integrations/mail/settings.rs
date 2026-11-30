@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use zvs_contract::{AppError, AppErrorCode, FieldDefault, FieldDescriptor, FieldKind, FieldOption};
 
 use super::copy;
@@ -27,19 +25,9 @@ pub const SMTP_PASSWORD: &str = "smtpPassword";
 pub const OAUTH_CLIENT_ID: &str = "oauthClientId";
 pub const OAUTH_CLIENT_SECRET: &str = "oauthClientSecret";
 pub const OAUTH_TOKEN: &str = "oauthToken";
-pub const FOLDERS: &str = "folders";
-pub const POLL_SECONDS: &str = "pollSeconds";
-pub const IGNORE_OLDER_DAYS: &str = "ignoreOlderDays";
-pub const MARK_READ: &str = "markRead";
 
 pub const IMAP_PROTOCOL: &str = "imap";
 pub const DEFAULT_FOLDER: &str = "INBOX";
-pub const DEFAULT_POLL_SECONDS: u64 = 60;
-pub const MIN_POLL_SECONDS: u64 = 15;
-pub const MAX_POLL_SECONDS: u64 = 86_400;
-pub const DEFAULT_IGNORE_OLDER_DAYS: u64 = 7;
-pub const MAX_IGNORE_OLDER_DAYS: u64 = 3650;
-pub const MAX_FOLDERS: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Security {
@@ -74,10 +62,6 @@ pub struct MailSettings {
     pub display_name: Option<String>,
     pub imap: Endpoint,
     pub smtp: Endpoint,
-    pub folders: Vec<String>,
-    pub poll: Duration,
-    pub ignore_older_days: u64,
-    pub mark_read: bool,
     pub can_send: bool,
 }
 
@@ -145,29 +129,6 @@ pub fn port(config: &IntegrationConfigView, key: &str) -> Result<Option<u16>, Ap
                 .with_detail("field", format!("config.{key}")),
         )
     }
-}
-
-fn whole(config: &IntegrationConfigView, key: &str, fallback: u64, min: u64, max: u64) -> u64 {
-    config
-        .number(key)
-        .filter(|value| value.is_finite() && *value >= 0.0)
-        .map_or(fallback, |value| value.round() as u64)
-        .clamp(min, max)
-}
-
-pub fn folders(raw: Option<&str>) -> Vec<String> {
-    let mut folders: Vec<String> = Vec::new();
-    for name in raw.unwrap_or(DEFAULT_FOLDER).split([',', '\n']) {
-        let name = name.trim();
-        if !name.is_empty() && !folders.iter().any(|known| known == name) {
-            folders.push(name.to_owned());
-        }
-    }
-    if folders.is_empty() {
-        folders.push(DEFAULT_FOLDER.to_owned());
-    }
-    folders.truncate(MAX_FOLDERS);
-    folders
 }
 
 pub fn oauth_preset(config: &IntegrationConfigView) -> Result<Option<MailPreset>, AppError> {
@@ -243,22 +204,6 @@ pub fn load(
         display_name: optional_text(config, DISPLAY_NAME),
         imap,
         smtp,
-        folders: folders(config.text(FOLDERS)),
-        poll: Duration::from_secs(whole(
-            config,
-            POLL_SECONDS,
-            DEFAULT_POLL_SECONDS,
-            MIN_POLL_SECONDS,
-            MAX_POLL_SECONDS,
-        )),
-        ignore_older_days: whole(
-            config,
-            IGNORE_OLDER_DAYS,
-            DEFAULT_IGNORE_OLDER_DAYS,
-            0,
-            MAX_IGNORE_OLDER_DAYS,
-        ),
-        mark_read: config.flag(MARK_READ).unwrap_or(false),
         can_send: config.text(ACCESS) == Some(READ_WRITE),
     })
 }
@@ -408,41 +353,6 @@ pub fn describe() -> Vec<FieldDescriptor> {
         with_help(
             field(OAUTH_TOKEN, "Вход OAuth", FieldKind::Secret, false),
             copy::OAUTH_TOKEN_HELP,
-        ),
-        with_help(
-            FieldDescriptor {
-                default: Some(FieldDefault::Text(DEFAULT_FOLDER.to_owned())),
-                ..field(FOLDERS, "Отслеживаемые папки", FieldKind::Text, false)
-            },
-            copy::FOLDERS_HELP,
-        ),
-        with_help(
-            number(
-                POLL_SECONDS,
-                "Интервал опроса, с",
-                Some(DEFAULT_POLL_SECONDS),
-            ),
-            copy::POLL_HELP,
-        ),
-        with_help(
-            number(
-                IGNORE_OLDER_DAYS,
-                "Пропускать письма старше, дней",
-                Some(DEFAULT_IGNORE_OLDER_DAYS),
-            ),
-            copy::IGNORE_OLDER_HELP,
-        ),
-        with_help(
-            FieldDescriptor {
-                default: Some(FieldDefault::Boolean(false)),
-                ..field(
-                    MARK_READ,
-                    "Отмечать прочитанным после обработки",
-                    FieldKind::Boolean,
-                    false,
-                )
-            },
-            copy::MARK_READ_HELP,
         ),
     ]
 }

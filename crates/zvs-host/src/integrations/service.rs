@@ -7,28 +7,25 @@ use futures::FutureExt;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 use zvs_contract::integrations::config_secret_ids;
-use zvs_contract::validate::check;
 use zvs_contract::{
-    AppError, AppErrorCode, CreateIntegrationInput, HostEvent, HostEventDraft,
-    IntegrationAccountDetailDto, IntegrationAccountDto, IntegrationAccountToolDto,
-    IntegrationActivityDto, IntegrationActivityInput, IntegrationActivityLevel, IntegrationConfig,
-    IntegrationId, IntegrationKind, IntegrationKindDto, IntegrationStatus,
-    IntegrationTestResultDto, IntegrationValue, RunKind, RunOutcomeDto, RunOutcomeStatus, SecretId,
-    SecretScope, Timestamp, ToolSource, ToolTier, UpdateIntegrationInput, Validate, WorkerDto,
-    WorkerStatus,
+    AppError, AppErrorCode, CreateIntegrationInput, HostEventDraft, IntegrationAccountDetailDto,
+    IntegrationAccountDto, IntegrationAccountToolDto, IntegrationActivityDto,
+    IntegrationActivityInput, IntegrationActivityLevel, IntegrationConfig, IntegrationId,
+    IntegrationKind, IntegrationKindDto, IntegrationStatus, IntegrationTestResultDto,
+    IntegrationValue, RunOutcomeDto, RunOutcomeStatus, SecretId, SecretScope, Timestamp,
+    ToolSource, ToolTier, UpdateIntegrationInput, Validate, WorkerDto, WorkerStatus,
 };
 
 use super::tools::{IntegrationToolNodeSpec, register_integration_tool_node};
 use super::{
     CursorView, IntegrationApproval, IntegrationCallTarget, IntegrationConfigView,
-    IntegrationEvent, IntegrationGateway, IntegrationHandled, IntegrationProvider,
-    IntegrationSession, IntegrationToolCall, SharedGateway, SignInPrompt, SignInRequest,
-    account_tool_key, check_config, check_provider,
+    IntegrationGateway, IntegrationProvider, IntegrationSession, IntegrationToolCall,
+    SharedGateway, SignInPrompt, SignInRequest, account_tool_key, check_config, check_provider,
 };
 use crate::data::repositories::{IntegrationCounter, IntegrationPatch};
 use crate::data::schema::{IntegrationAccountRow, IntegrationActivityRow, SecretConsumerKind};
 use crate::data::{Database, Repositories};
-use crate::kernel::{NodeRegistry, RunWatcher};
+use crate::kernel::NodeRegistry;
 use crate::platform::clock::{SharedClock, SystemClock};
 use crate::platform::events::EventBus;
 use crate::platform::external::{OPEN_FAILED, UrlOpener};
@@ -41,23 +38,12 @@ use crate::workers::{Backoff, WorkerBody, WorkerFault, WorkerSpec, WorkerSupervi
 
 pub const ACCOUNT_NOT_FOUND: &str = "Интеграция не найдена";
 pub const KIND_UNAVAILABLE: &str = "Интеграции этого типа недоступны";
-pub const UNKNOWN_TRIGGER: &str = "Интеграция не объявляет такой триггер";
-pub const EVENT_RETENTION_MS: Timestamp = 30 * 24 * 60 * 60 * 1000;
 
 const WORKER_PREFIX: &str = "integration:";
 const ACTIVITY_KEEP: usize = 200;
 const ACTIVITY_MESSAGE_MAX: usize = 1000;
-const EVENT_ID_MAX: usize = 512;
 const CONNECTED: &str = "Подключение установлено";
 const SIGNED_IN: &str = "Вход через браузер выполнен";
-
-pub type TriggerSink = Arc<dyn Fn(&Value) -> Result<Vec<String>, AppError> + Send + Sync>;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Dispatched {
-    Started(Vec<String>),
-    Duplicate,
-}
 
 pub fn worker_key(account_id: &str) -> String {
     format!("{WORKER_PREFIX}{account_id}")
@@ -104,7 +90,6 @@ impl IntegrationServiceOptions {
 struct Inner {
     options: IntegrationServiceOptions,
     providers: BTreeMap<IntegrationKind, Arc<dyn IntegrationProvider>>,
-    sink: Mutex<Option<TriggerSink>>,
     observed: Mutex<HashMap<String, (WorkerStatus, u64)>>,
     signing: Mutex<HashMap<String, CancellationToken>>,
 }
@@ -164,7 +149,6 @@ impl IntegrationService {
             inner: Arc::new(Inner {
                 options,
                 providers,
-                sink: Mutex::new(None),
                 observed: Mutex::new(HashMap::new()),
                 signing: Mutex::new(HashMap::new()),
             }),
@@ -176,14 +160,6 @@ impl IntegrationService {
             }
         }));
         Ok(service)
-    }
-
-    pub fn attach_sink(&self, sink: TriggerSink) {
-        *self
-            .inner
-            .sink
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(sink);
     }
 
     fn database(&self) -> &Database {
@@ -303,7 +279,6 @@ impl IntegrationService {
                 kind: provider.kind(),
                 label: provider.label(),
                 fields: provider.describe(),
-                triggers: provider.triggers(),
                 tools: provider.tools().into_iter().map(|spec| spec.tool).collect(),
             })
             .collect()
@@ -336,23 +311,19 @@ impl IntegrationService {
 
     pub fn get(&self, id: &str) -> Result<IntegrationAccountDetailDto, AppError> {
         let row = self.require(id)?;
-        let (triggers, tools) = match self.provider(row.kind) {
-            Ok(provider) => (
-                provider.triggers(),
-                provider
-                    .account_tools(&row.config)
-                    .into_iter()
-                    .map(|spec| IntegrationAccountToolDto {
-                        key: account_tool_key(&spec.tool.name, &row.id),
-                        tool: spec.tool,
-                    })
-                    .collect(),
-            ),
-            Err(_) => (Vec::new(), Vec::new()),
+        let tools = match self.provider(row.kind) {
+            Ok(provider) => provider
+                .account_tools(&row.config)
+                .into_iter()
+                .map(|spec| IntegrationAccountToolDto {
+                    key: account_tool_key(&spec.tool.name, &row.id),
+                    tool: spec.tool,
+                })
+                .collect(),
+            Err(_) => Vec::new(),
         };
         Ok(IntegrationAccountDetailDto {
             account: self.account_dto(&row)?,
-            triggers,
             tools,
         })
     }
@@ -665,10 +636,8 @@ impl IntegrationService {
     }
 
     pub async fn start_enabled(&self) -> Result<(), AppError> {
-        let before = self.now().saturating_sub(EVENT_RETENTION_MS);
         let rows = self.database().with_connection(|connection| {
             let integrations = Repositories::new(connection).integrations;
-            integrations.prune_events(before)?;
             Ok(integrations.list_enabled()?)
         })?;
         for row in rows {
@@ -872,142 +841,6 @@ impl IntegrationService {
             self.note(&row.id, IntegrationActivityLevel::Error, &error.message);
         }
         outcome
-    }
-
-    pub fn dispatch(
-        &self,
-        account_id: &str,
-        event: &IntegrationEvent,
-    ) -> Result<Dispatched, AppError> {
-        let row = self.require(account_id)?;
-        let provider = self.provider(row.kind)?;
-        if !provider
-            .triggers()
-            .iter()
-            .any(|trigger| trigger.name == event.trigger)
-        {
-            return Err(
-                AppError::new(AppErrorCode::ValidationFailed, UNKNOWN_TRIGGER)
-                    .with_detail("trigger", event.trigger.as_str()),
-            );
-        }
-        check::non_empty("eventId", &event.event_id)?;
-        check::max_len("eventId", &event.event_id, EVENT_ID_MAX)?;
-        let now = self.now();
-        let fresh = self.database().with_connection(|connection| {
-            Ok(Repositories::new(connection).integrations.record_event(
-                &row.id,
-                &event.trigger,
-                &event.event_id,
-                now,
-            )?)
-        })?;
-        if !fresh {
-            self.bump(&row.id, IntegrationCounter::Duplicates, 1);
-            self.note(
-                &row.id,
-                IntegrationActivityLevel::Info,
-                &format!("Повтор события «{}» пропущен", event.trigger),
-            );
-            return Ok(Dispatched::Duplicate);
-        }
-        self.bump(&row.id, IntegrationCounter::Events, 1);
-        self.note(
-            &row.id,
-            IntegrationActivityLevel::Info,
-            &format!("Событие «{}» принято", event.trigger),
-        );
-        let sink = self
-            .inner
-            .sink
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        let Some(sink) = sink else {
-            return Ok(Dispatched::Started(Vec::new()));
-        };
-        let input = json!({
-            "accountId": row.id,
-            "kind": row.kind,
-            "trigger": event.trigger,
-            "eventId": event.event_id,
-            "payload": event.payload,
-        });
-        match sink(&input) {
-            Ok(started) => {
-                if !started.is_empty() {
-                    self.bump(&row.id, IntegrationCounter::Runs, started.len() as u64);
-                }
-                for name in &started {
-                    self.note(
-                        &row.id,
-                        IntegrationActivityLevel::Info,
-                        &format!("Запущен сценарий «{name}»"),
-                    );
-                }
-                Ok(Dispatched::Started(started))
-            }
-            Err(error) => {
-                self.bump(&row.id, IntegrationCounter::Errors, 1);
-                self.note(&row.id, IntegrationActivityLevel::Error, &error.message);
-                Err(error)
-            }
-        }
-    }
-
-    pub fn run_watcher(&self) -> RunWatcher {
-        let weak = Arc::downgrade(&self.inner);
-        Arc::new(move |run_id: &str, event: &HostEvent| {
-            let HostEventDraft::End { outcome } = &event.body else {
-                return;
-            };
-            if outcome.status != RunOutcomeStatus::Ok {
-                return;
-            }
-            let Some(inner) = weak.upgrade() else {
-                return;
-            };
-            let service = Self { inner };
-            let run_id = run_id.to_owned();
-            let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-                return;
-            };
-            runtime.spawn(async move { service.settle(&run_id).await });
-        })
-    }
-
-    async fn settle(&self, run_id: &str) {
-        let run = match self
-            .database()
-            .with_connection(|connection| Ok(Repositories::new(connection).runs.get(run_id)?))
-        {
-            Ok(Some(run)) if run.kind == RunKind::Scenario => run,
-            _ => return,
-        };
-        let input = &run.input;
-        let (Some(account_id), Some(trigger), Some(event_id), Some(payload)) = (
-            input.get("accountId").and_then(Value::as_str),
-            input.get("trigger").and_then(Value::as_str),
-            input.get("eventId").and_then(Value::as_str),
-            input.get("payload"),
-        ) else {
-            return;
-        };
-        let Ok(row) = self.require(account_id) else {
-            return;
-        };
-        let (Ok(provider), Ok(account)) = (self.provider(row.kind), self.account_dto(&row)) else {
-            return;
-        };
-        let handled = IntegrationHandled {
-            trigger: trigger.to_owned(),
-            event_id: event_id.to_owned(),
-            payload: payload.clone(),
-        };
-        if let Err(error) = provider.handled(&account, &self.view(&row), &handled).await {
-            self.bump(&row.id, IntegrationCounter::Errors, 1);
-            self.note(&row.id, IntegrationActivityLevel::Error, &error.message);
-        }
     }
 
     pub(super) fn note(&self, account_id: &str, level: IntegrationActivityLevel, message: &str) {

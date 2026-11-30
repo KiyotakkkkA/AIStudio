@@ -53,7 +53,6 @@ export * from "./mcp/index.js";
 export * from "./integrations.js";
 export * from "./mail.js";
 export * from "./skills/index.js";
-export * from "./scenarios.js";
 export * from "./downloads/index.js";
 export * from "./runtimes/index.js";
 export * from "./toolchain/index.js";

@@ -18,8 +18,6 @@ import PluginStore from "../features/plugins/PluginStore";
 import ToolStore from "../features/tools/ToolStore";
 import ToolchainStore from "../features/toolchain/ToolchainStore";
 import SkillStore from "../features/skills/SkillStore";
-import ScenarioStore from "../features/scenarios/ScenarioStore";
-import AgenticStore from "../features/agentic/AgenticStore";
 import DevicePermissionsStore from "../features/device/DevicePermissionsStore";
 import PermissionsStore from "../features/permissions/PermissionsStore";
 import StorageStore from "../features/preferences/StorageStore";
@@ -62,8 +60,6 @@ export class RootStore {
   readonly tools: ToolStore;
   readonly toolchain: ToolchainStore;
   readonly skills: SkillStore;
-  readonly scenarios: ScenarioStore;
-  readonly agentic: AgenticStore;
   readonly permissions: PermissionsStore;
   readonly devicePermissions: DevicePermissionsStore;
   readonly storage: StorageStore;
@@ -102,8 +98,6 @@ export class RootStore {
     this.tools = new ToolStore(environment.ipc);
     this.toolchain = new ToolchainStore(environment.ipc, environment.events);
     this.skills = new SkillStore(environment.ipc);
-    this.scenarios = new ScenarioStore(environment.ipc, {}, environment.events);
-    this.agentic = new AgenticStore(environment.ipc, environment.events);
     this.permissions = new PermissionsStore(environment.ipc);
     this.devicePermissions = new DevicePermissionsStore(environment.ipc);
     this.storage = new StorageStore(environment.ipc);
@@ -168,8 +162,6 @@ export class RootStore {
         tools: false,
         toolchain: false,
         skills: false,
-        scenarios: false,
-        agentic: false,
         permissions: false,
         devicePermissions: false,
         appSettings: false,
@@ -214,8 +206,6 @@ export class RootStore {
     this.tools.dispose();
     this.toolchain.dispose();
     this.skills.dispose();
-    this.scenarios.dispose();
-    this.agentic.dispose();
     this.permissions.dispose();
     this.memory.dispose();
     this.environment.events.dispose();

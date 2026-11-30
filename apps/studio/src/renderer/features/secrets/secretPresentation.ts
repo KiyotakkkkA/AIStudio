@@ -9,7 +9,7 @@ export const SCOPE_LABELS: Record<SecretScope, string> = {
 
 export const SCOPE_OPTIONS: readonly { value: SecretScope; label: string }[] = [
   { value: "personal", label: "Личный" },
-  { value: "shared", label: "Доступен сценариям" },
+  { value: "shared", label: "Общий" },
   { value: "public", label: "Публичные метаданные" },
 ];
 

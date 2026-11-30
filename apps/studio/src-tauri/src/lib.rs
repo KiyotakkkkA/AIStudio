@@ -20,7 +20,6 @@ use serde_json::json;
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 use zvs_contract::{NOTIFICATION_SCHEME, NotificationTargetDto};
-use zvs_host::agentic::{AgenticService, AgenticServiceOptions, register_agentic_nodes};
 use zvs_host::artifacts::{ArtifactStore, DASHBOARDS};
 use zvs_host::background::{BackgroundShellOptions, BackgroundShells, register_background_nodes};
 use zvs_host::boot::{Boot as StateBoot, BootDecision, BootError, LegacySources, StateRootLock};
@@ -85,10 +84,6 @@ use zvs_host::platform::window_state::{WINDOW_STATE_KEY, WindowState, read_windo
 use zvs_host::policy::{ExecPolicyOptions, ExecPolicyService, SealedPackKeys};
 use zvs_host::runtimes::{
     ReleaseResolver, ReleaseResolverOptions, RuntimeService, RuntimeServiceOptions,
-};
-use zvs_host::scenarios::{
-    EffectsSlot, HostScenarioEffects, ScenarioNodeOptions, ScenarioRunner, ScenarioRunnerOptions,
-    ScenarioService, ScenarioServiceOptions, register_scenario_nodes,
 };
 use zvs_host::services::rerank::local_rerankers;
 use zvs_host::services::shared_credentials::SharedCredentials;
@@ -1077,18 +1072,6 @@ fn compose(
         clock: clock.clone(),
         ..ToolRegistryOptions::new(Arc::clone(&database))
     });
-    let scenario_effects = EffectsSlot::default();
-    register_scenario_nodes(
-        &nodes,
-        &ScenarioNodeOptions {
-            effects: scenario_effects.clone(),
-            tools: Some(tools.clone()),
-            memory: Some(Arc::new(zvs_host::services::MemoryService::new(
-                Arc::clone(&database),
-                clock.clone(),
-            ))),
-        },
-    )?;
     let skill_library = SkillLibrary::new(SkillLibraryOptions {
         logger: logger.clone(),
         clock: clock.clone(),
@@ -1186,11 +1169,6 @@ fn compose(
         picker: Some(Arc::clone(&picker)),
         logger: logger.clone(),
         ..SkillServiceOptions::new(skill_library, Arc::clone(&database))
-    });
-    let scenarios = ScenarioService::new(ScenarioServiceOptions {
-        tools: Some(tools.clone()),
-        clock: clock.clone(),
-        ..ScenarioServiceOptions::new(Arc::clone(&database), Arc::clone(&nodes))
     });
     let forbidden = ForbiddenFolders::from_environment(&[
         shared.root.clone(),
@@ -1314,17 +1292,6 @@ fn compose(
         ),
     )?;
     register_kernel_tools(&nodes, &tools)?;
-    let agentic = AgenticService::new(AgenticServiceOptions {
-        images: Some(zvs_host::images::ImageLoader::new(artifacts.clone())),
-        clock: clock.clone(),
-        ..AgenticServiceOptions::new(
-            Arc::clone(&database),
-            runs.clone(),
-            folders.clone(),
-            tools.clone(),
-        )
-    });
-    register_agentic_nodes(&nodes, agentic.store(), tools.clone())?;
     let subagents = SubagentService::new(Arc::clone(&database), clock.clone())
         .with_drivers(registry.clone())
         .with_logger(logger.clone());
@@ -1520,13 +1487,6 @@ fn compose(
         )
     });
     runs.watch(notifications.watcher());
-    let scenario_runs = ScenarioRunner::new(ScenarioRunnerOptions {
-        logger: logger.clone(),
-        ..ScenarioRunnerOptions::new(scenarios.clone(), runs.clone())
-    });
-    chat.on_message(scenario_runs.chat_listener());
-    integrations.attach_sink(scenario_runs.integration_sink());
-    runs.watch(integrations.run_watcher());
     {
         let integrations = integrations.clone();
         shutdown.register(ShutdownStage::Stop, "integrations", move || async move {
@@ -1539,11 +1499,6 @@ fn compose(
             workers.dispose().await;
         });
     }
-    scenario_effects.attach(Arc::new(HostScenarioEffects {
-        chat: chat.clone(),
-        notifications: Some(notifications.clone()),
-        files_dir: paths.scenarios_dir.clone(),
-    }));
     notifications.start()?;
     let launched = cold_launch_target(&logger);
     if let Some(target) = launched {
@@ -1589,11 +1544,8 @@ fn compose(
         integrations,
         workers,
         skills,
-        scenarios,
-        scenario_runs,
         memory: chat.memory(),
         notes: notes.clone(),
-        agentic,
         chat,
         explorer: explorer.clone(),
         terminals,

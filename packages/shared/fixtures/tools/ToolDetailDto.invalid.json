@@ -1,6 +1,6 @@
 [
   {
-    "name": "missing references",
+    "name": "missing input schema",
     "value": {
       "id": "0199aa11-1111-7111-8111-111111111111",
       "key": "mail.send",
@@ -8,14 +8,6 @@
       "sourceRef": "0199aa22-2222-7222-8222-222222222222",
       "displayName": "mail.send",
       "description": "Отправляет письмо",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "to": {
-            "type": "string"
-          }
-        }
-      },
       "readOnly": false,
       "destructive": false,
       "tier": "ask",
@@ -28,7 +20,7 @@
     }
   },
   {
-    "name": "bad reference",
+    "name": "invalid call count",
     "value": {
       "id": "0199aa11-1111-7111-8111-111111111111",
       "key": "mail.send",
@@ -50,16 +42,9 @@
       "enabled": true,
       "available": true,
       "lastUsedAt": 1760000000000,
-      "callCount": 3,
+      "callCount": -1,
       "registeredAt": 1760000000000,
-      "updatedAt": 1760000000000,
-      "references": [
-        {
-          "kind": "scenario",
-          "refId": "",
-          "name": "Триаж"
-        }
-      ]
+      "updatedAt": 1760000000000
     }
   }
 ]

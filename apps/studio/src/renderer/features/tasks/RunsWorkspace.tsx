@@ -97,15 +97,22 @@ export default observer(function RunsWorkspace() {
           <p className="mt-3.5 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
             Вид
           </p>
-          {RunKind.options.map((kind) => (
-            <FilterRailButton
-              key={kind}
-              active={store.kinds.includes(kind)}
-              label={KIND_FILTER_LABELS[kind]}
-              count={store.counts.byKind[kind]}
-              onClick={() => store.toggleKind(kind)}
-            />
-          ))}
+          {RunKind.options
+            .filter(
+              (kind) =>
+                (kind !== "scenario" && kind !== "agentic") ||
+                store.counts.byKind[kind] > 0 ||
+                store.kinds.includes(kind),
+            )
+            .map((kind) => (
+              <FilterRailButton
+                key={kind}
+                active={store.kinds.includes(kind)}
+                label={KIND_FILTER_LABELS[kind]}
+                count={store.counts.byKind[kind]}
+                onClick={() => store.toggleKind(kind)}
+              />
+            ))}
         </aside>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">

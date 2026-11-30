@@ -108,11 +108,6 @@ pub fn file_path(raw: &str) -> String {
     raw.trim().trim_matches('/').to_owned()
 }
 
-pub fn iso(at: Timestamp) -> String {
-    let full = crate::platform::paths::utc_iso(at);
-    format!("{}Z", &full[..19])
-}
-
 pub fn millis(value: &Value) -> Timestamp {
     value
         .as_str()
@@ -181,72 +176,6 @@ pub fn item(forge: Forge, value: &Value, pull_request: bool) -> Item {
             base: value["target_branch"].as_str().map(str::to_owned),
         },
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Comment {
-    pub id: u64,
-    pub number: u64,
-    pub body: String,
-    pub author: String,
-    pub url: Option<String>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-    pub pull_request: bool,
-}
-
-pub fn github_comment(value: &Value) -> Comment {
-    let number = value["issue_url"]
-        .as_str()
-        .and_then(|url| url.rsplit('/').next())
-        .and_then(|number| number.parse().ok())
-        .unwrap_or_default();
-    let url = value["html_url"].as_str().map(str::to_owned);
-    Comment {
-        id: value["id"].as_u64().unwrap_or_default(),
-        number,
-        body: text(&value["body"]),
-        author: text(&value["user"]["login"]),
-        pull_request: url.as_deref().is_some_and(|url| url.contains("/pull/")),
-        url,
-        created_at: millis(&value["created_at"]),
-        updated_at: millis(&value["updated_at"]),
-    }
-}
-
-pub fn gitlab_note_event(value: &Value) -> Option<Comment> {
-    let note = value.get("note")?;
-    let kind = note["noteable_type"].as_str()?;
-    if kind != "Issue" && kind != "MergeRequest" {
-        return None;
-    }
-    let created_at = millis(&value["created_at"]);
-    Some(Comment {
-        id: note["id"].as_u64()?,
-        number: note["noteable_iid"].as_u64()?,
-        body: text(&note["body"]),
-        author: text(&value["author"]["username"]),
-        url: None,
-        created_at,
-        updated_at: created_at,
-        pull_request: kind == "MergeRequest",
-    })
-}
-
-pub fn branches(forge: Forge, value: &Value) -> Vec<(String, String)> {
-    value
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|branch| {
-            let name = branch["name"].as_str()?.to_owned();
-            let sha = match forge {
-                Forge::GitHub => branch["commit"]["sha"].as_str(),
-                Forge::GitLab => branch["commit"]["id"].as_str(),
-            }?;
-            Some((name, sha.to_owned()))
-        })
-        .collect()
 }
 
 pub fn issue_body(forge: Forge, title: &str, body: &str, labels: &[String]) -> Value {

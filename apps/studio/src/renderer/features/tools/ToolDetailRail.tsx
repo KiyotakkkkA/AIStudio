@@ -1,17 +1,14 @@
-import { mdiGraphOutline, mdiWrenchOutline } from "@mdi/js";
+import { mdiWrenchOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { useNavigate } from "react-router-dom";
 import type { ToolTier } from "@zvs/shared";
-import { ROUTES } from "../../app/routes";
 import Chip from "../../ui/atoms/Chip";
-import Icon from "../../ui/atoms/Icon";
 import SegmentedControl from "../../ui/atoms/SegmentedControl";
 import EmptyState from "../../ui/molecules/EmptyState";
 import SchemaView from "./SchemaView";
 import type ToolStore from "./ToolStore";
 import { sourceLabel } from "./toolPresentation";
-import { LoadingStatus, SkeletonLines, awaitingData } from "../../ui/molecules/LoadingSkeleton";
+import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
 import { RailSkeleton } from "../../ui/organisms/PageSkeletons";
 
 const TIER_OPTIONS: readonly { value: ToolTier; label: string }[] = [
@@ -23,10 +20,8 @@ const TIER_OPTIONS: readonly { value: ToolTier; label: string }[] = [
 const SECTION = "text-[11px] font-semibold tracking-[0.08em] text-main-400 uppercase";
 
 function ToolDetailRail({ store }: { readonly store: ToolStore }) {
-  const navigate = useNavigate();
   const tool = store.selected;
   const tier = store.selectedTier;
-  const references = store.detail?.id === tool?.id ? (store.detail?.references ?? null) : null;
 
   return (
     <aside
@@ -83,36 +78,6 @@ function ToolDetailRail({ store }: { readonly store: ToolStore }) {
 
           <h3 className={`m-0 mt-0.5 ${SECTION}`}>Входная схема</h3>
           <SchemaView schema={tool.inputSchema} />
-
-          <h3 className={`m-0 mt-0.5 ${SECTION}`}>Используется в</h3>
-          {references === null ? (
-            <LoadingStatus label="Загрузка…">
-              <SkeletonLines count={2} />
-            </LoadingStatus>
-          ) : references.length === 0 ? (
-            <span className="text-[12px] text-main-500">
-              Ни один сценарий не ссылается на инструмент.
-            </span>
-          ) : (
-            <div className="flex flex-col gap-1.25">
-              {references.map((reference) => (
-                <button
-                  key={`${reference.kind}:${reference.refId}`}
-                  type="button"
-                  className="flex items-center gap-2.25 rounded-card border border-line bg-main-900 px-2.75 py-2.25 text-left hover:border-accent-line hover:bg-accent-soft"
-                  onClick={() =>
-                    void navigate(`${ROUTES.scenarios}?id=${encodeURIComponent(reference.refId)}`)
-                  }
-                >
-                  <Icon path={mdiGraphOutline} size={14} className="flex-none text-main-400" />
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-main-100">
-                    {reference.name}
-                  </span>
-                  <Chip>сценарий</Chip>
-                </button>
-              ))}
-            </div>
-          )}
         </ScrollArea>
       )}
     </aside>

@@ -1,6 +1,6 @@
 [
   {
-    "name": "with references",
+    "name": "tool detail",
     "value": {
       "id": "0199aa11-1111-7111-8111-111111111111",
       "key": "mail.send",
@@ -24,18 +24,11 @@
       "lastUsedAt": 1760000000000,
       "callCount": 3,
       "registeredAt": 1760000000000,
-      "updatedAt": 1760000000000,
-      "references": [
-        {
-          "kind": "scenario",
-          "refId": "s1",
-          "name": "Триаж"
-        }
-      ]
+      "updatedAt": 1760000000000
     }
   },
   {
-    "name": "no references",
+    "name": "tool detail",
     "value": {
       "id": "0199aa11-1111-7111-8111-111111111111",
       "key": "mail.send",
@@ -52,8 +45,7 @@
       "lastUsedAt": null,
       "callCount": 0,
       "registeredAt": 1760000000000,
-      "updatedAt": 1760000000000,
-      "references": []
+      "updatedAt": 1760000000000
     }
   }
 ]

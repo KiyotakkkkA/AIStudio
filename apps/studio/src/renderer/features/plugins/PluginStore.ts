@@ -10,7 +10,6 @@ import type {
   IntegrationKind,
   IntegrationKindDto,
   IntegrationTestResultDto,
-  ScenarioDto,
   SecretSummaryDto,
   WorkerDto,
 } from "@zvs/shared";
@@ -68,7 +67,6 @@ export default class PluginStore {
   kinds: IntegrationKindDto[] = [];
   accounts: IntegrationAccountDto[] = [];
   secrets: SecretSummaryDto[] = [];
-  scenarios: ScenarioDto[] = [];
   workers: WorkerDto[] = [];
   loaded = false;
   loading = false;
@@ -165,12 +163,6 @@ export default class PluginStore {
     return secretOptions(this.secrets);
   }
 
-  get usedBy(): ScenarioDto[] {
-    const id = this.accountId;
-    if (id === null) return [];
-    return this.scenarios.filter((scenario) => scenario.trigger?.params.accountId === id);
-  }
-
   get selectedTest(): IntegrationTestResultDto | null {
     return this.accountId === null ? null : (this.tests[this.accountId] ?? null);
   }
@@ -230,20 +222,18 @@ export default class PluginStore {
     this.loading = true;
     this.error = null;
     try {
-      const [kinds, accounts, secrets, scenarios, workers] = await Promise.all([
+      const [kinds, accounts, secrets, workers] = await Promise.all([
         this.kinds.length > 0
           ? Promise.resolve(this.kinds)
           : this.ipc.call("integrations.kinds", undefined),
         this.ipc.call("integrations.list", undefined),
         this.ipc.call("secrets.list", {}).catch((): SecretSummaryDto[] => []),
-        this.ipc.call("scenarios.list", undefined).catch((): ScenarioDto[] => []),
         this.ipc.call("workers.list", undefined).catch((): WorkerDto[] => []),
       ]);
       runInAction(() => {
         this.kinds = [...kinds];
         this.accounts = [...accounts];
         this.secrets = [...secrets];
-        this.scenarios = [...scenarios];
         this.workers = [...workers];
         this.loaded = true;
         this.loading = false;

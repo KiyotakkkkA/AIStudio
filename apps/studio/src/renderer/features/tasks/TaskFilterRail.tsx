@@ -14,6 +14,8 @@ const STATUS_FILTERS: readonly { key: TaskStatusFilter; label: string; tone?: St
   { key: "failed", label: "С ошибкой", tone: "err" },
 ];
 
+const ACTIVE_KINDS = RunKind.options.filter((kind) => kind !== "scenario" && kind !== "agentic");
+
 export default observer(function TaskFilterRail({ store }: { readonly store: TaskStore }) {
   return (
     <aside
@@ -42,7 +44,7 @@ export default observer(function TaskFilterRail({ store }: { readonly store: Tas
         count={store.visible.length}
         onClick={() => store.setKind("all")}
       />
-      {RunKind.options.map((kind) => (
+      {ACTIVE_KINDS.map((kind) => (
         <FilterRailButton
           key={kind}
           active={store.kind === kind}

@@ -36,9 +36,6 @@
       "statusDetail": null,
       "lastActivityAt": 1700000005000,
       "counters": {
-        "events": 12,
-        "duplicates": 1,
-        "runs": 11,
         "toolCalls": 4,
         "errors": 0
       },
@@ -64,9 +61,6 @@
       "statusDetail": null,
       "lastActivityAt": 1700000005000,
       "counters": {
-        "events": 12,
-        "duplicates": 1,
-        "runs": 11,
         "toolCalls": 4,
         "errors": 0
       },
@@ -92,9 +86,6 @@
       "statusDetail": null,
       "lastActivityAt": 1700000005000,
       "counters": {
-        "events": 12,
-        "duplicates": 1,
-        "runs": 11,
         "toolCalls": 4,
         "errors": 0
       },

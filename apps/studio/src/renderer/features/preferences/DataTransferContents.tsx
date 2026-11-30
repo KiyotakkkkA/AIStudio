@@ -7,7 +7,6 @@ import {
   mdiCogOutline,
   mdiConnection,
   mdiDatabaseOutline,
-  mdiSourceBranch,
 } from "@mdi/js";
 import type { TransferCategory } from "@zvs/shared";
 import PreferenceContainer from "../../ui/molecules/PreferenceContainer";
@@ -27,7 +26,6 @@ import type DataTransferStore from "./DataTransferStore";
 const CATEGORY_ICONS: Record<TransferCategory, string> = {
   conversations: mdiChatOutline,
   stores: mdiDatabaseOutline,
-  scenarios: mdiSourceBranch,
   skills: mdiBookOpenPageVariantOutline,
   memory: mdiBrain,
   connections: mdiConnection,

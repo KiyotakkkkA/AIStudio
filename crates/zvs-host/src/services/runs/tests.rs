@@ -565,7 +565,7 @@ async fn a_restart_fails_an_interrupted_approval_without_repeating_the_protected
 }
 
 #[tokio::test]
-async fn chat_and_scenario_runs_admit_their_own_generation_without_asking() {
+async fn chat_runs_admit_their_own_generation_without_asking() {
     let database = temporary_database();
     let host = host(&database);
     let calls = Arc::new(AtomicUsize::new(0));
@@ -599,34 +599,6 @@ async fn chat_and_scenario_runs_admit_their_own_generation_without_asking() {
     host.service.wait(&handle.id).await;
     assert_eq!(host.status(&handle.id), RunStatus::Succeeded);
     assert_eq!(calls.load(Ordering::SeqCst), 2);
-    let generation = host
-        .service
-        .start(
-            zvs_contract::parse(json!({
-                "kind": "scenario",
-                "subjectId": "s1",
-                "graph": { "nodes": [{ "id": "agent", "type": "llm.generate" }] }
-            }))
-            .expect("a start input"),
-        )
-        .expect("starts");
-    host.service.wait(&generation.id).await;
-    assert_eq!(host.status(&generation.id), RunStatus::Succeeded);
-    assert_eq!(calls.load(Ordering::SeqCst), 3);
-    let job = host
-        .service
-        .start(
-            zvs_contract::parse(json!({
-                "kind": "scenario",
-                "subjectId": "s1",
-                "graph": { "nodes": [{ "id": "a", "type": "vector.search" }] }
-            }))
-            .expect("a start input"),
-        )
-        .expect("starts");
-    let id = host.approval().await;
-    assert_eq!(host.approval_row(&id).expect("a row").scope, "scenario:s1");
-    host.service.cancel(&job.id).await.expect("cancels");
 }
 
 struct History {
@@ -720,7 +692,7 @@ fn boom() -> Value {
 #[tokio::test]
 async fn the_list_is_one_query_over_one_table_kinds_statuses_search_and_paging() {
     let history = history();
-    history.run("scenario", "Slack notify", boom()).await;
+    history.run("skill", "Slack notify", boom()).await;
     history.clock.advance(1_000);
     history.run("job", "Re-index knowledge base", work()).await;
 
@@ -733,7 +705,7 @@ async fn the_list_is_one_query_over_one_table_kinds_statuses_search_and_paging()
         ["Re-index knowledge base", "Slack notify"]
     );
     assert_eq!(all.counts.total, 2);
-    assert_eq!(all.counts.by_kind[&RunKind::Scenario], 1);
+    assert_eq!(all.counts.by_kind[&RunKind::Skill], 1);
     assert_eq!(all.counts.by_status[&RunStatus::Failed], 1);
     assert_eq!(all.counts.by_kind.len(), RunKind::ALL.len());
 
@@ -771,7 +743,7 @@ async fn the_list_is_one_query_over_one_table_kinds_statuses_search_and_paging()
 #[tokio::test]
 async fn the_live_view_keeps_recent_failures_and_drops_settled_runs() {
     let history = history();
-    history.run("scenario", "Slack notify", boom()).await;
+    history.run("skill", "Slack notify", boom()).await;
     history.run("job", "Re-index", work()).await;
     assert_eq!(history.titles(json!({ "live": true })), ["Slack notify"]);
     history.clock.advance(25 * 60 * 60 * 1000);
@@ -822,7 +794,7 @@ async fn a_summary_reports_progress_the_active_node_and_a_pending_approval() {
 #[tokio::test]
 async fn retry_starts_a_new_run_linked_to_the_original_and_refuses_chat_and_live_runs() {
     let history = history();
-    let failed = history.run("scenario", "Slack notify", boom()).await;
+    let failed = history.run("skill", "Slack notify", boom()).await;
     let retried = history.service.retry(&failed).expect("retries").id;
     history.service.wait(&retried).await;
     let run = history.service.get(&retried).expect("a run");

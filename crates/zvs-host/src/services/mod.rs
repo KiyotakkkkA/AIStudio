@@ -8,6 +8,7 @@ pub mod chat_goal;
 pub mod chat_history;
 pub mod chat_memory;
 pub mod chat_notes;
+mod chat_plan;
 pub mod chat_plugins;
 pub mod chat_prompt;
 pub mod chat_reply;
@@ -75,7 +76,6 @@ pub use vector_stores::{VectorSearchOptions, VectorStoreService, VectorStoreServ
 
 use std::sync::Arc;
 
-use crate::agentic::AgenticService;
 use crate::documents::DocumentService;
 use crate::downloads::DownloadService;
 use crate::indexing::IndexingService;
@@ -84,7 +84,6 @@ use crate::platform::picker::SharedPicker;
 use crate::platform::shell::SharedShellPort;
 use crate::platform::theme::SharedThemePort;
 use crate::runtimes::RuntimeService;
-use crate::scenarios::{ScenarioRunner, ScenarioService};
 use crate::skills::SkillService;
 use crate::terminal::TerminalService;
 use crate::toolchain::ToolchainService;
@@ -118,12 +117,9 @@ pub struct Services {
     pub integrations: crate::integrations::IntegrationService,
     pub workers: crate::workers::WorkerSupervisor,
     pub skills: SkillService,
-    pub scenarios: ScenarioService,
-    pub scenario_runs: ScenarioRunner,
     pub chat: ChatService,
     pub memory: MemoryService,
     pub notes: crate::notes::Notes,
-    pub agentic: AgenticService,
     pub folders: FolderAccessService,
     pub explorer: ExplorerService,
     pub terminals: TerminalService,

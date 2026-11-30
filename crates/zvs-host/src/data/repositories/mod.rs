@@ -1,6 +1,5 @@
 pub mod access_grant;
 pub mod account;
-pub mod agentic;
 pub mod app_grant;
 pub mod browser_download;
 pub mod browser_library;
@@ -19,7 +18,6 @@ pub mod model;
 pub mod permission;
 pub mod provider;
 pub mod run;
-pub mod scenario;
 pub mod secret;
 pub mod setting;
 pub mod skill;
@@ -35,7 +33,6 @@ pub use access_grant::AccessGrantRepository;
 pub use account::{
     AccountDraft, AccountPatch, AccountRemoval, AccountRepository, NO_ACCOUNT_LINKED,
 };
-pub use agentic::AgenticSessionRepository;
 pub use app_grant::AppGrantRepository;
 pub use browser_download::BrowserDownloadRepository;
 pub use browser_library::{BrowserBookmarkRepository, BrowserHistoryRepository};
@@ -56,7 +53,6 @@ pub use run::{
     RunCounts, RunCursor, RunDraft, RunPageQuery, RunPatch, RunRepository, RunningNode,
     decode_run_cursor, encode_run_cursor,
 };
-pub use scenario::ScenarioRepository;
 pub use secret::{SecretDraft, SecretFilter, SecretPatch, SecretRepository, secret_in_use};
 pub use setting::SettingRepository;
 pub use skill::SkillRepository;
@@ -88,9 +84,7 @@ pub struct Repositories<'c> {
     pub skills: SkillRepository<'c>,
     pub folder_grants: FolderGrantRepository<'c>,
     pub documents: DocumentRepository<'c>,
-    pub scenarios: ScenarioRepository<'c>,
     pub memory: MemoryRepository<'c>,
-    pub agentic_sessions: AgenticSessionRepository<'c>,
     pub app_grants: AppGrantRepository<'c>,
     pub browser_site_rules: BrowserSiteRuleRepository<'c>,
     pub browser_downloads: BrowserDownloadRepository<'c>,
@@ -123,9 +117,7 @@ impl<'c> Repositories<'c> {
             skills: SkillRepository::new(connection),
             folder_grants: FolderGrantRepository::new(connection),
             documents: DocumentRepository::new(connection),
-            scenarios: ScenarioRepository::new(connection),
             memory: MemoryRepository::new(connection),
-            agentic_sessions: AgenticSessionRepository::new(connection),
             app_grants: AppGrantRepository::new(connection),
             browser_site_rules: BrowserSiteRuleRepository::new(connection),
             browser_downloads: BrowserDownloadRepository::new(connection),

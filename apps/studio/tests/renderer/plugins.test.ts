@@ -98,7 +98,6 @@ function kind(
     kind: value,
     label: value,
     fields,
-    triggers: [{ name: `${value}.event`, label: "Событие", description: "" }],
     tools: [{ name: `${value}.send`, label: "Отправить", description: "", sideEffect }],
   };
 }
@@ -125,7 +124,7 @@ function account(
     status: "running",
     statusDetail: null,
     lastActivityAt: null,
-    counters: { events: 0, duplicates: 0, runs: 0, toolCalls: 0, errors: 0 },
+    counters: { toolCalls: 0, errors: 0 },
     createdAt: 1_700_000_000_000 + index,
     updatedAt: 1_700_000_000_000 + index,
     ...overrides,
@@ -147,7 +146,7 @@ function secret(secretId: SecretId, name: string): SecretSummaryDto {
 }
 
 function detail(entry: IntegrationAccountDto): IntegrationAccountDetailDto {
-  return { ...entry, triggers: [], tools: [] };
+  return { ...entry, tools: [] };
 }
 
 function storeWith(accounts: IntegrationAccountDto[]) {
@@ -179,7 +178,6 @@ function storeWith(accounts: IntegrationAccountDto[]) {
     return { id: input.id, removed: true as const };
   });
   bridge.handle("secrets.list", () => [secret(SECRET_A, "Пароль"), secret(SECRET_B, "Токен")]);
-  bridge.handle("scenarios.list", () => []);
   bridge.handle("workers.list", () => []);
   const store = new PluginStore(createIpcClient(contract, bridge), events, { clock });
   return { bridge, events, clock, store, listed: () => listed };

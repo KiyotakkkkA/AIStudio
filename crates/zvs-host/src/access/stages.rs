@@ -37,10 +37,8 @@ fn permission_context(request: &AccessRequest) -> PermissionContext {
 fn graph_shortcut(kind: Option<RunKind>, tool: &str) -> bool {
     matches!(
         (kind, tool),
-        (
-            Some(RunKind::Chat | RunKind::Skill | RunKind::Scenario | RunKind::Agentic),
-            "llm.generate"
-        ) | (Some(RunKind::Chat), "vector.search")
+        (Some(RunKind::Chat | RunKind::Skill), "llm.generate")
+            | (Some(RunKind::Chat), "vector.search")
             | (Some(RunKind::Indexing), "vector.index")
             | (Some(RunKind::Download), "download.fetch")
     )

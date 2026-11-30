@@ -14,16 +14,6 @@ export const TOOL_KEY_PATTERN = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9_-]+)+$/;
 export const ToolKey = z.string().trim().min(1).max(128).regex(TOOL_KEY_PATTERN);
 export type ToolKey = z.infer<typeof ToolKey>;
 
-export const ToolReferenceKind = z.enum(["scenario"]);
-export type ToolReferenceKind = z.infer<typeof ToolReferenceKind>;
-
-export const ToolReferenceDto = z.object({
-  kind: ToolReferenceKind,
-  refId: z.string().min(1).max(128),
-  name: z.string().min(1).max(200),
-});
-export type ToolReferenceDto = z.infer<typeof ToolReferenceDto>;
-
 export const ToolDto = z.object({
   id: ToolId,
   key: ToolKey,
@@ -44,7 +34,7 @@ export const ToolDto = z.object({
 });
 export type ToolDto = z.infer<typeof ToolDto>;
 
-export const ToolDetailDto = ToolDto.extend({ references: z.array(ToolReferenceDto) });
+export const ToolDetailDto = ToolDto;
 export type ToolDetailDto = z.infer<typeof ToolDetailDto>;
 
 export const ToolUsageDto = z.object({
@@ -52,7 +42,6 @@ export const ToolUsageDto = z.object({
   key: ToolKey,
   callCount: z.number().int().nonnegative(),
   lastUsedAt: Timestamp.nullable(),
-  references: z.array(ToolReferenceDto),
 });
 export type ToolUsageDto = z.infer<typeof ToolUsageDto>;
 

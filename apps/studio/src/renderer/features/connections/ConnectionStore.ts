@@ -11,7 +11,6 @@ import type {
   SecretSummaryDto,
   ToolDto,
   ToolId,
-  ToolReferenceDto,
   ToolTier,
 } from "@zvs/shared";
 import { connectionErrorCopy, connectionFieldErrors } from "./connectionErrors";
@@ -39,7 +38,6 @@ export default class ConnectionStore {
   detail: McpServerDetailDto | null = null;
   form: ServerFormVm | null = null;
   tools: ToolDto[] = [];
-  references: ToolReferenceDto[] = [];
   secrets: SecretSummaryDto[] = [];
   testResult: McpTestResultDto | null = null;
   pending: PendingIntent | null = null;
@@ -122,10 +120,6 @@ export default class ConnectionStore {
     return this.servers
       .filter((server) => server.enabled)
       .reduce((total, server) => total + server.toolCount, 0);
-  }
-
-  get usedByScenarios(): number {
-    return new Set(this.references.map((reference) => reference.refId)).size;
   }
 
   get isEmpty(): boolean {
@@ -212,7 +206,6 @@ export default class ConnectionStore {
     this.detail = null;
     this.form = null;
     this.tools = [];
-    this.references = [];
     this.testResult = null;
     await this.fetchDetail(id, { keepForm: false });
     await Promise.all([this.loadTools(id), this.refreshHealth([id])]);
@@ -231,7 +224,6 @@ export default class ConnectionStore {
     this.selectedId = null;
     this.detail = null;
     this.tools = [];
-    this.references = [];
     this.testResult = null;
     this.form = new ServerFormVm({ preset });
   }
@@ -330,7 +322,6 @@ export default class ConnectionStore {
         this.detail = null;
         this.form = null;
         this.tools = [];
-        this.references = [];
         this.testResult = null;
       });
       if (this.servers[0] !== undefined) await this.select(this.servers[0].id);
@@ -545,23 +536,9 @@ export default class ConnectionStore {
     try {
       const all = await this.ipc.call("tools.list", { source: "mcp", includeUnavailable: true });
       const tools = all.filter((tool) => tool.sourceRef === id);
-      const usages = await Promise.all(
-        tools.map(async (tool) => this.ipc.call("tools.usage", { id: tool.id })),
-      );
-      const seen = new Set<string>();
-      const references: ToolReferenceDto[] = [];
-      for (const usage of usages) {
-        for (const reference of usage.references) {
-          const key = `${reference.kind}:${reference.refId}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          references.push(reference);
-        }
-      }
       runInAction(() => {
         if (this.selectedId !== id) return;
         this.tools = [...tools];
-        this.references = references;
       });
     } catch (error: unknown) {
       runInAction(() => {

@@ -78,14 +78,8 @@ async fn the_channels_expose_the_registry_and_match_the_contract() {
             &detail["data"]["key"],
             &detail["data"]["tier"],
             &detail["data"]["enabled"],
-            &detail["data"]["references"]
         ),
-        (
-            &json!("mail.send"),
-            &json!("off"),
-            &json!(false),
-            &json!([])
-        )
+        (&json!("mail.send"), &json!("off"), &json!(false),)
     );
     let usage = server
         .dispatch(

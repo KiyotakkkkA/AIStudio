@@ -2,10 +2,8 @@ import {
   mdiBookOpenOutline,
   mdiChatOutline,
   mdiClockOutline,
-  mdiCreationOutline,
   mdiDatabaseOutline,
   mdiViewGridOutline,
-  mdiGraphOutline,
   mdiHistory,
   mdiKeyOutline,
   mdiLayersOutline,
@@ -28,14 +26,7 @@ const NAV_GROUPS: readonly NavGroupModel[] = [
     label: "Рабочее пространство",
     items: [
       { id: "chat", label: "Чат", icon: mdiChatOutline, path: ROUTES.chat },
-      {
-        id: "agentic-build",
-        label: "Агенты",
-        icon: mdiCreationOutline,
-        path: ROUTES.agenticBuild,
-      },
       { id: "providers", label: "Провайдеры", icon: mdiLayersOutline, path: ROUTES.providers },
-      { id: "scenarios", label: "Сценарии", icon: mdiGraphOutline, path: ROUTES.scenarios },
     ],
   },
   {

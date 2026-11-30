@@ -137,14 +137,6 @@ const TABLE: &[(&str, Check)] = &[
     ),
     ("tools/ToolTier", round_trip::<zvs_contract::ToolTier>),
     ("tools/ToolSource", round_trip::<zvs_contract::ToolSource>),
-    (
-        "tools/ToolReferenceKind",
-        round_trip::<zvs_contract::ToolReferenceKind>,
-    ),
-    (
-        "tools/ToolReferenceDto",
-        round_trip::<zvs_contract::ToolReferenceDto>,
-    ),
     ("tools/ToolDto", round_trip::<zvs_contract::ToolDto>),
     (
         "tools/ToolDetailDto",
@@ -260,10 +252,6 @@ const TABLE: &[(&str, Check)] = &[
     (
         "integrations/IntegrationToolDto",
         round_trip::<zvs_contract::IntegrationToolDto>,
-    ),
-    (
-        "integrations/IntegrationTriggerDto",
-        round_trip::<zvs_contract::IntegrationTriggerDto>,
     ),
     (
         "integrations/IntegrationValue",
@@ -1083,68 +1071,12 @@ const TABLE: &[(&str, Check)] = &[
         round_trip::<zvs_contract::notes::NoteRenameInput>,
     ),
     (
-        "agentic/AgenticPermissionMode",
-        round_trip::<zvs_contract::agentic::AgenticPermissionMode>,
-    ),
-    (
-        "agentic/AgenticSessionStatus",
-        round_trip::<zvs_contract::agentic::AgenticSessionStatus>,
-    ),
-    (
-        "agentic/AgenticStopReason",
-        round_trip::<zvs_contract::agentic::AgenticStopReason>,
-    ),
-    (
         "agentic/AgenticPlanStepStatus",
         round_trip::<zvs_contract::agentic::AgenticPlanStepStatus>,
     ),
     (
-        "agentic/AgenticBudgetDto",
-        round_trip::<zvs_contract::agentic::AgenticBudgetDto>,
-    ),
-    (
-        "agentic/AgenticUsageDto",
-        round_trip::<zvs_contract::agentic::AgenticUsageDto>,
-    ),
-    (
         "agentic/AgenticPlanStepDto",
         round_trip::<zvs_contract::agentic::AgenticPlanStepDto>,
-    ),
-    (
-        "agentic/AgenticPlanEditDto",
-        round_trip::<zvs_contract::agentic::AgenticPlanEditDto>,
-    ),
-    (
-        "agentic/AgenticChangedFileDto",
-        round_trip::<zvs_contract::agentic::AgenticChangedFileDto>,
-    ),
-    (
-        "agentic/AgenticSessionDto",
-        round_trip::<zvs_contract::agentic::AgenticSessionDto>,
-    ),
-    (
-        "agentic/CreateAgenticSessionInput",
-        round_trip::<zvs_contract::agentic::CreateAgenticSessionInput>,
-    ),
-    (
-        "agentic/AgenticSessionRef",
-        round_trip::<zvs_contract::agentic::AgenticSessionRef>,
-    ),
-    (
-        "agentic/UpdateAgenticPlanInput",
-        round_trip::<zvs_contract::agentic::UpdateAgenticPlanInput>,
-    ),
-    (
-        "agentic/SetAgenticModeInput",
-        round_trip::<zvs_contract::agentic::SetAgenticModeInput>,
-    ),
-    (
-        "agentic/AgenticInstructInput",
-        round_trip::<zvs_contract::agentic::AgenticInstructInput>,
-    ),
-    (
-        "agentic/ExtendAgenticSessionInput",
-        round_trip::<zvs_contract::agentic::ExtendAgenticSessionInput>,
     ),
     (
         "notifications/NotificationTargetDto",
@@ -1769,134 +1701,6 @@ const TABLE: &[(&str, Check)] = &[
     (
         "skills/SkillTriggerSettingsDto",
         round_trip::<zvs_contract::skills::SkillTriggerSettingsDto>,
-    ),
-    (
-        "scenarios/ScenarioSlot",
-        round_trip::<zvs_contract::scenarios::ScenarioSlot>,
-    ),
-    (
-        "scenarios/ScenarioTriggerKind",
-        round_trip::<zvs_contract::scenarios::ScenarioTriggerKind>,
-    ),
-    (
-        "scenarios/ScenarioIssueRule",
-        round_trip::<zvs_contract::scenarios::ScenarioIssueRule>,
-    ),
-    (
-        "scenarios/ScenarioPositionDto",
-        round_trip::<zvs_contract::scenarios::ScenarioPositionDto>,
-    ),
-    (
-        "scenarios/ScenarioNodeDto",
-        round_trip::<zvs_contract::scenarios::ScenarioNodeDto>,
-    ),
-    (
-        "scenarios/ScenarioEdgeDto",
-        round_trip::<zvs_contract::scenarios::ScenarioEdgeDto>,
-    ),
-    (
-        "scenarios/ScenarioAttachmentDto",
-        round_trip::<zvs_contract::scenarios::ScenarioAttachmentDto>,
-    ),
-    (
-        "scenarios/ScenarioGraphDto",
-        round_trip::<zvs_contract::scenarios::ScenarioGraphDto>,
-    ),
-    (
-        "scenarios/ScenarioIssueDto",
-        round_trip::<zvs_contract::scenarios::ScenarioIssueDto>,
-    ),
-    (
-        "scenarios/ScenarioTriggerDto",
-        round_trip::<zvs_contract::scenarios::ScenarioTriggerDto>,
-    ),
-    (
-        "scenarios/ScenarioDiffDto",
-        round_trip::<zvs_contract::scenarios::ScenarioDiffDto>,
-    ),
-    (
-        "scenarios/ScenarioDto",
-        round_trip::<zvs_contract::scenarios::ScenarioDto>,
-    ),
-    (
-        "scenarios/ScenarioDetailDto",
-        round_trip::<zvs_contract::scenarios::ScenarioDetailDto>,
-    ),
-    (
-        "scenarios/ScenarioVersionDto",
-        round_trip::<zvs_contract::scenarios::ScenarioVersionDto>,
-    ),
-    (
-        "scenarios/ScenarioRef",
-        round_trip::<zvs_contract::scenarios::ScenarioRef>,
-    ),
-    (
-        "scenarios/CreateScenarioInput",
-        round_trip::<zvs_contract::scenarios::CreateScenarioInput>,
-    ),
-    (
-        "scenarios/UpdateScenarioInput",
-        round_trip::<zvs_contract::scenarios::UpdateScenarioInput>,
-    ),
-    (
-        "scenarios/ScenarioValidateInput",
-        round_trip::<zvs_contract::scenarios::ScenarioValidateInput>,
-    ),
-    (
-        "scenarios/ScenarioValidationDto",
-        round_trip::<zvs_contract::scenarios::ScenarioValidationDto>,
-    ),
-    (
-        "scenarios/SetScenarioActiveInput",
-        round_trip::<zvs_contract::scenarios::SetScenarioActiveInput>,
-    ),
-    (
-        "scenarios/ScenarioRemoveOutput",
-        round_trip::<zvs_contract::scenarios::ScenarioRemoveOutput>,
-    ),
-    (
-        "scenarios/ScenarioOverlap",
-        round_trip::<zvs_contract::scenarios::ScenarioOverlap>,
-    ),
-    (
-        "scenarios/ScenarioOnError",
-        round_trip::<zvs_contract::scenarios::ScenarioOnError>,
-    ),
-    (
-        "scenarios/ScenarioNodeSettingsDto",
-        round_trip::<zvs_contract::scenarios::ScenarioNodeSettingsDto>,
-    ),
-    (
-        "scenarios/ScenarioRunInput",
-        round_trip::<zvs_contract::scenarios::ScenarioRunInput>,
-    ),
-    (
-        "scenarios/ScenarioRunNodeInput",
-        round_trip::<zvs_contract::scenarios::ScenarioRunNodeInput>,
-    ),
-    (
-        "scenarios/ScenarioRetryStepInput",
-        round_trip::<zvs_contract::scenarios::ScenarioRetryStepInput>,
-    ),
-    (
-        "scenarios/ScenarioNodeRole",
-        round_trip::<zvs_contract::scenarios::ScenarioNodeRole>,
-    ),
-    (
-        "scenarios/ScenarioSlotSpecDto",
-        round_trip::<zvs_contract::scenarios::ScenarioSlotSpecDto>,
-    ),
-    (
-        "scenarios/ScenarioNodeTypeDto",
-        round_trip::<zvs_contract::scenarios::ScenarioNodeTypeDto>,
-    ),
-    (
-        "scenarios/ScenarioDraftDto",
-        round_trip::<zvs_contract::scenarios::ScenarioDraftDto>,
-    ),
-    (
-        "scenarios/SaveScenarioDraftInput",
-        round_trip::<zvs_contract::scenarios::SaveScenarioDraftInput>,
     ),
     (
         "toolchain/ToolchainRuntime",

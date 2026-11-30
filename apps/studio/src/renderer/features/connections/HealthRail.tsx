@@ -1,7 +1,6 @@
-import { mdiHeartPulse, mdiSitemapOutline } from "@mdi/js";
+import { mdiHeartPulse } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import Icon from "../../ui/atoms/Icon";
 import EmptyState from "../../ui/molecules/EmptyState";
 import type ConnectionStore from "./ConnectionStore";
 import {
@@ -9,7 +8,6 @@ import {
   formatLogTime,
   formatUptime,
   LOG_LEVEL_TEXT,
-  scenariosWord,
 } from "./connectionPresentation";
 
 const HEADING = "text-[13px] font-semibold text-main-200";
@@ -32,7 +30,6 @@ function HealthRail({ store }: { readonly store: ConnectionStore }) {
     );
   }
 
-  const usedBy = store.usedByScenarios;
   const metrics: readonly { label: string; value: string; warn?: boolean }[] = [
     { label: "Время работы", value: formatUptime(health?.uptimeMs ?? null) },
     { label: "Перезапуски за сессию", value: String(health?.restarts ?? 0) },
@@ -62,18 +59,6 @@ function HealthRail({ store }: { readonly store: ConnectionStore }) {
           </div>
         ))}
       </div>
-
-      <div className={`mt-0.5 ${HEADING}`}>Используется</div>
-      {usedBy === 0 ? (
-        <div className="flex-none rounded-card bg-main-800 px-2.75 py-2.5 text-[12px] text-main-500">
-          Ни один сценарий не ссылается на инструменты этого сервера.
-        </div>
-      ) : (
-        <div className="flex flex-none items-center gap-2.25 rounded-xl bg-main-850 px-2.75 py-2.5">
-          <Icon path={mdiSitemapOutline} size={15} className="text-main-400" />
-          <span className="flex-1 text-[12px] text-main-100">{scenariosWord(usedBy)}</span>
-        </div>
-      )}
 
       <div className={`mt-0.5 ${HEADING}`}>Журнал</div>
       <ScrollArea className="flex min-h-40 flex-1 flex-col rounded-xl bg-main-850 px-2.75 py-2.5 font-mono text-[10.5px]/[1.8]">

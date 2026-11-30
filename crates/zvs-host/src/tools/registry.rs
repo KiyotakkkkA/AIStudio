@@ -3,13 +3,12 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use zvs_contract::validate::{check, invalid, js_trim};
 use zvs_contract::{
-    AppError, AppErrorCode, Timestamp, ToolDetailDto, ToolDto, ToolId, ToolListFilter,
-    ToolReferenceDto, ToolReferenceKind, ToolSource, ToolTier, ToolUsageDto, Validate,
-    ids::is_wire_uuid, tools::check_tool_key,
+    AppError, AppErrorCode, Timestamp, ToolDetailDto, ToolDto, ToolId, ToolListFilter, ToolSource,
+    ToolTier, ToolUsageDto, Validate, ids::is_wire_uuid, tools::check_tool_key,
 };
 
 use crate::data::repositories::ToolPatch;
-use crate::data::schema::{ToolPermissionRow, ToolReferenceRow, ToolRow};
+use crate::data::schema::{ToolPermissionRow, ToolRow};
 use crate::data::{DataError, Database, Repositories};
 use crate::platform::clock::{SharedClock, SystemClock};
 use crate::platform::ids::new_id;
@@ -80,13 +79,6 @@ impl ToolDescriptor {
             tier: self.tier,
         })
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ToolReferenceSubject {
-    pub kind: ToolReferenceKind,
-    pub ref_id: String,
-    pub name: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,14 +161,6 @@ pub fn tool_dto(row: &ToolRow) -> Result<ToolDto, AppError> {
     };
     dto.validate()?;
     Ok(dto)
-}
-
-fn reference_dto(row: ToolReferenceRow) -> ToolReferenceDto {
-    ToolReferenceDto {
-        kind: row.kind,
-        ref_id: row.ref_id,
-        name: row.name,
-    }
 }
 
 fn write_ceiling(
@@ -390,23 +374,10 @@ impl ToolRegistry {
             .ok_or_else(not_found)
     }
 
-    fn reference_rows(&self, tool_id: &str) -> Result<Vec<ToolReferenceDto>, AppError> {
-        Ok(self
-            .inner
-            .database
-            .with_connection(|connection| {
-                Ok(Repositories::new(connection).tools.references(tool_id)?)
-            })?
-            .into_iter()
-            .map(reference_dto)
-            .collect())
-    }
-
     pub fn get(&self, id: &str) -> Result<ToolDetailDto, AppError> {
         let row = self.require(id)?;
         Ok(ToolDetailDto {
             tool: tool_dto(&row)?,
-            references: self.reference_rows(&row.id)?,
         })
     }
 
@@ -429,7 +400,6 @@ impl ToolRegistry {
             key: dto.key,
             call_count: dto.call_count,
             last_used_at: dto.last_used_at,
-            references: self.reference_rows(&row.id)?,
         })
     }
 
@@ -490,44 +460,5 @@ impl ToolRegistry {
             }
             Ok(())
         })
-    }
-
-    pub fn record_references(
-        &self,
-        subject: &ToolReferenceSubject,
-        keys: &[&str],
-    ) -> Result<(), AppError> {
-        let ref_id = js_trim(&subject.ref_id).to_owned();
-        let name = js_trim(&subject.name).to_owned();
-        check::non_empty("refId", &ref_id)?;
-        check::max_len("refId", &ref_id, 128)?;
-        check::non_empty("name", &name)?;
-        check::max_len("name", &name, 200)?;
-        self.inner.database.transaction(|transaction| {
-            let tools = Repositories::new(transaction).tools;
-            let mut rows = Vec::new();
-            for key in keys {
-                if let Some(row) = tools.find_by_key(key)? {
-                    rows.push(row);
-                }
-            }
-            let kept: Vec<String> = rows.iter().map(|row| row.id.clone()).collect();
-            tools.clear_references(subject.kind, &ref_id, &kept)?;
-            for row in rows {
-                tools.link_reference(&ToolReferenceRow {
-                    id: id_text(),
-                    tool_id: row.id,
-                    kind: subject.kind,
-                    ref_id: ref_id.clone(),
-                    name: name.clone(),
-                })?;
-            }
-            Ok(())
-        })
-    }
-
-    pub fn references(&self, id: &str) -> Result<Vec<ToolReferenceDto>, AppError> {
-        let row = self.require(id)?;
-        self.reference_rows(&row.id)
     }
 }

@@ -4,7 +4,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de};
 use sha2::{Digest, Sha256};
 use zvs_contract::{TransferCategory, TransferCategoryDto, TransferPreviewDto, TransferWarning};
 
@@ -35,11 +35,47 @@ pub struct Package {
     pub version: u32,
     pub producer_version: String,
     pub created_at: i64,
+    #[serde(deserialize_with = "read_categories")]
     pub categories: Vec<TransferCategory>,
+    #[serde(deserialize_with = "read_records")]
     pub records: Vec<Record>,
     pub files: Vec<Member>,
     #[serde(skip)]
     pub missing_files: bool,
+}
+
+fn read_categories<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<TransferCategory>, D::Error> {
+    let categories = Vec::<String>::deserialize(input)?;
+    if categories.len() > 7
+        || categories
+            .iter()
+            .enumerate()
+            .any(|(index, category)| categories[..index].contains(category))
+    {
+        return Err(de::Error::custom("invalid archive categories"));
+    }
+    categories
+        .iter()
+        .filter(|category| category.as_str() != "scenarios")
+        .map(|category| {
+            TransferCategory::parse(category)
+                .ok_or_else(|| de::Error::custom("unknown archive category"))
+        })
+        .collect()
+}
+
+fn read_records<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<Record>, D::Error> {
+    let mut records = Vec::<Record>::deserialize(input)?;
+    if records.len() > MAX_FILES {
+        return Err(de::Error::custom("too many archive records"));
+    }
+    records.retain(|record| {
+        !matches!(
+            record.kind.as_str(),
+            "scenario" | "scenario_version" | "scenario_draft"
+        )
+    });
+    Ok(records)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -360,9 +396,7 @@ impl Package {
         if self.categories.iter().any(|category| {
             matches!(
                 category,
-                TransferCategory::Skills
-                    | TransferCategory::Scenarios
-                    | TransferCategory::Connections
+                TransferCategory::Skills | TransferCategory::Connections
             )
         }) {
             warnings.push(TransferWarning::Inactive);

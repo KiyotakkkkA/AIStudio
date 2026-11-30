@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zvs_contract::{
     AppError, AppErrorCode, HostEventDraft, RunHandleDto, RunId, RunStatus, ToolDto,
-    ToolListFilter, ToolReferenceDto, ToolReferenceKind, ToolSource, ToolTier, VectorSearchHitDto,
+    ToolListFilter, ToolSource, ToolTier, VectorSearchHitDto,
 };
 
 use super::*;
@@ -467,7 +467,7 @@ async fn a_disabled_tool_is_refused_in_the_runs_that_do_go_through_admission() {
             ..KernelServices::default()
         },
     );
-    let handle = vector_search_run(&scenario, "scenario", Some("one"));
+    let handle = vector_search_run(&scenario, "job", Some("one"));
     scenario.wait(&handle.id).await;
     assert_eq!(
         scenario
@@ -508,82 +508,17 @@ async fn a_denied_invocation_is_not_counted_as_a_use() {
 }
 
 #[tokio::test]
-async fn references_are_a_replaceable_reverse_index_over_scenarios_and_skills() {
-    let host = host();
-    let mail = host.register(&descriptor()).id.to_string();
-    let search = host
-        .register(&ToolDescriptor {
-            key: "vector.search".to_owned(),
-            display_name: Some("vector.search".to_owned()),
-            ..read_only()
-        })
-        .id
-        .to_string();
-    let triage = ToolReferenceSubject {
-        kind: ToolReferenceKind::Scenario,
-        ref_id: "s1".to_owned(),
-        name: "Триаж".to_owned(),
-    };
-    host.tools
-        .record_references(&triage, &["mail.send", "vector.search", "does.notExist"])
-        .expect("records");
-    host.tools
-        .record_references(
-            &ToolReferenceSubject {
-                kind: ToolReferenceKind::Scenario,
-                ref_id: "s2".to_owned(),
-                name: "Эскалация".to_owned(),
-            },
-            &["mail.send"],
-        )
-        .expect("records");
-    let reference = |kind, ref_id: &str, name: &str| ToolReferenceDto {
-        kind,
-        ref_id: ref_id.to_owned(),
-        name: name.to_owned(),
-    };
-    assert_eq!(
-        host.tools.get(&mail).expect("a tool").references,
-        [
-            reference(ToolReferenceKind::Scenario, "s1", "Триаж"),
-            reference(ToolReferenceKind::Scenario, "s2", "Эскалация"),
-        ]
-    );
-    host.tools
-        .record_references(&triage, &["vector.search"])
-        .expect("records");
-    assert_eq!(
-        host.tools.get(&mail).expect("a tool").references,
-        [reference(ToolReferenceKind::Scenario, "s2", "Эскалация")]
-    );
-    assert_eq!(
-        host.tools.references(&search).expect("references"),
-        [reference(ToolReferenceKind::Scenario, "s1", "Триаж")]
-    );
-}
-
-#[tokio::test]
-async fn deregistering_keeps_the_row_its_history_and_references_and_denies_admission() {
+async fn deregistering_keeps_the_row_its_history_and_denies_admission() {
     let host = host();
     let id = host.register(&read_only()).id.to_string();
     let first = host.start(&[]);
     host.runs.wait(&first.id).await;
-    host.tools
-        .record_references(
-            &ToolReferenceSubject {
-                kind: ToolReferenceKind::Scenario,
-                ref_id: "s1".to_owned(),
-                name: "Триаж".to_owned(),
-            },
-            &["mail.send"],
-        )
-        .expect("records");
     let gone = host.tools.deregister("mail.send").expect("deregisters");
     assert_eq!(gone.map(|tool| tool.available), Some(false));
     assert!(host.keys(&available_only()).is_empty());
     assert_eq!(host.keys(&ToolListFilter::default()).len(), 1);
     let usage = host.tools.usage(&id).expect("usage");
-    assert_eq!((usage.call_count, usage.references.len()), (1, 1));
+    assert_eq!(usage.call_count, 1);
     assert_eq!(host.admit(&[]), Admission::Deny);
     let blocked = host.start(&[]);
     host.runs.wait(&blocked.id).await;

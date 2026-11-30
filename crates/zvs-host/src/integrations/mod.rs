@@ -17,7 +17,7 @@ use zvs_contract::validate::{check, invalid};
 use zvs_contract::{
     AppError, AppErrorCode, FieldDescriptor, FieldKind, IntegrationAccountDto,
     IntegrationActivityLevel, IntegrationCheckDto, IntegrationConfig, IntegrationKind,
-    IntegrationToolDto, IntegrationTriggerDto, IntegrationValue, SecretId, Timestamp, Validate,
+    IntegrationToolDto, IntegrationValue, SecretId, Timestamp, Validate,
 };
 
 use crate::platform::external::UrlOpener;
@@ -26,8 +26,7 @@ use crate::services::{SecretService, SecretUpdateInput};
 use crate::workers::{WorkerContext, WorkerFault};
 
 pub use service::{
-    ACCOUNT_NOT_FOUND, Dispatched, EVENT_RETENTION_MS, IntegrationService,
-    IntegrationServiceOptions, KIND_UNAVAILABLE, TriggerSink, UNKNOWN_TRIGGER, worker_key,
+    ACCOUNT_NOT_FOUND, IntegrationService, IntegrationServiceOptions, KIND_UNAVAILABLE, worker_key,
 };
 pub use tools::{
     APPROVAL_UNAVAILABLE, IntegrationCallTarget, IntegrationGateway, SharedGateway,
@@ -90,30 +89,6 @@ pub struct IntegrationApproval {
     pub action: String,
     pub denied: String,
     pub fields: Map<String, Value>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct IntegrationHandled {
-    pub trigger: String,
-    pub event_id: String,
-    pub payload: Value,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct IntegrationEvent {
-    pub trigger: String,
-    pub event_id: String,
-    pub payload: Value,
-}
-
-impl IntegrationEvent {
-    pub fn new(trigger: impl Into<String>, event_id: impl Into<String>, payload: Value) -> Self {
-        Self {
-            trigger: trigger.into(),
-            event_id: event_id.into(),
-            payload,
-        }
-    }
 }
 
 #[derive(Clone)]
@@ -190,10 +165,6 @@ pub struct IntegrationSession {
 impl IntegrationSession {
     pub fn cancellation(&self) -> &CancellationToken {
         self.worker.cancellation()
-    }
-
-    pub fn emit(&self, event: IntegrationEvent) -> Result<Dispatched, AppError> {
-        self.service.dispatch(&self.account.id.to_string(), &event)
     }
 
     pub fn activity(&self, level: IntegrationActivityLevel, message: &str) {
@@ -276,8 +247,6 @@ pub trait IntegrationProvider: Send + Sync {
         String::new()
     }
 
-    fn triggers(&self) -> Vec<IntegrationTriggerDto>;
-
     fn tools(&self) -> Vec<IntegrationToolSpec>;
 
     fn account_tools(&self, _config: &IntegrationConfig) -> Vec<IntegrationToolSpec> {
@@ -313,15 +282,6 @@ pub trait IntegrationProvider: Send + Sync {
         Ok(None)
     }
 
-    async fn handled(
-        &self,
-        _account: &IntegrationAccountDto,
-        _config: &IntegrationConfigView,
-        _event: &IntegrationHandled,
-    ) -> Result<(), AppError> {
-        Ok(())
-    }
-
     async fn sign_in(&self, _request: SignInRequest<'_>) -> Result<SignedIn, AppError> {
         Err(AppError::new(
             AppErrorCode::NotImplemented,
@@ -351,7 +311,6 @@ pub fn check_provider(provider: &dyn IntegrationProvider) -> Result<(), AppError
             return Err(invalid(&format!("{path}.key"), "unique"));
         }
     }
-    zvs_contract::validate::nested("triggers", provider.triggers().validate())?;
     let tools: Vec<IntegrationToolDto> =
         provider.tools().into_iter().map(|spec| spec.tool).collect();
     zvs_contract::validate::nested("tools", tools.validate())

@@ -1,12 +1,10 @@
-use std::time::Duration;
-
 use zvs_contract::{AppError, AppErrorCode, FieldDefault, FieldDescriptor, FieldKind};
 
 use super::copy;
 use super::forge::{Forge, repository};
 use crate::integrations::IntegrationConfigView;
 use crate::integrations::common::{
-    ACCESS, READ_WRITE, access_field, field, list, number, option, optional_text, select, whole,
+    ACCESS, READ_WRITE, access_field, field, list, number, option, optional_text, select,
     with_help, with_placeholder,
 };
 
@@ -20,11 +18,7 @@ pub const OAUTH_CLIENT_SECRET: &str = "oauthClientSecret";
 pub const OAUTH_REDIRECT_PORT: &str = "oauthRedirectPort";
 pub const OAUTH_TOKEN: &str = "oauthToken";
 pub const REPOSITORIES: &str = "repositories";
-pub const POLL_SECONDS: &str = "pollSeconds";
 
-pub const DEFAULT_POLL_SECONDS: u64 = 120;
-pub const MIN_POLL_SECONDS: u64 = 30;
-pub const MAX_POLL_SECONDS: u64 = 3600;
 pub const MAX_REPOSITORIES: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,8 +30,6 @@ pub enum AuthMode {
 pub struct GitSettings {
     pub base: String,
     pub auth: AuthMode,
-    pub repositories: Vec<String>,
-    pub poll: Duration,
     pub can_write: bool,
 }
 
@@ -67,17 +59,10 @@ pub fn repositories(forge: Forge, config: &IntegrationConfigView) -> Result<Vec<
 }
 
 pub fn load(forge: Forge, config: &IntegrationConfigView) -> Result<GitSettings, AppError> {
+    repositories(forge, config)?;
     Ok(GitSettings {
         base: base(forge, config),
         auth: auth_mode(config),
-        repositories: repositories(forge, config)?,
-        poll: Duration::from_secs(whole(
-            config,
-            POLL_SECONDS,
-            DEFAULT_POLL_SECONDS,
-            MIN_POLL_SECONDS,
-            MAX_POLL_SECONDS,
-        )),
         can_write: config.text(ACCESS) == Some(READ_WRITE),
     })
 }
@@ -184,10 +169,6 @@ pub fn describe(forge: Forge) -> Vec<FieldDescriptor> {
                 repositories_help,
             ),
             base_placeholder,
-        ),
-        with_help(
-            number(POLL_SECONDS, copy::POLL_LABEL, Some(DEFAULT_POLL_SECONDS)),
-            copy::POLL_HELP,
         ),
     ]);
     fields

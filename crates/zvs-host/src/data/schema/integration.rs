@@ -25,7 +25,7 @@ pub struct IntegrationAccountRow {
 
 impl IntegrationAccountRow {
     pub const COLUMNS: &str = "id, kind, name, enabled, config, last_error, last_activity_at, \
-        event_count, duplicate_count, run_count, tool_call_count, error_count, created_at, \
+        tool_call_count, error_count, created_at, \
         updated_at";
 
     pub fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
@@ -38,9 +38,6 @@ impl IntegrationAccountRow {
             last_error: row.get("last_error")?,
             last_activity_at: row.get("last_activity_at")?,
             counters: IntegrationCountersDto {
-                events: count(row, "event_count")?,
-                duplicates: count(row, "duplicate_count")?,
-                runs: count(row, "run_count")?,
                 tool_calls: count(row, "tool_call_count")?,
                 errors: count(row, "error_count")?,
             },

@@ -54,7 +54,6 @@ export default observer(function DataTransferSettings({
           root.connections.load(),
           root.plugins.load(),
           root.skills.load(),
-          root.scenarios.load(),
           root.memory.load(),
           root.storage.load(true),
           root.vectorStores.load(),

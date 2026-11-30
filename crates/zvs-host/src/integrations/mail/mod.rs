@@ -4,7 +4,6 @@ mod message;
 pub mod oauth;
 mod settings;
 mod smtp;
-mod sync;
 mod tls;
 
 use std::sync::Arc;
@@ -14,15 +13,13 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use zvs_contract::{
-    AppError, AppErrorCode, FieldDescriptor, IntegrationAccountDto, IntegrationCheckDto,
-    IntegrationKind, IntegrationToolDto, IntegrationTriggerDto, MAIL_APPROVAL_KIND, MailDraftDto,
-    MailMessageDto, MailRefDto,
+    AppError, AppErrorCode, FieldDescriptor, IntegrationCheckDto, IntegrationKind,
+    IntegrationToolDto, MAIL_APPROVAL_KIND, MailDraftDto, MailMessageDto, MailRefDto,
 };
 
 use super::{
-    APPROVAL_UNAVAILABLE, IntegrationApproval, IntegrationConfigView, IntegrationHandled,
-    IntegrationProvider, IntegrationSession, IntegrationToolCall, IntegrationToolSpec,
-    SignInRequest, SignedIn,
+    APPROVAL_UNAVAILABLE, IntegrationApproval, IntegrationConfigView, IntegrationProvider,
+    IntegrationSession, IntegrationToolCall, IntegrationToolSpec, SignInRequest, SignedIn,
 };
 use crate::drivers::mcp::oauth::{Loopback, Pkce, SIGN_IN_TIMEOUT, random_state};
 use crate::kernel::input_schema;
@@ -35,15 +32,13 @@ use message::{body, clip, reply_subject, summary, thread_references};
 use oauth::{CodeExchange, MailGrant, MailPreset, OAuthClient, sign_in_required};
 use settings::MailSettings;
 use smtp::mailbox;
-pub use sync::RECEIVED;
 pub use tls::MailTrust;
 
 pub use copy::{SEND_DENIED, UNKNOWN_TOOL};
 pub use settings::{
-    ACCESS, ADDRESS, FOLDERS, IGNORE_OLDER_DAYS, IMAP_HOST, IMAP_PASSWORD, IMAP_PORT,
-    IMAP_SECURITY, IMAP_USER, MARK_READ, OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_TOKEN,
-    POLL_SECONDS, PROTOCOL, READ_ONLY, READ_WRITE, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT,
-    SMTP_REUSE_LOGIN, SMTP_SECURITY, SMTP_USER,
+    ACCESS, ADDRESS, IMAP_HOST, IMAP_PASSWORD, IMAP_PORT, IMAP_SECURITY, IMAP_USER,
+    OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, OAUTH_TOKEN, PROTOCOL, READ_ONLY, READ_WRITE, SMTP_HOST,
+    SMTP_PASSWORD, SMTP_PORT, SMTP_REUSE_LOGIN, SMTP_SECURITY, SMTP_USER,
 };
 
 pub const SEND: &str = "mail.send";
@@ -486,14 +481,6 @@ impl IntegrationProvider for MailProvider {
         settings::describe()
     }
 
-    fn triggers(&self) -> Vec<IntegrationTriggerDto> {
-        vec![IntegrationTriggerDto {
-            name: RECEIVED.to_owned(),
-            label: copy::RECEIVED_LABEL.to_owned(),
-            description: copy::RECEIVED_DESCRIPTION.to_owned(),
-        }]
-    }
-
     fn tools(&self) -> Vec<IntegrationToolSpec> {
         vec![
             IntegrationToolSpec::new(
@@ -557,13 +544,11 @@ impl IntegrationProvider for MailProvider {
                 WorkerFault::retry(error)
             }
         })?;
-        sync::Sync {
-            session: &session,
-            settings: &settings,
-            clock: &self.clock,
-        }
-        .run(&self.trust)
-        .await
+        let connection = self.connect(&settings).await?;
+        connection.logout().await;
+        session.worker.ready();
+        session.cancellation().cancelled().await;
+        Ok(())
     }
 
     async fn call_tool(&self, call: IntegrationToolCall) -> Result<Value, AppError> {
@@ -642,36 +627,6 @@ impl IntegrationProvider for MailProvider {
             field: OAUTH_TOKEN.to_owned(),
             value: Plaintext::new(grant.encode()),
         })
-    }
-
-    async fn handled(
-        &self,
-        _account: &IntegrationAccountDto,
-        config: &IntegrationConfigView,
-        event: &IntegrationHandled,
-    ) -> Result<(), AppError> {
-        if event.trigger != RECEIVED {
-            return Ok(());
-        }
-        let settings = self.settings(config).await?;
-        if !settings.mark_read {
-            return Ok(());
-        }
-        let Ok(message) = serde_json::from_value::<MailMessageDto>(event.payload.clone()) else {
-            return Ok(());
-        };
-        let reference = message.reference;
-        let mut imap = self.connect(&settings).await?;
-        let outcome = async {
-            let mailbox = imap.select(&reference.folder).await?;
-            if mailbox.uid_validity != reference.uid_validity {
-                return Ok(());
-            }
-            imap.mark_seen(reference.uid).await
-        }
-        .await;
-        imap.logout().await;
-        outcome
     }
 }
 

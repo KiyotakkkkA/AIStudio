@@ -1637,7 +1637,7 @@ async fn cancel_refuses_a_run_that_is_not_a_chat_turn() {
     let handle = harness
         .runs
         .start(StartRunInput::new(
-            RunKind::Scenario,
+            RunKind::Skill,
             zvs_contract::parse(json!({
                 "nodes": [{ "id": "a", "type": "flow.branch", "input": { "condition": true, "then": 1, "else": 2 } }]
             }))

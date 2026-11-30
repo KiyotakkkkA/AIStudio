@@ -167,19 +167,6 @@ function fakeHost() {
       (row) => filter.source === undefined || row.source === filter.source,
     ),
   );
-  bridge.handle("tools.usage", ({ id }) => ({
-    id,
-    key: registry.get(id)!.key,
-    callCount: 0,
-    lastUsedAt: null,
-    references:
-      id === SEARCH
-        ? [
-            { kind: "scenario" as const, refId: "s1", name: "Support triage" },
-            { kind: "scenario" as const, refId: "s2", name: "Research" },
-          ]
-        : [{ kind: "scenario" as const, refId: "s1", name: "Support triage" }],
-  }));
   bridge.handle("tools.setTier", ({ id, tier }) => {
     const next = { ...registry.get(id)!, tier };
     registry.set(id, next);
@@ -351,10 +338,9 @@ test("tier and enable changes write through the registry and the page reads them
   assert.equal(store.enabledToolCount, 1);
 });
 
-test("used-by counts distinct scenarios across the server's tools", async () => {
+test("the selected server reports health", async () => {
   const { store } = fakeHost();
   await store.load();
-  assert.equal(store.usedByScenarios, 2);
   assert.equal(store.selectedHealth?.medianLatencyMs, 64);
   assert.equal(store.selectedState, "connected");
 });

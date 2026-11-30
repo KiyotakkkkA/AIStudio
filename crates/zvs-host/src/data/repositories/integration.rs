@@ -6,9 +6,6 @@ use crate::data::schema::{IntegrationAccountRow, IntegrationActivityRow};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IntegrationCounter {
-    Events,
-    Duplicates,
-    Runs,
     ToolCalls,
     Errors,
 }
@@ -16,9 +13,6 @@ pub enum IntegrationCounter {
 impl IntegrationCounter {
     const fn column(self) -> &'static str {
         match self {
-            Self::Events => "event_count",
-            Self::Duplicates => "duplicate_count",
-            Self::Runs => "run_count",
             Self::ToolCalls => "tool_call_count",
             Self::Errors => "error_count",
         }
@@ -81,7 +75,7 @@ impl<'c> IntegrationRepository<'c> {
         self.connection
             .prepare_cached(&format!(
                 "INSERT INTO integration_account ({columns}) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) \
                  RETURNING {columns}",
                 columns = IntegrationAccountRow::COLUMNS
             ))?
@@ -94,9 +88,6 @@ impl<'c> IntegrationRepository<'c> {
                     json_text(&row.config)?,
                     row.last_error,
                     row.last_activity_at,
-                    to_i64(row.counters.events),
-                    to_i64(row.counters.duplicates),
-                    to_i64(row.counters.runs),
                     to_i64(row.counters.tool_calls),
                     to_i64(row.counters.errors),
                     row.created_at,
@@ -144,29 +135,6 @@ impl<'c> IntegrationRepository<'c> {
             .prepare_cached("DELETE FROM integration_account WHERE id = ?1")?
             .execute([id])?
             > 0)
-    }
-
-    pub fn record_event(
-        &self,
-        account_id: &str,
-        trigger: &str,
-        event_id: &str,
-        received_at: Timestamp,
-    ) -> rusqlite::Result<bool> {
-        Ok(self
-            .connection
-            .prepare_cached(
-                "INSERT INTO integration_event (account_id, trigger, event_id, received_at) \
-                 VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING",
-            )?
-            .execute(params![account_id, trigger, event_id, received_at])?
-            > 0)
-    }
-
-    pub fn prune_events(&self, before: Timestamp) -> rusqlite::Result<usize> {
-        self.connection
-            .prepare_cached("DELETE FROM integration_event WHERE received_at < ?1")?
-            .execute([before])
     }
 
     pub fn bump(
@@ -270,25 +238,6 @@ mod tests {
     }
 
     #[test]
-    fn an_event_id_is_recorded_once_per_account_and_trigger() {
-        let database = temporary_database();
-        database
-            .with_connection(|connection| {
-                let integrations = Repositories::new(connection).integrations;
-                integrations.insert(&account("a"))?;
-                integrations.insert(&account("b"))?;
-                assert!(integrations.record_event("a", "telegram.message", "1", 10)?);
-                assert!(!integrations.record_event("a", "telegram.message", "1", 11)?);
-                assert!(integrations.record_event("a", "telegram.edited", "1", 11)?);
-                assert!(integrations.record_event("b", "telegram.message", "1", 11)?);
-                assert_eq!(integrations.prune_events(11)?, 1);
-                assert!(integrations.record_event("a", "telegram.message", "1", 12)?);
-                Ok(())
-            })
-            .expect("records");
-    }
-
-    #[test]
     fn a_cursor_is_replaced_in_place_and_leaves_with_its_account() {
         let database = temporary_database();
         database
@@ -316,8 +265,8 @@ mod tests {
             .with_connection(|connection| {
                 let integrations = Repositories::new(connection).integrations;
                 integrations.insert(&account("a"))?;
-                integrations.bump("a", IntegrationCounter::Events, 2, 50)?;
-                integrations.bump("a", IntegrationCounter::Runs, 1, 60)?;
+                integrations.bump("a", IntegrationCounter::ToolCalls, 2, 50)?;
+                integrations.bump("a", IntegrationCounter::Errors, 1, 60)?;
                 let patched = integrations
                     .update(
                         "a",
@@ -329,8 +278,8 @@ mod tests {
                     )?
                     .expect("exists");
                 assert_eq!(patched.name, "Новый");
-                assert_eq!(patched.counters.events, 2);
-                assert_eq!(patched.counters.runs, 1);
+                assert_eq!(patched.counters.tool_calls, 2);
+                assert_eq!(patched.counters.errors, 1);
                 assert_eq!(patched.last_activity_at, Some(60));
                 assert_eq!(patched.last_error.as_deref(), Some("Сбой"));
                 let cleared = integrations

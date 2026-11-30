@@ -12,13 +12,6 @@
           "required": true
         }
       ],
-      "triggers": [
-        {
-          "name": "telegram.message",
-          "label": "Входящее сообщение",
-          "description": "Сообщение, отправленное боту."
-        }
-      ],
       "tools": [
         {
           "name": "telegram.send",

@@ -5,14 +5,7 @@
       "id": "0199aa11-1111-7111-8111-111111111111",
       "key": "mail.send",
       "callCount": 2,
-      "lastUsedAt": 1760000000000,
-      "references": [
-        {
-          "kind": "scenario",
-          "refId": "s1",
-          "name": "Триаж"
-        }
-      ]
+      "lastUsedAt": 1760000000000
     }
   },
   {
@@ -21,8 +14,7 @@
       "id": "0199aa11-1111-7111-8111-111111111111",
       "key": "mail.send",
       "callCount": 0,
-      "lastUsedAt": null,
-      "references": []
+      "lastUsedAt": null
     }
   }
 ]

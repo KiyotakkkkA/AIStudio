@@ -5,12 +5,10 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use zvs_contract::{
-    AppError, AppErrorCode, CreateIntegrationInput, CreateScenarioInput, FieldDescriptor,
-    FieldKind, FieldOption, IntegrationAccountDto, IntegrationActivityInput, IntegrationCheckDto,
-    IntegrationConfig, IntegrationKind, IntegrationStatus, IntegrationToolDto,
-    IntegrationTriggerDto, IntegrationValue, RunListFilter, ScenarioEdgeDto, ScenarioGraphDto,
-    ScenarioNodeDto, ScenarioPositionDto, SecretId, SecretScope, ToolSource, ToolTier,
-    UpdateIntegrationInput,
+    AppError, AppErrorCode, CreateIntegrationInput, FieldDescriptor, FieldKind, FieldOption,
+    IntegrationAccountDto, IntegrationCheckDto, IntegrationConfig, IntegrationKind,
+    IntegrationStatus, IntegrationToolDto, IntegrationValue, SecretId, SecretScope, ToolSource,
+    ToolTier, UpdateIntegrationInput,
 };
 
 use super::*;
@@ -22,7 +20,6 @@ use crate::services::{SecretCreateInput, SystemService};
 use crate::testing::{TestServices, test_services};
 use crate::workers::{Backoff, WorkerFault, WorkerSupervisor};
 
-const EVENT: &str = "telegram.message";
 const READ: &str = "fake.read";
 const SEND: &str = "fake.send";
 const OFFLINE: &str = "Сервер недоступен";
@@ -101,14 +98,6 @@ impl IntegrationProvider for FakeProvider {
         self.fields.clone()
     }
 
-    fn triggers(&self) -> Vec<IntegrationTriggerDto> {
-        vec![IntegrationTriggerDto {
-            name: EVENT.to_owned(),
-            label: "Событие".to_owned(),
-            description: String::new(),
-        }]
-    }
-
     fn tools(&self) -> Vec<IntegrationToolSpec> {
         vec![tool(READ, false), tool(SEND, true)]
     }
@@ -184,7 +173,6 @@ fn rig() -> Rig {
         )
     })
     .expect("an integration service");
-    service.attach_sink(services.scenario_runs.integration_sink());
     Rig {
         host,
         provider,
@@ -229,52 +217,6 @@ impl Rig {
             })
             .await
             .expect("creates")
-    }
-
-    fn bind(&self, account: &IntegrationAccountDto) -> zvs_contract::ScenarioDetailDto {
-        let services = self.host.shared();
-        let node = |id: &str, node_type: &str, params: Value| ScenarioNodeDto {
-            id: id.to_owned(),
-            node_type: node_type.to_owned(),
-            name: None,
-            position: ScenarioPositionDto { x: 0.5, y: 0.5 },
-            params: params.as_object().cloned().unwrap_or_default(),
-            disabled: None,
-            settings: None,
-            notes: None,
-            pinned_input: None,
-        };
-        let created = services
-            .scenarios
-            .create(&CreateScenarioInput {
-                name: "Входящие".to_owned(),
-                tags: None,
-                graph: Some(ScenarioGraphDto {
-                    nodes: vec![
-                        node(
-                            "trigger",
-                            "trigger.telegram",
-                            json!({ "accountId": account.id.to_string() }),
-                        ),
-                        node("notify", "output.notify", json!({ "title": "Событие" })),
-                    ],
-                    edges: vec![ScenarioEdgeDto {
-                        from: "trigger".to_owned(),
-                        to: "notify".to_owned(),
-                        from_port: "main".to_owned(),
-                        to_port: "main".to_owned(),
-                    }],
-                    attachments: Vec::new(),
-                }),
-                note: None,
-            })
-            .expect("creates the scenario");
-        assert_eq!(created.issues, [], "the graph is valid");
-        services
-            .scenarios
-            .set_active(&created.scenario.id, true)
-            .expect("activates");
-        created
     }
 
     fn reload(&self, account: &IntegrationAccountDto) -> IntegrationAccountDto {
@@ -397,76 +339,6 @@ async fn a_secret_reference_is_recorded_as_secret_usage() {
         .await
         .expect("removes");
     assert!(secrets.usage(&secret).expect("usage").is_empty());
-}
-
-#[tokio::test]
-async fn a_trigger_event_starts_a_bound_run_once_per_event_id() {
-    let rig = rig();
-    let account = rig.account("Бот", "steady").await;
-    let scenario = rig.bind(&account);
-    let id = account.id.to_string();
-    let event = IntegrationEvent::new(EVENT, "update-1", json!({ "text": "Привет" }));
-
-    let first = rig.service.dispatch(&id, &event).expect("dispatches");
-    assert_eq!(first, Dispatched::Started(vec!["Входящие".to_owned()]));
-    let again = rig.service.dispatch(&id, &event).expect("dispatches");
-    assert_eq!(again, Dispatched::Duplicate);
-
-    let services = rig.host.shared();
-    let runs = services
-        .runs
-        .list(&RunListFilter {
-            subject_id: Some(scenario.scenario.id.to_string()),
-            ..RunListFilter::default()
-        })
-        .expect("lists runs")
-        .items;
-    assert_eq!(runs.len(), 1);
-    let run = services.runs.get(&runs[0].id).expect("the run");
-    assert_eq!(run.input["payload"], json!({ "text": "Привет" }));
-    assert_eq!(run.input["eventId"], json!("update-1"));
-    assert_eq!(run.input["accountId"], json!(id));
-
-    let counters = rig.reload(&account).counters;
-    assert_eq!(counters.events, 1);
-    assert_eq!(counters.duplicates, 1);
-    assert_eq!(counters.runs, 1);
-    let activity = rig
-        .service
-        .activity(&IntegrationActivityInput {
-            id: account.id,
-            limit: None,
-        })
-        .expect("activity");
-    assert!(
-        activity
-            .iter()
-            .any(|entry| entry.message == "Запущен сценарий «Входящие»")
-    );
-}
-
-#[tokio::test]
-async fn an_event_for_another_account_or_trigger_starts_nothing() {
-    let rig = rig();
-    let bound = rig.account("Бот", "steady").await;
-    let other = rig.account("Второй бот", "steady").await;
-    rig.bind(&bound);
-    let started = rig
-        .service
-        .dispatch(
-            &other.id.to_string(),
-            &IntegrationEvent::new(EVENT, "update-1", json!({})),
-        )
-        .expect("dispatches");
-    assert_eq!(started, Dispatched::Started(Vec::new()));
-    let undeclared = rig
-        .service
-        .dispatch(
-            &bound.id.to_string(),
-            &IntegrationEvent::new("fake.unknown", "update-1", json!({})),
-        )
-        .expect_err("an undeclared trigger is refused");
-    assert_eq!(undeclared.message, UNKNOWN_TRIGGER);
 }
 
 #[tokio::test]

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use reqwest::header::{ACCEPT, AUTHORIZATION, ETAG, HeaderMap, IF_NONE_MATCH, USER_AGENT};
+use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, USER_AGENT};
 use reqwest::{Method, StatusCode};
 use serde_json::Value;
 use zvs_contract::{AppError, AppErrorCode};
@@ -48,7 +48,6 @@ impl From<AppError> for ForgeError {
 #[derive(Default)]
 pub struct Ledger {
     rates: Mutex<HashMap<String, RateState>>,
-    etags: Mutex<HashMap<String, String>>,
 }
 
 impl Ledger {
@@ -71,31 +70,11 @@ impl Ledger {
             .insert(account.to_owned(), state);
     }
 
-    fn etag(&self, key: &str) -> Option<String> {
-        self.etags
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(key)
-            .cloned()
-    }
-
-    fn record_etag(&self, key: String, etag: String) {
-        self.etags
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(key, etag);
-    }
-
     pub fn forget(&self, account: &str) {
         self.rates
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(account);
-        let prefix = format!("{account} ");
-        self.etags
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|key, _| !key.starts_with(&prefix));
     }
 }
 
@@ -175,7 +154,6 @@ impl ForgeClient<'_> {
     async fn finish(
         &self,
         response: Result<reqwest::Response, reqwest::Error>,
-        etag_key: Option<String>,
     ) -> Result<Option<Value>, ForgeError> {
         let response = response.map_err(|_| {
             ForgeError::Failed(AppError::new(
@@ -190,15 +168,8 @@ impl ForgeClient<'_> {
         if status == StatusCode::NOT_MODIFIED {
             return Ok(None);
         }
-        let etag = headers
-            .get(ETAG)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
         let body: Value = response.json().await.unwrap_or(Value::Null);
         if status.is_success() {
-            if let (Some(key), Some(etag)) = (etag_key, etag) {
-                self.ledger.record_etag(key, etag);
-            }
             return Ok(Some(body));
         }
         let exhausted = rate.remaining == Some(0)
@@ -229,19 +200,9 @@ impl ForgeClient<'_> {
 
     pub async fn get(&self, path: &str) -> Result<Value, ForgeError> {
         let response = self.request(Method::GET, path).send().await;
-        self.finish(response, None)
+        self.finish(response)
             .await
             .map(|body| body.unwrap_or(Value::Null))
-    }
-
-    pub async fn get_changed(&self, path: &str) -> Result<Option<Value>, ForgeError> {
-        let key = format!("{} {path}", self.account);
-        let mut request = self.request(Method::GET, path);
-        if let Some(etag) = self.ledger.etag(&key) {
-            request = request.header(IF_NONE_MATCH, etag);
-        }
-        let response = request.send().await;
-        self.finish(response, Some(key)).await
     }
 
     pub async fn send(
@@ -251,7 +212,7 @@ impl ForgeClient<'_> {
         body: &Value,
     ) -> Result<Value, ForgeError> {
         let response = self.request(method, path).json(body).send().await;
-        self.finish(response, None)
+        self.finish(response)
             .await
             .map(|body| body.unwrap_or(Value::Null))
     }

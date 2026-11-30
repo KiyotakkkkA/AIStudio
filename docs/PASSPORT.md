@@ -25,7 +25,7 @@ pages behind one navigation rail, plus two surfaces that are not routes:
 | Group | Pages |
 | --- | --- |
 | Workspace | Secrets & Identity · AI Providers · Vector Stores |
-| Build | Chat · Agentic Build · Scenarios |
+| Build | Chat |
 | Extend | Skills · Connections (MCP) · Integrations · Tools |
 | System | Tasks · Downloads · Runs & Logs · Permissions · Settings |
 
@@ -51,7 +51,7 @@ are Rust.
 | D4 | Streaming | **One multiplexed event channel** (a Tauri `Channel`) | Token deltas, task progress, step events and log lines share one mechanism; trivially recordable and replayable | A routing layer keyed by `streamId` |
 | D5 | Repo layout | **pnpm workspace + Vite + Tauri + cargo workspace** *(rev. 2.0; was electron-vite)* | Enforced package and crate boundaries, fast HMR, one command to build both toolchains | Monorepo orchestration to configure once |
 | D6 | Renderer structure | **Atomic for UI, feature modules for domains** | Atomic Design has no answer for where a store or use-case goes; feature modules fill that gap without discarding it | Two organizing axes to teach |
-| D7 | Execution | **One kernel, three front-ends** | Chat, scenarios and agentic runs are all Run/Step/Event; one cancellation, retry, log and progress story feeding one Tasks page | The kernel must be general enough on day one |
+| D7 | Execution | **One shared kernel** | Chat, goals, subagents and background tasks share Run/Step/Event and one Tasks page | The kernel must be general enough on day one |
 | D8 | Document viewer | **Right dock that expands to overlay; every kind renders in the renderer, office included (ADR 0003)** | No converter to install or keep alive; read-while-chatting stays possible | Office layout is approximate |
 | D9 | Agent browser | **Child webviews attached to the studio window, in their own WebView2 profile, driven over WebView2's CDP; tiered approval** *(rev. 2.0; was `BrowserWindow` + `WebContentsView`)* | No second browser to ship, every action visible live, instant takeover; the user logs into sites once | We own the automation primitives, a logged-in profile raises the stakes on prompt injection, and CDP access is WebView2-only, so automation is Windows-only |
 | D10 | Shell and host | **Tauri 2 (WebView2 on Windows); the whole host in Rust; no Node runtime in the shipped app** *(decided 2026-10-10; complete 2026-10-19, TASK_076)* | One language for host and core, so no FFI layer, no Node ABI rebuilds and no JSON hop to reach `zvs-core`. A much smaller install and memory footprint than a bundled Chromium. Capability-scoped IPC instead of a preload convention | A rewrite of ~22k lines of host TypeScript (Phase M). Multi-webview needs Tauri's `unstable` feature. Only WebView2 is verified. Electron APIs are replaced one by one, as listed below |
@@ -332,7 +332,7 @@ export const HostEvent = z.discriminatedUnion('type', [
 `seq` is monotonic per stream so the renderer can detect gaps. An `EventRouter` in the
 renderer dispatches by `streamId` to whichever store registered for it. Because every event
 passes one point, recording a session to disk and replaying it into the UI is a few lines —
-build that early, it pays for itself debugging scenarios.
+useful for debugging execution streams.
 
 ### Bridge and capabilities
 
@@ -584,10 +584,7 @@ repositories.
   batches text deltas at most every 250 ms and records usage with each delta. Chat tool-call
   progress is a `step` event `{ domain: "tool-call", index, call }` with one call. The full
   list is stored one row per call in `message_tool_call (message_id, idx)`: a change rewrites
-  only that call, and reading a message assembles the list in order. An agentic session's
-  model transcript is stored the same way in `agentic_transcript (session_id, seq)`: a save
-  appends only the new entries, and the session row no longer carries it, so updates, plan
-  edits and listings do not read or rewrite the history.
+  only that call, and reading a message assembles the list in order.
 - The Tauri-free dialog history repository uses `history.jsonl` in the owned dialog folder.
   Version 1 records carry the dialog ID and a batch of changes. A newline ends a commit.
   Replay applies complete commits in order and ignores an incomplete final record. One OS file
@@ -598,7 +595,7 @@ repositories.
   SQLite histories, validates them in a staged index, and publishes each JSONL into its existing
   dialog folder. Startup rebuilds the Desktop projection from JSONL. Scoped grants and memory link
   to projected dialog IDs. The message history retains run IDs after audit retention prunes a run.
-- One folder per conversation or agentic session: `<app data>/conversations/<id>/` with
+- One folder per conversation: `<app data>/conversations/<id>/` with
   `work/` (the chat folder), `outputs/manifest.json` (created files, recorded by reference,
   never copied) and `snapshots/<runId>/` (`fs.apply` originals). A run without a conversation
   uses its own id as the folder. Removing the conversation removes the folder. Retention
@@ -617,7 +614,7 @@ repositories.
   state root and resumes after its current users close.
 
 Aggregates (initial): `secret`, `identity`, `provider`, `model`, `vector_store`,
-`vector_document`, `conversation`, `message`, `scenario`, `scenario_version`, `run`, `step`,
+`vector_document`, `conversation`, `message`, `run`, `step`,
 `skill`, `mcp_server`, `tool`, `access_grant`, `integration`, `download`, `task`,
 `setting`.
 
@@ -711,14 +708,13 @@ Core concepts:
 - **Scheduler** — walks the graph, respects concurrency limits, retries per policy.
 - **Checkpoint** — after each step, so a run survives an app restart and can resume.
 - **Approval gate** — a node whose permission exceeds its grant suspends the run and emits
-  an `approval` event. The Agentic Build and Tasks pages both render this state.
+  an `approval` event. The Tasks page renders this state.
 - **Per-input permission** — admission (graph steps and model tool calls alike) asks
   `permission_for(input)`, so one call of a tool can need a stricter minimum tier than
   another; `fs.apply` asks at least `ask` when its batch deletes a file. The ceiling still
   applies on top, and `off` still denies. A call that touches only the app's own folders
   (`chat:`, `skill:<key>/`) returns `PermissionRequirement::AppFolder`, and the permission
-  service resolves it to allow unless the tool is disabled or `off`; an explicit `ask` minimum
-  (an agentic session in `ask` mode) still turns it into an approval.
+  service resolves it to allow unless the tool is disabled or `off`.
 - **Prepare, access, execute** (TASK_078) — nodes describe, the kernel decides. Every call,
   graph step or model tool call, runs `screen → prepare → access → admit → execute` in the
   registry: the gate first screens the bare requirement through the floor (a disabled, `off` or
@@ -732,7 +728,7 @@ Core concepts:
   `refused` (the browser and the desktop agent close the action they opened). Nodes with nothing
   to prepare implement `PlainNode`. A node with a side effect must declare its access: a node
   whose `permission()` is `None` and whose `side_effect()` is true is refused at registration;
-  steps owned by the kernel itself (`chat.prepare`, `chat.persist`, scenario outputs, subagents)
+  steps owned by the kernel itself (`chat.prepare`, `chat.persist`, subagents)
   declare `PermissionRequirement::Kernel`. The step timeout covers `execute` only, not the
   approval.
 - **One person step** — `access/person.rs` is the only place an approval is created and
@@ -852,11 +848,10 @@ Mapping:
 | **Chat** | Fixed short graph: retrieve → generate → persist. Streams tokens as `token` events |
 | **Goal** | The chat graph with an open-ended round loop (`services/tool_loop.rs`, TASK_048_EXTRA_3). Ends on `goal.complete` with evidence, a round, token or minute budget (`paused`), the repetition guard or a stop (`stopped`), or a failed turn (`failed`). Progress goes out as `step` events with `domain: "goal"` |
 | **Subagent** | A child run (`RunKind::Subagent`, `parentRunId` = the turn) started by `agent.delegate` (`services/chat/subagent.rs`, TASK_048_EXTRA_4). One `subagent.run` node runs the shared tool loop with a narrowed tool set and its own budget, and returns only a report to the parent call. Its tool steps reach the parent's stream as `step` events with `domain: "subagent"` and the child `runId`; its tokens are not streamed. Cancelling the parent cancels every child |
-| **Scenarios** | User-authored DAG from the visual editor; nodes are `NodeDef`s from a registry |
-| **Agentic Build** | Self-extending plan: the model proposes steps, the kernel executes them under the same permission and approval rules |
 
-Because all three are runs, the Tasks page is one list, Runs & Logs is one history, and
-retry/cancel/progress are written once.
+The Tasks page lists runs and exposes their history, cancellation and progress. Migration 48
+removes the retired scenario, agentic session and plugin trigger tables after backing up the
+database. Historical scenario and agentic run records remain visible and cannot be replayed.
 
 ---
 
@@ -957,7 +952,7 @@ without image bytes, and rebuilds the offered schemas and prompt without image-v
 `fs.read` accepts `viewImage: true` per path entry for supported providers; paths pass the existing
 folder checks before immutable copies are imported. The host overwrites the hidden provider
 capability, so a model cannot enable it itself. Tool results carry references, not pixels;
-Chat and Agentic Build load them for a user-role message after the batch of tool results and
+Chat loads them for a user-role message after the batch of tool results and
 show previews inside the expandable tool card. Agentic transcripts persist image references.
 
 Vendor protocol crates build upload metadata without I/O. Z.ai multipart uploads use the
@@ -1045,8 +1040,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   builds with the `e2e` cargo feature. Release builds clear `WEBVIEW2_*` environment
   overrides before the first webview is created.
 - **Tool permission ceiling** — as the maket states: a tool is registered once (built-in, MCP,
-  or granted by a connected integration) and given `auto | ask | off` on the Tools page. A
-  scenario may narrow that, never widen it. The kernel enforces it at step
+  or granted by a connected integration) and given `auto | ask | off` on the Tools page. The kernel enforces it at step
   admission; the UI only reflects it.
 - **Chat tool set** (`zvs-host/src/services/chat_tools.rs`, 2026-10-27). A chat has no tool
   picker: the Tools and Connections pages are the only switches. `plan_tools` offers every
@@ -1068,7 +1062,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   name and the wire names of its offered tools to the system prompt. The composer attaches them
   through `/`: commands, then one entry per plugin kind with an enabled account (`/mail`,
   `/github`, `/gitlab`, `/telegram`), and a kind with several accounts opens a sub-list of them.
-  The chips clear after each message. Scenarios and agentic sessions are unaffected. Pages can carry prompt injection, so the browser is never reachable by
+  The chips clear after each message. Pages can carry prompt injection, so the browser is never reachable by
   search. Core tools (`fs.*`, `shell.run`, `skill.load`) always go out with their
   schemas. When the other tools' schemas exceed `DEFERRED_TOKENS_MAX` (2000 tokens), those
   tools are **deferred**: the system prompt lists each by name and first line, and
@@ -1079,7 +1073,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   tiers, approvals and browser grants are unchanged; deciding *what is offered* is the only
   part this replaced.
 - **Argument repair** (`services/tool_arguments.rs::repair`, 2026-11-05). Before admission, the
-  chat and subagent loop, agentic sessions (including `update_plan`) and scenarios decode a
+  chat and subagent loops decode a
   string argument as JSON only where the tool's schema does not accept a string but does accept
   an array or object, the trimmed text starts with `[` or `{`, and the parsed value has an
   accepted type; it walks `properties`, `items`, `prefixItems`, `allOf` and the one fitting
@@ -1091,8 +1085,8 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   status (`active | paused | done | stopped | failed`), reason, budget and usage. The turn runs
   the same tool set, folder, grants, approvals, questions and execution policy as any other,
   plus three bridges that, like `chat.ask`, are not registry tools and need no admission:
-  `goal.plan` (`update_plan { steps }`) and `goal.step` (`complete_step { summary }`), the
-  agentic session's planning (`agentic/plan.rs`), and `goal.complete { summary, evidence }`;
+  `goal.plan` (`update_plan { steps }`) and `goal.step` (`complete_step { summary }`), implemented in
+  `services/chat_plan.rs`, and `goal.complete { summary, evidence }`;
   empty evidence is refused and the goal goes on. The plan lives in `ChatGoalDto.plan`, travels
   with every `goal` step, is shown in the «План» section of the context panel and goes back to
   the model on continuation; endless revisions stop the goal like repeated calls. `chat.context`
@@ -1273,7 +1267,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   waiting. Approval is unchanged in kind: the same `permission_for`, the same execution policy
   row and the same `kind: "process"` approval, whose plan carries `background: true` so the
   person and the judge see that the process stays running. A call with `stdin` cannot go to
-  the background, and a call outside a dialog or agentic session is refused.
+  the background, and a call outside a dialog is refused.
   The process belongs to its dialog or session (the host injects the owner; the model never
   names it) and lives in `BackgroundShells`: at most 4 running per owner and 16 in total, a
   60-minute lifetime after which its tree is killed (`timed-out`), stdout and stderr merged into
@@ -1312,7 +1306,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   note; wake-ups happen in every execution policy mode (DECISION: option a); nothing wakes
   after a restart because no process survives one. The wake-up turn emits a `step` with
   `domain: "wake"` (`ChatWakeStepDto`, carrying the event message) so that the desktop app
-  and the CLI attach to it while their prompt is idle. Agentic sessions are not woken.
+  and the CLI attach to it while their prompt is idle.
 - **Created files** (`zvs-host/src/artifacts.rs`, TASK_043). After a skill script runs, the
   documents it created or changed in its scratch folder (and paths named in its arguments) are
   recorded by reference in `<app data>/conversations/<id>/outputs/manifest.json` and reported in
@@ -1324,7 +1318,6 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   in place instead of copied: `dashboards` (`<app data>/dashboards/`, id `dashboards/<name>`).
   A skill script gets each library as `ZVS_<NAME>_DIR`, and `shell.run` reports the files
   the run created or changed directly in it; ids never resolve into subfolders or outside.
-  Agentic sessions show the same cards, taken from the tool steps' output.
   `artifacts.browsers` lists the browsers registered under `StartMenuInternet` whose program
   exists; `artifacts.openInBrowser` takes a listed browser **id**, never a program path.
   `artifacts.openInApp` opens HTML, SVG, PDF and images in the agent browser (§21) without
@@ -1361,10 +1354,9 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   URLs. `gallery.remove` deletes the file, its previews and, for a dashboard, its saved spec
   and settings; a conversation keeps its manifest entry, so its card reports
   `ARTIFACT_NOT_FOUND` («Файл удалён или перемещён»).
-- **Chat working folder** (`zvs-host/src/chat_files.rs`). Each conversation, and each agentic
-  session, owns `<app data>/conversations/<id>/work/`, created on first use and removed with the
-  conversation or session. It is the one app folder an agent reaches without a grant: in a
-  chat or session a skill script runs with it as the working directory and `ZVS_CHAT_DIR`
+- **Chat working folder** (`zvs-host/src/chat_files.rs`). Each conversation owns `<app data>/conversations/<id>/work/`, created on first use and removed with the
+  conversation. It is the one app folder an agent reaches without a grant: in a
+  chat a skill script runs with it as the working directory and `ZVS_CHAT_DIR`
   (other callers keep the per-run scratch folder), and the file tools reach it as `chat:`
   without an approval. Skill tools are part of every chat's core set (see *Chat tool set*), so
   a matching skill only adds its catalogue to the prompt. Every assistant message records the
@@ -1377,8 +1369,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   `PromptParts` as `chat.prepare` and reads ended processes without consuming them. Token
   counts come from the `o200k_base` tokenizer unless the provider reports usage. Reported usage
   includes cached input and reasoning tokens where the vendor sends them. Empty assistant
-  answers are not sent as history. An agentic session reports in
-  `tools` the tools its current mode offers, not the stored selection. `skill.load` returns the instructions,
+  answers are not sent as history. `skill.load` returns the instructions,
   each file with a one-line purpose, and the text of the manifest's `metadata.read-first` files
   up to 16 000 characters (the rest are named as required reading); tool keys in its result
   are rewritten to the names offered in that turn, and its result limit is six times the
@@ -1426,11 +1417,6 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   the renderer drops events it already has. The host answers ConPTY's startup cursor query
   itself, because a session can start before any view is attached. Closing a session,
   deleting its dialog or quitting kills the shell's whole process tree.
-- **Agentic workspace** (`zvs-host/src/agentic/`, TASK_040). A session is bound to one
-  workspace folder, chosen by the user at creation, canonicalised and checked against the
-  forbidden folders. File and process tools called by the session resolve paths against it and
-  are refused with `PermissionDenied` outside it; the session raises no folder requests and uses
-  no grants. The model never supplies the owner: the host injects the session id into each call.
 - **Folder access and tool tiers are separate axes.** A grant says *where* a tool may act;
   the tier on the Tools page says *whether* and with what confirmation it may act. Neither
   widens the other.
@@ -1441,7 +1427,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
 
   | Call | `always-ask` | `safety-ask` | `auto-bypass` | `no-restrictions` |
   | --- | --- | --- | --- | --- |
-  | tier `off`, disabled tool, forbidden folder, outside a grant or the session workspace, credential and payment fields | refused | refused | refused | refused |
+  | tier `off`, disabled tool, forbidden folder, outside a grant, credential and payment fields | refused | refused | refused | refused |
   | a `deny` rule of any pack matches the effect (any tier; every file operation) | refused | refused | refused | refused |
   | tier `auto` | runs | runs | runs | runs |
   | tier `ask`, not destructive | asks | runs | runs | runs |
@@ -1589,8 +1575,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   `shell.run` (`Process`), the browser (`Browser` for submit and download, `Plain` otherwise),
   computer use (`Desktop { apps, sensitive }`), integrations (`Remote`, `always_ask` for a
   per-call approval) and MCP tools (`Read` when the server marks the tool read-only,
-  `Opaque { destructive }` otherwise). Scenario tool steps raise a destructive tool to `ask` as
-  chat and skills do. Sensitive input into a terminal window (`computer/policy.rs`
+  `Opaque { destructive }` otherwise). Chat and skills raise destructive tools to `ask`. Sensitive input into a terminal window (`computer/policy.rs`
   `TERMINAL_APPS`) is the `Process` family and is not reviewable: rules and the judge never allow
   it, so it asks in every mode but `no-restrictions` (DECISION: option a). The stages wrap the checks above unchanged, so the table holds as written; the
   floor row is the floor stage and no longer a family of the table.
@@ -1667,7 +1652,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
 - **Integrations** (`zvs-host/src/integrations/`, TASK_048). An `IntegrationProvider` per
   `IntegrationKind` (`mail | telegram | github | gitlab`; the user-facing name is *plugin*)
   provides `describe()` (a `FieldDescriptor` list), `instructions()` (for the chat plugin note),
-  `triggers()`, `tools()`, `test()`, `start()`, `stop()` and `call_tool()`. A user may connect
+  `tools()`, `test()`, `start()`, `stop()` and `call_tool()`. A user may connect
   any number of accounts of each kind. Accounts
   live in `integration_account` with a non-secret config map. **A credential is a secret
   reference by construction:** a config value is a `{ secretId }` reference or a plain
@@ -1676,26 +1661,17 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   at registration when a non-secret field key looks like a credential (`password`, `token`,
   `secret`, `apiKey`, `privateKey`, `credential`). The plaintext is resolved only through
   `IntegrationConfigView::secret` at point of use, and secret usage is recorded as
-  `integration` consumers. An enabled account runs as the worker `integration:<id>`. Its
-  `start` emits `IntegrationEvent { trigger, eventId, payload }`. The dispatcher records
-  `(account, trigger, eventId)` in `integration_event` (kept 30 days) before anything starts, so
-  a replayed event is counted as a duplicate and starts nothing. Incoming mail and Telegram
-  events fire `trigger.mail` and `trigger.telegram` scenarios for the selected `accountId`;
-  each node binds its plugin's fixed incoming event, with
-  `{ accountId, kind, trigger, eventId, payload }` as the run input. Tools register per
+  `integration` consumers. An enabled account runs as the worker `integration:<id>`. Tools register per
   account as `<head>.<last 8 of the account id>.<rest>` (`telegram.a1b2c3d4.send`), with source
   `integration` and the account as `sourceRef`. A side-effecting tool defaults to `ask` and
   stays under the tool ceiling (§14). Disable or remove withdraws them. Counters, `last_error`
-  and the last 200 activity lines per account feed the automation rail. Channels:
+  and the last 200 activity lines per account feed the plugin status rail. Channels:
   `integrations.kinds|list|get|create|update|remove|test|enable|disable|activity|signIn|cancelSignIn|repositories`.
-  Together with `trigger.chat`, mail and Telegram are the only scenario trigger nodes.
-  Webhook, schedule and generic integration nodes are not offered; GitHub and GitLab
-  have no scenario trigger nodes. Their account settings load accessible repositories
+  GitHub and GitLab account settings load accessible repositories
   through the host-owned `integrations.repositories` channel and select repositories
   from a searchable list. Branch and permission discovery are outside this contract.
   A provider may narrow its tools per account (`account_tools(config)`), keep cursors in
-  `integration_cursor` (`IntegrationSession::cursor` / `set_cursor`), react to a scenario run that
-  finished `ok` for one of its events (`handled`, fed by `IntegrationService::run_watcher`), and
+  `integration_cursor` (`IntegrationSession::cursor` / `set_cursor`), and
   sign in through the browser (`sign_in`: loopback + PKCE or a device code, the grant saved as a
   user secret into the field the provider names). A device-code flow reports its code through
   `SignInRequest::prompt`: the service writes «Код подтверждения: …» to the activity log and
@@ -1718,23 +1694,15 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   to its secret). `access`: `read` (default; `mail.send` is not registered and a send is refused
   in the host with `PermissionDenied`) or `readWrite` (`mail.send` raises a `kind: "mail"`
   approval, `MailApprovalDto`, carrying the account and the full `MailDraftDto`; no «always»).
-  The worker IDLEs when one folder is watched and the server offers IDLE, otherwise polls
-  `pollSeconds`; the last UID per folder (with UIDVALIDITY) is kept as a cursor, a first
-  connection reads only unseen mail newer than `ignoreOlderDays`. `mail.received` fires per
-  message with event id `<folder>:<Message-ID>` and a `MailMessageDto` payload (headers,
-  snippet, attachments listed, `ref` to the body). Every field from the sender is an
-  `UntrustedTextDto` (`untrusted: true` is a literal), and a scenario agent whose input carries
-  any `untrusted: true` gets it wrapped in `<untrusted_content>` with an instruction in the
-  system prompt. `mail.search` and `mail.read` are read-only; `markRead` (off by default) marks a
-  message seen only after a run it started ends `ok`.
+  The worker checks IMAP on connection. `mail.search` and `mail.read` fetch mail on demand.
+  Fields from the sender use `UntrustedTextDto` (`untrusted: true` is a literal).
 - **Telegram** (`zvs-host/src/integrations/telegram/`, TASK_050, DECISION: bot account only).
   Bot API over `reqwest`: `botToken` is a secret; the token never appears in an error, a log line
   or the activity log. The worker calls `getMe`, then long-polls `getUpdates` (50 s) from the
-  `offset` cursor; the first start reads the latest update id and skips the backlog. Each
-  `message` or `channel_post` fires `telegram.message` with the update id as event id and a
-  payload whose text, caption, chat title, sender name and file name are `UntrustedTextDto`; the
-  last 50 messages are kept in the `recent` cursor for `telegram.recentMessages`.
-  `allowedChats` (ids or `@username`) filters what is emitted and where a bot may send.
+  `offset` cursor; the first start reads the latest update id and skips the backlog. The last 50 received messages are kept in the
+  `recent` cursor for `telegram.recentMessages`. Text, captions, titles and names are
+  `UntrustedTextDto`.
+  `allowedChats` (ids or `@username`) filters what is cached and where a bot may send.
   `access`: `read` (default) or `readWrite`, which registers `telegram.sendMessage` and
   `telegram.sendFile` (multipart, up to 50 MB) at `ask`. A 429 sleeps `retry_after` with the
   wait in the worker detail; a tool retries once when the wait is at most 5 s. A rejected token
@@ -1747,19 +1715,12 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   registers an OAuth App, so the field is required for now). GitLab uses loopback + PKCE against
   `<baseUrl>/oauth/*` with the user's application id (and secret for a confidential app) and
   refreshes the grant. `baseUrl` covers GitHub Enterprise Server and self-hosted GitLab. The
-  worker polls each `repositories` entry every `pollSeconds` (120 s, at least 30 s): issues and
-  pull/merge requests by an updated-since cursor, comments (GitHub issue comments, GitLab
-  `commented` events), and branch heads; the first poll only records cursors. Every GET
-  remembers its ETag and sends `If-None-Match`, so an unchanged GitHub list costs no quota.
-  Triggers: `<kind>.issueOpened`, `.issueCommented`, `.pullRequestOpened`,
-  `.pullRequestUpdated` (event id includes `updated_at`), `.push` (one per new branch head);
-  every payload is marked untrusted and titles and bodies are `UntrustedTextDto`. Tools:
+  worker verifies the account on connection. Returned issue titles and bodies are
+  `UntrustedTextDto`. Tools:
   `<kind>.readFile`, `<kind>.listIssues`, and with `access: readWrite` `<kind>.createIssue`,
   `<kind>.comment` and `<kind>.createPullRequest` at `ask`; the host refuses a write on a
   read-only account. Rate limits: `x-ratelimit-*` / `ratelimit-*` headers are kept per account and
-  shown as the worker detail («Лимит API: осталось … из …»); a 403 with nothing remaining or a
-  429 makes the worker sleep until the reset or `retry-after` instead of failing, and a tool
-  retries once when the wait is at most 5 s. The plugin does not clone, commit or push.
+  shown as the worker detail («Лимит API: осталось … из …»); a tool retries once when the wait is at most 5 s. The plugin does not clone, commit or push.
 - **Tray and autostart** — with `app.tray` on, closing the studio window hides it. Runs,
   streams and downloads keep going, and only «Выход» in the tray menu goes through the shutdown
   coordinator. `app.autostart` is mirrored from the OS registration, which is the source of
@@ -1851,7 +1812,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
 7. `crates/zvs-core` + napi addon: LanceDB search. Vector Stores page.
 8. Execution kernel + Chat as its first front-end.
 9. Sidecar + indexing job. Tasks and Downloads pages.
-10. Scenarios editor, then Skills, Connections, Integrations, Tools.
+10. Skills, Connections, Integrations, Tools.
 11. Document viewer: PDF/image/text path first, then sidecar conversion for office formats.
 12. Browser window, CDP driver, policy engine and the browser.* kernel nodes.
 
@@ -2111,7 +2072,7 @@ sufficient alone, which is why all five ship together.
 
 The window is a kernel front-end like any other: a browser session is a **Run**, each action a
 **Step**, and the panel log is that run's event stream — the same events the Tasks page
-renders. An approval request is the same `approval` event the Agentic Build page uses (§7,
+renders. An approval request is the shared `approval` event (§7,
 §11). Nothing here is a parallel mechanism.
 
 ### Preferences (2026-11-06)

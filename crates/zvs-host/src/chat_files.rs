@@ -11,7 +11,7 @@ pub const WORKING_PREFIX: char = '_';
 pub const CHAT_FOLDER_MAX_BYTES: u64 = 200 * 1024 * 1024;
 pub const CHAT_FOLDER_MAX_FILES: usize = 1000;
 
-pub const NO_CHAT: &str = "Рабочая папка доступна только в диалоге или агентной сессии";
+pub const NO_CHAT: &str = "Рабочая папка доступна только в диалоге";
 pub const CHAT_FOLDER_FULL: &str = "Рабочая папка диалога заполнена";
 pub const CHAT_FOLDER_FAILED: &str = "Не удалось открыть рабочую папку диалога";
 pub const BRANCH_FILES_FAILED: &str = "Не удалось скопировать файлы диалога в ветку";

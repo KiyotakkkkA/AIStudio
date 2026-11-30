@@ -91,14 +91,6 @@ pub fn optional_text(config: &IntegrationConfigView, key: &str) -> Option<String
         .map(str::to_owned)
 }
 
-pub fn whole(config: &IntegrationConfigView, key: &str, fallback: u64, min: u64, max: u64) -> u64 {
-    config
-        .number(key)
-        .filter(|value| value.is_finite() && *value >= 0.0)
-        .map_or(fallback, |value| value.round() as u64)
-        .clamp(min, max)
-}
-
 pub fn list(raw: Option<&str>) -> Vec<String> {
     let mut items: Vec<String> = Vec::new();
     for item in raw.unwrap_or_default().split([',', '\n', ' ']) {

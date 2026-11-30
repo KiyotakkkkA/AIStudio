@@ -29,9 +29,9 @@ const counts: RunCountsDto = {
   },
   byKind: {
     chat: 0,
-    scenario: 2,
+    scenario: 0,
     agentic: 0,
-    job: 0,
+    job: 2,
     indexing: 0,
     download: 0,
     browser: 0,
@@ -43,7 +43,7 @@ const counts: RunCountsDto = {
 const blocked = RunSummaryDto.parse({
   id: RUNNING,
   streamId: STREAM,
-  kind: "scenario",
+  kind: "job",
   title: "Support triage bot",
   status: "blocked",
   progress: { done: 4, total: 7 },
@@ -55,7 +55,7 @@ const blocked = RunSummaryDto.parse({
 const failed = RunSummaryDto.parse({
   id: FAILED,
   streamId: "0199bb33-1111-7111-8111-000000000005",
-  kind: "scenario",
+  kind: "job",
   title: "Slack notify",
   status: "failed",
   progress: { done: 2, total: 3 },
@@ -76,7 +76,7 @@ function renderTasks() {
         run: {
           id,
           streamId: STREAM,
-          kind: "scenario",
+          kind: "job",
           status: "blocked",
           graph: { nodes: [{ id: "classify", type: "llm.generate" }] },
           input: { from: "ana@acme.io" },
@@ -138,7 +138,7 @@ test("Runs & Logs lists history and selects the run named in the query string", 
         run: {
           id,
           streamId: STREAM,
-          kind: "scenario",
+          kind: "job",
           status: "failed",
           graph: { nodes: [{ id: "notify", type: "slack.post" }] },
           input: null,

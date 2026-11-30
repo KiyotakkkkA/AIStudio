@@ -177,18 +177,12 @@ fn check_capability_name(field: &str, value: &str) -> Result<(), AppError> {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IntegrationCountersDto {
-    pub events: u64,
-    pub duplicates: u64,
-    pub runs: u64,
     pub tool_calls: u64,
     pub errors: u64,
 }
 
 impl Validate for IntegrationCountersDto {
     fn validate(&self) -> Result<(), AppError> {
-        check::safe_integer("events", self.events)?;
-        check::safe_integer("duplicates", self.duplicates)?;
-        check::safe_integer("runs", self.runs)?;
         check::safe_integer("toolCalls", self.tool_calls)?;
         check::safe_integer("errors", self.errors)
     }
@@ -225,26 +219,6 @@ impl Validate for IntegrationAccountDto {
         nested("counters", self.counters.validate())?;
         check::timestamp("createdAt", self.created_at)?;
         check::timestamp("updatedAt", self.updated_at)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct IntegrationTriggerDto {
-    pub name: String,
-    pub label: String,
-    pub description: String,
-}
-
-impl Validate for IntegrationTriggerDto {
-    fn validate(&self) -> Result<(), AppError> {
-        check_capability_name("name", &self.name)?;
-        check::trimmed_name("label", &self.label, INTEGRATION_LABEL_MAX)?;
-        check::max_len(
-            "description",
-            &self.description,
-            INTEGRATION_DESCRIPTION_MAX,
-        )
     }
 }
 
@@ -289,14 +263,12 @@ impl Validate for IntegrationAccountToolDto {
 pub struct IntegrationAccountDetailDto {
     #[serde(flatten)]
     pub account: IntegrationAccountDto,
-    pub triggers: Vec<IntegrationTriggerDto>,
     pub tools: Vec<IntegrationAccountToolDto>,
 }
 
 impl Validate for IntegrationAccountDetailDto {
     fn validate(&self) -> Result<(), AppError> {
         self.account.validate()?;
-        nested("triggers", self.triggers.validate())?;
         nested("tools", self.tools.validate())
     }
 }
@@ -307,7 +279,6 @@ pub struct IntegrationKindDto {
     pub kind: IntegrationKind,
     pub label: String,
     pub fields: Vec<FieldDescriptor>,
-    pub triggers: Vec<IntegrationTriggerDto>,
     pub tools: Vec<IntegrationToolDto>,
 }
 
@@ -315,7 +286,6 @@ impl Validate for IntegrationKindDto {
     fn validate(&self) -> Result<(), AppError> {
         check::trimmed_name("label", &self.label, INTEGRATION_LABEL_MAX)?;
         nested("fields", self.fields.validate())?;
-        nested("triggers", self.triggers.validate())?;
         nested("tools", self.tools.validate())
     }
 }

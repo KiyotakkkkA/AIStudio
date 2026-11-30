@@ -4,7 +4,6 @@ import { Timestamp } from "./primitives/time.js";
 export const TransferCategory = z.enum([
   "conversations",
   "stores",
-  "scenarios",
   "skills",
   "memory",
   "connections",

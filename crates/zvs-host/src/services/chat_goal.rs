@@ -10,10 +10,12 @@ use zvs_contract::{
     OfferedToolSource, RunOutcomeStatus, Timestamp,
 };
 
+use super::chat_plan::{
+    COMPLETE_DESCRIPTION, LoopGuard, NO_STEP_RUNNING, PLAN_DESCRIPTION, PLAN_EMPTY, complete,
+    describe, finish, propose, signature,
+};
 use super::chat_tools::{OfferedTool, wire_tool_name};
 use super::tool_loop::{BridgeOutcome, RoundHook, RoundNext, RoundReport};
-use crate::agentic::node::{COMPLETE_DESCRIPTION, NO_STEP_RUNNING, PLAN_DESCRIPTION, PLAN_EMPTY};
-use crate::agentic::plan::{LoopGuard, complete, describe, finish, propose, signature};
 use crate::data::repositories::ConversationPatch;
 use crate::data::{Database, Repositories};
 use crate::kernel::StepContext;

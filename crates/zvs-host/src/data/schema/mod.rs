@@ -1,6 +1,5 @@
 pub mod access_grant;
 pub mod account;
-pub mod agentic;
 pub mod app_grant;
 pub mod browser_download;
 pub mod browser_library;
@@ -19,7 +18,6 @@ pub mod model;
 pub mod permission;
 pub mod provider;
 pub mod run;
-pub mod scenario;
 pub mod secret;
 pub mod secret_usage;
 pub mod setting;
@@ -34,7 +32,6 @@ pub use access_grant::{
     AccessGrantRow, GRANTED_BY_CLI, GRANTED_BY_USER, GrantDecision, GrantKind, GrantScope,
 };
 pub use account::{AccountRow, SESSION_EXPIRED_DETAIL};
-pub use agentic::{AgenticSessionRow, TranscriptCall, TranscriptEntry};
 pub use app_grant::AppGrantRow;
 pub use browser_download::BrowserDownloadRow;
 pub use browser_library::{BrowserBookmarkRow, BrowserHistoryRow};
@@ -55,12 +52,11 @@ pub use permission::{
 };
 pub use provider::{ProviderRow, ProviderSettings};
 pub use run::{RunRow, StepRow};
-pub use scenario::{ScenarioRow, ScenarioVersionRow};
 pub use secret::{ScopeColumn, SecretCipherRow, SecretRow};
 pub use secret_usage::{SecretConsumerKind, SecretUsageRow};
 pub use setting::SettingRow;
 pub use skill::SkillRow;
-pub use tool::{ToolReferenceRow, ToolRow};
+pub use tool::ToolRow;
 pub use vector_document::VectorDocumentRow;
 pub use vector_eval_case::VectorEvalCaseRow;
 pub use vector_source::VectorSourceRow;

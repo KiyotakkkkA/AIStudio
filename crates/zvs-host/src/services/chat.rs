@@ -78,7 +78,7 @@ use super::vector_stores::VectorSearchOptions;
 use crate::access::Admitted;
 use crate::background::{BACKGROUND_TOOLS, BackgroundShells, status_line};
 use crate::commands::PROCESS_TOOLS;
-use crate::data::repositories::{ConversationPatch, MessagePatch, ProviderFilter, RunPatch};
+use crate::data::repositories::{ConversationPatch, MessagePatch, RunPatch};
 use crate::data::schema::{CompactionRow, ConversationRow, FolderGrantRow, MemoryRow, MessageRow};
 use crate::data::{DataError, Database, Repositories};
 use crate::drivers::ai::ports::SharedTextDriver;
@@ -157,10 +157,6 @@ pub const MCP_INSTRUCTIONS_HEADING: &str = "Guidance published by the MCP server
 pub const MCP_INSTRUCTIONS_TAG: &str = "mcp_server_instructions";
 pub const NO_DEFAULT_MODEL: &str =
     "Не выбрана модель по умолчанию ни у одного включённого провайдера";
-pub const CHAT_TRIGGER_HISTORY: usize = 50;
-pub const CHAT_TITLE_MAX: usize = 120;
-
-pub type ChatMessageListener = Arc<dyn Fn(&Value) + Send + Sync>;
 
 pub const NO_EVAL_CASES: &str = "Для проверки требуется хотя бы один вопрос";
 pub const WORKING_FOLDER_HEADING: &str = "Working folder";
@@ -241,7 +237,6 @@ struct Inner {
     runs: WeakRunService,
     logger: SharedLogger,
     clock: SharedClock,
-    listeners: Mutex<Vec<ChatMessageListener>>,
     replies: Mutex<ReplyBuffers>,
     waking: Mutex<HashSet<String>>,
     wake_delay: std::time::Duration,
@@ -3064,7 +3059,6 @@ impl ChatService {
             runs: options.runs.downgrade(),
             logger: options.logger,
             clock: options.clock,
-            listeners: Mutex::new(Vec::new()),
             replies: Mutex::new(ReplyBuffers::default()),
             waking: Mutex::new(HashSet::new()),
             wake_delay: options.wake_delay,
@@ -3475,107 +3469,6 @@ impl ChatService {
             .and_then(|row| self.inner.dto(row))
     }
 
-    pub fn on_message(&self, listener: ChatMessageListener) {
-        self.inner
-            .listeners
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(listener);
-    }
-
-    pub fn post_message(&self, conversation_id: &str, text: &str) -> Result<MessageDto, AppError> {
-        self.inner.conversation(conversation_id)?;
-        let now = self.inner.now();
-        let row = MessageRow {
-            id: new_id().hyphenated().to_string(),
-            conversation_id: conversation_id.to_owned(),
-            role: MessageRole::Assistant,
-            content: text.to_owned(),
-            reasoning: String::new(),
-            sources: Vec::new(),
-            tool_calls: Vec::new(),
-            images: Vec::new(),
-            selections: Vec::new(),
-            commands: Vec::new(),
-            plugins: Vec::new(),
-            offered_tools: Vec::new(),
-            rounds: Vec::new(),
-            tokens_in: 0,
-            tokens_out: tokens(text),
-            tokens_cached: 0,
-            tokens_reasoning: 0,
-            usage_estimated: true,
-            duration_ms: 0,
-            run_id: None,
-            partial: false,
-            pinned: false,
-            event: None,
-            created_at: now,
-            recap: None,
-        };
-        let saved = self.inner.read(|repositories| {
-            let saved = repositories.chat.add_message(&row)?;
-            repositories
-                .chat
-                .update(conversation_id, &ConversationPatch::touched(now))?;
-            Ok(saved)
-        })?;
-        message_dto(saved)
-    }
-
-    pub fn start_conversation(&self, title: &str, text: &str) -> Result<ConversationDto, AppError> {
-        let default = self.inner.read(|repositories| {
-            Ok(repositories
-                .providers
-                .list(&ProviderFilter {
-                    capability: None,
-                    enabled: Some(true),
-                })?
-                .into_iter()
-                .find_map(|provider| Some((provider.id, provider.default_model_id?))))
-        })?;
-        let (provider_id, model_id) =
-            default.ok_or_else(|| AppError::new(AppErrorCode::Conflict, NO_DEFAULT_MODEL))?;
-        let provider_id = ProviderId::parse(&provider_id)
-            .ok_or_else(|| AppError::new(AppErrorCode::Conflict, NO_DEFAULT_MODEL))?;
-        let title = js_slice(title.trim(), CHAT_TITLE_MAX).to_owned();
-        let conversation = self.create(&CreateConversationInput {
-            title: (!title.is_empty()).then_some(title),
-            ..CreateConversationInput::new(provider_id, model_id)
-        })?;
-        self.post_message(&conversation.id.to_string(), text)?;
-        Ok(conversation)
-    }
-
-    fn announce(&self, conversation_id: &str, message_id: &str, text: &str, prior: &[MessageDto]) {
-        let listeners = self
-            .inner
-            .listeners
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        if listeners.is_empty() {
-            return;
-        }
-        let spoken: Vec<&MessageDto> = prior
-            .iter()
-            .filter(|message| matches!(message.role, MessageRole::User | MessageRole::Assistant))
-            .collect();
-        let history: Vec<Value> = spoken[spoken.len().saturating_sub(CHAT_TRIGGER_HISTORY)..]
-            .iter()
-            .map(|message| json!({ "role": message.role, "content": message.content }))
-            .collect();
-        let event = json!({
-            "conversationId": conversation_id,
-            "messageId": message_id,
-            "text": text,
-            "history": history,
-        });
-        for listener in listeners {
-            listener(&event);
-        }
-    }
-
     pub fn remove(&self, id: &ConversationId) -> Result<(), AppError> {
         self.remove_for_cleanup(id).map(drop)
     }
@@ -3904,7 +3797,6 @@ impl ChatService {
             created_at: now,
             recap: None,
         };
-        let announced = (user.id.clone(), user.content.clone());
         let inner = Arc::clone(&self.inner);
         let waker = Waker::of(self);
         let observed = conversation_id.clone();
@@ -3954,14 +3846,6 @@ impl ChatService {
             Some(observer),
         )?;
         drop(subscription);
-        if !woken {
-            self.announce(
-                &conversation_id,
-                &announced.0,
-                &announced.1,
-                &conversation.messages,
-            );
-        }
         Ok(handle)
     }
 

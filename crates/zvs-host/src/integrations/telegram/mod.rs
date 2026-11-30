@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use zvs_contract::{
     AppError, AppErrorCode, FieldDescriptor, FieldKind, IntegrationCheckDto, IntegrationConfig,
-    IntegrationKind, IntegrationTriggerDto, Timestamp, UntrustedTextDto,
+    IntegrationKind, Timestamp, UntrustedTextDto,
 };
 
 use super::common::{
@@ -30,7 +30,6 @@ pub use copy::{CHAT_NOT_ALLOWED, SEND_DISABLED, TOKEN_REJECTED};
 
 pub const BOT_TOKEN: &str = "botToken";
 pub const ALLOWED_CHATS: &str = "allowedChats";
-pub const MESSAGE: &str = "telegram.message";
 pub const SEND_MESSAGE: &str = "telegram.sendMessage";
 pub const SEND_FILE: &str = "telegram.sendFile";
 pub const RECENT: &str = "telegram.recentMessages";
@@ -359,18 +358,19 @@ impl TelegramProvider {
             .cursor(RECENT_CURSOR)?
             .and_then(|raw| serde_json::from_str(&raw).ok())
             .unwrap_or_default();
-        recent.push(payload.clone());
+        if recent
+            .iter()
+            .any(|message| message.update_id == update.update_id)
+        {
+            return Ok(());
+        }
+        recent.push(payload);
         let overflow = recent.len().saturating_sub(RECENT_KEEP);
         recent.drain(..overflow);
         session.set_cursor(
             RECENT_CURSOR,
             &serde_json::to_string(&recent).unwrap_or_else(|_| "[]".to_owned()),
         )?;
-        session.emit(super::IntegrationEvent::new(
-            MESSAGE,
-            update.update_id.to_string(),
-            json!(payload),
-        ))?;
         Ok(())
     }
 
@@ -394,6 +394,9 @@ impl TelegramProvider {
                 Ok(updates) => {
                     session.worker.heartbeat();
                     for update in &updates {
+                        if offset.is_some_and(|next| update.update_id < next) {
+                            continue;
+                        }
                         Self::deliver(session, &allowed, update).await?;
                         let next = update.update_id + 1;
                         session.set_cursor(OFFSET_CURSOR, &next.to_string())?;
@@ -458,14 +461,6 @@ impl IntegrationProvider for TelegramProvider {
 
     fn instructions(&self) -> String {
         INSTRUCTIONS.to_owned()
-    }
-
-    fn triggers(&self) -> Vec<IntegrationTriggerDto> {
-        vec![IntegrationTriggerDto {
-            name: MESSAGE.to_owned(),
-            label: copy::MESSAGE_LABEL.to_owned(),
-            description: copy::MESSAGE_DESCRIPTION.to_owned(),
-        }]
     }
 
     fn tools(&self) -> Vec<IntegrationToolSpec> {

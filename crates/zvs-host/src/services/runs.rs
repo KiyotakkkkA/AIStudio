@@ -46,6 +46,7 @@ pub const RUN_NOT_FINISHED: &str = "Запуск ещё не завершён";
 pub const CHAT_RETRY_REFUSED: &str = "Повторный запрос доступен на странице диалога";
 pub const RESUMING_MESSAGE: &str = "Возобновление с последней контрольной точки";
 pub const ABANDONED_ON_EXIT: &str = "Выполнение прервано завершением приложения";
+pub const RETIRED_RUN: &str = "Запуск этого типа больше недоступен";
 pub const APPROVAL_INTERRUPTED: &str = "Approval interrupted";
 pub const NOT_RESUMABLE: &str =
     "Автовозобновление недоступно: узел имеет побочные эффекты или отсутствует";
@@ -163,12 +164,7 @@ impl AccessGate for Gate {
 }
 
 fn permission_context(run: &RunRow) -> PermissionContext {
-    let mut scopes = run.graph.permission_scopes().to_vec();
-    if run.kind == RunKind::Scenario
-        && let Some(subject) = &run.subject_id
-    {
-        scopes.push(format!("scenario:{subject}"));
-    }
+    let scopes = run.graph.permission_scopes().to_vec();
     PermissionContext {
         run_id: run.id.clone(),
         scopes,
@@ -426,6 +422,9 @@ impl RunService {
             return Err(AppError::new(AppErrorCode::Conflict, SERVICE_STOPPED));
         }
         input.validate()?;
+        if matches!(input.kind, RunKind::Scenario | RunKind::Agentic) {
+            return Err(AppError::new(AppErrorCode::Conflict, RETIRED_RUN));
+        }
         let graph = input.graph.clone().normalized();
         self.inner.registry.validate(&graph)?;
         let id = RunId::new(new_id());
@@ -881,7 +880,9 @@ impl RunService {
                 Some(AppErrorCode::ApprovalDenied),
             );
         }
-        if self.inner.registry.can_resume(&run.graph) {
+        if !matches!(run.kind, RunKind::Scenario | RunKind::Agentic)
+            && self.inner.registry.can_resume(&run.graph)
+        {
             stream.emit(HostEventDraft::Log {
                 line: log_line(&[
                     ("runId", json!(run.id)),

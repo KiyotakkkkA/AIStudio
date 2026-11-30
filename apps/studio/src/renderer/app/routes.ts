@@ -5,8 +5,6 @@ export const ROUTES = {
   vectorStores: "/vector-stores",
   gallery: "/gallery",
   chat: "/chat",
-  agenticBuild: "/agentic-build",
-  scenarios: "/scenarios",
   skills: "/skills",
   connections: "/connections",
   plugins: "/plugins",

@@ -13,15 +13,6 @@ import { z } from "zod";
 import { CliImageImportInput, ImageAttachments, ImageDataDto, ImageReadInput } from "../images.js";
 import { ProviderUsageDto } from "../providers/ProviderDto.js";
 import {
-  AgenticInstructInput,
-  AgenticSessionDto,
-  AgenticSessionRef,
-  CreateAgenticSessionInput,
-  ExtendAgenticSessionInput,
-  SetAgenticModeInput,
-  UpdateAgenticPlanInput,
-} from "../agentic.js";
-import {
   ChatContextDto,
   ChatContextInput,
   ChatActivityDto,
@@ -231,24 +222,6 @@ import {
   SkillRemoveOutput,
   UpdateSkillInput,
 } from "../skills/index.js";
-import {
-  CreateScenarioInput,
-  SaveScenarioDraftInput,
-  ScenarioDetailDto,
-  ScenarioDraftDto,
-  ScenarioDto,
-  ScenarioNodeTypeDto,
-  ScenarioRef,
-  ScenarioRemoveOutput,
-  ScenarioRetryStepInput,
-  ScenarioRunInput,
-  ScenarioRunNodeInput,
-  ScenarioValidateInput,
-  ScenarioValidationDto,
-  ScenarioVersionDto,
-  SetScenarioActiveInput,
-  UpdateScenarioInput,
-} from "../scenarios.js";
 import { AccountDto, AccountLinkInput, AccountLinkResult, AccountRef } from "../accounts.js";
 import { AdapterDescriptorDto } from "../ai.js";
 import { DeviceProfileDto, ResourceSampleDto } from "../system.js";
@@ -448,15 +421,6 @@ export const contract = defineContract({
     input: BrowserExtensionToggleInput,
     output: BrowserExtensionsDto,
   },
-  "agentic.list": { input: z.void(), output: z.array(AgenticSessionDto) },
-  "agentic.get": { input: AgenticSessionRef, output: AgenticSessionDto },
-  "agentic.create": { input: CreateAgenticSessionInput, output: AgenticSessionDto },
-  "agentic.updatePlan": { input: UpdateAgenticPlanInput, output: AgenticSessionDto },
-  "agentic.setMode": { input: SetAgenticModeInput, output: AgenticSessionDto },
-  "agentic.instruct": { input: AgenticInstructInput, output: AgenticSessionDto },
-  "agentic.extend": { input: ExtendAgenticSessionInput, output: AgenticSessionDto },
-  "agentic.cancel": { input: AgenticSessionRef, output: z.void() },
-  "agentic.remove": { input: AgenticSessionRef, output: z.void() },
   "memory.list": { input: z.void(), output: z.array(MemoryDto) },
   "memory.create": { input: CreateMemoryInput, output: MemoryDto },
   "memory.update": { input: UpdateMemoryInput, output: MemoryDto },
@@ -619,21 +583,6 @@ export const contract = defineContract({
   "skills.readFile": { input: SkillFileRef, output: SkillFileContentDto },
   "skills.import": { input: SkillImportInput, output: SkillImportResultDto },
   "skills.export": { input: SkillExportInput, output: SkillExportResultDto },
-  "scenarios.list": { input: z.void(), output: z.array(ScenarioDto) },
-  "scenarios.get": { input: ScenarioRef, output: ScenarioDetailDto },
-  "scenarios.create": { input: CreateScenarioInput, output: ScenarioDetailDto },
-  "scenarios.update": { input: UpdateScenarioInput, output: ScenarioDetailDto },
-  "scenarios.remove": { input: ScenarioRef, output: ScenarioRemoveOutput },
-  "scenarios.validate": { input: ScenarioValidateInput, output: ScenarioValidationDto },
-  "scenarios.activate": { input: SetScenarioActiveInput, output: ScenarioDto },
-  "scenarios.versions": { input: ScenarioRef, output: z.array(ScenarioVersionDto) },
-  "scenarios.catalogue": { input: z.void(), output: z.array(ScenarioNodeTypeDto) },
-  "scenarios.draft": { input: ScenarioRef, output: ScenarioDraftDto.nullable() },
-  "scenarios.saveDraft": { input: SaveScenarioDraftInput, output: ScenarioDraftDto },
-  "scenarios.discardDraft": { input: ScenarioRef, output: ScenarioRef },
-  "scenarios.run": { input: ScenarioRunInput, output: RunHandleDto },
-  "scenarios.runNode": { input: ScenarioRunNodeInput, output: RunHandleDto },
-  "scenarios.retryStep": { input: ScenarioRetryStepInput, output: RunHandleDto },
   "downloads.list": { input: DownloadListFilter, output: z.array(DownloadDto) },
   "downloads.start": { input: StartDownloadInput, output: DownloadDto },
   "downloads.pause": { input: DownloadRef, output: DownloadDto },

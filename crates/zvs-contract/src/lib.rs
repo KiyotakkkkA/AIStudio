@@ -46,7 +46,6 @@ pub mod questions;
 pub mod queue;
 pub mod runs;
 pub mod runtimes;
-pub mod scenarios;
 pub mod secrets;
 pub mod settings;
 pub mod shells;
@@ -71,16 +70,7 @@ pub use accounts::{
     AccountDto, AccountLinkInput, AccountLinkResult, AccountRef, AccountsCancelLinkOutput,
     AccountsListOutput, AccountsUnlinkOutput,
 };
-pub use agentic::{
-    AGENTIC_DEFAULT_MINUTES, AGENTIC_DEFAULT_STEPS, AGENTIC_DEFAULT_TOKENS, AGENTIC_GOAL_MAX,
-    AGENTIC_INSTRUCTION_MAX, AGENTIC_MINUTES_MAX, AGENTIC_PLAN_MAX, AGENTIC_STEP_TITLE_MAX,
-    AGENTIC_STEPS_MAX, AGENTIC_SUMMARY_MAX, AGENTIC_TOKENS_MAX, AGENTIC_TOKENS_MIN,
-    AGENTIC_TOOLS_MAX, AgenticBudgetDto, AgenticChangedFileDto, AgenticInstructInput,
-    AgenticListOutput, AgenticPermissionMode, AgenticPlanEditDto, AgenticPlanStepDto,
-    AgenticPlanStepStatus, AgenticSessionDto, AgenticSessionRef, AgenticSessionStatus,
-    AgenticStopReason, AgenticUsageDto, CreateAgenticSessionInput, ExtendAgenticSessionInput,
-    SetAgenticModeInput, UpdateAgenticPlanInput,
-};
+pub use agentic::{AGENTIC_PLAN_MAX, AgenticPlanStepDto, AgenticPlanStepStatus};
 pub use ai::{
     AccountFamily, AccountStatus, AdapterCapabilitiesDto, AdapterDescriptorDto, AdapterFamily,
     AuthMode, HonoursDto, LOCAL_BASE_URL, OpenaiMode, ProvidersAdaptersOutput, ToolMode,
@@ -221,8 +211,7 @@ pub use integrations::{
     IntegrationActivityLevel, IntegrationCheckDto, IntegrationConfig, IntegrationCountersDto,
     IntegrationKind, IntegrationKindDto, IntegrationRef, IntegrationRemoveOutput,
     IntegrationSecretRef, IntegrationStatus, IntegrationTestResultDto, IntegrationToolDto,
-    IntegrationTriggerDto, IntegrationValue, UpdateIntegrationInput, WorkerDto, WorkerRef,
-    WorkerStatus,
+    IntegrationValue, UpdateIntegrationInput, WorkerDto, WorkerRef, WorkerStatus,
 };
 pub use mail::{
     MAIL_APPROVAL_KIND, MailApprovalDto, MailAttachmentDto, MailBodyDto, MailDraftDto,
@@ -283,17 +272,6 @@ pub use runtimes::{
     Accelerator, InstallRuntimeInput, ModelFormat, RuntimeDto, RuntimeEngine, RuntimeOverviewDto,
     RuntimePlanDto, RuntimeRef, RuntimeState, RuntimesRemoveOutput, RuntimesStopOutput,
 };
-pub use scenarios::{
-    CreateScenarioInput, SCENARIO_FALSE_PORT, SCENARIO_MAIN_PORT, SCENARIO_TRUE_PORT,
-    SaveScenarioDraftInput, ScenarioAttachmentDto, ScenarioDetailDto, ScenarioDiffDto,
-    ScenarioDraftDto, ScenarioDto, ScenarioEdgeDto, ScenarioGraphDto, ScenarioIssueDto,
-    ScenarioIssueRule, ScenarioNodeDto, ScenarioNodeRole, ScenarioNodeSettingsDto,
-    ScenarioNodeTypeDto, ScenarioOnError, ScenarioOverlap, ScenarioParams, ScenarioPositionDto,
-    ScenarioRef, ScenarioRemoveOutput, ScenarioRetryStepInput, ScenarioRunInput,
-    ScenarioRunNodeInput, ScenarioSlot, ScenarioSlotSpecDto, ScenarioTriggerDto,
-    ScenarioTriggerKind, ScenarioValidateInput, ScenarioValidationDto, ScenarioVersionDto,
-    SetScenarioActiveInput, UpdateScenarioInput, blocking_issues, normalise_tags,
-};
 pub use secrets::{
     CreateSecretInput, FieldDefault, FieldDescriptor, FieldKind, FieldOption, RotationStatus,
     SecretDto, SecretFilter, SecretInput, SecretRef, SecretScope, SecretSummaryDto,
@@ -344,8 +322,7 @@ pub use toolchain::{
 };
 pub use tools::{
     SetToolEnabledInput, SetToolTierInput, ToolDetailDto, ToolDto, ToolListFilter, ToolRef,
-    ToolReferenceDto, ToolReferenceKind, ToolSource, ToolTier, ToolUsageDto, is_tool_key,
-    tool_needs_confirmation,
+    ToolSource, ToolTier, ToolUsageDto, is_tool_key, tool_needs_confirmation,
 };
 pub use validate::{VALIDATION_MESSAGE, Validate, parse};
 pub use vector_stores::{

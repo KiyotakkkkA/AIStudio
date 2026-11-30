@@ -2,7 +2,7 @@ mod client;
 mod copy;
 mod discovery;
 mod forge;
-mod poll;
+mod payload;
 mod settings;
 
 use std::sync::Arc;
@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use url::Url;
 use zvs_contract::{
     AppError, AppErrorCode, FieldDescriptor, IntegrationCheckDto, IntegrationConfig,
-    IntegrationKind, IntegrationTriggerDto,
+    IntegrationKind,
 };
 
 use super::common::{
@@ -35,16 +35,15 @@ use crate::kernel::input_schema;
 use crate::platform::clock::{SharedClock, SystemClock};
 use crate::services::crypto::Plaintext;
 use crate::workers::WorkerFault;
-use client::{ForgeClient, ForgeError, Ledger};
+use client::{ForgeClient, Ledger};
 use forge::{Forge, GITHUB_API, GITHUB_WEB, encode, file_path, item, project, repository};
-use poll::{Poller, item_payload, wait_for};
+use payload::item_payload;
 use settings::{AuthMode, GitSettings};
 
 pub use copy::{TOKEN_REJECTED, WRITE_DISABLED};
-pub use poll::{ISSUE_COMMENTED, ISSUE_OPENED, PULL_OPENED, PULL_UPDATED, PUSH};
 pub use settings::{
     AUTH, AUTH_OAUTH, AUTH_TOKEN, BASE_URL, OAUTH_CLIENT_ID, OAUTH_REDIRECT_PORT, OAUTH_TOKEN,
-    POLL_SECONDS, REPOSITORIES, TOKEN,
+    REPOSITORIES, TOKEN,
 };
 
 pub const GITHUB_CLIENT_ID: &str = "";
@@ -166,7 +165,6 @@ pub struct GitHostingProvider {
     http: reqwest::Client,
     clock: SharedClock,
     web: Option<String>,
-    poll_interval: Option<std::time::Duration>,
     ledger: Arc<Ledger>,
     refreshing: tokio::sync::Mutex<()>,
 }
@@ -178,7 +176,6 @@ impl GitHostingProvider {
             http,
             clock: Arc::new(SystemClock),
             web: None,
-            poll_interval: None,
             ledger: Arc::new(Ledger::default()),
             refreshing: tokio::sync::Mutex::new(()),
         }
@@ -201,14 +198,6 @@ impl GitHostingProvider {
     pub fn with_web(self, web: impl Into<String>) -> Self {
         Self {
             web: Some(web.into()),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn with_poll_interval(self, interval: std::time::Duration) -> Self {
-        Self {
-            poll_interval: Some(interval),
             ..self
         }
     }
@@ -807,39 +796,6 @@ impl IntegrationProvider for GitHostingProvider {
         .to_owned()
     }
 
-    fn triggers(&self) -> Vec<IntegrationTriggerDto> {
-        [
-            (
-                ISSUE_OPENED,
-                copy::ISSUE_OPENED_LABEL,
-                copy::ISSUE_OPENED_DESCRIPTION,
-            ),
-            (
-                ISSUE_COMMENTED,
-                copy::ISSUE_COMMENTED_LABEL,
-                copy::ISSUE_COMMENTED_DESCRIPTION,
-            ),
-            (
-                PULL_OPENED,
-                copy::PULL_OPENED_LABEL,
-                copy::PULL_OPENED_DESCRIPTION,
-            ),
-            (
-                PULL_UPDATED,
-                copy::PULL_UPDATED_LABEL,
-                copy::PULL_UPDATED_DESCRIPTION,
-            ),
-            (PUSH, copy::PUSH_LABEL, copy::PUSH_DESCRIPTION),
-        ]
-        .into_iter()
-        .map(|(action, label, description)| IntegrationTriggerDto {
-            name: self.forge.name(action),
-            label: label.to_owned(),
-            description: description.to_owned(),
-        })
-        .collect()
-    }
-
     fn tools(&self) -> Vec<IntegrationToolSpec> {
         let name = |action: &str| self.forge.name(action);
         vec![
@@ -931,36 +887,8 @@ impl IntegrationProvider for GitHostingProvider {
         }
         session.worker.ready();
         session.worker.detail(self.quota_detail(&account));
-        let interval = self.poll_interval.unwrap_or(settings.poll);
-        loop {
-            for repository in &settings.repositories {
-                let poller = Poller {
-                    forge: self.forge,
-                    client: &client,
-                    session: &session,
-                    now: self.clock.now(),
-                };
-                let outcome = tokio::select! {
-                    () = session.cancellation().cancelled() => return Ok(()),
-                    outcome = poller.repository(repository) => outcome,
-                };
-                match outcome {
-                    Ok(()) => {}
-                    Err(ForgeError::RateLimited(seconds)) => {
-                        session.worker.detail(Some(copy::rate_limited(seconds)));
-                        if !session.worker.sleep(wait_for(seconds)).await {
-                            return Ok(());
-                        }
-                    }
-                    Err(ForgeError::Failed(error)) => return Err(fault(error)),
-                }
-            }
-            session.worker.heartbeat();
-            session.worker.detail(self.quota_detail(&account));
-            if !session.worker.sleep(interval).await {
-                return Ok(());
-            }
-        }
+        session.cancellation().cancelled().await;
+        Ok(())
     }
 
     async fn stop(&self, account: &zvs_contract::IntegrationAccountDto) {

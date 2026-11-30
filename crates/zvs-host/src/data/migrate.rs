@@ -289,6 +289,11 @@ pub const MIGRATIONS: &[Migration<'static>] = &[
         name: "0047_remove_unused_timestamps",
         sql: include_str!("../../migrations/0047_remove_unused_timestamps.sql"),
     },
+    Migration {
+        id: 48,
+        name: "0048_remove_retired_feature_tables",
+        sql: include_str!("../../migrations/0048_remove_retired_feature_tables.sql"),
+    },
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -971,7 +976,12 @@ mod tests {
                 Ok(())
             })
             .expect("seeds");
-        migrate(&database, MIGRATIONS, &options(&backups, &clock)).expect("applies");
+        migrate(
+            &database,
+            &MIGRATIONS[..MIGRATIONS.partition_point(|migration| migration.id < 48)],
+            &options(&backups, &clock),
+        )
+        .expect("applies");
         assert_eq!(
             query(&database, "SELECT id FROM integration_account"),
             ["a1"]
@@ -1065,7 +1075,12 @@ mod tests {
                 Ok(())
             })
             .expect("seeds");
-        migrate(&database, MIGRATIONS, &options(&backups, &clock)).expect("applies");
+        migrate(
+            &database,
+            &MIGRATIONS[..MIGRATIONS.partition_point(|migration| migration.id < 48)],
+            &options(&backups, &clock),
+        )
+        .expect("applies");
         assert_eq!(
             query(
                 &database,
@@ -1541,7 +1556,12 @@ mod tests {
             Ok(())
         }).expect("seeds records on the old schema");
 
-        let report = migrate(&database, MIGRATIONS, &options).expect("applies migration 47");
+        let report = migrate(
+            &database,
+            &MIGRATIONS[..MIGRATIONS.partition_point(|migration| migration.id <= 47)],
+            &options,
+        )
+        .expect("applies migration 47");
         assert_eq!(report.applied, ["0047_remove_unused_timestamps"]);
         assert!(report.backup.expect("backs up the old schema").is_file());
         for (table, columns) in [
@@ -1571,6 +1591,38 @@ mod tests {
         assert_eq!(
             query(&database, "SELECT consumer_id FROM secret_usage"),
             ["server"]
+        );
+        assert!(query(&database, "PRAGMA foreign_key_check").is_empty());
+    }
+
+    #[test]
+    fn retired_feature_tables_are_removed_after_a_backup() {
+        let (database, clock) = fresh();
+        let backups = database.backups_dir();
+        let options = options(&backups, &clock);
+        let before = MIGRATIONS.partition_point(|migration| migration.id < 48);
+        migrate(&database, &MIGRATIONS[..before], &options).expect("applies through migration 47");
+        database.with_connection(|connection| {
+            connection.execute_batch(
+                "INSERT INTO scenario (id, name, created_at, updated_at) VALUES ('s1', 'Saved workflow', 1, 2);
+                 INSERT INTO scenario_draft (scenario_id, graph, saved_at) VALUES ('s1', '{}', 2);
+                 INSERT INTO integration_account (id, kind, name, created_at, updated_at) VALUES ('bot', 'telegram', 'Bot', 1, 2);
+                 INSERT INTO integration_cursor VALUES ('bot', 'offset', '23');",
+            )?;
+            Ok(())
+        }).expect("seeds the previous schema");
+        let report = migrate(&database, MIGRATIONS, &options).expect("removes retired tables");
+        assert_eq!(report.applied, ["0048_remove_retired_feature_tables"]);
+        let backup = rusqlite::Connection::open(report.backup.expect("upgrade backup"))
+            .expect("opens backup");
+        let workflow: String = backup
+            .query_row("SELECT name FROM scenario", [], |row| row.get(0))
+            .expect("workflow in backup");
+        assert_eq!(workflow, "Saved workflow");
+        assert!(query(&database, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('scenario', 'scenario_draft', 'scenario_version', 'agentic_transcript', 'agentic_session', 'tool_reference', 'integration_event')").is_empty());
+        assert_eq!(
+            query(&database, "SELECT value FROM integration_cursor"),
+            ["23"]
         );
         assert!(query(&database, "PRAGMA foreign_key_check").is_empty());
     }

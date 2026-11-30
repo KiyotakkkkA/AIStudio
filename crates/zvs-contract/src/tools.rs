@@ -4,7 +4,7 @@ use crate::enums::wire_enum;
 use crate::errors::AppError;
 use crate::ids::ToolId;
 use crate::primitives::{Json, Timestamp};
-use crate::validate::{Validate, check, invalid, js_trim, nested, no_refinements};
+use crate::validate::{Validate, check, invalid, js_trim, no_refinements};
 
 wire_enum!(ToolTier {
     Auto => "auto",
@@ -18,10 +18,6 @@ wire_enum!(ToolSource {
     Skill => "skill",
     Integration => "integration",
     Browser => "browser",
-});
-
-wire_enum!(ToolReferenceKind {
-    Scenario => "scenario",
 });
 
 pub const TOOL_KEY_MAX: usize = 128;
@@ -72,23 +68,6 @@ fn check_optional_timestamp(field: &str, value: Option<Timestamp>) -> Result<(),
     value.map_or(Ok(()), |value| check::timestamp(field, value))
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolReferenceDto {
-    pub kind: ToolReferenceKind,
-    pub ref_id: String,
-    pub name: String,
-}
-
-impl Validate for ToolReferenceDto {
-    fn validate(&self) -> Result<(), AppError> {
-        check::non_empty("refId", &self.ref_id)?;
-        check::max_len("refId", &self.ref_id, 128)?;
-        check::non_empty("name", &self.name)?;
-        check::max_len("name", &self.name, 200)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolDto {
@@ -131,13 +110,11 @@ impl Validate for ToolDto {
 pub struct ToolDetailDto {
     #[serde(flatten)]
     pub tool: ToolDto,
-    pub references: Vec<ToolReferenceDto>,
 }
 
 impl Validate for ToolDetailDto {
     fn validate(&self) -> Result<(), AppError> {
-        self.tool.validate()?;
-        nested("references", self.references.validate())
+        self.tool.validate()
     }
 }
 
@@ -149,15 +126,13 @@ pub struct ToolUsageDto {
     pub call_count: u64,
     #[serde(deserialize_with = "crate::wire::nullable")]
     pub last_used_at: Option<Timestamp>,
-    pub references: Vec<ToolReferenceDto>,
 }
 
 impl Validate for ToolUsageDto {
     fn validate(&self) -> Result<(), AppError> {
         check_tool_key("key", &self.key)?;
         check::safe_integer("callCount", self.call_count)?;
-        check_optional_timestamp("lastUsedAt", self.last_used_at)?;
-        nested("references", self.references.validate())
+        check_optional_timestamp("lastUsedAt", self.last_used_at)
     }
 }
 

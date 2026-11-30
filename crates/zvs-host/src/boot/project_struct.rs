@@ -39,11 +39,6 @@ fn routes() -> Vec<Route> {
             Some(Mode::Copy),
         ),
         route(
-            &["scenario-files"],
-            |paths| paths.scenarios_dir.clone(),
-            Some(Mode::Copy),
-        ),
-        route(
             &["skills"],
             |paths| paths.skills_dir.clone(),
             Some(Mode::Copy),

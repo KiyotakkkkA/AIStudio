@@ -17,21 +17,11 @@
       "statusDetail": null,
       "lastActivityAt": 1700000005000,
       "counters": {
-        "events": 12,
-        "duplicates": 1,
-        "runs": 11,
         "toolCalls": 4,
         "errors": 0
       },
       "createdAt": 1700000000000,
       "updatedAt": 1700000001000,
-      "triggers": [
-        {
-          "name": "telegram.message",
-          "label": "Входящее сообщение",
-          "description": "Сообщение, отправленное боту."
-        }
-      ],
       "tools": [
         {
           "name": "telegram.send",
@@ -43,7 +33,7 @@
     }
   },
   {
-    "name": "missing triggers",
+    "name": "missing tools",
     "value": {
       "id": "0199aa22-2222-7222-8222-222222222222",
       "kind": "telegram",
@@ -60,15 +50,11 @@
       "statusDetail": null,
       "lastActivityAt": 1700000005000,
       "counters": {
-        "events": 12,
-        "duplicates": 1,
-        "runs": 11,
         "toolCalls": 4,
         "errors": 0
       },
       "createdAt": 1700000000000,
-      "updatedAt": 1700000001000,
-      "tools": []
+      "updatedAt": 1700000001000
     }
   }
 ]

@@ -32,7 +32,6 @@ pub const NO_WORKING_FOLDER: &str =
     "Относительный путь нельзя разрешить: у диалога нет рабочей папки";
 pub const CONVERSATION_MISSING: &str = "Диалог не найден";
 pub const CHANGES_DENIED: &str = "Изменения файлов отклонены";
-pub const OUTSIDE_WORKSPACE: &str = "Путь находится вне рабочей папки сессии";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderTarget {
@@ -211,11 +210,6 @@ impl Attendant for FolderAttendant {
     }
 }
 
-enum Owner {
-    Conversation(Option<PathBuf>),
-    Session(PathBuf),
-}
-
 struct Pending {
     run_id: String,
     conversation_id: String,
@@ -357,37 +351,22 @@ impl FolderAccessService {
             .is_some())
     }
 
-    fn owner(&self, id: &str) -> Result<Owner, AppError> {
-        let (conversation, workspace) = self.read(|repositories| {
-            Ok((
-                repositories.chat.get(id)?,
-                repositories.agentic_sessions.workspace(id)?,
-            ))
-        })?;
-        match (conversation, workspace) {
-            (Some(conversation), _) => Ok(Owner::Conversation(
-                conversation.working_folder.map(PathBuf::from),
-            )),
-            (None, Some(workspace)) => Ok(Owner::Session(PathBuf::from(workspace))),
-            (None, None) => Err(AppError::new(AppErrorCode::NotFound, CONVERSATION_MISSING)),
-        }
-    }
-
     pub fn working_folder_of(&self, conversation_id: &str) -> Result<Option<PathBuf>, AppError> {
         if conversation_id.is_empty() {
             return Ok(None);
         }
-        Ok(match self.owner(conversation_id)? {
-            Owner::Conversation(folder) => folder,
-            Owner::Session(workspace) => Some(workspace),
-        })
+        self.conversation_folder(conversation_id)
+    }
+
+    fn conversation_folder(&self, conversation_id: &str) -> Result<Option<PathBuf>, AppError> {
+        let conversation = self
+            .read(|repositories| Ok(repositories.chat.get(conversation_id)?))?
+            .ok_or_else(|| AppError::new(AppErrorCode::NotFound, CONVERSATION_MISSING))?;
+        Ok(conversation.working_folder.map(PathBuf::from))
     }
 
     pub fn covered(&self, conversation_id: &str, folder: &Path) -> Result<bool, AppError> {
-        if let Owner::Session(workspace) = self.owner(conversation_id)? {
-            let workspace = canonical(&workspace).unwrap_or(workspace);
-            return Ok(covers(&workspace, folder));
-        }
+        self.conversation_folder(conversation_id)?;
         self.covering(conversation_id, folder)
     }
 
@@ -555,23 +534,8 @@ impl FolderAccessService {
         call: &FolderCall,
         targets: &[FolderTarget],
     ) -> Result<AccessPlan, AppError> {
-        let resolved = match self.owner(&call.conversation_id)? {
-            Owner::Conversation(base) => self.targets(base.as_deref(), targets)?,
-            Owner::Session(workspace) => {
-                let resolved = self.targets(Some(&workspace), targets)?;
-                if let Some(outside) = resolved
-                    .iter()
-                    .find(|target| !covers(&workspace, &target.folder))
-                {
-                    return Err(denied(OUTSIDE_WORKSPACE, &outside.folder));
-                }
-                return Ok(AccessPlan {
-                    resolved,
-                    folders: Vec::new(),
-                    used: Vec::new(),
-                });
-            }
-        };
+        let base = self.conversation_folder(&call.conversation_id)?;
+        let resolved = self.targets(base.as_deref(), targets)?;
         let grants = self.read(|repositories| {
             Ok(repositories
                 .folder_grants

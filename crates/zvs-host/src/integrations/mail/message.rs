@@ -8,7 +8,6 @@ pub const SNIPPET_UNITS: usize = 300;
 pub const HEADER_UNITS: usize = 2000;
 pub const ADDRESS_UNITS: usize = 320;
 pub const BODY_UNITS: usize = 100_000;
-pub const EVENT_ID_UNITS: usize = 512;
 const RECIPIENTS: usize = 50;
 const REFERENCES: usize = 100;
 const ATTACHMENTS: usize = 100;
@@ -174,18 +173,6 @@ pub fn body(fetched: &Fetched) -> MailBodyDto {
         text: UntrustedTextDto::new(text),
         truncated,
     }
-}
-
-pub fn event_id(message: &MailMessageDto) -> String {
-    let reference = &message.reference;
-    let id = match &message.message_id {
-        Some(id) => format!("{}:{id}", reference.folder),
-        None => format!(
-            "{}:uid:{}:{}",
-            reference.folder, reference.uid_validity, reference.uid
-        ),
-    };
-    clipped(&id, EVENT_ID_UNITS)
 }
 
 pub fn reply_subject(original: &str) -> String {

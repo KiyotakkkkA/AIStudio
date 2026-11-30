@@ -118,7 +118,10 @@ export default function TaskRow({
           Решить
         </Button>
       ) : null}
-      {(run.status === "failed" || run.status === "interrupted") && run.kind !== "subagent" ? (
+      {(run.status === "failed" || run.status === "interrupted") &&
+      run.kind !== "subagent" &&
+      run.kind !== "scenario" &&
+      run.kind !== "agentic" ? (
         <Button size="sm" tone="secondary" disabled={busy} onClick={onRetry}>
           <Icon path={mdiRefresh} size={14} />
           Повторить
