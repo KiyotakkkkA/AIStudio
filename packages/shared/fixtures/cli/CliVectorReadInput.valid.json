@@ -1,0 +1,13 @@
+[
+  {
+    "name": "read from an attached store",
+    "value": {
+      "conversationId": "0199aa11-2222-7111-8111-000000000001",
+      "chunks": {
+        "storeId": "0199aa11-5555-7111-8111-222222222222",
+        "documentId": "fixture-document",
+        "indices": [0, 1]
+      }
+    }
+  }
+]

@@ -182,10 +182,14 @@ async fn providers(link: &Link) -> Result<Vec<ProviderDto>, AppError> {
         .await?;
     let mut providers = Vec::with_capacity(summaries.len());
     for summary in summaries {
+        let selected_only = matches!(
+            summary.adapter,
+            zvs_contract::AdapterFamily::QwenWeb | zvs_contract::AdapterFamily::ZaiWeb
+        );
         let provider: ProviderDto = link
             .call(
                 "providers.get",
-                &json!({ "id": summary.id, "selectedOnly": true }),
+                &json!({ "id": summary.id, "selectedOnly": selected_only }),
             )
             .await?;
         providers.push(provider);
@@ -215,20 +219,90 @@ pub fn find_server<'a>(servers: &'a [McpServerDto], name: &str) -> Option<&'a Mc
         })
 }
 
-async fn inspect_server(link: &Link, name: &str) -> Result<McpServerDetailDto, AppError> {
+async fn named_server(link: &Link, name: &str) -> Result<McpServerDto, AppError> {
     let servers: Vec<McpServerDto> = link.call("mcp.list", &()).await?;
-    let server = find_server(&servers, name).ok_or_else(|| {
+    find_server(&servers, name).cloned().ok_or_else(|| {
         AppError::new(
             AppErrorCode::NotFound,
             format!("{}: {name}", copy::MCP_NOT_FOUND),
         )
-    })?;
+    })
+}
+
+async fn inspect_server(link: &Link, name: &str) -> Result<McpServerDetailDto, AppError> {
+    let server = named_server(link, name).await?;
     link.call("mcp.get", &json!({ "id": server.id })).await
+}
+
+async fn branch(
+    link: &Link,
+    id: zvs_contract::ConversationId,
+    message: Option<zvs_contract::MessageId>,
+) -> Result<zvs_contract::ConversationDto, AppError> {
+    let message_id = match message {
+        Some(message) => message,
+        None => {
+            let detail: zvs_contract::ConversationDetailDto = link
+                .call("chat.conversations.get", &json!({ "id": id }))
+                .await?;
+            detail
+                .messages
+                .iter()
+                .rev()
+                .find(|message| !message.partial)
+                .map(|message| message.id)
+                .ok_or_else(|| AppError::new(AppErrorCode::NotFound, copy::BRANCH_EMPTY))?
+        }
+    };
+    link.call(
+        "chat.conversations.branch",
+        &zvs_contract::BranchConversationInput { id, message_id },
+    )
+    .await
+}
+
+async fn inspect_skill(link: &Link, name: &str) -> Result<zvs_contract::SkillDetailDto, AppError> {
+    let skills: Vec<zvs_contract::SkillDto> = link.call("skills.list", &()).await?;
+    let wanted = name.to_lowercase();
+    let skill = skills
+        .iter()
+        .find(|skill| skill.key.eq_ignore_ascii_case(name))
+        .or_else(|| {
+            skills
+                .iter()
+                .find(|skill| skill.name.to_lowercase() == wanted)
+        })
+        .ok_or_else(|| AppError::new(AppErrorCode::NotFound, copy::SKILL_NOT_FOUND))?;
+    link.call("skills.get", &zvs_contract::SkillRef { id: skill.id })
+        .await
 }
 
 pub async fn execute(link: Link, request: Request, folder: String) -> Msg {
     match request {
-        Request::Open => Msg::Opened(link.call("cli.open", &CliOpenInput { cwd: folder }).await),
+        Request::Open => Msg::Opened(
+            link.call(
+                "cli.open",
+                &CliOpenInput {
+                    cwd: folder,
+                    grant_always: None,
+                },
+            )
+            .await,
+        ),
+        Request::GrantFolder => {
+            #[cfg(windows)]
+            zvs_pipe::allow_foreground();
+            Msg::FolderGranted(
+                link.call(
+                    "cli.open",
+                    &CliOpenInput {
+                        cwd: folder,
+                        grant_always: Some(true),
+                    },
+                )
+                .await,
+            )
+        }
         Request::Providers => Msg::Providers(providers(&link).await),
         Request::LinkAccount(family) => {
             #[cfg(windows)]
@@ -310,6 +384,11 @@ pub async fn execute(link: Link, request: Request, folder: String) -> Msg {
                     }
                     Ok(options)
                 }
+                Err(_) if images => Ok(tokio::task::spawn_blocking(move || {
+                    crate::state::attachments::discover(&folder)
+                })
+                .await
+                .unwrap_or_default()),
                 Err(error) => Err(error),
             };
             Msg::AttachmentOptions(result)
@@ -327,6 +406,11 @@ pub async fn execute(link: Link, request: Request, folder: String) -> Msg {
             }
         }
         Request::Send(input) => Msg::Sent(link.call("chat.send", &*input).await),
+        Request::Rename(input) => {
+            Msg::Renamed(link.call("chat.conversations.rename", &input).await)
+        }
+        Request::Pin(input) => Msg::Pinned(link.call("chat.conversations.pin", &input).await),
+        Request::Branch { id, message } => Msg::Branched(branch(&link, id, message).await),
         Request::Cancel(id) => void(link.call("chat.cancel", &json!({ "id": id })).await),
         Request::StopSubagent(id) => void(
             link.call("cli.subagents.cancel", &json!({ "runId": id }))
@@ -447,6 +531,7 @@ pub async fn execute(link: Link, request: Request, folder: String) -> Msg {
         }
         Request::Activity => Msg::Activity(link.call("chat.activity", &()).await),
         Request::Skills => Msg::Skills(link.call("skills.list", &()).await),
+        Request::InspectSkill(name) => Msg::SkillInspected(inspect_skill(&link, &name).await),
         Request::GetSkill(id) => Msg::SkillDetail(
             id,
             link.call("skills.get", &zvs_contract::SkillRef { id })
@@ -516,6 +601,7 @@ pub async fn execute(link: Link, request: Request, folder: String) -> Msg {
         }
         Request::AddServer(input) => Msg::ServerAdded(link.call("cli.mcp.create", &*input).await),
         Request::InspectServer(name) => Msg::Inspected(inspect_server(&link, &name).await),
+        Request::FindAuthServer(name) => Msg::AuthServer(named_server(&link, &name).await),
         Request::SignIn(id) => {
             #[cfg(windows)]
             zvs_pipe::allow_foreground();
@@ -531,6 +617,7 @@ pub async fn execute(link: Link, request: Request, folder: String) -> Msg {
             Msg::PolicySet(change, result)
         }
         Request::Shell(_)
+        | Request::RetryHost
         | Request::OpenDesktop(_)
         | Request::OpenUrl(_)
         | Request::StopShell
@@ -633,6 +720,7 @@ fn dispatch(
         match request {
             Request::Shell(line) => run_shell(line, folder.to_owned(), shell.clone(), signals),
             Request::StopShell => shell.stop(),
+            Request::RetryHost => start_local_host(signals),
             Request::OpenDesktop(id) => {
                 let opened = launch::open_conversation(id);
                 let _ = signals.send(Signal::App(Box::new(Msg::DesktopOpened(opened))));
@@ -693,6 +781,8 @@ fn watch_preferences(signals: mpsc::UnboundedSender<Signal>) {
             }
             seen = current;
             let preferences = preferences_file::load_from(&path);
+            let _ =
+                crate::boot::set_global("auto_copy", toml::Value::Boolean(preferences.auto_copy));
             if signals
                 .send(Signal::App(Box::new(Msg::PreferencesChanged(preferences))))
                 .is_err()
@@ -718,6 +808,8 @@ fn watch_theme(signals: mpsc::UnboundedSender<Signal>) {
             }
             seen = current;
             let theme = theme_file::load_from(&path);
+            let _ =
+                crate::boot::set_global("theme", toml::Value::String(theme.as_str().to_owned()));
             if signals
                 .send(Signal::App(Box::new(Msg::ThemeChanged(theme))))
                 .is_err()
@@ -738,11 +830,37 @@ fn forward(
                 Incoming::Event(event) => Msg::Event(Box::new(event)),
                 Incoming::Notice(notice) => Msg::Notice(notice),
                 Incoming::Closed => Msg::Closed,
+                Incoming::DesktopClosed(streams) => Msg::DesktopClosed(streams),
             };
             if signals.send(Signal::App(Box::new(message))).is_err() {
                 break;
             }
         }
+    });
+}
+
+async fn local_host() -> Result<Connection, &'static str> {
+    #[cfg(windows)]
+    {
+        let layout = crate::boot::local_layout().map_err(|_| copy::BOOT_FAILED)?;
+        Link::open_local(&layout)
+            .await
+            .map_err(|_| copy::BOOT_FAILED)
+    }
+    #[cfg(not(windows))]
+    {
+        Err(copy::BOOT_FAILED)
+    }
+}
+
+fn start_local_host(signals: &mpsc::UnboundedSender<Signal>) {
+    let signals = signals.clone();
+    tokio::spawn(async move {
+        let signal = match local_host().await {
+            Ok(connection) => Signal::Linked(connection),
+            Err(message) => Signal::App(Box::new(Msg::Unreachable(message))),
+        };
+        let _ = signals.send(signal);
     });
 }
 
@@ -765,27 +883,14 @@ async fn session(
             }
         });
     }
-    {
-        let signals = signals.clone();
-        tokio::spawn(async move {
-            let status = signals.clone();
-            let report = move |message: &'static str| {
-                let _ = status.send(Signal::App(Box::new(Msg::Connecting(message))));
-            };
-            let signal = match launch::connect(report).await {
-                Ok(connection) => Signal::Linked(connection),
-                Err(message) => Signal::App(Box::new(Msg::Unreachable(message))),
-            };
-            let _ = signals.send(signal);
-        });
-    }
+    start_local_host(&signals);
 
     let mut app = App::new(&folder);
-    let size = terminal.size()?;
-    app.viewport = (size.width, size.height);
     app.keymap = keymap_file::load();
     app.theme = theme_file::load();
     app.auto_copy = preferences_file::load().auto_copy;
+    let size = terminal.size()?;
+    app.viewport = (size.width, size.height);
     watch_theme(signals.clone());
     watch_preferences(signals.clone());
     app.resume = resume;
@@ -884,6 +989,9 @@ async fn session(
                 &signals,
             );
             if app.exit.is_some() {
+                if let Some(link) = &link {
+                    link.dispose().await;
+                }
                 return Ok(app);
             }
         }
@@ -891,6 +999,9 @@ async fn session(
             // A shrink and grow can end at the old size after the emulator has reflowed the frame.
             terminal.resize(terminal.size()?.into())?;
         }
+    }
+    if let Some(link) = &link {
+        link.dispose().await;
     }
     Ok(app)
 }
@@ -917,7 +1028,11 @@ fn write_history<B: ratatui::backend::Backend>(
 }
 
 async fn add_server(input: CreateMcpServerInput) -> i32 {
-    let (link, _incoming) = match launch::connect(|message| eprintln!("{message}")).await {
+    if crate::boot::initialize_default().is_err() {
+        eprintln!("{}", copy::BOOT_FAILED);
+        return 1;
+    }
+    let (link, _incoming) = match local_host().await {
         Ok(connection) => connection,
         Err(message) => {
             eprintln!("{message}");
@@ -981,7 +1096,13 @@ async fn add_server(input: CreateMcpServerInput) -> i32 {
 }
 
 pub async fn run() -> i32 {
-    let resume = match args::parse(std::env::args().skip(1)) {
+    let folder = std::env::current_dir();
+    let resume = match args::parse_with_alias(std::env::args().skip(1), |alias| {
+        folder
+            .as_ref()
+            .ok()
+            .and_then(|folder| crate::boot::dialog_alias(folder, alias))
+    }) {
         Ok(Args::Run { resume }) => resume,
         Ok(Args::McpAdd(input)) => return add_server(*input).await,
         Ok(Args::McpHelp) => {
@@ -1005,7 +1126,11 @@ pub async fn run() -> i32 {
         eprintln!("{}", copy::NO_TERMINAL);
         return 2;
     }
-    let folder = std::env::current_dir()
+    if crate::boot::initialize_default().is_err() {
+        eprintln!("{}", copy::BOOT_FAILED);
+        return 1;
+    }
+    let folder = folder
         .map(|path| path.to_string_lossy().into_owned())
         .unwrap_or_default();
     let mut terminal = match ratatui::try_init() {
@@ -1192,6 +1317,56 @@ mod tests {
             ),
             Some(Key::DeleteWord)
         );
+    }
+
+    #[tokio::test]
+    async fn copilot_models_do_not_require_a_desktop_selection() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../packages/shared/fixtures/providers/ProviderDto.valid.json"
+        ))
+        .unwrap();
+        let mut provider = cases[0]["value"].clone();
+        provider["adapter"] = json!("copilot");
+        provider["settings"] = json!({});
+        let (client, server) = tokio::io::duplex(64 * 1024);
+        let fixture = tokio::spawn(async move {
+            let (reader, mut writer) = tokio::io::split(server);
+            let mut lines = BufReader::new(reader).lines();
+            lines.next_line().await.unwrap().unwrap();
+            let welcome =
+                json!({ "type": "welcome", "version": zvs_contract::CLI_PROTOCOL_VERSION });
+            writer
+                .write_all(format!("{welcome}\n").as_bytes())
+                .await
+                .unwrap();
+
+            for channel in ["providers.list", "providers.get"] {
+                let call: Value =
+                    serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+                assert_eq!(call["channel"], channel);
+                let data = if channel == "providers.list" {
+                    json!([provider])
+                } else {
+                    assert_eq!(call["payload"]["selectedOnly"], false);
+                    provider.clone()
+                };
+                let reply = json!({ "type": "result", "id": call["id"], "envelope": { "ok": true, "data": data } });
+                writer
+                    .write_all(format!("{reply}\n").as_bytes())
+                    .await
+                    .unwrap();
+            }
+        });
+        let (link, _events) = Link::open(client).await.unwrap();
+        let models = providers(&link).await.unwrap();
+        assert_eq!(
+            models[0].summary.adapter,
+            zvs_contract::AdapterFamily::Copilot
+        );
+        assert!(!models[0].models.is_empty());
+        fixture.await.unwrap();
     }
 
     #[tokio::test]

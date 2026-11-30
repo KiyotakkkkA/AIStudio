@@ -1,9 +1,9 @@
-# zvs-cli
+# AI Studio CLI
 
-The `aistudio` terminal client. It holds no state of its own beyond the user's theme and
-shortcut files: every conversation, model, tool and permission lives in the desktop app, and
-the CLI drives it over a per-user named pipe. The UI is `ratatui`, laid out as an Elm-style
-loop: messages in, state update, requests out, redraw.
+The `aistudio` terminal client. It runs as a separate app under `apps/cli` and keeps its own
+state under the `AI Studio CLI` root. The CLI composes the Rust host in-process for local providers and tools. Desktop capabilities
+are reached over the per-user named pipe. The UI is `ratatui`, laid out as an Elm-style loop: messages in, state update,
+requests out, redraw.
 
 ```
 aistudio                       open a session in the current folder
@@ -18,6 +18,7 @@ aistudio --version | --help
 | --------------------------- | ------------------------------------------------------------------------ |
 | `args`                      | Argument parsing into `Args` and the Russian usage/error text            |
 | `launch`                    | Finding, starting and connecting to the desktop app                      |
+| `keymap_file`               | Resolving the private CLI root and shortcut settings                     |
 | `link`                      | `Link`: the request/response and event protocol over the pipe            |
 | `runtime`                   | `run()`: terminal setup, the event loop, and the executor for `Request`s |
 | `state`                     | `App` and its update function (see `src/state/README.md`)                |
@@ -35,20 +36,71 @@ aistudio --version | --help
 2. `runtime::run` opens a Ratatui viewport on the alternate screen and starts `session`. The
    transcript scrolls within the viewport while the composer and status bar stay in place. The
    runtime restores the shell screen and prints the transcript when the session exits.
-3. `launch::connect` resolves the pipe name (`zvs_pipe::pipe_name`, keyed by the user's SID)
-   and tries to open it. If nothing is listening, it looks for `zvs-studio.exe` next to the
-   CLI or one folder up (`app_candidates`), starts it detached with `CLI_LAUNCH_ARG`, and
-   retries every `RETRY_EVERY` (250 ms) for up to `LAUNCH_WAIT` (40 s). Progress is reported
-   to the UI as `Msg::Connecting`.
-4. `Link::open` performs the handshake: the client sends `Hello { version }`, the app answers
-   `Welcome { version }`. A different `CLI_PROTOCOL_VERSION` on either side is a protocol
-   mismatch and the session stops with a message, rather than talking a wrong dialect.
-5. After the handshake the CLI asks the host to open a session for the working folder
-   (`cli.open`), which reports whether the folder is granted, and loads providers and policy.
+3. The CLI initializes its private and shared AI Studio roots, opens its local database, and
+   starts the local host. OpenAI and Copilot use the host’s account flows in the system browser.
+   The CLI can import a provisioned OpenAI credential reference from shared storage.
+4. The CLI loads browser providers from a running Desktop when available. Previously seen
+   browser models are shown as unavailable while Desktop is closed. Browser account setup,
+   a turn using a saved browser model, and store selection can start registered Desktop on
+   demand. The bridge uses the existing versioned pipe handshake and Desktop consent rules.
+5. Both apps read both history roots and share a per-dialog writer lock. New dialog history
+   is written under the app that created it. Desktop serves searches for stores attached to
+   the current dialog. MCP uses the local host and stores server definitions and protected
+   parameter references under the `[mcp]` tables in `config.toml`.
 
 The CLI follows the terminal background. Set `ZVS_CLI_BACKGROUND=light` or
 `ZVS_CLI_BACKGROUND=dark` if the terminal does not report it through `COLORFGBG`.
 `NO_COLOR` disables color, and 256-color terminals use indexed colors when true color is unavailable.
+
+Use `/desktop dialog` to open the current saved dialog in Desktop. The command discovers
+Desktop through `desktop_executable` in the shared AI Studio `layout.json`. Start a Desktop
+build that supports shared dialogs once to register its executable after an update.
+Use `/rename <title>`
+to change its title, `/pin` to toggle its pinned state, and `/branch [message-id]` to create
+a branch through the specified or latest completed message. Open the new branch with
+`/resume <id>`. Use `/skills inspect <name>` to view a skill’s instructions and files.
+Use `/mcp auth <name>` to start a server’s sign-in in the default browser.
+
+## Workspace and dialog settings
+
+CLI chat parameters are merged per field. From lowest to highest priority, the sources are
+`[globals.chat]`, the deepest matching workspace, the CLI’s dialog entry for that workspace,
+saved dialog settings, the dialog’s `.settings` file, and the current request. Workspace
+paths are absolute. A workspace matches its own directory and its descendants.
+
+```toml
+[globals.chat]
+temperature = 0.4
+
+[workspaces.project]
+path = 'D:\work\project'
+
+[workspaces.project.chat]
+topP = 0.9
+
+[workspaces.project.dialogs."0199aa11-2222-7111-8111-000000000001".chat]
+maxOutputTokens = 2048
+
+[workspaces.project.aliases]
+report = "0199aa11-2222-7111-8111-000000000001"
+```
+
+Use `aistudio --resume report` or `/resume report` inside the matching workspace. Both apps
+read `.settings` from the owning dialog directory. For example, a file containing
+`[chat]` and `temperature = 0.2` applies the setting to that dialog in either app.
+
+CLI-only access restrictions go in `[access]`, `[access.workspaces.<name>]`, and
+`[access.dialogs."<id>"]` in `config.toml`. All matching `blocked_tools` entries apply.
+To apply the same restriction in Desktop and CLI, place it under the dialog ID in
+`metadata/dialog-access.toml` in the shared AI Studio root.
+
+```toml
+[dialogs."0199aa11-2222-7111-8111-000000000001"]
+blocked_tools = ["shell.run", "fs.apply"]
+```
+
+Tool approvals and signed allow rules are managed by the app that granted them. The
+portable restriction file can only deny tool use.
 
 ## Protocol
 

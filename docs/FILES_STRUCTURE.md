@@ -201,9 +201,10 @@ credential files or changes the permission model.
 ```text
 %LOCALAPPDATA%/ZVS/AI Studio CLI/
 ├── config.toml
+├── desktop-models.json
 └── data/
+    ├── studio.db
     └── conversations/
-        ├── .locks/
         └── <conversation-id>/
             ├── history.jsonl
             ├── attachments/
@@ -213,12 +214,15 @@ credential files or changes the permission model.
 ```
 
 `config.toml` will hold CLI-wide settings, workspace configuration, dialog aliases, access
-rules, MCP configuration and the Desktop link. Per-dialog settings will live with their
+rules and MCP configuration. Per-dialog settings will live with their
 dialog history. Sensitive provider and MCP values use protected storage. Desktop reset and
-uninstall preserve this root. The shared layout records its dialog path for discovery.
+uninstall preserve this root. The shared layout records its dialog path for discovery and
+registers the Desktop executable for handoff. The shared metadata directory contains the
+active writer locks and `dialog-access.toml` for portable dialog tool restrictions. An optional
+`.settings` TOML file in each dialog directory contains its portable chat overrides.
 
 TASK_087 reserves the path. TASK_088 creates the CLI state and defines its boot and cleanup
-rules. The bundled thin client currently reads settings from Desktop's `data/settings/cli/`.
+rules. The CLI reads its settings from its private root.
 
 ## Downloads and installation
 

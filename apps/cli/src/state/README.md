@@ -1,4 +1,4 @@
-# zvs-cli · state
+# AI Studio CLI · state
 
 The whole CLI model: `App` and the pure update function that drives it. Nothing here touches
 the terminal, the pipe or the clock directly, so every behaviour is tested by feeding `Msg`s
@@ -21,9 +21,9 @@ Msg ──► App::update(&mut self, msg) ──► Vec<Request>
 
 ## Phases
 
-`Phase::Connecting(status)` until the link is up, then `Phase::Access` when the working folder
-is not granted yet (the user grants it for this conversation, always, or exits), then
-`Phase::Chat`. `App::exit` set to `Exit::Quiet` or `Exit::Message` ends the session; the
+`Phase::Connecting(status)` while opening the local host. If initialization fails, the CLI enters
+`Phase::Offline(status)` and Enter retries initialization. It enters `Phase::Access` when opening the session requires permission for the working folder.
+Once access is granted, it enters `Phase::Chat`. `App::exit` set to `Exit::Quiet` or `Exit::Message` ends the session; the
 runtime restores the terminal and prints the message and the `--resume` hint after the inline session.
 
 ## Files
@@ -74,10 +74,10 @@ the saving. A `compaction` step with `trigger: auto` inside a turn switches the 
 leaves a notice. A `recap` step from the recap job adds `Entry::Recap` under the last answer
 once (`Transcript::add_recap`).
 
-**Settings.** `/config` opens `Panel::Config` with two tabs: «Диалоги» toggles the host's
-`autoCompact` and `recaps` (`Request::SetAssistant`), «Общие» toggles the local `auto_copy`
-(`preferences.json`, watched like the theme). With auto-copy off a mouse selection stays on
-screen; Ctrl+C copies it and Esc drops it.
+**Settings.** `/config` contains dialog settings (`autoCompact` and `recaps`), local auto-copy,
+the judge model, and the ordered summarizer models. Selecting a summarizer adds it at the end
+of the priority list. Selecting it again removes it. `/permissions` selects the approval mode.
+With auto-copy off, Ctrl+C copies the selection and Esc drops it.
 
 **Answer sources.** An answer's `web` and `note` sources (`transcript::shown_sources` over
 `MessageDto.sources`, or the `persist` step of a live turn) become `Entry::Sources` after the

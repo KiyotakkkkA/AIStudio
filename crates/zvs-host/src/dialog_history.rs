@@ -48,18 +48,35 @@ struct Commit<T> {
 
 pub struct DialogHistory {
     folders: ConversationFolders,
+    shared_locks: Option<PathBuf>,
 }
 
 impl DialogHistory {
     pub fn new(root: PathBuf) -> Self {
         Self {
             folders: ConversationFolders::new(root),
+            shared_locks: None,
         }
+    }
+
+    pub(crate) fn with_peer(mut self, peer: PathBuf, locks: PathBuf) -> Self {
+        self.folders = self.folders.with_peer(peer);
+        self.shared_locks = Some(locks);
+        self
     }
 
     pub fn replay(
         &self,
         id: &str,
+        visit: impl FnMut(Vec<DialogChange>) -> io::Result<()>,
+    ) -> io::Result<u64> {
+        self.replay_from(id, 0, visit)
+    }
+
+    pub(crate) fn replay_from(
+        &self,
+        id: &str,
+        offset: u64,
         visit: impl FnMut(Vec<DialogChange>) -> io::Result<()>,
     ) -> io::Result<u64> {
         let path = self.folder(id)?.join(HISTORY_FILE);
@@ -68,11 +85,21 @@ impl DialogHistory {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
             Err(error) => return Err(error),
         };
-        replay(file, id, visit)
+        replay(file, id, offset, visit)
     }
 
     pub fn dialogs(&self) -> io::Result<Vec<String>> {
-        let entries = match std::fs::read_dir(extended(self.folders.root())) {
+        let mut ids = Self::dialogs_at(self.folders.root())?;
+        if let Some(peer) = self.folders.peer() {
+            ids.extend(Self::dialogs_at(peer)?);
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        Ok(ids)
+    }
+
+    fn dialogs_at(root: &Path) -> io::Result<Vec<String>> {
+        let entries = match std::fs::read_dir(extended(root)) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(error) => return Err(error),
@@ -88,13 +115,14 @@ impl DialogHistory {
                 ids.push(id);
             }
         }
-        ids.sort_unstable();
         Ok(ids)
     }
 
     pub fn writer(&self, id: &str) -> io::Result<DialogWriter> {
-        let folder = self.folder(id)?;
-        let locks = self.folders.root().join(".locks");
+        let locks = self
+            .shared_locks
+            .clone()
+            .unwrap_or_else(|| self.folders.root().join(".locks"));
         std::fs::create_dir_all(extended(&locks))?;
         let lock = open(&locks.join(id))?;
         lock.try_lock().map_err(|error| match error {
@@ -103,7 +131,7 @@ impl DialogHistory {
         })?;
         Ok(DialogWriter {
             id: id.to_owned(),
-            folder,
+            folder: self.folder(id)?,
             _lock: lock,
         })
     }
@@ -179,13 +207,14 @@ impl DialogWriter {
 }
 
 fn replay(
-    file: File,
+    mut file: File,
     id: &str,
+    mut offset: u64,
     mut visit: impl FnMut(Vec<DialogChange>) -> io::Result<()>,
 ) -> io::Result<u64> {
+    file.seek(SeekFrom::Start(offset))?;
     let mut reader = BufReader::new(file);
     let mut line = Vec::new();
-    let mut offset = 0;
     while reader.read_until(b'\n', &mut line)? > 0 && line.last() == Some(&b'\n') {
         let commit: Commit<Vec<DialogChange>> = serde_json::from_slice(&line)?;
         if commit.version != HISTORY_VERSION || commit.dialog != id || commit.changes.is_empty() {

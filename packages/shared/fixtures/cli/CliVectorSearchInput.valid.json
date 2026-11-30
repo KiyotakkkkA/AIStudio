@@ -1,0 +1,13 @@
+[
+  {
+    "name": "search attached store",
+    "value": {
+      "conversationId": "0199aa11-2222-7111-8111-111111111111",
+      "search": {
+        "storeId": "0199aa11-5555-7111-8111-222222222222",
+        "query": "text",
+        "k": 8
+      }
+    }
+  }
+]

@@ -397,7 +397,17 @@ impl FolderAccessService {
         scope: FolderGrantScope,
         conversation_id: Option<&str>,
     ) -> Result<FolderGrantRow, AppError> {
-        self.stored_grant(folder, scope, conversation_id, GRANTED_BY_USER)
+        self.grant_as(folder, scope, conversation_id, GRANTED_BY_USER)
+    }
+
+    pub(crate) fn grant_as(
+        &self,
+        folder: &Path,
+        scope: FolderGrantScope,
+        conversation_id: Option<&str>,
+        granted_by: &str,
+    ) -> Result<FolderGrantRow, AppError> {
+        self.stored_grant(folder, scope, conversation_id, granted_by)
             .map(|(grant, _)| grant)
     }
 

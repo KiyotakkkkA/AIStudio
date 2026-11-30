@@ -190,6 +190,7 @@ pub struct ChatServiceOptions {
     pub images: Option<crate::images::ImageLoader>,
     pub browser: Option<crate::browser::BrowserSettings>,
     pub notes: Option<crate::notes::Notes>,
+    pub cli_scopes: Option<crate::cli::scopes::CliScopes>,
 }
 
 impl ChatServiceOptions {
@@ -212,6 +213,7 @@ impl ChatServiceOptions {
             images: None,
             browser: None,
             notes: None,
+            cli_scopes: None,
         }
     }
 }
@@ -247,6 +249,7 @@ struct Inner {
     images: Option<crate::images::ImageLoader>,
     browser: Option<crate::browser::BrowserSettings>,
     notes: Option<crate::notes::Notes>,
+    cli_scopes: Option<crate::cli::scopes::CliScopes>,
 }
 
 #[derive(Clone)]
@@ -1306,6 +1309,7 @@ fn carry_shape(mode: ToolMode, offered: &[OfferedTool]) -> CarryShape {
 async fn source_lookup(
     inner: &Inner,
     vectors: Option<&Arc<dyn VectorSearch>>,
+    conversation: Option<&str>,
     messages: &[&MessageDto],
 ) -> SourceLookup {
     let mut lookup = SourceLookup::default();
@@ -1338,7 +1342,10 @@ async fn source_lookup(
     };
     for key in order {
         let indices = wanted.remove(&key).unwrap_or_default();
-        if let Ok(chunks) = vectors.chunks(&key.0.to_string(), &key.1, &indices).await {
+        if let Ok(chunks) = vectors
+            .chunks_dialog(conversation, &key.0.to_string(), &key.1, &indices)
+            .await
+        {
             for chunk in chunks {
                 lookup
                     .excerpts
@@ -1506,6 +1513,7 @@ impl PrepareNode {
     async fn search_up_front(
         &self,
         context: &StepContext,
+        conversation: &str,
         query: &str,
         store_hits: &mut [StoreHits],
     ) -> Result<(), AppError> {
@@ -1519,7 +1527,13 @@ impl PrepareNode {
                 ..VectorSearchOptions::default()
             };
             match vectors
-                .search(&entry.store_id, query, options, &context.cancel)
+                .search_dialog(
+                    Some(conversation),
+                    &entry.store_id,
+                    query,
+                    options,
+                    &context.cancel,
+                )
                 .await
             {
                 Ok(hits) => entry.hits = hits,
@@ -1541,6 +1555,7 @@ impl PrepareNode {
     async fn with_neighbours(
         &self,
         context: &StepContext,
+        conversation: Option<&str>,
         ranked: Vec<RetrievedSource>,
     ) -> Result<Vec<RetrievedSource>, AppError> {
         let Some(vectors) = context
@@ -1577,7 +1592,10 @@ impl PrepareNode {
         for key in order {
             context.check_cancelled()?;
             let indices = wanted.remove(&key).unwrap_or_default();
-            match vectors.chunks(&key.0.to_string(), &key.1, &indices).await {
+            match vectors
+                .chunks_dialog(conversation, &key.0.to_string(), &key.1, &indices)
+                .await
+            {
                 Ok(chunks) => {
                     found.insert(key, chunks);
                 }
@@ -1853,7 +1871,7 @@ impl PlainNode for PrepareNode {
             })
             .collect();
         if mode == RetrievalMode::Agentic && !knowledge_on && input.stores.is_empty() {
-            self.search_up_front(context, &query, &mut store_hits)
+            self.search_up_front(context, &input.conversation_id, &query, &mut store_hits)
                 .await?;
         }
         let merged = merge_retrieval(
@@ -1875,7 +1893,9 @@ impl PlainNode for PrepareNode {
                     .map(|store_id| RetrievedSource::new(store_id, merged.hit.clone()))
             })
             .collect();
-        let sources = self.with_neighbours(context, ranked.clone()).await?;
+        let sources = self
+            .with_neighbours(context, Some(&input.conversation_id), ranked.clone())
+            .await?;
         let related = if details.use_relations && !ranked.is_empty() {
             self.related_sources(context, &query, &ranked).await?
         } else {
@@ -2001,7 +2021,13 @@ impl PlainNode for PrepareNode {
             &related,
         )?;
         let sent = sendable_messages(&view.messages);
-        let lookup = source_lookup(inner, context.services.vector_stores.as_ref(), &sent).await;
+        let lookup = source_lookup(
+            inner,
+            context.services.vector_stores.as_ref(),
+            Some(&input.conversation_id),
+            &sent,
+        )
+        .await;
         carry_into_with_images(
             &mut prepared,
             &sent,
@@ -2441,6 +2467,7 @@ impl GenerateChatNode {
         let knowledge = KNOWLEDGE_TOOLS.contains(&tool.key.as_str());
         if knowledge {
             fields.insert("scope".to_owned(), json!(options.scope));
+            fields.insert("conversationId".to_owned(), json!(options.conversation));
         }
         if FILE_TOOLS.contains(&tool.key.as_str())
             || PROCESS_TOOLS.contains(&tool.key.as_str())
@@ -3024,6 +3051,7 @@ impl ChatService {
             images: options.images,
             browser: options.browser,
             notes: options.notes,
+            cli_scopes: options.cli_scopes,
             database: options.database,
             tools: options.tools,
             skills: options.skills,
@@ -3693,7 +3721,19 @@ impl ChatService {
             .model_id
             .clone()
             .unwrap_or_else(|| details.model_id.clone());
-        let settings = input.settings.unwrap_or(details.settings);
+        let saved_settings = input.settings.unwrap_or(details.settings);
+        let settings = self
+            .inner
+            .cli_scopes
+            .as_ref()
+            .map_or(Ok(saved_settings), |scopes| {
+                scopes.chat(
+                    &conversation_id,
+                    details.working_folder.as_deref().map(std::path::Path::new),
+                    details.settings,
+                    input.settings,
+                )
+            })?;
         let model = self
             .inner
             .resolve_model(&provider_id, &model_id, &settings)?;
@@ -3904,7 +3944,7 @@ impl ChatService {
                     &ConversationPatch {
                         provider_id: Some(provider_id.clone()),
                         model_id: Some(model_id.clone()),
-                        settings: Some(settings),
+                        settings: Some(saved_settings),
                         goal: goal.clone().map(Some),
                         ..ConversationPatch::touched(now)
                     },
@@ -3937,6 +3977,16 @@ impl ChatService {
             .settings
             .or_else(|| details.map(|details| details.settings))
             .unwrap_or_default();
+        let settings = if let (Some(scopes), Some(details)) = (&self.inner.cli_scopes, details) {
+            scopes.chat(
+                &details.id.to_string(),
+                details.working_folder.as_deref().map(std::path::Path::new),
+                details.settings,
+                input.settings,
+            )?
+        } else {
+            settings
+        };
         let provider_id = input.provider_id.to_string();
         let model = self
             .inner
@@ -4102,9 +4152,11 @@ impl ChatService {
             || compacted_view(&messages, &[]),
             |detail| compacted_view(&messages, &detail.compactions),
         );
+        let conversation_id = input.conversation_id.map(|id| id.to_string());
         let lookup = source_lookup(
             &self.inner,
             self.runs.services().vector_stores.as_ref(),
+            conversation_id.as_deref(),
             &sendable_messages(&view.messages),
         )
         .await;

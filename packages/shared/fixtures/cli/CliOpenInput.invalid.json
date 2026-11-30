@@ -8,5 +8,12 @@
   {
     "name": "missing",
     "value": {}
+  },
+  {
+    "name": "null permanent grant",
+    "value": {
+      "cwd": "D:\\work",
+      "grantAlways": null
+    }
   }
 ]

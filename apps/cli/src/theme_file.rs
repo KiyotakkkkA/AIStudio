@@ -29,11 +29,15 @@ pub fn modified(path: &Path) -> Option<SystemTime> {
 }
 
 pub fn load() -> CliTheme {
-    default_path().map_or_else(CliTheme::default, |path| load_from(&path))
+    crate::boot::global("theme")
+        .and_then(|value| value.try_into().ok())
+        .unwrap_or_else(|| default_path().map_or_else(CliTheme::default, |path| load_from(&path)))
 }
 
 pub fn save(theme: CliTheme) -> bool {
-    default_path().is_some_and(|path| save_to(&path, theme).is_ok())
+    let saved =
+        crate::boot::set_global("theme", toml::Value::String(theme.as_str().to_owned())).is_ok();
+    saved && default_path().is_some_and(|path| save_to(&path, theme).is_ok())
 }
 
 #[cfg(test)]

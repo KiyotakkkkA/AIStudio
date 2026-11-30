@@ -8,6 +8,7 @@ ZVS AI Studio: a Tauri desktop app with a Rust host. The renderer is React + Mob
 Tailwind; the host owns all I/O, state and policy.
 
 ```
+apps/cli                   Standalone Ratatui CLI application
 apps/studio/src/renderer   React renderer: features/, ui/, app/, pages/, stores/
 apps/studio/src-tauri      the shell: Tauri commands, ports, webviews
 crates/zvs-contract        DTOs and AppError, mirrored by packages/shared

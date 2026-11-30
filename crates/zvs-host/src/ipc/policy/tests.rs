@@ -22,9 +22,12 @@ const CONSOLE_CHANNELS: &[&str] = &[
     "chat.compact",
     "chat.compactions.undo",
     "chat.context",
+    "chat.conversations.branch",
     "chat.conversations.create",
     "chat.conversations.get",
     "chat.conversations.list",
+    "chat.conversations.pin",
+    "chat.conversations.rename",
     "chat.conversations.updateStores",
     "chat.goal.continue",
     "chat.goal.stop",
@@ -41,6 +44,9 @@ const CONSOLE_CHANNELS: &[&str] = &[
     "cli.mcp.create",
     "cli.open",
     "cli.subagents.cancel",
+    "cli.vectors.chunks",
+    "cli.vectors.document",
+    "cli.vectors.search",
     "execPolicy.allowRule",
     "execPolicy.get",
     "execPolicy.rules",
@@ -63,6 +69,7 @@ const CONSOLE_CHANNELS: &[&str] = &[
     "shells.kill",
     "shells.list",
     "shells.output",
+    "skills.get",
     "skills.list",
     "skills.setEnabled",
     "system.ping",
@@ -90,7 +97,7 @@ fn every_registered_channel_has_a_row() {
 }
 
 #[test]
-fn the_console_keeps_the_channels_it_had() {
+fn only_explicitly_allowed_channels_are_available_to_the_console() {
     assert_eq!(console_channels().collect::<Vec<_>>(), CONSOLE_CHANNELS);
     for studio_only in [
         "cli.install",
@@ -135,6 +142,7 @@ fn loosening_console_channels_are_named() {
     assert_eq!(
         loosening,
         [
+            "cli.open",
             "execPolicy.allowRule",
             "execPolicy.set",
             "folders.answer",
@@ -162,6 +170,9 @@ fn console_channels_that_name_a_dialog_or_run_are_scoped() {
         "chat.queue.list",
         "chat.queue.flush",
         "chat.conversations.get",
+        "chat.conversations.branch",
+        "chat.conversations.pin",
+        "chat.conversations.rename",
         "cli.images.import",
         "shells.kill",
         "shells.list",

@@ -143,7 +143,7 @@ pub use cli::{
     CLI_PIPE_PREFIX, CLI_PREFERENCES_FILE, CLI_PROTOCOL_VERSION, CLI_STEP_DOMAIN, CLI_THEME_FILE,
     CliChangeDto, CliClientMessage, CliConnectionDto, CliConnectionRef, CliConsentAnswerInput,
     CliConsentDto, CliInstallDto, CliNotice, CliOpenInput, CliPreferencesDto, CliServerMessage,
-    CliSessionDto, CliTheme, CliThemeDto, cli_pipe_name,
+    CliSessionDto, CliTheme, CliThemeDto, CliVectorReadInput, CliVectorSearchInput, cli_pipe_name,
 };
 pub use compaction::{
     COMPACT_INSTRUCTIONS_MAX, COMPACT_MODEL_ID_MAX, COMPACT_SUMMARY_MAX, COMPACTION_STEP_DOMAIN,

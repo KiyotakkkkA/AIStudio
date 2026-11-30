@@ -1,29 +1,32 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use zvs_contract::layout::{self, StateFile};
+use zvs_contract::layout;
 
 use crate::state::shortcuts::Keymap;
 
 pub const SHORTCUTS_FILE: &str = "shortcuts.json";
 
-pub fn settings_dir_in(local_data: &Path, development: bool) -> Option<PathBuf> {
-    let root = layout::state_root(local_data, development);
-    let current = StateFile::read(&root)
-        .ok()
-        .flatten()
-        .is_some_and(|file| file.matches_build());
-    current.then(|| layout::cli_settings_dir(&root))
-}
-
-pub fn settings_dir() -> Option<PathBuf> {
+pub fn cli_root() -> Option<PathBuf> {
     #[cfg(windows)]
     {
         let local = layout::local_data_dir().ok()?;
-        settings_dir_in(&local, cfg!(debug_assertions))
+        Some(cli_root_in(&local, cfg!(debug_assertions)))
     }
     #[cfg(not(windows))]
     None
+}
+
+pub fn cli_root_in(local_data: &Path, development: bool) -> PathBuf {
+    layout::app_root(local_data, layout::CLI_STATE_FOLDER, development)
+}
+
+pub fn settings_dir_in(local_data: &Path, development: bool) -> PathBuf {
+    layout::cli_settings_dir(&cli_root_in(local_data, development))
+}
+
+pub fn settings_dir() -> Option<PathBuf> {
+    cli_root().map(|root| layout::cli_settings_dir(&root))
 }
 
 pub fn default_path() -> Option<PathBuf> {
@@ -83,26 +86,16 @@ mod tests {
     }
 
     #[test]
-    fn settings_are_read_only_from_a_root_whose_layout_matches_the_build() {
+    fn settings_resolve_inside_the_private_cli_root() {
         let local = std::env::temp_dir().join(format!("zvs-cli-root-{}", std::process::id()));
-        let root = layout::state_root(&local, true);
         let _ = std::fs::remove_dir_all(&local);
-        assert_eq!(settings_dir_in(&local, true), None);
-        StateFile::parse(
-            "[schemas]
-project_struct = 0
-",
-        )
-        .expect("parses")
-        .write(&root)
-        .expect("writes");
-        assert_eq!(settings_dir_in(&local, true), None);
-        StateFile::current().write(&root).expect("writes");
+        let root = cli_root_in(&local, true);
+        assert_eq!(root, local.join("ZVS").join("AI Studio CLI-Dev"));
         assert_eq!(
             settings_dir_in(&local, true),
-            Some(root.join("data").join("settings").join("cli"))
+            root.join("data").join("settings").join("cli")
         );
-        assert_eq!(settings_dir_in(&local, false), None);
+        assert_ne!(cli_root_in(&local, true), cli_root_in(&local, false));
         let _ = std::fs::remove_dir_all(&local);
     }
 }

@@ -376,6 +376,8 @@ const schemas: Record<string, z.ZodType> = {
   "subagents/SubagentPreferencesDto": subagents.SubagentPreferencesDto,
   "subagents/CliSubagentCancelInput": subagents.CliSubagentCancelInput,
   "cli/CliOpenInput": cli.CliOpenInput,
+  "cli/CliVectorReadInput": cli.CliVectorReadInput,
+  "cli/CliVectorSearchInput": cli.CliVectorSearchInput,
   "cli/CliSessionDto": cli.CliSessionDto,
   "cli/CliInstallDto": cli.CliInstallDto,
   "cli/CliThemeDto": cli.CliThemeDto,

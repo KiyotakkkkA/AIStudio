@@ -684,9 +684,16 @@ fn compose(
         Ok(prepared) => prepared,
         Err(failure) => return Ok(Launch::Recovery(failure)),
     };
+    let shared_layout = zvs_host::boot::shared::read(shared)?.ok_or("Shared layout is missing")?;
     let dialog_recovery = zvs_host::services::data_transfer::recover(&paths, &database)
         .map_err(zvs_host::data::DataError::from)
-        .and_then(|()| database.enable_dialog_history(paths.conversations_dir.clone()));
+        .and_then(|()| {
+            database.enable_shared_dialog_history(
+                paths.conversations_dir.clone(),
+                shared_layout.cli_dialogs.clone(),
+                shared.metadata.join("dialog-locks"),
+            )
+        });
     if let Err(error) = dialog_recovery {
         logger.log(
             LogLevel::Error,
@@ -1089,6 +1096,7 @@ fn compose(
         ..SkillLibraryOptions::new(Arc::clone(&database), paths.skills_dir.clone())
     });
     let artifacts = ArtifactStore::new(paths.conversations_dir.clone())
+        .with_peer_dialogs(shared_layout.cli_dialogs)
         .with_library(DASHBOARDS, paths.dashboards_dir.clone())
         .with_dashboards(Arc::new(ProcessDashboardRunner::new(
             Arc::new(toolchain.clone()),
@@ -1141,7 +1149,13 @@ fn compose(
             mcp_http,
         )
     });
+    let scopes = zvs_host::cli::scopes::CliScopes::new(
+        artifacts.folders().clone(),
+        None,
+        shared.metadata.join("dialog-access.toml"),
+    );
     let exec_policy = ExecPolicyService::new(ExecPolicyOptions {
+        cli_scopes: Some(scopes.clone()),
         logger: logger.clone(),
         packs: Some(paths.policy_dir.clone()),
         keys: Some(Arc::new(SealedPackKeys::new(
@@ -1179,6 +1193,7 @@ fn compose(
         ..ScenarioServiceOptions::new(Arc::clone(&database), Arc::clone(&nodes))
     });
     let forbidden = ForbiddenFolders::from_environment(&[
+        shared.root.clone(),
         paths.root.clone(),
         paths.data_dir.clone(),
         paths.assets_dir.clone(),
@@ -1341,6 +1356,7 @@ fn compose(
         zvs_host::platform::ids::system_ids(),
     );
     let chat = ChatService::new(ChatServiceOptions {
+        cli_scopes: Some(scopes),
         notes: Some(notes.clone()),
         browser: Some(browser_settings.clone()),
         images: Some(zvs_host::images::ImageLoader::new(artifacts.clone())),

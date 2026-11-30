@@ -10,8 +10,34 @@ use crate::ids::is_wire_uuid;
 use crate::primitives::Timestamp;
 use crate::validate::{Validate, check, invalid, nested, no_refinements};
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CliVectorSearchInput {
+    pub conversation_id: crate::ConversationId,
+    pub search: crate::VectorSearchInput,
+}
+
+impl Validate for CliVectorSearchInput {
+    fn validate(&self) -> Result<(), AppError> {
+        nested("search", self.search.validate())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CliVectorReadInput {
+    pub conversation_id: crate::ConversationId,
+    pub chunks: crate::VectorChunksInput,
+}
+
+impl Validate for CliVectorReadInput {
+    fn validate(&self) -> Result<(), AppError> {
+        nested("chunks", self.chunks.validate())
+    }
+}
+
 pub const CLI_COMMAND: &str = "aistudio";
-pub const CLI_PROTOCOL_VERSION: u32 = 2;
+pub const CLI_PROTOCOL_VERSION: u32 = 3;
 pub const CLI_LINE_MAX: usize = 8 * 1024 * 1024;
 pub const CLI_PIPE_PREFIX: &str = r"\\.\pipe\zvs-ai-studio-cli-";
 pub const CLI_LAUNCH_ARG: &str = "--cli";
@@ -72,6 +98,12 @@ pub enum CliServerMessage {
 #[serde(rename_all = "camelCase")]
 pub struct CliOpenInput {
     pub cwd: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::present"
+    )]
+    pub grant_always: Option<bool>,
 }
 
 impl Validate for CliOpenInput {

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { AllowRuleScope, ExecMode } from "./execPolicy.js";
 import { FolderPath, WorkingFolderAccess } from "./folders.js";
+import { ConversationId } from "./primitives/branded.js";
+import { VectorChunksInput, VectorSearchInput } from "./vectorStores/index.js";
 import { Timestamp } from "./primitives/time.js";
 
 export const CLI_COMMAND = "aistudio";
@@ -8,8 +10,20 @@ export const CLI_STEP_DOMAIN = "cli";
 export const CLI_IMAGE_MAX = 4096;
 export const CLI_CONFIRM_SETTING_KEY = "cli.confirmLoosening";
 
-export const CliOpenInput = z.object({ cwd: FolderPath });
+export const CliOpenInput = z.object({ cwd: FolderPath, grantAlways: z.boolean().optional() });
 export type CliOpenInput = z.infer<typeof CliOpenInput>;
+
+export const CliVectorReadInput = z.object({
+  conversationId: ConversationId,
+  chunks: VectorChunksInput,
+});
+export type CliVectorReadInput = z.infer<typeof CliVectorReadInput>;
+
+export const CliVectorSearchInput = z.object({
+  conversationId: ConversationId,
+  search: VectorSearchInput,
+});
+export type CliVectorSearchInput = z.infer<typeof CliVectorSearchInput>;
 
 export const CliSessionDto = z.object({ folder: FolderPath, access: WorkingFolderAccess });
 export type CliSessionDto = z.infer<typeof CliSessionDto>;

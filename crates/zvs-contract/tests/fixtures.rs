@@ -1446,6 +1446,14 @@ const TABLE: &[(&str, Check)] = &[
     ),
     ("cli/CliOpenInput", round_trip::<zvs_contract::CliOpenInput>),
     (
+        "cli/CliVectorReadInput",
+        round_trip::<zvs_contract::CliVectorReadInput>,
+    ),
+    (
+        "cli/CliVectorSearchInput",
+        round_trip::<zvs_contract::CliVectorSearchInput>,
+    ),
+    (
         "cli/CliSessionDto",
         round_trip::<zvs_contract::CliSessionDto>,
     ),

@@ -4,5 +4,12 @@
     "value": {
       "cwd": "D:\\work"
     }
+  },
+  {
+    "name": "permanent grant",
+    "value": {
+      "cwd": "D:\\work",
+      "grantAlways": true
+    }
   }
 ]

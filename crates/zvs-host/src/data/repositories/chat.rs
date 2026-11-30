@@ -622,6 +622,67 @@ mod tests {
     }
 
     #[test]
+    fn shared_dialogs_refresh_live_and_reserve_the_same_writer_in_both_apps() {
+        let root = crate::testing::temporary_directory("shared-dialogs");
+        let desktop_root = root.path().join("desktop");
+        let cli_root = root.path().join("cli");
+        let locks = root.path().join("locks");
+        let logger = crate::platform::logger::silent_logger();
+        let left = temporary_database();
+        let right = temporary_database();
+        let mut desktop = crate::data::Database::open(left.file(), logger.clone()).unwrap();
+        let mut cli = crate::data::Database::open(right.file(), logger).unwrap();
+        desktop
+            .enable_shared_dialog_history(desktop_root.clone(), cli_root.clone(), locks.clone())
+            .unwrap();
+        cli.enable_shared_dialog_history(cli_root.clone(), desktop_root.clone(), locks)
+            .unwrap();
+
+        desktop
+            .transaction(|connection| {
+                let chat = ChatRepository::new(connection);
+                chat.create(&conversation("shared", "desktop-provider", 1))?;
+                chat.add_message(&message("first", "shared", 1))?;
+                Ok(())
+            })
+            .unwrap();
+        assert!(desktop_root.join("shared/history.jsonl").is_file());
+        let lease = desktop.reserve_dialog("shared", "busy").unwrap();
+        assert!(cli.reserve_dialog("shared", "busy").is_err());
+        drop(lease);
+
+        let lease = cli.reserve_dialog("shared", "busy").unwrap();
+        cli.transaction(|connection| {
+            let chat = ChatRepository::new(connection);
+            assert_eq!(chat.get_message("first")?.unwrap().content, "first");
+            chat.add_message(&message("second", "shared", 2))?;
+            Ok(())
+        })
+        .unwrap();
+        drop(lease);
+        assert!(!cli_root.join("shared").exists());
+        desktop
+            .with_connection(|connection| {
+                assert!(
+                    ChatRepository::new(connection)
+                        .get_message("second")?
+                        .is_some()
+                );
+                Ok(())
+            })
+            .unwrap();
+
+        cli.transaction(|connection| Ok(ChatRepository::new(connection).remove("shared")?))
+            .unwrap();
+        desktop
+            .with_connection(|connection| {
+                assert!(ChatRepository::new(connection).get("shared")?.is_none());
+                Ok(())
+            })
+            .unwrap();
+    }
+
+    #[test]
     fn desktop_dialog_transactions_rebuild_from_history_after_the_index_is_lost() {
         use crate::dialog_history::{DialogChange, DialogHistory};
         use crate::testing::temporary_directory;

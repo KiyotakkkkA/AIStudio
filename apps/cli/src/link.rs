@@ -27,10 +27,23 @@ pub enum Incoming {
     Event(HostEvent),
     Notice(CliNotice),
     Closed,
+    DesktopClosed(Vec<zvs_contract::StreamId>),
 }
 
 #[derive(Clone)]
-pub struct Link {
+pub struct Link(Backend);
+
+#[derive(Clone)]
+enum Backend {
+    Pipe(PipeLink),
+    Local {
+        host: Arc<zvs_host::cli::local::LocalHost>,
+        desktop: Arc<crate::desktop_bridge::DesktopBridge>,
+    },
+}
+
+#[derive(Clone)]
+pub(crate) struct PipeLink {
     outgoing: mpsc::UnboundedSender<CliClientMessage>,
     pending: Pending,
     next: Arc<AtomicU64>,
@@ -63,6 +76,29 @@ fn unwrap_envelope(mut envelope: Value) -> Result<Value, AppError> {
 }
 
 impl Link {
+    pub async fn open_local(
+        layout: &zvs_host::platform::paths::StudioLayout,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<Incoming>), AppError> {
+        let (send, receive) = mpsc::unbounded_channel();
+        let desktop = crate::desktop_bridge::DesktopBridge::new(send.clone(), layout.cli.clone());
+        let (host, mut events) =
+            zvs_host::cli::local::LocalHost::open(layout, Some(desktop.clone()))?;
+        desktop.restore_mcp(&host).await?;
+        tokio::spawn(async move {
+            while let Some(event) = events.recv().await {
+                if send.send(Incoming::Event(event)).is_err() {
+                    break;
+                }
+            }
+        });
+        Ok((Self(Backend::Local { host, desktop }), receive))
+    }
+    pub async fn dispose(&self) {
+        if let Backend::Local { host, .. } = &self.0 {
+            host.dispose().await;
+        }
+    }
+
     pub async fn open<S>(stream: S) -> Result<(Self, mpsc::UnboundedReceiver<Incoming>), LinkError>
     where
         S: AsyncRead + AsyncWrite + Send + 'static,
@@ -146,17 +182,60 @@ impl Link {
         });
 
         Ok((
-            Self {
+            Self(Backend::Pipe(PipeLink {
                 outgoing,
                 pending,
                 next: Arc::new(AtomicU64::new(1)),
                 closed,
-            },
+            })),
             events,
         ))
     }
 
     pub async fn call_value(&self, channel: &str, payload: Value) -> Result<Value, AppError> {
+        match &self.0 {
+            Backend::Local { host, desktop } => desktop.call(host, channel, payload).await,
+            Backend::Pipe(link) => link.call_value(channel, payload).await,
+        }
+    }
+
+    pub(crate) fn into_pipe(self) -> Option<PipeLink> {
+        match self.0 {
+            Backend::Pipe(link) => Some(link),
+            Backend::Local { .. } => None,
+        }
+    }
+
+    pub fn focus_verification(&self) {
+        match &self.0 {
+            Backend::Local { desktop, .. } => desktop.focus(),
+            Backend::Pipe(link) => link.focus_verification(),
+        }
+    }
+
+    pub fn is_closed(&self) -> bool {
+        matches!(&self.0, Backend::Pipe(link) if link.is_closed())
+    }
+    pub async fn call<I: Serialize, O: DeserializeOwned>(
+        &self,
+        channel: &str,
+        input: &I,
+    ) -> Result<O, AppError> {
+        let payload = serde_json::to_value(input).map_err(|_| disconnected())?;
+        let value = self.call_value(channel, payload).await?;
+        serde_json::from_value(value).map_err(|error| {
+            AppError::new(AppErrorCode::Unknown, copy::DISCONNECTED)
+                .with_detail("reason", error.to_string())
+        })
+    }
+}
+
+impl PipeLink {
+    pub(crate) async fn call_value(
+        &self,
+        channel: &str,
+        payload: Value,
+    ) -> Result<Value, AppError> {
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         let (sender, receiver) = oneshot::channel();
         {
@@ -173,29 +252,15 @@ impl Link {
                 payload,
             })
             .map_err(|_| disconnected())?;
-        let envelope = receiver.await.map_err(|_| disconnected())?;
-        unwrap_envelope(envelope)
+        unwrap_envelope(receiver.await.map_err(|_| disconnected())?)
     }
 
-    pub fn focus_verification(&self) {
+    pub(crate) fn focus_verification(&self) {
         let _ = self.outgoing.send(CliClientMessage::FocusVerification);
     }
 
-    pub fn is_closed(&self) -> bool {
+    pub(crate) fn is_closed(&self) -> bool {
         self.closed.load(Ordering::SeqCst)
-    }
-
-    pub async fn call<I: Serialize, O: DeserializeOwned>(
-        &self,
-        channel: &str,
-        input: &I,
-    ) -> Result<O, AppError> {
-        let payload = serde_json::to_value(input).map_err(|_| disconnected())?;
-        let value = self.call_value(channel, payload).await?;
-        serde_json::from_value(value).map_err(|error| {
-            AppError::new(AppErrorCode::Unknown, copy::DISCONNECTED)
-                .with_detail("reason", error.to_string())
-        })
     }
 }
 
@@ -206,6 +271,13 @@ mod tests {
 
     use super::*;
 
+    fn test_welcome() -> String {
+        let message = CliServerMessage::Welcome {
+            version: CLI_PROTOCOL_VERSION,
+        };
+        serde_json::to_string(&message).expect("serialises") + "\n"
+    }
+
     async fn serve_once(
         server: tokio::io::DuplexStream,
         answer: impl Fn(&str, Value) -> Value + Send + 'static,
@@ -214,7 +286,7 @@ mod tests {
         let mut lines = BufReader::new(reader).lines();
         let _ = lines.next_line().await;
         writer
-            .write_all(b"{\"type\":\"welcome\",\"version\":2}\n")
+            .write_all(test_welcome().as_bytes())
             .await
             .expect("writes");
         while let Ok(Some(line)) = lines.next_line().await {
@@ -274,9 +346,7 @@ mod tests {
             let (reader, mut writer) = tokio::io::split(server);
             let mut lines = BufReader::new(reader).lines();
             let _ = lines.next_line().await;
-            let _ = writer
-                .write_all(b"{\"type\":\"welcome\",\"version\":2}\n")
-                .await;
+            let _ = writer.write_all(test_welcome().as_bytes()).await;
         });
         let (link, mut events) = Link::open(client).await.expect("opens");
         assert_eq!(events.recv().await, Some(Incoming::Closed));

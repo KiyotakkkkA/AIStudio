@@ -72,6 +72,7 @@ fn copy_tree(source: &Path, target: &Path) -> std::io::Result<()> {
 #[derive(Debug, Clone)]
 pub struct ConversationFolders {
     root: PathBuf,
+    peer: Option<PathBuf>,
     manifests: Arc<Mutex<()>>,
 }
 
@@ -79,8 +80,18 @@ impl ConversationFolders {
     pub fn new(root: PathBuf) -> Self {
         Self {
             root,
+            peer: None,
             manifests: Arc::new(Mutex::new(())),
         }
+    }
+
+    pub fn with_peer(mut self, peer: PathBuf) -> Self {
+        self.peer = Some(peer);
+        self
+    }
+
+    pub(crate) fn peer(&self) -> Option<&Path> {
+        self.peer.as_deref()
     }
 
     pub fn root(&self) -> &Path {
@@ -88,7 +99,17 @@ impl ConversationFolders {
     }
 
     pub fn folder(&self, owner: &str) -> Option<PathBuf> {
-        is_owner(owner).then(|| self.root.join(owner))
+        if !is_owner(owner) {
+            return None;
+        }
+        let own = self.root.join(owner);
+        if let Some(peer) = &self.peer {
+            let remote = peer.join(owner);
+            if extended(&remote.join(crate::dialog_history::HISTORY_FILE)).is_file() {
+                return Some(remote);
+            }
+        }
+        Some(own)
     }
 
     pub fn work(&self, owner: &str) -> Option<PathBuf> {
@@ -118,6 +139,16 @@ impl ConversationFolders {
         };
         if !extended(&source).is_dir() {
             return Ok(());
+        }
+        let settings = source.join(crate::cli::scopes::SETTINGS_FILE);
+        if std::fs::symlink_metadata(extended(&settings))
+            .is_ok_and(|entry| entry.file_type().is_file())
+        {
+            std::fs::create_dir_all(extended(&target))?;
+            std::fs::copy(
+                extended(&settings),
+                extended(&target.join(crate::cli::scopes::SETTINGS_FILE)),
+            )?;
         }
         for name in [WORK_DIR, SNAPSHOTS_DIR, ATTACHMENTS_DIR] {
             copy_tree(&source.join(name), &target.join(name))?;

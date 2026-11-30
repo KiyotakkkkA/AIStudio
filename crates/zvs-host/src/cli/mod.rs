@@ -2,9 +2,11 @@ pub mod connection;
 pub mod connections;
 pub mod gate;
 pub mod installer;
+pub mod local;
 pub mod notices;
 pub mod path_list;
 pub mod preferences;
+pub mod scopes;
 pub mod theme;
 
 use std::path::Path;
@@ -94,61 +96,76 @@ pub async fn link_account(
     services: &Services,
     family: zvs_contract::AccountFamily,
 ) -> Result<zvs_contract::AccountLinkResult, AppError> {
-    use zvs_contract::{
-        AccountLinkResult, AuthMode, CreateProviderInput, ProviderCapability,
-        ProviderConnectionInput, ProviderKind, ProviderListFilter,
-    };
-    let result = services.accounts.link(family).await?;
+    link_provider(&services.accounts, &services.providers, family).await
+}
+
+async fn link_provider(
+    accounts: &crate::services::AccountService,
+    providers: &crate::services::ProviderService,
+    family: zvs_contract::AccountFamily,
+) -> Result<zvs_contract::AccountLinkResult, AppError> {
+    use zvs_contract::AccountLinkResult;
+    let result = accounts.link(family).await?;
     if let AccountLinkResult::Linked { account, .. } = &result {
-        let summaries = services.providers.list(&ProviderListFilter::default())?;
-        let mut existing = None;
-        for summary in summaries
-            .into_iter()
-            .filter(|provider| provider.adapter.account_family() == Some(family))
-        {
-            let provider = services.providers.get(&summary.id.to_string(), false)?;
-            if provider.account_id == Some(account.id) {
-                existing = Some(provider);
-                break;
-            }
-        }
-        let provider = match existing {
-            Some(provider) if !provider.summary.enabled => {
-                services
-                    .providers
-                    .update(&zvs_contract::UpdateProviderInput {
-                        enabled: Some(true),
-                        ..zvs_contract::UpdateProviderInput::new(provider.summary.id)
-                    })?
-            }
-            Some(provider) => provider,
-            None => services.providers.create(&CreateProviderInput {
-                name: account_provider_name(account),
-                enabled: Some(true),
-                connection: ProviderConnectionInput {
-                    kind: ProviderKind::OpenaiCompatible,
-                    adapter: Some(account_adapter(family)),
-                    auth_mode: Some(AuthMode::Account),
-                    base_url: account_base_url(family).to_owned(),
-                    secret_id: None,
-                    account_id: Some(Some(account.id)),
-                    capabilities: vec![ProviderCapability::Text],
-                    settings: None,
-                },
-            })?,
-        };
-        let probe = services
-            .providers
-            .probe(
-                crate::services::ProbeInput::Saved(provider.summary.id.to_string()),
-                None,
-            )
-            .await?;
-        if !probe.outcome.succeeded() {
-            return Err(connect_failed(family));
-        }
+        configure_account_provider(providers, account).await?;
     }
     Ok(result)
+}
+
+async fn configure_account_provider(
+    providers: &crate::services::ProviderService,
+    account: &zvs_contract::AccountDto,
+) -> Result<(), AppError> {
+    use zvs_contract::{
+        AuthMode, CreateProviderInput, ProviderCapability, ProviderConnectionInput, ProviderKind,
+        ProviderListFilter,
+    };
+    let family = account.adapter;
+    let summaries = providers.list(&ProviderListFilter::default())?;
+    let mut existing = None;
+    for summary in summaries
+        .into_iter()
+        .filter(|provider| provider.adapter.account_family() == Some(family))
+    {
+        let provider = providers.get(&summary.id.to_string(), false)?;
+        if provider.account_id == Some(account.id) {
+            existing = Some(provider);
+            break;
+        }
+    }
+    let provider = match existing {
+        Some(provider) if !provider.summary.enabled => {
+            providers.update(&zvs_contract::UpdateProviderInput {
+                enabled: Some(true),
+                ..zvs_contract::UpdateProviderInput::new(provider.summary.id)
+            })?
+        }
+        Some(provider) => provider,
+        None => providers.create(&CreateProviderInput {
+            name: account_provider_name(account),
+            enabled: Some(true),
+            connection: ProviderConnectionInput {
+                kind: ProviderKind::OpenaiCompatible,
+                adapter: Some(account_adapter(family)),
+                auth_mode: Some(AuthMode::Account),
+                base_url: account_base_url(family).to_owned(),
+                secret_id: None,
+                account_id: Some(Some(account.id)),
+                capabilities: vec![ProviderCapability::Text],
+                settings: None,
+            },
+        })?,
+    };
+    let probe = providers
+        .probe(
+            crate::services::ProbeInput::Saved(provider.summary.id.to_string()),
+            None,
+        )
+        .await?;
+    if !probe.outcome.succeeded() {
+        return Err(connect_failed(family));
+    }
+    Ok(())
 }
 
 pub fn create_mcp_server(
@@ -171,14 +188,22 @@ pub fn create_mcp_server(
 }
 
 pub async fn cancel_subagent(services: &Services, run_id: &RunId) -> Result<(), AppError> {
+    stop_subagent(&services.runs, &services.chat, run_id).await
+}
+
+async fn stop_subagent(
+    runs: &crate::services::RunService,
+    chat: &crate::services::ChatService,
+    run_id: &RunId,
+) -> Result<(), AppError> {
     let refused = || AppError::new(AppErrorCode::PermissionDenied, CLI_NOT_A_SUBAGENT);
-    let run = services.runs.get(run_id).map_err(|_| refused())?;
+    let run = runs.get(run_id).map_err(|_| refused())?;
     if run.kind != RunKind::Subagent {
         return Err(refused());
     }
     let parent = run
         .parent_run_id
-        .and_then(|parent| services.runs.get(&parent).ok())
+        .and_then(|parent| runs.get(&parent).ok())
         .filter(|parent| parent.kind == RunKind::Chat)
         .ok_or_else(refused)?;
     let reachable = parent.subject_id.is_some()
@@ -187,19 +212,78 @@ pub async fn cancel_subagent(services: &Services, run_id: &RunId) -> Result<(), 
             .subject_id
             .as_deref()
             .and_then(ConversationId::parse)
-            .is_some_and(|conversation| services.chat.get(&conversation).is_ok());
+            .is_some_and(|conversation| chat.get(&conversation).is_ok());
     if !reachable {
         return Err(refused());
     }
-    services.runs.cancel(run_id).await
+    runs.cancel(run_id).await
 }
 
-pub fn open(services: &Services, input: &CliOpenInput) -> Result<CliSessionDto, AppError> {
-    let folder = services.folders.working_folder(Path::new(&input.cwd))?;
-    let folder = folder.to_string_lossy().into_owned();
-    let access = folder_access(Some(&folder), &services.folders.grants()?, "")
+pub async fn open(
+    services: &Services,
+    caller: crate::ipc::Caller,
+    input: &CliOpenInput,
+) -> Result<CliSessionDto, AppError> {
+    let (folder, mut session) = working_folder_session(&services.folders, input)?;
+    if session.access == WorkingFolderAccess::Missing && input.grant_always == Some(true) {
+        if let Some(connection) = caller.connection() {
+            services
+                .cli_connections
+                .confirm(connection, zvs_contract::CliChangeDto::AlwaysFolder)
+                .await?;
+        }
+        grant_working_folder(
+            &services.folders,
+            &folder,
+            &mut session,
+            crate::ipc::granted_by(caller),
+        )?;
+    }
+    Ok(session)
+}
+
+fn open_folder(
+    folders: &crate::workspace::FolderAccessService,
+    input: &CliOpenInput,
+) -> Result<CliSessionDto, AppError> {
+    let (folder, mut session) = working_folder_session(folders, input)?;
+    if session.access == WorkingFolderAccess::Missing && input.grant_always == Some(true) {
+        grant_working_folder(folders, &folder, &mut session, "user")?;
+    }
+    Ok(session)
+}
+
+fn working_folder_session(
+    folders: &crate::workspace::FolderAccessService,
+    input: &CliOpenInput,
+) -> Result<(std::path::PathBuf, CliSessionDto), AppError> {
+    let folder = folders.working_folder(Path::new(&input.cwd))?;
+    let folder_text = folder.to_string_lossy().into_owned();
+    let access = folder_access(Some(&folder_text), &folders.grants()?, "")
         .unwrap_or(WorkingFolderAccess::Missing);
-    Ok(CliSessionDto { folder, access })
+    Ok((
+        folder,
+        CliSessionDto {
+            folder: folder_text,
+            access,
+        },
+    ))
+}
+
+fn grant_working_folder(
+    folders: &crate::workspace::FolderAccessService,
+    folder: &Path,
+    session: &mut CliSessionDto,
+    granted_by: &str,
+) -> Result<(), AppError> {
+    folders.grant_as(
+        folder,
+        zvs_contract::FolderGrantScope::Always,
+        None,
+        granted_by,
+    )?;
+    session.access = WorkingFolderAccess::Granted;
+    Ok(())
 }
 
 pub fn status(services: &Services) -> CliInstallDto {
@@ -236,8 +320,16 @@ pub async fn import_images(
     services: &Services,
     input: zvs_contract::CliImageImportInput,
 ) -> Result<Vec<zvs_contract::ImageAttachmentDto>, AppError> {
-    services.chat.get(&input.id)?;
-    let loader = crate::images::ImageLoader::new(services.artifacts.clone());
+    import_chat_images(&services.chat, &services.artifacts, input).await
+}
+
+async fn import_chat_images(
+    chat: &crate::services::ChatService,
+    artifacts: &crate::artifacts::ArtifactStore,
+    input: zvs_contract::CliImageImportInput,
+) -> Result<Vec<zvs_contract::ImageAttachmentDto>, AppError> {
+    chat.get(&input.id)?;
+    let loader = crate::images::ImageLoader::new(artifacts.clone());
     tokio::task::spawn_blocking(move || loader.import(&input.id.to_string(), &input.paths))
         .await
         .map_err(|_| AppError::new(AppErrorCode::Unknown, crate::images::IMAGE_MISSING))?

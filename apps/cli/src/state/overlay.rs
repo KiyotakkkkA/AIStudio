@@ -3,7 +3,7 @@ use zvs_contract::{
     BackgroundShellStatus, ChatContextDto, CliTheme, ConversationDto, ConversationId, ExecJudgeDto,
     ExecMode, ExecPolicyDto, McpOAuthState, McpServerDto, McpServerId, McpServerStatus,
     ModelCapability, NoteDto, NoteSummaryDto, ProviderDto, ProviderUsageDto, SkillDto, SkillId,
-    SkillSource, SkillStatus, ThinkingEffort,
+    SkillSource, SkillStatus, SummarizerModelDto, ThinkingEffort,
 };
 
 use super::ModelChoice;
@@ -57,6 +57,7 @@ pub enum Action {
     SignIn(McpServerId),
     SetMode(ExecMode),
     SetJudge(Option<ExecJudgeDto>),
+    ToggleSummarizer(SummarizerModelDto),
     Rebind(Shortcut),
     ComposeCommand(String),
     ResetShortcuts,
@@ -472,7 +473,7 @@ fn model_rows(view: &View<'_>, tab: usize) -> Vec<Row> {
                     .tone(if current { Tone::Accent } else { Tone::Plain })
                     .action(Action::SelectModel(choice));
             } else {
-                row = row.tone(Tone::Faint).meta(copy::UNAVAILABLE);
+                row = unavailable_model(row, model);
             }
             rows.push(row);
         }
@@ -838,26 +839,35 @@ fn server_rows(overlay: &Overlay) -> Vec<Row> {
         .collect()
 }
 
-fn permission_rows(overlay: &Overlay, view: &View<'_>) -> Vec<Row> {
+fn permission_rows(view: &View<'_>) -> Vec<Row> {
+    MODES
+        .iter()
+        .map(|mode| {
+            let current = *mode == view.mode;
+            Row::new(mode.as_str(), "◉", mode_label(*mode))
+                .meta(if current { copy::MODE_CURRENT } else { "" })
+                .tone(match (current, mode) {
+                    (true, ExecMode::NoRestrictions) => Tone::Warn,
+                    (true, _) => Tone::Accent,
+                    _ => Tone::Plain,
+                })
+                .current(current)
+                .detail([mode_hint(*mode).to_owned()])
+                .action(Action::SetMode(*mode))
+        })
+        .collect()
+}
+
+fn unavailable_model(row: Row, model: &zvs_contract::ModelDto) -> Row {
+    row.tone(Tone::Faint).meta(copy::UNAVAILABLE).detail([model
+        .unavailable_reason
+        .as_deref()
+        .unwrap_or(copy::MODEL_UNAVAILABLE_HINT)
+        .to_owned()])
+}
+
+fn judge_rows(view: &View<'_>) -> Vec<Row> {
     let judge = view.policy.and_then(|policy| policy.judge.as_ref());
-    if overlay.tab == 0 {
-        return MODES
-            .iter()
-            .map(|mode| {
-                let current = *mode == view.mode;
-                Row::new(mode.as_str(), "◉", mode_label(*mode))
-                    .meta(if current { copy::MODE_CURRENT } else { "" })
-                    .tone(match (current, mode) {
-                        (true, ExecMode::NoRestrictions) => Tone::Warn,
-                        (true, _) => Tone::Accent,
-                        _ => Tone::Plain,
-                    })
-                    .current(current)
-                    .detail([mode_hint(*mode).to_owned()])
-                    .action(Action::SetMode(*mode))
-            })
-            .collect();
-    }
     let mut rows = vec![
         Row::new("none", "○", copy::JUDGE_NONE)
             .current(judge.is_none())
@@ -870,7 +880,7 @@ fn permission_rows(overlay: &Overlay, view: &View<'_>) -> Vec<Row> {
             .action(Action::SetJudge(None)),
     ];
     for provider in view.providers {
-        for model in provider.models.iter().filter(|model| model.available) {
+        for model in &provider.models {
             let candidate = ExecJudgeDto {
                 provider_id: provider.summary.id.to_string(),
                 model_id: model.external_id.clone(),
@@ -880,17 +890,19 @@ fn permission_rows(overlay: &Overlay, view: &View<'_>) -> Vec<Row> {
                     && (judge.model_id == candidate.model_id
                         || judge.model_id == model.id.to_string())
             });
-            rows.push(
-                Row::new(
-                    format!("{}/{}", provider.summary.id, model.id),
-                    "◆",
-                    format!("{} · {}", provider.summary.name, model.display_name),
-                )
-                .meta(if current { copy::MODE_CURRENT } else { "" })
-                .tone(if current { Tone::Accent } else { Tone::Plain })
-                .current(current)
-                .action(Action::SetJudge(Some(candidate))),
-            );
+            let row = Row::new(
+                format!("{}/{}", provider.summary.id, model.id),
+                "◆",
+                format!("{} · {}", provider.summary.name, model.display_name),
+            )
+            .current(current);
+            rows.push(if model.available {
+                row.meta(if current { copy::MODE_CURRENT } else { "" })
+                    .tone(if current { Tone::Accent } else { Tone::Plain })
+                    .action(Action::SetJudge(Some(candidate)))
+            } else {
+                unavailable_model(row, model)
+            });
         }
     }
     rows
@@ -954,7 +966,57 @@ fn switch_row(key: &str, title: &str, hint: &str, on: bool, action: Action) -> R
         .action(action)
 }
 
+fn summarizer_rows(view: &View<'_>) -> Vec<Row> {
+    let Some(assistant) = view.assistant else {
+        return Vec::new();
+    };
+    let mut rows = Vec::new();
+    for provider in view.providers {
+        let provider_id = provider.summary.id.to_string();
+        for model in &provider.models {
+            let row_id = model.id.to_string();
+            let position = assistant.summarizer_models.iter().position(|candidate| {
+                candidate.provider_id == provider_id
+                    && (candidate.model_id == model.external_id || candidate.model_id == row_id)
+            });
+            let row = Row::new(
+                format!("{provider_id}/{row_id}"),
+                "◆",
+                format!("{} · {}", provider.summary.name, model.display_name),
+            )
+            .current(position.is_some());
+            let row = if model.available {
+                let candidate = position.map_or_else(
+                    || SummarizerModelDto {
+                        provider_id: provider_id.clone(),
+                        model_id: model.external_id.clone(),
+                    },
+                    |index| assistant.summarizer_models[index].clone(),
+                );
+                let meta = position.map_or_else(String::new, |index| {
+                    format!(
+                        "{} {}",
+                        copy::SUMMARIZER_PRIORITY,
+                        format::number((index + 1) as u64)
+                    )
+                });
+                row.meta(meta).action(Action::ToggleSummarizer(candidate))
+            } else {
+                unavailable_model(row, model)
+            };
+            rows.push(row);
+        }
+    }
+    rows
+}
+
 fn config_rows(overlay: &Overlay, view: &View<'_>) -> Vec<Row> {
+    if overlay.tab == 2 {
+        return judge_rows(view);
+    }
+    if overlay.tab == 3 {
+        return summarizer_rows(view);
+    }
     if overlay.tab == 1 {
         return vec![switch_row(
             "autoCopy",
@@ -1142,8 +1204,13 @@ impl Overlay {
             Panel::Mcp => fixed(&[copy::TAB_ALL, copy::TAB_CONNECTED, copy::TAB_STOPPED]),
             Panel::McpDetail => Vec::new(),
             Panel::Processes => fixed(&[copy::TAB_RUNNING, copy::TAB_ALL]),
-            Panel::Permissions => fixed(&[copy::TAB_MODE, copy::TAB_JUDGE]),
-            Panel::Config => fixed(&[copy::TAB_CONVERSATIONS, copy::TAB_GENERAL]),
+            Panel::Permissions => fixed(&[copy::TAB_MODE]),
+            Panel::Config => fixed(&[
+                copy::TAB_CONVERSATIONS,
+                copy::TAB_GENERAL,
+                copy::TAB_JUDGE,
+                copy::TAB_SUMMARIZERS,
+            ]),
             Panel::Shortcuts => fixed(&[copy::COMMANDS_TITLE, copy::KEYS_TITLE]),
             Panel::Connect
             | Panel::Activity
@@ -1199,7 +1266,7 @@ impl Overlay {
                     }))
                 })
                 .collect(),
-            Panel::Permissions => permission_rows(self, view),
+            Panel::Permissions => permission_rows(view),
             Panel::Shortcuts => shortcut_rows(self, view),
             Panel::Theme => theme_rows(view),
             Panel::Config => config_rows(self, view),
@@ -1315,7 +1382,12 @@ mod tests {
         let bare = view(&providers);
         assert_eq!(
             overlay.tabs(&bare),
-            [copy::TAB_CONVERSATIONS, copy::TAB_GENERAL]
+            [
+                copy::TAB_CONVERSATIONS,
+                copy::TAB_GENERAL,
+                copy::TAB_JUDGE,
+                copy::TAB_SUMMARIZERS
+            ]
         );
         assert!(overlay.rows(&bare).is_empty());
 
@@ -1386,14 +1458,16 @@ mod tests {
     }
 
     #[test]
-    fn permissions_mark_the_current_mode_and_offer_judges() {
+    fn permissions_show_modes_and_config_shows_judges() {
         let providers = providers();
         let view = view(&providers);
         let mut overlay = Overlay::new(Panel::Permissions);
         overlay.select_current(&view);
         assert_eq!(overlay.selected, 1);
-        overlay.next_tab(2, true);
-        let rows = overlay.rows(&view);
+        assert_eq!(overlay.tabs(&view), [copy::TAB_MODE]);
+        let mut config = Overlay::new(Panel::Config);
+        config.tab = 2;
+        let rows = config.rows(&view);
         assert_eq!(rows[0].title, copy::JUDGE_NONE);
         assert!(rows[0].current);
         assert_eq!(
@@ -1403,6 +1477,23 @@ mod tests {
                 model_id: "openai/gpt-4o-mini".to_owned(),
             })))
         );
+    }
+
+    #[test]
+    fn unavailable_models_have_expandable_details_and_no_selection_action() {
+        let mut providers = providers();
+        let model = &mut providers[0].models[0];
+        model.available = false;
+        let detail = model.display_name.clone();
+        model.unavailable_reason = Some(detail.clone());
+        let view = view(&providers);
+        let models = Overlay::new(Panel::Models).rows(&view);
+        let judge = judge_rows(&view);
+        for row in [&models[0], &judge[1]] {
+            assert_eq!(row.tone, Tone::Faint);
+            assert!(row.action.is_none());
+            assert!(row.detail.contains(&detail));
+        }
     }
 
     #[test]

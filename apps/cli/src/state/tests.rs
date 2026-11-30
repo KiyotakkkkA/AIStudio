@@ -99,6 +99,42 @@ fn a_failed_connection_releases_the_input() {
 }
 
 #[test]
+fn local_host_failure_keeps_the_cli_open_and_can_retry() {
+    let mut app = App::new(FOLDER);
+    assert!(app.update(Msg::Unreachable(copy::BOOT_FAILED)).is_empty());
+    assert_eq!(app.phase, Phase::Offline(copy::BOOT_FAILED));
+    assert_eq!(app.exit, None);
+    assert_eq!(app.update(Msg::Key(Key::Enter)), vec![Request::RetryHost]);
+    assert_eq!(app.phase, Phase::Connecting(copy::CONNECTING));
+    assert!(app.update(Msg::Key(Key::Enter)).is_empty());
+    assert_eq!(
+        app.update(Msg::Connected),
+        vec![Request::Open, Request::Providers, Request::Policy]
+    );
+}
+
+#[test]
+fn desktop_link_is_rejected_and_only_dialog_is_offered() {
+    assert_eq!(
+        palette::SUBS
+            .iter()
+            .filter(|sub| sub.parent() == Command::Desktop)
+            .collect::<Vec<_>>(),
+        [&Sub::DesktopDialog]
+    );
+    let mut app = ready();
+    typed(&mut app, "/desktop link");
+    assert!(app.update(Msg::Key(Key::Enter)).is_empty());
+    assert_eq!(
+        app.status,
+        Some((
+            Tone::Error,
+            format!("{}: /desktop link", copy::UNKNOWN_COMMAND)
+        ))
+    );
+}
+
+#[test]
 fn desktop_opens_the_current_conversation_or_explains_why_not() {
     let mut app = ready();
     typed(&mut app, "/desktop");
@@ -109,7 +145,7 @@ fn desktop_opens_the_current_conversation_or_explains_why_not() {
     );
     let known = conversation();
     app.conversation = Some(known.clone());
-    typed(&mut app, "/desktop");
+    typed(&mut app, "/desktop dialog");
     assert_eq!(
         app.update(Msg::Key(Key::Enter)),
         vec![Request::OpenDesktop(known.id)]
@@ -201,9 +237,15 @@ fn a_folder_without_access_asks_before_the_welcome_screen() {
     })));
     assert_eq!(app.phase, Phase::Access);
     app.update(Msg::Key(Key::Down));
-    app.update(Msg::Key(Key::Enter));
+    assert_eq!(app.update(Msg::Key(Key::Enter)), [Request::GrantFolder]);
+    assert_eq!(app.phase, Phase::Connecting(copy::ACCESS_SAVING));
+    assert!(app.grant.is_none());
+    app.update(Msg::FolderGranted(Ok(CliSessionDto {
+        folder: FOLDER.to_owned(),
+        access: WorkingFolderAccess::Granted,
+    })));
     assert_eq!(app.phase, Phase::Chat);
-    assert_eq!(app.grant, Some(FolderGrantScope::Always));
+    assert!(app.grant.is_none());
     assert!(app.exit.is_none());
 }
 
@@ -1071,7 +1113,14 @@ fn a_resume_argument_waits_for_the_folder_grant() {
         .is_empty()
     );
     app.update(Msg::Key(Key::Down));
-    assert_eq!(app.update(Msg::Key(Key::Enter)), [Request::Load(id)]);
+    assert_eq!(app.update(Msg::Key(Key::Enter)), [Request::GrantFolder]);
+    assert_eq!(
+        app.update(Msg::FolderGranted(Ok(CliSessionDto {
+            folder: FOLDER.to_owned(),
+            access: WorkingFolderAccess::Granted,
+        }))),
+        [Request::Load(id)]
+    );
 }
 
 #[test]
@@ -1243,7 +1292,7 @@ fn choosing_a_subcommand_in_the_palette_fills_it_in_for_its_arguments() {
     typed(&mut app, "/mcp ");
     app.update(Msg::Key(Key::Down));
     app.update(Msg::Key(Key::Tab));
-    assert_eq!(app.input.text(), "/mcp inspect ");
+    assert_eq!(app.input.text(), "/mcp auth ");
 }
 
 #[test]
@@ -2389,7 +2438,10 @@ fn a_recap_lands_under_the_finished_answer_once() {
 #[test]
 fn config_toggles_the_host_preferences_and_the_local_auto_copy() {
     let mut app = ready();
-    assert_eq!(command(&mut app, "/config"), [Request::Assistant]);
+    assert_eq!(
+        command(&mut app, "/config"),
+        [Request::Assistant, Request::Policy]
+    );
     assert!(app.overlay.as_ref().is_some_and(|overlay| overlay.loading));
     let preferences = zvs_contract::AssistantPreferencesDto::default();
     app.update(Msg::Assistant(Ok(preferences.clone())));
@@ -2601,4 +2653,97 @@ fn a_browser_required_connection_reports_information_and_releases_input() {
     ));
     typed(&mut app, "x");
     assert_eq!(app.input.text(), "x");
+}
+
+#[test]
+fn saved_dialog_commands_target_the_current_dialog() {
+    let mut app = ready();
+    let mut current = conversation();
+    current.pinned = false;
+    let id = current.id;
+    app.conversation = Some(current);
+    assert_eq!(
+        command(&mut app, "/rename New title"),
+        [Request::Rename(RenameConversationInput {
+            id,
+            title: "New title".to_owned()
+        })]
+    );
+    assert_eq!(
+        command(&mut app, "/pin"),
+        [Request::Pin(PinConversationInput { id, pinned: true })]
+    );
+    assert_eq!(
+        command(&mut app, "/branch"),
+        [Request::Branch { id, message: None }]
+    );
+    assert_eq!(
+        command(&mut app, "/desktop dialog"),
+        [Request::OpenDesktop(id)]
+    );
+    assert_eq!(
+        command(&mut app, &format!("/resume {id}")),
+        [Request::Load(id)]
+    );
+    app.awaiting = true;
+    assert!(command(&mut app, "/branch").is_empty());
+}
+
+#[test]
+fn skills_inspect_suggests_names_and_requests_the_selected_skill() {
+    let mut app = ready();
+    let skill: SkillDto = first(include_str!(
+        "../../../../packages/shared/fixtures/skills/SkillDto.valid.json"
+    ));
+    typed(&mut app, "/skills inspect ");
+    assert_eq!(app.lookup_arg, Some(Arg::Skill));
+    app.update(Msg::Skills(Ok(vec![skill.clone()])));
+    typed(&mut app, &skill.name);
+    assert_eq!(
+        app.update(Msg::Key(Key::Enter)),
+        [Request::GetSkill(skill.id)]
+    );
+    assert_eq!(
+        app.overlay.as_ref().map(|overlay| overlay.panel),
+        Some(Panel::SkillDetail)
+    );
+}
+
+#[test]
+fn config_manages_the_summary_model_priority_list() {
+    let mut app = ready();
+    command(&mut app, "/config");
+    app.update(Msg::Assistant(Ok(AssistantPreferencesDto::default())));
+    app.update(Msg::Key(Key::Left));
+
+    let requests = app.update(Msg::Key(Key::Enter));
+    let [Request::SetAssistant(added)] = requests.as_slice() else {
+        panic!("sets summaries");
+    };
+    assert_eq!(added.summarizer_models.len(), 1);
+    app.update(Msg::Assistant(Ok(added.clone())));
+    let requests = app.update(Msg::Key(Key::Enter));
+    let [Request::SetAssistant(removed)] = requests.as_slice() else {
+        panic!("clears summaries");
+    };
+    assert!(removed.summarizer_models.is_empty());
+}
+
+#[test]
+fn mcp_auth_uses_the_existing_cancellable_sign_in() {
+    let mut app = ready();
+    let server = first::<McpServerDetailDto>(include_str!(
+        "../../../../packages/shared/fixtures/mcp/McpServerDetailDto.valid.json"
+    ))
+    .server;
+    assert_eq!(
+        command(&mut app, "/mcp auth My Docs"),
+        [Request::FindAuthServer("My Docs".to_owned())]
+    );
+    let id = server.id;
+    assert_eq!(
+        app.update(Msg::AuthServer(Ok(server))),
+        [Request::SignIn(id)]
+    );
+    assert_eq!(app.update(Msg::Key(Key::Esc)), [Request::CancelSignIn(id)]);
 }

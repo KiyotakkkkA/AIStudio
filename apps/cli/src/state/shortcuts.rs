@@ -595,12 +595,16 @@ mod tests {
     }
 
     #[test]
-    fn every_command_but_exit_has_a_shortcut() {
+    fn navigation_commands_have_shortcuts() {
         for command in super::super::palette::COMMANDS {
             let bound = SHORTCUTS
                 .iter()
                 .any(|shortcut| shortcut.command() == Some(*command));
-            assert_eq!(bound, *command != Command::Exit, "{}", command.name());
+            let command_only = matches!(
+                command,
+                Command::Exit | Command::Rename | Command::Pin | Command::Branch
+            );
+            assert_eq!(bound, !command_only, "{}", command.name());
         }
     }
 

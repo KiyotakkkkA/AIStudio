@@ -93,6 +93,9 @@ pub struct KnowledgeSearchInput {
     #[serde(default)]
     #[schemars(skip)]
     pub scope: Vec<VectorStoreId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    pub conversation_id: Option<String>,
 }
 
 impl KnowledgeSearchInput {
@@ -291,7 +294,13 @@ impl PlainNode for KnowledgeSearchNode {
                 ..VectorSearchOptions::default()
             };
             match vectors
-                .search(&store.id.to_string(), &query, options, &context.cancel)
+                .search_dialog(
+                    input.conversation_id.as_deref(),
+                    &store.id.to_string(),
+                    &query,
+                    options,
+                    &context.cancel,
+                )
                 .await
             {
                 Ok(hits) => gathered.push(StoreHits {
@@ -437,7 +446,11 @@ async fn read_document(
     let mut located = None;
     for store in stores {
         if let Some(document) = vectors
-            .document(&store.id.to_string(), &document_id)
+            .document_dialog(
+                input.conversation_id.as_deref(),
+                &store.id.to_string(),
+                &document_id,
+            )
             .await?
         {
             located = Some((store, document));
@@ -458,7 +471,14 @@ async fn read_document(
     let window = match section {
         Some(section) => {
             let scanned: Vec<u64> = (0..count.min(SECTION_SCAN_CHUNKS)).collect();
-            let chunks = vectors.chunks(&store_key, &document_id, &scanned).await?;
+            let chunks = vectors
+                .chunks_dialog(
+                    input.conversation_id.as_deref(),
+                    &store_key,
+                    &document_id,
+                    &scanned,
+                )
+                .await?;
             section_span(&chunks, section).ok_or_else(|| {
                 AppError::new(AppErrorCode::NotFound, SECTION_NOT_FOUND)
                     .with_detail("section", section)
@@ -471,7 +491,14 @@ async fn read_document(
     };
     context.check_cancelled()?;
     let indices: Vec<u64> = (window.0..=window.1).collect();
-    let mut chunks = vectors.chunks(&store_key, &document_id, &indices).await?;
+    let mut chunks = vectors
+        .chunks_dialog(
+            input.conversation_id.as_deref(),
+            &store_key,
+            &document_id,
+            &indices,
+        )
+        .await?;
     chunks.sort_by_key(|chunk| chunk.chunk_index);
     let joined = join_chunks(
         &chunks

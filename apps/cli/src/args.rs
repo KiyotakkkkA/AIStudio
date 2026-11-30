@@ -63,6 +63,17 @@ pub fn parse<I>(arguments: I) -> Result<Args, ArgsError>
 where
     I: IntoIterator<Item = String>,
 {
+    parse_with_alias(arguments, |_| None)
+}
+
+pub(crate) fn parse_with_alias<I>(
+    arguments: I,
+    alias: impl Fn(&str) -> Option<ConversationId>,
+) -> Result<Args, ArgsError>
+where
+    I: IntoIterator<Item = String>,
+{
+    let resolve = |value: &str| ConversationId::parse(value).or_else(|| alias(value));
     let mut resume = None;
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
@@ -93,13 +104,13 @@ where
                 if value.starts_with('-') {
                     return Err(ArgsError::MissingResume);
                 }
-                let Some(id) = ConversationId::parse(&value) else {
+                let Some(id) = resolve(&value) else {
                     return Err(ArgsError::InvalidResume(value));
                 };
                 resume = Some(id);
             }
             other if let Some(value) = other.strip_prefix("--resume=") => {
-                let Some(id) = ConversationId::parse(value) else {
+                let Some(id) = resolve(value) else {
                     return Err(ArgsError::InvalidResume(value.to_owned()));
                 };
                 resume = Some(id);
@@ -136,6 +147,27 @@ mod tests {
     }
 
     #[test]
+    fn known_aliases_still_validate_the_remaining_arguments() {
+        let parse = |args: &[&str]| {
+            super::parse_with_alias(args.iter().map(ToString::to_string), |value| {
+                (value == "report")
+                    .then(|| ConversationId::parse(ID))
+                    .flatten()
+            })
+        };
+        assert_eq!(
+            parse(&["--resume", "report"]),
+            Ok(Args::Run {
+                resume: ConversationId::parse(ID)
+            })
+        );
+        assert_eq!(
+            parse(&["--resume=report", "--bad"]),
+            Err(ArgsError::Unknown("--bad".to_owned()))
+        );
+    }
+
+    #[test]
     fn resume_requires_a_valid_conversation_id() {
         assert_eq!(parse(&["--resume"]), Err(ArgsError::MissingResume));
         assert_eq!(
@@ -157,6 +189,14 @@ mod tests {
         assert_eq!(
             parse(&["--wat"]),
             Err(ArgsError::Unknown("--wat".to_owned()))
+        );
+    }
+
+    #[test]
+    fn desktop_link_is_no_longer_a_command() {
+        assert_eq!(
+            parse(&["desktop", "link"]),
+            Err(ArgsError::Unknown("desktop".to_owned()))
         );
     }
 

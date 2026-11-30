@@ -339,6 +339,34 @@ async fn a_connection_reaches_only_the_dialogs_it_created_or_opened() {
 }
 
 #[tokio::test]
+async fn vector_search_requires_an_owned_dialog_and_an_attached_store() {
+    let rig = rig();
+    let console = rig.console();
+    let dialog = rig.create(Caller::Studio).await;
+    let search = json!({
+        "conversationId": dialog,
+        "search": {
+            "storeId": "0199aa11-5555-7111-8111-222222222222",
+            "query": "test"
+        }
+    });
+
+    denied(
+        &rig.call(console, "cli.vectors.search", search.clone())
+            .await,
+        CLI_DIALOG_REFUSED,
+    );
+    let opened = rig
+        .call(console, "chat.conversations.get", json!({ "id": dialog }))
+        .await;
+    assert_eq!(opened["ok"], json!(true), "{opened}");
+    denied(
+        &rig.call(console, "cli.vectors.search", search).await,
+        crate::kernel::knowledge_nodes::NO_STORES,
+    );
+}
+
+#[tokio::test]
 async fn opening_a_dialog_without_a_studio_window_adopts_it_without_confirmation() {
     let rig = rig();
     let studio = rig.create(Caller::Studio).await;
@@ -394,4 +422,88 @@ async fn a_closed_connection_and_studio_only_channels_are_refused() {
             .await,
         crate::ipc::CALLER_REFUSED,
     );
+}
+
+#[tokio::test]
+async fn dialog_mutations_require_the_console_to_open_the_source() {
+    let rig = rig();
+    let id = rig.create(Caller::Studio).await;
+    let console = rig.console();
+    let rename = json!({ "id": id, "title": "Retitled" });
+    let pin = json!({ "id": id, "pinned": true });
+    let branch = json!({ "id": id, "messageId": "0199aa11-2222-7111-8111-000000000001" });
+    for (channel, payload) in [
+        ("chat.conversations.rename", rename.clone()),
+        ("chat.conversations.pin", pin.clone()),
+        ("chat.conversations.branch", branch),
+    ] {
+        denied(
+            &rig.call(console, channel, payload).await,
+            CLI_DIALOG_REFUSED,
+        );
+    }
+    let opened = rig
+        .call(console, "chat.conversations.get", json!({ "id": id }))
+        .await;
+    assert_eq!(opened["ok"], json!(true));
+    let renamed = rig.call(console, "chat.conversations.rename", rename).await;
+    assert_eq!(renamed["data"]["title"], json!("Retitled"));
+    let pinned = rig.call(console, "chat.conversations.pin", pin).await;
+    assert_eq!(pinned["data"]["pinned"], json!(true));
+    let saved = rig
+        .call(
+            Caller::Studio,
+            "chat.conversations.get",
+            json!({ "id": id }),
+        )
+        .await;
+    assert_eq!(saved["data"]["title"], json!("Retitled"));
+    assert_eq!(saved["data"]["pinned"], json!(true));
+}
+
+#[tokio::test]
+async fn a_confirmed_startup_grant_survives_new_console_connections_without_a_dialog() {
+    let rig = rig();
+    let folder = crate::testing::temporary_directory("cli-startup-grant");
+    let cwd = folder.path().to_string_lossy();
+    let console = rig.console();
+
+    let open = json!({ "cwd": cwd });
+    let grant = json!({ "cwd": cwd, "grantAlways": true });
+    assert_eq!(
+        rig.call(console, "cli.open", open.clone()).await["data"]["access"],
+        json!("missing")
+    );
+
+    for approved in [false, true] {
+        let waiting = rig.spawn(console, "cli.open", grant.clone());
+        let consent = rig.held().await;
+        assert_eq!(consent.change, CliChangeDto::AlwaysFolder);
+        assert!(rig.host.folders.grants().expect("reads grants").is_empty());
+        rig.host
+            .cli_connections
+            .answer(&consent.id, approved)
+            .expect("answers");
+        let result = waiting.await.expect("joins");
+        if approved {
+            assert_eq!(result["data"]["access"], json!("granted"));
+        } else {
+            denied(&result, CLI_CONSENT_DECLINED);
+        }
+    }
+
+    let next = rig.console();
+    assert_eq!(
+        rig.call(next, "cli.open", open).await["data"]["access"],
+        json!("granted")
+    );
+    assert_eq!(
+        rig.call(next, "cli.open", grant).await["data"]["access"],
+        json!("granted")
+    );
+    assert!(rig.host.cli_connections.pending().is_empty());
+    let grants = rig.host.folders.grants().expect("reads grants");
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants[0].scope, zvs_contract::FolderGrantScope::Always);
+    assert!(grants[0].conversation_id.is_none());
 }

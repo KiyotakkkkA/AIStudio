@@ -11,6 +11,7 @@ use crate::dialog_history::{DialogChange, DialogHistory, DialogWriter};
 
 pub(crate) struct DialogJournal {
     history: DialogHistory,
+    shared_index: Option<PathBuf>,
     leases: Mutex<HashMap<String, Weak<DialogWriter>>>,
 }
 
@@ -18,8 +19,58 @@ impl DialogJournal {
     pub(super) fn new(root: PathBuf) -> Self {
         Self {
             history: DialogHistory::new(root),
+            shared_index: None,
             leases: Mutex::new(HashMap::new()),
         }
+    }
+
+    pub(super) fn with_peer(mut self, peer: PathBuf, locks: PathBuf) -> Self {
+        self.shared_index = Some(locks.join("projection"));
+        self.history = self.history.with_peer(peer, locks.join("writers"));
+        self
+    }
+
+    pub(super) fn lock_projection(&self) -> std::io::Result<Option<crate::boot::StateRootLock>> {
+        self.shared_index
+            .as_deref()
+            .map(crate::boot::StateRootLock::blocking_exclusive)
+            .transpose()
+    }
+
+    pub(super) fn refresh(&self, connection: &Connection) -> Result<(), DataError> {
+        if self.shared_index.is_none() {
+            return Ok(());
+        }
+        let indexed = {
+            let mut query = connection.prepare("SELECT id, offset FROM dialog_checkpoint")?;
+            query
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+                })?
+                .collect::<rusqlite::Result<HashMap<_, _>>>()?
+        };
+        let chat = ChatRepository::new(connection);
+        let mut active = HashSet::new();
+        for id in self.history.dialogs()? {
+            active.insert(id.clone());
+            let start = u64::try_from(indexed.get(&id).copied().unwrap_or_default())
+                .map_err(std::io::Error::other)?;
+            let end = self.history.replay_from(&id, start, |changes| {
+                for change in changes {
+                    apply(connection, &chat, &id, &change).map_err(std::io::Error::other)?;
+                }
+                Ok(())
+            })?;
+            if end > start {
+                set_checkpoint(connection, &id, end)?;
+            }
+        }
+        for id in indexed.keys().filter(|id| !active.contains(*id)) {
+            chat.remove(id)?;
+            connection.execute("DELETE FROM dialog_checkpoint WHERE id = ?1", [id])?;
+        }
+        connection.execute_batch("DELETE FROM dialog_changes; DELETE FROM dialog_stream;")?;
+        Ok(())
     }
 
     pub(super) fn reserve(&self, id: &str) -> std::io::Result<Arc<DialogWriter>> {

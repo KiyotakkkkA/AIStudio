@@ -38,6 +38,15 @@ pub async fn review(context: &StepContext, effect: &Effect) -> Result<ReviewVerd
     }
 }
 
+fn check_tool(context: &StepContext, request: &AccessRequest) -> Result<(), AppError> {
+    if request.gating != Gating::Open
+        && let Some(policy) = &context.services.policy
+    {
+        policy.check_tool(context, &request.tool)?;
+    }
+    Ok(())
+}
+
 async fn hard_rules(context: &StepContext, effect: &Effect) -> Result<(), AppError> {
     let Some(policy) = &context.services.policy else {
         return Ok(());
@@ -100,6 +109,7 @@ impl Gatekeeper {
         request: &AccessRequest,
         context: &StepContext,
     ) -> Result<(), AppError> {
+        check_tool(context, request)?;
         let pipeline = match request.gating {
             Gating::Open => return Ok(()),
             Gating::Tool => &self.screening,
@@ -120,6 +130,7 @@ impl Gatekeeper {
         context: &StepContext,
     ) -> Result<Clearance, AppError> {
         context.check_cancelled()?;
+        check_tool(context, &request)?;
         if request.actor.run_id.is_empty() {
             request.actor.run_id = context.run_id.to_string();
         }

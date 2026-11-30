@@ -8,21 +8,22 @@ use zvs_contract::{
 use super::IpcServer;
 use crate::services::Services;
 
-fn allow_rule(services: &Services, input: &AllowRuleInput) -> Result<PolicyRuleDto, AppError> {
-    let review = services
-        .runs
+pub(crate) fn allow_reviewed_rule(
+    runs: &crate::services::RunService,
+    folders: &crate::workspace::FolderAccessService,
+    policy: &crate::policy::ExecPolicyService,
+    input: &AllowRuleInput,
+) -> Result<PolicyRuleDto, AppError> {
+    let review = runs
         .approvals()
         .reviewed(&input.run_id.to_string(), &input.approval_id)?;
     let working = match review.conversation.as_deref() {
-        Some(conversation) => services
-            .folders
+        Some(conversation) => folders
             .working_folder_of(conversation)?
             .map(|folder| folder.to_string_lossy().into_owned()),
         None => None,
     };
-    services
-        .exec_policy
-        .allow_rule(&review.action, input.scope, working.as_deref())
+    policy.allow_rule(&review.action, input.scope, working.as_deref())
 }
 
 pub fn register(server: &mut IpcServer) {
@@ -40,7 +41,12 @@ pub fn register(server: &mut IpcServer) {
         .handle(
             "execPolicy.allowRule",
             |services: Arc<Services>, input: AllowRuleInput| async move {
-                allow_rule(&services, &input)
+                allow_reviewed_rule(
+                    &services.runs,
+                    &services.folders,
+                    &services.exec_policy,
+                    &input,
+                )
             },
         )
         .handle(

@@ -298,8 +298,7 @@ pub fn session_options(session: &str) -> Value {
         "enableSessionStore": false,
         "enableOnDemandInstructionDiscovery": false,
         "enableFileHooks": false,
-        "enableSkills": false,
-        "memory": {"enabled": false}
+        "enableSkills": false
     })
 }
 
@@ -435,6 +434,7 @@ mod tests {
         assert_eq!(config["availableTools"], json!([]));
         assert_eq!(config["includedBuiltinAgents"], json!([]));
         assert_eq!(config["enableConfigDiscovery"], false);
+        assert_eq!(config["memory"]["enabled"], false);
         assert_eq!(config["requestPermission"], true);
         assert_eq!(config["mcpServers"], json!({}));
         assert_eq!(config["systemMessage"]["mode"], "replace");
@@ -442,6 +442,6 @@ mod tests {
         assert_eq!(options["manageScheduleEnabled"], false);
         assert_eq!(options["enableHostGitOperations"], false);
         assert_eq!(options["enableSessionStore"], false);
-        assert_eq!(options["memory"]["enabled"], false);
+        assert!(options.get("memory").is_none());
     }
 }

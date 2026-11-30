@@ -22,7 +22,7 @@ locale rules: [CONVENTIONS.md](CONVENTIONS.md).
 │                              └──► drivers ────────────────│──► zvs-jobd sidecar (downloads, PDF)
 └──────────────────────────────▲───────────────────────────┘
                                │ named pipe (per-user)
-                         aistudio CLI (zvs-cli)
+                         aistudio CLI (apps/cli)
 ```
 
 The whole host is Rust (PASSPORT D10). The renderer only renders: it reaches the host through
@@ -41,7 +41,7 @@ The whole host is Rust (PASSPORT D10). The renderer only renders: it reaches the
 | [crates/zvs-contract](crates/zvs-contract/README.md)     | DTOs, `AppError`, channel list; serde mirror of `packages/shared`                                            |
 | [crates/zvs-core](crates/zvs-core/README.md)             | Pure compute: chunking, hashing, embeddings, LanceDB index, graph, PDF, OCR glue                             |
 | [crates/zvs-jobd](crates/zvs-jobd/README.md)             | Sidecar for long or crash-prone jobs (downloads, document extraction)                                        |
-| [crates/zvs-cli](crates/zvs-cli/README.md)               | `aistudio` terminal client                                                                                   |
+| [apps/cli](apps/cli/README.md)                           | `aistudio` terminal client                                                                                   |
 | [crates/zvs-pipe](crates/zvs-pipe/README.md)             | Per-user named pipe, console text decoding, clipboard (Windows plumbing)                                     |
 | [crates/zvs-qwen-web](crates/zvs-qwen-web/README.md)     | chat.qwen.ai web protocol                                                                                    |
 | [crates/zvs-zai-web](crates/zvs-zai-web/README.md)       | chat.z.ai web protocol                                                                                       |
@@ -65,8 +65,8 @@ Markdown.
 [browser/gateway](apps/studio/src-tauri/src/browser/gateway/README.md) ·
 [platform](apps/studio/src-tauri/src/platform/README.md)
 
-**CLI** (`crates/zvs-cli/src`):
-[state](crates/zvs-cli/src/state/README.md) · [ui](crates/zvs-cli/src/ui/README.md)
+**CLI** (`apps/cli/src`):
+[state](apps/cli/src/state/README.md) · [ui](apps/cli/src/ui/README.md)
 
 **Host** (`crates/zvs-host/src`):
 

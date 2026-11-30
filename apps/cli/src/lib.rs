@@ -1,5 +1,7 @@
 pub mod args;
+pub mod boot;
 pub mod copy;
+mod desktop_bridge;
 pub mod format;
 pub mod keymap_file;
 pub mod launch;

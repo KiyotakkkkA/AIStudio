@@ -28,11 +28,18 @@ pub fn modified(path: &Path) -> Option<SystemTime> {
 }
 
 pub fn load() -> CliPreferencesDto {
-    default_path().map_or_else(CliPreferencesDto::default, |path| load_from(&path))
+    crate::boot::global("auto_copy")
+        .and_then(|value| value.as_bool())
+        .map_or_else(
+            || default_path().map_or_else(CliPreferencesDto::default, |path| load_from(&path)),
+            |auto_copy| CliPreferencesDto { auto_copy },
+        )
 }
 
 pub fn save(preferences: CliPreferencesDto) -> bool {
-    default_path().is_some_and(|path| save_to(&path, preferences).is_ok())
+    let saved =
+        crate::boot::set_global("auto_copy", toml::Value::Boolean(preferences.auto_copy)).is_ok();
+    saved && default_path().is_some_and(|path| save_to(&path, preferences).is_ok())
 }
 
 #[cfg(test)]

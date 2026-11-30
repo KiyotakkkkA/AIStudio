@@ -42,6 +42,7 @@ pub mod voice;
 pub mod workspace;
 
 pub use caller::Caller;
+pub(crate) use caller::granted_by;
 pub use policy::{Callers, ChannelPolicy, Effect, POLICY, Scope, console_channels, policy};
 pub use server::{CALLER_REFUSED, CLI_CHANNEL_REFUSED, Coverage, INTERNAL_MESSAGE, IpcServer};
 
@@ -221,6 +222,9 @@ mod tests {
                 "cli.theme.get",
                 "cli.theme.set",
                 "cli.uninstall",
+                "cli.vectors.chunks",
+                "cli.vectors.document",
+                "cli.vectors.search",
                 "computer.addGrant",
                 "computer.answer",
                 "computer.grants",

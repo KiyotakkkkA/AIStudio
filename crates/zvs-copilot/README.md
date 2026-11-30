@@ -44,12 +44,15 @@ a restart, and without the account call, the block says the remainder arrives wi
 `session.quota.*` is not called: its result type was not published at the time of writing.
 
 Desktop: choose GitHub Copilot in the account sign-in menu, then select its models in the
-composer. CLI: `/copilot` signs in and discovers models; `/models` selects a model and
+composer. CLI: `/connect` signs in and discovers models; `/models` selects a model and
 `/effort` configures supported reasoning. Esc cancels sign-in; `/context` also shows the limits. The pipe
 exposes only the Copilot-specific login/cancel channels and the read-only `providers.usage`, not
 general account or provider editing.
 
 Protocol observations checked 2026-10-31 against Copilot CLI 1.0.105 (protocol 3).
+On 2026-11-30, Copilot CLI 1.0.117 accepted the isolated creation settings but rejected
+the duplicate legacy memory setting in `session.options.update`. Memory remains disabled
+at session creation. A signed-in Auto turn streamed the expected test reply on protocol 4.
 Usage field names (`AssistantUsageData`, `AssistantUsageQuotaSnapshot`, `UsageInfoData`) were
 read from copilot-sdk `generated/session-events.ts`, and `AccountQuotaSnapshot` from
 `generated/rpc.ts`, on 2026-10-31. No real quota response has been captured yet.

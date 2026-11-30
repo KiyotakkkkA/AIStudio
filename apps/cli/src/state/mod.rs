@@ -18,9 +18,10 @@ use zvs_contract::{
     CreateMcpServerInput, ExecJudgeDto, ExecMode, ExecPolicyDto, FolderAccessAnswer,
     FolderGrantScope, GOAL_STEP_DOMAIN, GoalBudgetDto, GoalReason, GoalStatus, GoalUsageDto,
     HostEvent, HostEventDraft, McpOAuthState, McpServerDetailDto, McpServerDto, McpServerId,
-    McpServerStatus, NoteDto, NoteId, NoteSummaryDto, PolicyRuleDto, ProviderDto, ProviderId,
-    ProviderUsageDto, RunHandleDto, RunId, RunOutcomeStatus, SHELL_STEP_DOMAIN, ShellOutputDto,
-    SkillDto, SkillId, ThinkingEffort, WAKE_STEP_DOMAIN, WorkingFolderAccess,
+    McpServerStatus, MessageId, NoteDto, NoteId, NoteSummaryDto, PinConversationInput,
+    PolicyRuleDto, ProviderDto, ProviderId, ProviderUsageDto, RenameConversationInput,
+    RunHandleDto, RunId, RunOutcomeStatus, SHELL_STEP_DOMAIN, ShellOutputDto, SkillDto, SkillId,
+    ThinkingEffort, WAKE_STEP_DOMAIN, WorkingFolderAccess,
 };
 use zvs_contract::{
     AssistantPreferencesDto, COMPACTION_STEP_DOMAIN, ChatCompactionStepDto, ChatRecapStepDto,
@@ -100,6 +101,7 @@ impl Selection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
     Connecting(&'static str),
+    Offline(&'static str),
     Access,
     Chat,
 }
@@ -176,9 +178,11 @@ impl GoalState {
 pub enum Request {
     LinkAccount(AccountFamily),
     CancelLink(AccountFamily),
+    RetryHost,
     OpenDesktop(ConversationId),
     OpenUrl(String),
     Open,
+    GrantFolder,
     Providers,
     Policy,
     Create {
@@ -238,6 +242,12 @@ pub enum Request {
     Skip(ChatSkipInput),
     Conversations,
     Load(ConversationId),
+    Rename(RenameConversationInput),
+    Pin(PinConversationInput),
+    Branch {
+        id: ConversationId,
+        message: Option<MessageId>,
+    },
     Attach(ConversationId),
     Context {
         conversation: Option<ConversationId>,
@@ -246,6 +256,7 @@ pub enum Request {
     },
     Skills,
     GetSkill(SkillId),
+    InspectSkill(String),
     GetServer(McpServerId),
     Servers,
     Usage(ProviderId),
@@ -258,6 +269,7 @@ pub enum Request {
     StopServer(McpServerId),
     AddServer(Box<CreateMcpServerInput>),
     InspectServer(String),
+    FindAuthServer(String),
     SignIn(McpServerId),
     CancelSignIn(McpServerId),
     SetPolicy(PolicyChange),
@@ -303,15 +315,19 @@ pub enum Msg {
     Scroll(isize, u16, u16),
     Resize(u16, u16),
     Tick,
-    Connecting(&'static str),
     Connected,
     Unreachable(&'static str),
     Event(Box<HostEvent>),
     Closed,
+    DesktopClosed(Vec<zvs_contract::StreamId>),
     Opened(Result<CliSessionDto, AppError>),
+    FolderGranted(Result<CliSessionDto, AppError>),
     Providers(Result<Vec<ProviderDto>, AppError>),
     Policy(Result<ExecPolicyDto, AppError>),
     Created(Result<ConversationDto, AppError>),
+    Renamed(Result<ConversationDto, AppError>),
+    Pinned(Result<ConversationDto, AppError>),
+    Branched(Result<ConversationDto, AppError>),
     Bound(Result<BindFolderResultDto, AppError>),
     Sent(Result<RunHandleDto, AppError>),
     AttachmentsSent {
@@ -330,6 +346,7 @@ pub enum Msg {
     Usage(Result<Option<ProviderUsageDto>, AppError>),
     Activity(Result<zvs_contract::ChatActivityDto, AppError>),
     Skills(Result<Vec<SkillDto>, AppError>),
+    SkillInspected(Result<zvs_contract::SkillDetailDto, AppError>),
     SkillDetail(SkillId, Result<zvs_contract::SkillDetailDto, AppError>),
     ServerDetail(McpServerId, Result<McpServerDetailDto, AppError>),
     Servers(Result<Vec<McpServerDto>, AppError>),
@@ -337,6 +354,7 @@ pub enum Msg {
     ServerChanged(Result<McpServerDto, AppError>),
     ServerAdded(Result<McpServerDto, AppError>),
     Inspected(Result<McpServerDetailDto, AppError>),
+    AuthServer(Result<McpServerDto, AppError>),
     SignedIn(Result<McpServerDto, AppError>),
     PolicySet(PolicyChange, Result<ExecPolicyDto, AppError>),
     Notice(zvs_contract::CliNotice),
@@ -364,6 +382,7 @@ pub struct App {
     pub phase: Phase,
     pub folder: String,
     pub grant: Option<FolderGrantScope>,
+    bind_resumed_folder: bool,
     pub conversation: Option<ConversationDto>,
     pub providers: Vec<ProviderDto>,
     pub model: Option<ModelChoice>,
@@ -372,6 +391,7 @@ pub struct App {
     pub joining: Option<McpServerId>,
     pub signing: Option<McpServerId>,
     pub lookup_arg: Option<Arg>,
+    pub lookup_skills: Option<Vec<SkillDto>>,
     pub lookup_servers: Option<Vec<McpServerDto>>,
     pub lookup_conversations: Option<Vec<ConversationDto>>,
     pub picked_load: bool,
@@ -451,6 +471,7 @@ impl App {
             phase: Phase::Connecting(copy::CONNECTING),
             folder: folder.to_owned(),
             grant: None,
+            bind_resumed_folder: false,
             conversation: None,
             providers: Vec::new(),
             model: None,
@@ -459,6 +480,7 @@ impl App {
             joining: None,
             signing: None,
             lookup_arg: None,
+            lookup_skills: None,
             lookup_servers: None,
             lookup_conversations: None,
             picked_load: false,
@@ -537,6 +559,7 @@ impl App {
     pub fn sources(&self) -> Sources<'_> {
         Sources {
             servers: self.lookup_servers.as_deref(),
+            skills: self.lookup_skills.as_deref(),
             conversations: self.lookup_conversations.as_deref(),
             folder: &self.folder,
             subagents: &self.subagents,
@@ -592,6 +615,10 @@ impl App {
                 self.lookup_conversations = None;
                 vec![Request::Conversations]
             }
+            Some(Arg::Skill) => {
+                self.lookup_skills = None;
+                vec![Request::Skills]
+            }
             Some(Arg::Subagent | Arg::Theme) | None => Vec::new(),
         }
     }
@@ -610,6 +637,20 @@ impl App {
             Pick::Server(id) => {
                 self.input.take();
                 vec![Request::InspectServer(id.to_string())]
+            }
+            Pick::ServerAuth(id) => {
+                self.input.take();
+                let server = self
+                    .lookup_servers
+                    .as_ref()
+                    .and_then(|list| list.iter().find(|s| s.id == id))
+                    .cloned();
+                server.map_or_else(Vec::new, |server| self.sign_in(&server))
+            }
+            Pick::Skill(id) => {
+                self.input.take();
+                self.open_skill(id, None);
+                vec![Request::GetSkill(id)]
             }
             Pick::Theme(theme) => {
                 self.input.take();
@@ -647,6 +688,14 @@ impl App {
                 }
             }
             Command::Resume => {
+                if let Some(id) = ConversationId::parse(argument) {
+                    return self.pick(Pick::Conversation(id));
+                }
+                if let Some(id) =
+                    crate::boot::dialog_alias(std::path::Path::new(&self.folder), argument)
+                {
+                    return self.pick(Pick::Conversation(id));
+                }
                 let found = self.lookup_conversations.as_deref().and_then(|known| {
                     overlay::in_folder(known, &self.folder)
                         .into_iter()
@@ -832,12 +881,6 @@ impl App {
                 }
                 Vec::new()
             }
-            Msg::Connecting(message) => {
-                if matches!(self.phase, Phase::Connecting(_)) {
-                    self.phase = Phase::Connecting(message);
-                }
-                Vec::new()
-            }
             Msg::Connected => vec![Request::Open, Request::Providers, Request::Policy],
             Msg::AccountLinked(family, result) => {
                 self.linking = None;
@@ -988,11 +1031,56 @@ impl App {
                 Vec::new()
             }
             Msg::Unreachable(message) => {
-                self.quit(Some(message));
+                self.phase = Phase::Offline(message);
+                Vec::new()
+            }
+            Msg::DesktopClosed(streams) => {
+                self.verification = None;
+                self.consent_pending = false;
+                for provider in &mut self.providers {
+                    if matches!(
+                        provider.summary.adapter,
+                        zvs_contract::AdapterFamily::QwenWeb | zvs_contract::AdapterFamily::ZaiWeb
+                    ) {
+                        for model in &mut provider.models {
+                            model.available = false;
+                            model.unavailable_reason = Some(copy::BROWSER_DISCONNECTED.to_owned());
+                        }
+                    }
+                }
+                if let Some(run) = &self.run
+                    && streams.contains(&run.stream_id)
+                {
+                    return self.event(HostEvent::new(
+                        run.stream_id,
+                        0,
+                        0,
+                        HostEventDraft::End {
+                            outcome: zvs_contract::RunOutcomeDto {
+                                status: RunOutcomeStatus::Failed,
+                                code: None,
+                                message: Some(copy::DISCONNECTED.to_owned()),
+                            },
+                        },
+                    ));
+                }
                 Vec::new()
             }
             Msg::Closed => {
                 self.quit(Some(copy::DISCONNECTED));
+                Vec::new()
+            }
+            Msg::FolderGranted(result) => {
+                match result {
+                    Ok(session) if session.access == WorkingFolderAccess::Granted => {
+                        self.folder = session.folder;
+                        self.phase = Phase::Chat;
+                        self.bind_resumed_folder = self.resume.is_some();
+                        return self.pending_resume();
+                    }
+                    Ok(_) => self.quit(Some(copy::ACCESS_SAVE_FAILED)),
+                    Err(error) => self.quit(Some(&error.message)),
+                }
                 Vec::new()
             }
             Msg::Opened(result) => {
@@ -1013,8 +1101,10 @@ impl App {
             Msg::Providers(result) => {
                 match result {
                     Ok(providers) => {
-                        self.model = default_model(&providers);
                         self.providers = providers;
+                        self.model = self
+                            .saved_model()
+                            .or_else(|| default_model(&self.providers));
                     }
                     Err(error) => self.fail(&error),
                 }
@@ -1089,6 +1179,9 @@ impl App {
                 Vec::new()
             }
             Msg::Skills(result) => {
+                if self.lookup_arg == Some(Arg::Skill) {
+                    self.lookup_skills = Some(result.as_ref().cloned().unwrap_or_default());
+                }
                 match result {
                     Ok(list) => {
                         if let Some(overlay) = self.overlay_for(Panel::Skills) {
@@ -1097,6 +1190,16 @@ impl App {
                         }
                     }
                     Err(error) => self.panel_failed(&error),
+                }
+                Vec::new()
+            }
+            Msg::SkillInspected(result) => {
+                match result {
+                    Ok(detail) if self.palette_allowed() => {
+                        self.open_skill(detail.skill.id, Some(detail));
+                    }
+                    Ok(_) => {}
+                    Err(error) => self.status = Some((Tone::Error, error.message)),
                 }
                 Vec::new()
             }
@@ -1219,6 +1322,13 @@ impl App {
                 }
                 Vec::new()
             }
+            Msg::AuthServer(result) => match result {
+                Ok(server) => self.sign_in(&server),
+                Err(error) => {
+                    self.status = Some((Tone::Error, error.message));
+                    Vec::new()
+                }
+            },
             Msg::SignedIn(result) => {
                 self.signing = None;
                 match result {
@@ -1228,6 +1338,49 @@ impl App {
                     }
                     Err(error) => self.status = Some((Tone::Error, error.message)),
                 }
+                Vec::new()
+            }
+            Msg::Renamed(result) => {
+                match result {
+                    Ok(updated) => {
+                        if let Some(current) =
+                            self.conversation.as_mut().filter(|c| c.id == updated.id)
+                        {
+                            current.title = updated.title;
+                        }
+                        self.status = Some((Tone::Success, copy::DIALOG_RENAMED.to_owned()));
+                    }
+                    Err(error) => self.status = Some((Tone::Error, error.message)),
+                }
+                Vec::new()
+            }
+            Msg::Pinned(result) => {
+                match result {
+                    Ok(updated) => {
+                        if let Some(current) =
+                            self.conversation.as_mut().filter(|c| c.id == updated.id)
+                        {
+                            current.pinned = updated.pinned;
+                        }
+                        let message = if updated.pinned {
+                            copy::DIALOG_PINNED
+                        } else {
+                            copy::DIALOG_UNPINNED
+                        };
+                        self.status = Some((Tone::Success, message.to_owned()));
+                    }
+                    Err(error) => self.status = Some((Tone::Error, error.message)),
+                }
+                Vec::new()
+            }
+            Msg::Branched(result) => {
+                self.status = Some(match result {
+                    Ok(branch) => (
+                        Tone::Success,
+                        format!("{} · /resume {}", copy::BRANCH_CREATED, branch.id),
+                    ),
+                    Err(error) => (Tone::Error, error.message),
+                });
                 Vec::new()
             }
             Msg::Loaded(result) => match result {
@@ -1260,6 +1413,9 @@ impl App {
                         &detail.compactions,
                     );
                     self.conversation = Some(detail.conversation);
+                    if let Some(saved) = self.saved_model() {
+                        self.model = Some(saved);
+                    }
                     self.scroll = 0;
                     self.overlay = None;
                     self.status = Some(match compacted {
@@ -1282,7 +1438,7 @@ impl App {
                         Request::Processes(id),
                         Request::QueueList(id),
                     ];
-                    if self.grant.is_some() {
+                    if std::mem::take(&mut self.bind_resumed_folder) || self.grant.is_some() {
                         requests.push(Request::Bind {
                             id,
                             grant: self.grant,
@@ -1756,6 +1912,26 @@ impl App {
             .unwrap_or_default()
     }
 
+    fn saved_model(&self) -> Option<ModelChoice> {
+        let dialog = self.conversation.as_ref()?;
+        let provider = self
+            .providers
+            .iter()
+            .find(|provider| provider.summary.id == dialog.provider_id)?;
+        let saved_id = zvs_contract::ModelId::parse(&dialog.model_id);
+        let model = provider
+            .models
+            .iter()
+            .find(|model| model.external_id == dialog.model_id || Some(model.id) == saved_id)?;
+        Some(ModelChoice {
+            provider: provider.summary.id,
+            provider_name: provider.summary.name.clone(),
+            model: model.external_id.clone(),
+            model_name: model.display_name.clone(),
+            context_window: model.context_window,
+        })
+    }
+
     fn pending_resume(&mut self) -> Vec<Request> {
         self.resume
             .take()
@@ -2155,6 +2331,49 @@ impl App {
         ]
     }
 
+    fn conversation_command(&mut self, command: Command, argument: &str) -> Vec<Request> {
+        if self.busy() {
+            self.status = Some((Tone::Info, copy::BUSY.to_owned()));
+            return Vec::new();
+        }
+        let Some(conversation) = &self.conversation else {
+            self.status = Some((Tone::Info, copy::DESKTOP_NO_CONVERSATION.to_owned()));
+            return Vec::new();
+        };
+        let id = conversation.id;
+        let request = match command {
+            Command::Rename if !argument.is_empty() => Request::Rename(RenameConversationInput {
+                id,
+                title: argument.to_owned(),
+            }),
+            Command::Rename => {
+                self.status = Some((Tone::Info, copy::RENAME_USAGE.to_owned()));
+                return Vec::new();
+            }
+            Command::Pin => Request::Pin(PinConversationInput {
+                id,
+                pinned: !conversation.pinned,
+            }),
+            Command::Branch => {
+                let message = MessageId::parse(argument);
+                if message.is_none() && !argument.is_empty() {
+                    self.status = Some((Tone::Error, copy::BRANCH_USAGE.to_owned()));
+                    return Vec::new();
+                }
+                Request::Branch { id, message }
+            }
+            Command::Desktop => Request::OpenDesktop(id),
+            _ => unreachable!("conversation command"),
+        };
+        vec![request]
+    }
+
+    fn open_skill(&mut self, id: SkillId, detail: Option<zvs_contract::SkillDetailDto>) {
+        let mut overlay = Overlay::new(Panel::SkillDetail);
+        overlay.detail = Some(Detail::Skill(id, detail.map(|detail| Ok(Box::new(detail)))));
+        self.overlay = Some(overlay);
+    }
+
     fn command(&mut self, command: Command) -> Vec<Request> {
         self.palette.reset();
         match command {
@@ -2190,12 +2409,9 @@ impl App {
                     return self.open_panel(Panel::Connect);
                 }
             }
-            Command::Desktop => match &self.conversation {
-                Some(conversation) => return vec![Request::OpenDesktop(conversation.id)],
-                None => {
-                    self.status = Some((Tone::Info, copy::DESKTOP_NO_CONVERSATION.to_owned()));
-                }
-            },
+            Command::Rename | Command::Pin | Command::Branch | Command::Desktop => {
+                return self.conversation_command(command, "");
+            }
             Command::Status => return self.open_panel(Panel::Activity),
             Command::Context => return self.open_panel(Panel::Context),
             Command::Goal => return self.goal_command(""),
@@ -2435,7 +2651,7 @@ impl App {
             Panel::Skills => vec![Request::Skills],
             Panel::Mcp => vec![Request::Servers],
             Panel::Permissions => vec![Request::Policy],
-            Panel::Config => vec![Request::Assistant],
+            Panel::Config => vec![Request::Assistant, Request::Policy],
             Panel::Activity => vec![Request::Activity],
             Panel::Context => match &self.model {
                 Some(model) => vec![
@@ -2573,6 +2789,29 @@ impl App {
                 preferences.auto_compact = on;
             }),
             Action::SetRecaps(on) => self.set_assistant(|preferences| preferences.recaps = on),
+            Action::ToggleSummarizer(candidate) => {
+                let Some(preferences) = self.assistant.as_ref() else {
+                    return Vec::new();
+                };
+                let position = preferences
+                    .summarizer_models
+                    .iter()
+                    .position(|model| *model == candidate);
+                if position.is_none()
+                    && preferences.summarizer_models.len()
+                        >= zvs_contract::assistant::SUMMARIZER_MODELS_MAX
+                {
+                    self.status = Some((Tone::Info, copy::SUMMARIZER_LIMIT.to_owned()));
+                    return Vec::new();
+                }
+                self.set_assistant(|preferences| {
+                    if let Some(index) = position {
+                        preferences.summarizer_models.remove(index);
+                    } else {
+                        preferences.summarizer_models.push(candidate);
+                    }
+                })
+            }
             Action::SetAutoCopy(on) => {
                 self.auto_copy = on;
                 vec![Request::SavePreferences(CliPreferencesDto {
@@ -2614,6 +2853,14 @@ impl App {
         let mut words = words.into_iter();
         match words.next().as_deref() {
             Some("add") => {}
+            Some("auth") => {
+                let name = words.collect::<Vec<_>>().join(" ");
+                if name.is_empty() {
+                    self.status = Some((Tone::Info, copy::MCP_AUTH_USAGE.to_owned()));
+                    return Vec::new();
+                }
+                return vec![Request::FindAuthServer(name)];
+            }
             Some("inspect") => {
                 let name = words.collect::<Vec<_>>().join(" ");
                 if name.is_empty() {
@@ -2815,6 +3062,10 @@ impl App {
                         };
                         overlay.detail = None;
                         overlay.detail_scroll = 0;
+                        if overlay.panel == Panel::Skills && overlay.skills.is_empty() {
+                            overlay.loading = true;
+                            return vec![Request::Skills];
+                        }
                     }
                     Key::Up => overlay.detail_scroll = scroll.saturating_sub(1),
                     Key::Down => overlay.detail_scroll = (scroll + 1).min(limit),
@@ -3028,6 +3279,10 @@ impl App {
                     self.input.take();
                     self.subagents_command(sub.name())
                 }
+                Item::Sub(Sub::DesktopDialog) => {
+                    self.input.take();
+                    self.command(Command::Desktop)
+                }
                 Item::Sub(sub) if sub.immediate() => {
                     self.input.take();
                     self.goal_sub(sub)
@@ -3065,6 +3320,30 @@ impl App {
                     self.goal_command(palette::arguments(&text))
                 }
                 Some(Command::Compact) => self.compact_command(palette::arguments(&text)),
+                Some(command @ (Command::Rename | Command::Pin | Command::Branch)) => {
+                    self.conversation_command(command, palette::arguments(&text))
+                }
+                Some(Command::Desktop) if !palette::arguments(&text).is_empty() => {
+                    let parts = palette::arguments(&text);
+                    let (verb, path) = parts.split_once(char::is_whitespace).unwrap_or((parts, ""));
+                    if verb.eq_ignore_ascii_case("dialog") && path.is_empty() {
+                        self.command(Command::Desktop)
+                    } else {
+                        self.status =
+                            Some((Tone::Error, format!("{}: {text}", copy::UNKNOWN_COMMAND)));
+                        Vec::new()
+                    }
+                }
+                Some(Command::Skills) if !palette::arguments(&text).is_empty() => {
+                    let parts = palette::arguments(&text);
+                    let (verb, name) = parts.split_once(char::is_whitespace).unwrap_or((parts, ""));
+                    if verb.eq_ignore_ascii_case("inspect") && !name.trim().is_empty() {
+                        vec![Request::InspectSkill(name.trim().to_owned())]
+                    } else {
+                        self.status = Some((Tone::Info, copy::SKILL_INSPECT_USAGE.to_owned()));
+                        Vec::new()
+                    }
+                }
                 Some(command)
                     if command.arg().is_some() && !palette::arguments(&text).is_empty() =>
                 {
@@ -3228,6 +3507,16 @@ impl App {
                 return Vec::new();
             }
             _ => {}
+        }
+        if matches!(self.phase, Phase::Offline(_)) {
+            if key == Key::Enter {
+                self.phase = Phase::Connecting(copy::CONNECTING);
+                return vec![Request::RetryHost];
+            }
+            if key == Key::Esc {
+                self.quit(None);
+            }
+            return Vec::new();
         }
         if matches!(self.phase, Phase::Connecting(_)) {
             if key == Key::Esc {
@@ -3467,7 +3756,10 @@ impl App {
             PromptKind::Access { .. } => {
                 match choice {
                     Choice::AccessConversation => self.grant = Some(FolderGrantScope::Conversation),
-                    Choice::AccessAlways => self.grant = Some(FolderGrantScope::Always),
+                    Choice::AccessAlways => {
+                        self.phase = Phase::Connecting(copy::ACCESS_SAVING);
+                        return vec![Request::GrantFolder];
+                    }
                     _ => {
                         self.quit(Some(copy::ACCESS_DENIED));
                         return Vec::new();

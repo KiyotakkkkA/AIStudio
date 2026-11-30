@@ -158,6 +158,20 @@ impl SecretService {
         Ok(self.created(created, now)?)
     }
 
+    pub(crate) fn ensure_reference_in(
+        &self,
+        repositories: &Repositories<'_>,
+        id: &str,
+        input: SecretCreateInput,
+    ) -> Result<(), DataError> {
+        if repositories.secrets.find_by_id(id)?.is_none() {
+            let (mut draft, _) = self.create_draft(input)?;
+            draft.id = Some(id.to_owned());
+            repositories.secrets.create(&draft)?;
+        }
+        Ok(())
+    }
+
     pub fn update(&self, id: &str, input: SecretUpdateInput) -> Result<SecretSummary, AppError> {
         self.require(id)?;
         let (patch, now, replaced_value) = self.update_patch(input)?;

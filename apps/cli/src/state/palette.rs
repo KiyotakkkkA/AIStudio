@@ -1,5 +1,6 @@
 use zvs_contract::{
-    CliTheme, ConversationDto, ConversationId, GoalStatus, McpOAuthState, McpServerDto, McpServerId,
+    CliTheme, ConversationDto, ConversationId, GoalStatus, McpOAuthState, McpServerDto,
+    McpServerId, SkillDto, SkillId,
 };
 
 use super::overlay;
@@ -11,6 +12,9 @@ pub enum Command {
     Help,
     New,
     Resume,
+    Rename,
+    Pin,
+    Branch,
     Models,
     Effort,
     Connect,
@@ -38,6 +42,9 @@ pub const COMMANDS: &[Command] = &[
     Command::Effort,
     Command::Connect,
     Command::Resume,
+    Command::Rename,
+    Command::Pin,
+    Command::Branch,
     Command::Desktop,
     Command::New,
     Command::Context,
@@ -63,6 +70,9 @@ impl Command {
             Self::Help => "help",
             Self::New => "new",
             Self::Resume => "resume",
+            Self::Rename => "rename",
+            Self::Pin => "pin",
+            Self::Branch => "branch",
             Self::Models => "models",
             Self::Effort => "effort",
             Self::Connect => "connect",
@@ -90,6 +100,9 @@ impl Command {
             Self::Help => copy::CMD_HELP,
             Self::New => copy::CMD_NEW,
             Self::Resume => copy::CMD_RESUME,
+            Self::Rename => copy::CMD_RENAME,
+            Self::Pin => copy::CMD_PIN,
+            Self::Branch => copy::CMD_BRANCH,
             Self::Models => copy::CMD_MODELS,
             Self::Effort => copy::CMD_EFFORT,
             Self::Connect => copy::CMD_CONNECT,
@@ -139,6 +152,7 @@ pub enum Arg {
     Theme,
     Conversation,
     Subagent,
+    Skill,
 }
 
 impl Command {
@@ -153,8 +167,11 @@ impl Command {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sub {
+    DesktopDialog,
+    SkillsInspect,
     McpAdd,
     McpInspect,
+    McpAuth,
     GoalStop,
     GoalContinue,
     GoalPlan,
@@ -163,8 +180,11 @@ pub enum Sub {
 }
 
 pub const SUBS: &[Sub] = &[
+    Sub::DesktopDialog,
+    Sub::SkillsInspect,
     Sub::McpAdd,
     Sub::McpInspect,
+    Sub::McpAuth,
     Sub::GoalStop,
     Sub::GoalContinue,
     Sub::GoalPlan,
@@ -175,7 +195,9 @@ pub const SUBS: &[Sub] = &[
 impl Sub {
     pub const fn parent(self) -> Command {
         match self {
-            Self::McpAdd | Self::McpInspect => Command::Mcp,
+            Self::DesktopDialog => Command::Desktop,
+            Self::SkillsInspect => Command::Skills,
+            Self::McpAdd | Self::McpInspect | Self::McpAuth => Command::Mcp,
             Self::GoalStop | Self::GoalContinue | Self::GoalPlan => Command::Goal,
             Self::SubagentsList | Self::SubagentsStop => Command::Subagents,
         }
@@ -183,8 +205,11 @@ impl Sub {
 
     pub const fn name(self) -> &'static str {
         match self {
+            Self::DesktopDialog => "dialog",
+            Self::SkillsInspect => "inspect",
             Self::McpAdd => "add",
             Self::McpInspect => "inspect",
+            Self::McpAuth => "auth",
             Self::GoalStop => "stop",
             Self::GoalContinue => "continue",
             Self::GoalPlan => "plan",
@@ -199,7 +224,11 @@ impl Sub {
 
     pub const fn offered(self, goal: Option<GoalStatus>) -> bool {
         match self {
-            Self::McpAdd | Self::McpInspect => true,
+            Self::DesktopDialog
+            | Self::SkillsInspect
+            | Self::McpAdd
+            | Self::McpInspect
+            | Self::McpAuth => true,
             Self::GoalStop => matches!(goal, Some(GoalStatus::Active | GoalStatus::Paused)),
             Self::GoalContinue => matches!(goal, Some(GoalStatus::Paused)),
             Self::GoalPlan | Self::SubagentsList | Self::SubagentsStop => true,
@@ -208,8 +237,11 @@ impl Sub {
 
     pub const fn description(self) -> &'static str {
         match self {
+            Self::DesktopDialog => copy::CMD_DESKTOP_DIALOG,
+            Self::SkillsInspect => copy::CMD_SKILLS_INSPECT,
             Self::McpAdd => copy::CMD_MCP_ADD,
             Self::McpInspect => copy::CMD_MCP_INSPECT,
+            Self::McpAuth => copy::CMD_MCP_AUTH,
             Self::GoalStop => copy::CMD_GOAL_STOP,
             Self::GoalContinue => copy::CMD_GOAL_CONTINUE,
             Self::GoalPlan => copy::CMD_GOAL_PLAN,
@@ -220,9 +252,14 @@ impl Sub {
 
     pub const fn arg(self) -> Option<Arg> {
         match self {
-            Self::McpAdd | Self::GoalStop | Self::GoalContinue | Self::GoalPlan => None,
+            Self::SkillsInspect => Some(Arg::Skill),
+            Self::DesktopDialog
+            | Self::McpAdd
+            | Self::GoalStop
+            | Self::GoalContinue
+            | Self::GoalPlan => None,
             Self::SubagentsList | Self::SubagentsStop => Some(Arg::Subagent),
-            Self::McpInspect => Some(Arg::Server),
+            Self::McpInspect | Self::McpAuth => Some(Arg::Server),
         }
     }
 
@@ -234,6 +271,8 @@ impl Sub {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pick {
     Server(McpServerId),
+    ServerAuth(McpServerId),
+    Skill(SkillId),
     Theme(CliTheme),
     Conversation(ConversationId),
     Subagent {
@@ -293,6 +332,7 @@ impl Item {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Sources<'a> {
     pub servers: Option<&'a [McpServerDto]>,
+    pub skills: Option<&'a [SkillDto]>,
     pub conversations: Option<&'a [ConversationDto]>,
     pub subagents: &'a [zvs_contract::ChatToolCallDto],
     pub folder: &'a str,
@@ -413,7 +453,11 @@ fn server_values(slot: &ArgSlot, servers: &[McpServerDto]) -> Vec<Value> {
                             format::tools(server.tool_count)
                         ),
                         completion: format!("{}{}", slot.prefix, server.name),
-                        pick: Pick::Server(server.id),
+                        pick: if slot.prefix == "/mcp auth " {
+                            Pick::ServerAuth(server.id)
+                        } else {
+                            Pick::Server(server.id)
+                        },
                     },
                 ))
             })
@@ -475,6 +519,29 @@ fn conversation_values(
     )
 }
 
+fn skill_values(slot: &ArgSlot, skills: &[SkillDto]) -> Vec<Value> {
+    ranked(
+        skills
+            .iter()
+            .enumerate()
+            .filter_map(|(order, skill)| {
+                let rank = score(&skill.name.to_lowercase(), &slot.query)
+                    .or_else(|| score(&skill.key.to_lowercase(), &slot.query))?;
+                Some((
+                    rank,
+                    order,
+                    Value {
+                        label: skill.name.clone(),
+                        meta: skill.key.clone(),
+                        completion: format!("{}{}", slot.prefix, skill.key),
+                        pick: Pick::Skill(skill.id),
+                    },
+                ))
+            })
+            .collect(),
+    )
+}
+
 pub fn values(slot: &ArgSlot, sources: &Sources<'_>) -> Option<Vec<Value>> {
     match slot.arg {
         Arg::Subagent => Some(
@@ -509,6 +576,7 @@ pub fn values(slot: &ArgSlot, sources: &Sources<'_>) -> Option<Vec<Value>> {
                 })
                 .collect(),
         ),
+        Arg::Skill => sources.skills.map(|skills| skill_values(slot, skills)),
         Arg::Server => sources.servers.map(|servers| server_values(slot, servers)),
         Arg::Theme => Some(theme_values(slot)),
         Arg::Conversation => sources
@@ -601,6 +669,7 @@ mod tests {
     const INSPECT: Item = Item::Sub(Sub::McpInspect);
     const NONE: Sources<'static> = Sources {
         servers: None,
+        skills: None,
         conversations: None,
         subagents: &[],
         folder: "",
@@ -660,6 +729,7 @@ mod tests {
                 Command::Models,
                 Command::Compact,
                 Command::Permissions,
+                Command::Rename,
                 Command::Resume,
                 Command::Theme
             ]
@@ -676,7 +746,7 @@ mod tests {
 
     #[test]
     fn a_command_with_subcommands_offers_them_after_a_space() {
-        assert_eq!(matches("/mcp "), [ADD, INSPECT]);
+        assert_eq!(matches("/mcp "), [ADD, Item::Sub(Sub::McpAuth), INSPECT]);
         assert_eq!(matches("/MCP in"), [INSPECT]);
         assert!(matches("/mcp x").is_empty());
         assert!(matches("/mcp add docs").is_empty());

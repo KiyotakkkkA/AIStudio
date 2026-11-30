@@ -627,21 +627,27 @@ fn footer(frame: &mut Frame<'_>, area: Rect, app: &App) {
     );
 }
 
-fn splash(frame: &mut Frame<'_>, area: Rect, message: &str, app: &App) {
+fn splash(frame: &mut Frame<'_>, area: Rect, message: &str, app: &App, retry: bool) {
     let mut lines = banner::lines(
         usize::from(area.width).saturating_sub(4),
-        area.height.saturating_sub(2),
+        area.height.saturating_sub(if retry { 3 } else { 2 }),
     );
     if !lines.is_empty() {
         lines.push(Line::default());
     }
-    lines.push(Line::from(vec![
-        Span::styled(
-            format!("{} ", transcript::spinner(app.frame)),
-            theme::accent(),
-        ),
-        Span::styled(message.to_owned(), theme::muted()),
-    ]));
+    let message = Span::styled(message.to_owned(), theme::muted());
+    if retry {
+        lines.push(Line::from(message));
+        lines.push(Line::from(Span::styled(copy::HOST_RETRY, theme::muted())));
+    } else {
+        lines.push(Line::from(vec![
+            Span::styled(
+                format!("{} ", transcript::spinner(app.frame)),
+                theme::accent(),
+            ),
+            message,
+        ]));
+    }
     let target = centered(area, area.width, rows(lines.len()));
     frame.render_widget(
         Paragraph::new(lines).alignment(ratatui::layout::Alignment::Center),
@@ -849,7 +855,15 @@ pub fn link_at(app: &App, area: Rect, x: u16, y: u16) -> Option<String> {
 fn draw_screen(frame: &mut Frame<'_>, app: &App) {
     let area = frame.area();
     match app.phase {
-        Phase::Connecting(message) => splash(frame, area, message, app),
+        Phase::Connecting(message) => {
+            let message = if app.consent_pending {
+                copy::CONSENT_PENDING
+            } else {
+                message
+            };
+            splash(frame, area, message, app, false);
+        }
+        Phase::Offline(message) => splash(frame, area, message, app, true),
         Phase::Access => access(frame, area, app),
         Phase::Chat => {
             let sheet = active_sheet(app, area);

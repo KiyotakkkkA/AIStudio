@@ -409,6 +409,10 @@ so the rules below treat the console as a less trusted caller than the studio wi
   so `/goal stop`, `/goal continue` and Ctrl+C work from the console. Both take only a dialog
   id; stop cancels the dialog's own turn, and continue starts a turn that is approved and
   policed exactly like one sent with `chat.send`.
+  Saved dialog changes from the console (`chat.conversations.rename`, `pin`, and `branch`)
+  require the source dialog to be opened by that connection. The existing chat service
+  performs the edits and reserves the source when branching. `skills.get` lets the
+  console read details for a skill from the existing catalog.
   Subagents (2026-11-01, TASK_048_EXTRA_4): `cli.subagents.cancel { runId }` is allowed, so
   the console can stop one subagent without cancelling its turn. It is a narrow CLI-only
   channel in the `cli.mcp.create` pattern: it accepts only a run of kind `subagent` whose
@@ -436,7 +440,8 @@ so the rules below treat the console as a less trusted caller than the studio wi
 - **Loosening from the console needs the studio window (TASK_081, 2026-11-13).** For a console
   caller the host holds every call that would loosen access: `execPolicy.set` to a less strict
   mode or a different judge, `execPolicy.allowRule`, `runs.approve` with `always`,
-  `folders.answer` with `always`. The studio window is brought forward and shows a confirmation
+  `folders.answer` with `always`, or `cli.open` with `grantAlways` for a folder without a
+  permanent grant. The studio window is brought forward and shows a confirmation
   naming the change and its source (`cli.consents.list`, `cli.consents.answer`, and a `step`
   event with domain `cli` on every change). The change applies only on confirmation. A decline,
   a closed connection or 60 s without an answer fail the call with `PermissionDenied`.
@@ -445,7 +450,8 @@ so the rules below treat the console as a less trusted caller than the studio wi
   `consent` notice and the console shows «Ожидает подтверждения в приложении». The setting
   `cli.confirmLoosening` («Параметры → Командная строка», studio-only, on by default) can let
   mode and judge changes through without a confirmation. `no-restrictions`, allow rules,
-  `always` answers are confirmed either way.
+  `always` answers are confirmed either way. A confirmed startup grant is saved immediately
+  for the canonical working folder, including when the session ends before creating a dialog.
 - **A connection reaches its own dialogs only.** A connection owns the dialogs it created
   (`chat.conversations.create`) or successfully opened (`chat.conversations.get`). Opening an
   existing dialog is always allowed without studio confirmation, regardless of the execution
@@ -471,7 +477,19 @@ so the rules below treat the console as a less trusted caller than the studio wi
 
 `cli.install` puts the folder holding `aistudio.exe` on the **user** `Path` (HKCU, no
 elevation) and turns the tray on, so the app keeps serving the pipe with its window closed.
-A CLI launch starts the app with `--cli`, hidden in the tray when the tray is on.
+Starting the CLI initializes its own database, services and event bus. OpenAI and Copilot
+turns and local MCP use the CLI host. Desktop registers its absolute executable path as
+`desktop_executable` in shared `AI Studio/layout.json`. The CLI can start Desktop for an
+explicit browser or retrieval action or `/desktop dialog`. Browser turns use the Desktop
+pipe and its existing consent gate. The scoped `cli.vectors.search` channel requires an
+owned dialog and verifies that the requested store is attached to that dialog.
+
+Each app projects the two dialog roots into its own SQLite index and refreshes from JSONL
+checkpoints. New work is stored in the creator’s root. The shared metadata directory holds
+one writer lock per dialog and a lock covering history publication and projection refresh.
+Both apps read portable chat overrides from the dialog’s `.settings` and portable tool
+restrictions from shared `metadata/dialog-access.toml`. Portable restrictions deny tools
+before tool admission. Approvals and signed allow rules belong to their granting host.
 
 ---
 

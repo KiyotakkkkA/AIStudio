@@ -1,4 +1,4 @@
-# zvs-cli · ui
+# AI Studio CLI · ui
 
 Pure rendering: `draw(frame, &App)` reads the state and paints a `ratatui` frame. No input
 handling and no I/O; every function takes `&App` (or a piece of it) and a width, and returns

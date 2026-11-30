@@ -1,8 +1,68 @@
 use super::*;
 use crate::drivers::ai::identity::AccountIdentity;
 use crate::drivers::ai::openai::{auth_error, authorize, credentials, failure};
-use crate::drivers::ai::transport::{AccountToken, SharedSecretResolver};
+use crate::drivers::ai::transport::{AccountToken, SecretResolver, SharedSecretResolver};
 use zvs_openai::Credentials;
+
+impl AccountService {
+    pub(crate) fn adopt_shared_openai(&self) -> Result<Vec<AccountDto>, AppError> {
+        let Some(shared) = &self.inner.shared_credentials else {
+            return Ok(Vec::new());
+        };
+        let mut adopted = Vec::new();
+        for reference in shared.list()? {
+            let Some(identity) = reference.account_id.as_deref() else {
+                continue;
+            };
+            if reference.provider != AccountFamily::Openai.as_str() {
+                continue;
+            }
+            let id = reference.id.to_string();
+            let Ok(secret) = shared.resolve(&id) else {
+                continue;
+            };
+            let Ok(saved) = serde_json::from_str::<Credentials>(secret.expose()) else {
+                continue;
+            };
+            if saved.identity_key() != identity || !saved.allows_inference() {
+                continue;
+            }
+            let row = self.inner.database.transaction(|transaction| {
+                let repositories = Repositories::new(transaction);
+                if repositories
+                    .accounts
+                    .find_by_adapter_and_external_id(AccountFamily::Openai, identity)?
+                    .is_some()
+                {
+                    return Ok(None);
+                }
+                self.inner.secrets.ensure_reference_in(
+                    &repositories,
+                    &id,
+                    SecretCreateInput::new(
+                        ACCOUNT_TOKEN_SECRET_TYPE,
+                        format!("OpenAI · {id}"),
+                        SecretScope::Personal,
+                    ),
+                )?;
+                let now = self.inner.clock.now();
+                let row = repositories.accounts.create(&AccountDraft {
+                    token_secret_id: Some(id.clone()),
+                    token_expires_at: Some(saved.expires_at),
+                    display_name: reference.display_name.clone(),
+                    email_masked: mask_email(saved.email.as_deref()),
+                    last_checked_at: Some(now),
+                    ..AccountDraft::new(AccountFamily::Openai, "oauth:openai", identity, now)
+                })?;
+                Ok(Some(row))
+            })?;
+            if let Some(row) = row {
+                adopted.push(self.inner.dto(&row)?);
+            }
+        }
+        Ok(adopted)
+    }
+}
 
 impl Inner {
     pub(super) fn openai_secrets(&self) -> SharedSecretResolver {

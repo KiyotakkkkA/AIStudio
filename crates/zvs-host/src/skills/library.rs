@@ -106,6 +106,7 @@ enum Marker {
 #[derive(Clone)]
 pub struct SkillLibrary {
     inner: Arc<Inner>,
+    excluded: &'static [&'static str],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -494,6 +495,7 @@ fn content_issues(
 impl SkillLibrary {
     pub fn new(options: SkillLibraryOptions) -> Self {
         Self {
+            excluded: &[],
             inner: Arc::new(Inner {
                 database: options.database,
                 root: options.root,
@@ -504,6 +506,11 @@ impl SkillLibrary {
                 writing: Mutex::new(()),
             }),
         }
+    }
+
+    pub fn excluding(mut self, keys: &'static [&'static str]) -> Self {
+        self.excluded = keys;
+        self
     }
 
     fn dir(&self, row: &SkillRow) -> PathBuf {
@@ -530,10 +537,14 @@ impl SkillLibrary {
             .with_connection(|connection| {
                 Ok(Repositories::new(connection).skills.find_by_id(id)?)
             })?
+            .filter(|row| !self.excluded.contains(&row.key.as_str()))
             .ok_or_else(not_found)
     }
 
     fn find_key(&self, key: &str) -> Result<Option<SkillRow>, AppError> {
+        if self.excluded.contains(&key) {
+            return Ok(None);
+        }
         self.inner.database.with_connection(|connection| {
             Ok(Repositories::new(connection).skills.find_by_key(key)?)
         })
@@ -711,6 +722,7 @@ impl SkillLibrary {
         let seeded = self.read_marker();
         self.rows()?
             .into_iter()
+            .filter(|row| !self.excluded.contains(&row.key.as_str()))
             .map(|row| self.refresh_with(row))
             .map(|row| self.dto_with(&row?, &seeded))
             .collect()
@@ -790,6 +802,9 @@ impl SkillLibrary {
 
     fn check(&self, draft: &Draft, id: Option<&str>) -> Result<Vec<SkillIssueDto>, AppError> {
         let mut issues = draft.issues.clone();
+        if self.excluded.contains(&draft.key.as_str()) {
+            return Err(not_found());
+        }
         if draft.key.is_empty() {
             issues.push(issue("key", SkillIssueRule::Required));
         } else if !is_skill_key(&draft.key) {

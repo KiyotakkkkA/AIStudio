@@ -46,6 +46,7 @@ pub struct ExecPolicyOptions {
     pub timeout: Duration,
     pub judge_calls: u32,
     pub keys: Option<SharedPackKeys>,
+    pub cli_scopes: Option<crate::cli::scopes::CliScopes>,
 }
 
 impl ExecPolicyOptions {
@@ -55,6 +56,7 @@ impl ExecPolicyOptions {
             clock,
             logger: silent_logger(),
             keys: None,
+            cli_scopes: None,
             packs: None,
             vendor: VENDOR_PACK.to_owned(),
             timeout: JUDGE_TIMEOUT,
@@ -66,6 +68,7 @@ impl ExecPolicyOptions {
 struct Inner {
     database: Arc<Database>,
     settings: SettingService,
+    cli_scopes: Option<crate::cli::scopes::CliScopes>,
     clock: SharedClock,
     keys: Option<SharedPackKeys>,
     migrated: AtomicBool,
@@ -91,6 +94,7 @@ impl ExecPolicyService {
                 settings: SettingService::new(Arc::clone(&options.database), options.clock.clone()),
                 clock: options.clock,
                 keys: options.keys,
+                cli_scopes: options.cli_scopes,
                 migrated: AtomicBool::new(false),
                 database: options.database,
                 logger: options.logger,
@@ -455,6 +459,36 @@ impl ExecPolicyService {
 
 #[async_trait]
 impl ExecReview for ExecPolicyService {
+    fn check_tool(&self, context: &StepContext, tool: &str) -> Result<(), AppError> {
+        let Some(scopes) = &self.inner.cli_scopes else {
+            return Ok(());
+        };
+        let id = context.run_id.to_string();
+        let dialog = self.inner.database.with_connection(|connection| {
+            let repositories = Repositories::new(connection);
+            let Some(run) = repositories.runs.get(&id)? else {
+                return Ok(None);
+            };
+            let Some(subject) = run.subject_id else {
+                return Ok(None);
+            };
+            Ok(repositories.chat.get(&subject)?)
+        })?;
+        if let Some(dialog) = dialog
+            && scopes.blocks(
+                &dialog.id,
+                dialog.working_folder.as_deref().map(Path::new),
+                tool,
+            )?
+        {
+            return Err(AppError::new(
+                AppErrorCode::PermissionDenied,
+                crate::cli::scopes::BLOCKED_TOOL,
+            )
+            .with_detail("tool", tool));
+        }
+        Ok(())
+    }
     async fn review(
         &self,
         context: &StepContext,

@@ -10961,13 +10961,17 @@ dependencies = [
 name = "zvs-cli"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "ratatui",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-util",
+ "toml 1.2.1+spec-1.1.0",
  "unicode-width",
  "zvs-contract",
+ "zvs-host",
  "zvs-pipe",
 ]
 
@@ -11051,6 +11055,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-util",
+ "toml 1.2.1+spec-1.1.0",
  "url",
  "uuid",
  "windows",

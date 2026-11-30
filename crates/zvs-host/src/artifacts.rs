@@ -168,6 +168,11 @@ impl ArtifactStore {
     }
 
     #[must_use]
+    pub fn with_peer_dialogs(mut self, peer: PathBuf) -> Self {
+        self.folders = self.folders.with_peer(peer);
+        self
+    }
+
     pub fn with_library(mut self, name: &str, folder: PathBuf) -> Self {
         self.libraries.push((name.to_owned(), folder));
         self

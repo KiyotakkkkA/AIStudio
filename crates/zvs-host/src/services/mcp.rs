@@ -489,6 +489,52 @@ impl McpService {
     }
 
     pub fn create(&self, input: &CreateMcpServerInput) -> Result<McpServerDto, AppError> {
+        self.create_with_parameters(input, false)
+    }
+
+    pub(crate) fn create_with_protected_parameters(
+        &self,
+        input: &CreateMcpServerInput,
+    ) -> Result<McpServerDto, AppError> {
+        self.create_with_parameters(input, true)
+    }
+
+    fn protect_parameters(
+        &self,
+        repositories: &Repositories<'_>,
+        values: zvs_contract::McpEnv,
+    ) -> Result<zvs_contract::McpEnv, crate::data::DataError> {
+        use crate::services::crypto::Plaintext;
+        use crate::services::secrets::SecretCreateInput;
+        values
+            .into_iter()
+            .map(|(key, value)| {
+                let value = match value {
+                    zvs_contract::McpValue::Literal { value } if !value.is_empty() => {
+                        let mut input = SecretCreateInput::new(
+                            "mcp",
+                            format!("MCP · {}", crate::platform::ids::new_id()),
+                            zvs_contract::SecretScope::Personal,
+                        );
+                        input.value = Some(Plaintext::new(value));
+                        let saved = self.inner.options.secrets.create_in(repositories, input)?;
+                        let id = zvs_contract::SecretId::parse(&saved.id).ok_or_else(|| {
+                            AppError::new(AppErrorCode::Unknown, crate::ipc::INTERNAL_MESSAGE)
+                        })?;
+                        zvs_contract::McpValue::secret(id)
+                    }
+                    secret => secret,
+                };
+                Ok((key, value))
+            })
+            .collect()
+    }
+
+    fn create_with_parameters(
+        &self,
+        input: &CreateMcpServerInput,
+        protect: bool,
+    ) -> Result<McpServerDto, AppError> {
         zvs_contract::Validate::validate(input)?;
         let command = input.command();
         let url = input.url();
@@ -501,37 +547,49 @@ impl McpService {
             None,
         )?;
         let enabled = input.enabled();
-        let row = self.database().with_connection(|connection| {
-            Ok(Repositories::new(connection)
-                .mcp_servers
-                .insert(&McpServerRow {
-                    id: id_text(),
-                    name: input.name().to_owned(),
-                    namespace,
-                    transport: input.transport,
-                    command,
-                    args: input.args(),
-                    env: input.env(),
-                    url,
-                    headers: input.headers(),
-                    enabled,
-                    startup: input.startup(),
-                    status: if enabled {
-                        McpServerStatus::Stopped
-                    } else {
-                        McpServerStatus::Disabled
-                    },
-                    protocol_version: None,
-                    server_name: None,
-                    server_version: None,
-                    instructions: None,
-                    last_error: None,
-                    last_connected_at: None,
-                    created_at: now,
-                    updated_at: now,
-                })?)
+        let row = self.database().transaction(|connection| {
+            let repositories = Repositories::new(connection);
+            let (env, headers) = if protect {
+                (
+                    self.protect_parameters(&repositories, input.env())?,
+                    self.protect_parameters(&repositories, input.headers())?,
+                )
+            } else {
+                (input.env(), input.headers())
+            };
+            let row = repositories.mcp_servers.insert(&McpServerRow {
+                id: id_text(),
+                name: input.name().to_owned(),
+                namespace,
+                transport: input.transport,
+                command,
+                args: input.args(),
+                env,
+                url,
+                headers,
+                enabled,
+                startup: input.startup(),
+                status: if enabled {
+                    McpServerStatus::Stopped
+                } else {
+                    McpServerStatus::Disabled
+                },
+                protocol_version: None,
+                server_name: None,
+                server_version: None,
+                instructions: None,
+                last_error: None,
+                last_connected_at: None,
+                created_at: now,
+                updated_at: now,
+            })?;
+            for secret in row.secret_ids() {
+                repositories
+                    .secrets
+                    .add_usage(&secret, SecretConsumerKind::McpServer, &row.id)?;
+            }
+            Ok(row)
         })?;
-        self.sync_secret_usage(&row.id, &[], &row.secret_ids())?;
         self.log(
             LogLevel::Info,
             "Added an MCP server",

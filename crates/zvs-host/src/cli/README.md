@@ -1,6 +1,6 @@
 # cli
 
-The host side of the `aistudio` terminal client (`crates/zvs-cli`): the pipe protocol server,
+The host side of the `aistudio` terminal client (`apps/cli`): the pipe protocol server,
 the console gate (connection scope and held confirmations), CLI-only operations, the `PATH`
 installer port and the shared CLI theme file. Which channels the console may call is decided by
 the policy table in `../ipc/policy.rs` (PASSPORT §7). The pipe itself is opened by the shell

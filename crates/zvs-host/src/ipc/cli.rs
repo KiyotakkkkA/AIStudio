@@ -9,8 +9,52 @@ use super::IpcServer;
 use crate::cli;
 use crate::services::Services;
 
+fn require_attached_store(
+    services: &Services,
+    dialog: &zvs_contract::ConversationId,
+    store: zvs_contract::VectorStoreId,
+) -> Result<(), AppError> {
+    let dialog = services.chat.get(dialog)?;
+    if !dialog.conversation.attached_store_ids.contains(&store) {
+        return Err(AppError::new(
+            zvs_contract::AppErrorCode::PermissionDenied,
+            crate::kernel::knowledge_nodes::NO_STORES,
+        ));
+    }
+    Ok(())
+}
+
 pub fn register(server: &mut IpcServer) {
     server
+        .handle(
+            "cli.vectors.chunks",
+            |services: Arc<Services>, input: zvs_contract::CliVectorReadInput| async move {
+                let chunks = input.chunks;
+                require_attached_store(&services, &input.conversation_id, chunks.store_id)?;
+                services.vector_stores.chunks(&chunks.store_id.to_string(), &chunks.document_id, &chunks.indices).await
+            },
+        )
+        .handle(
+            "cli.vectors.document",
+            |services: Arc<Services>, input: zvs_contract::CliVectorReadInput| async move {
+                let chunks = input.chunks;
+                require_attached_store(&services, &input.conversation_id, chunks.store_id)?;
+                services.vector_stores.document(&chunks.store_id.to_string(), &chunks.document_id)
+            },
+        )
+        .handle(
+            "cli.vectors.search",
+            |services: Arc<Services>, input: zvs_contract::CliVectorSearchInput| async move {
+                require_attached_store(&services, &input.conversation_id, input.search.store_id)?;
+                let search = input.search;
+                services.vector_stores.search(
+                    &search.store_id.to_string(),
+                    &search.query,
+                    crate::services::vector_stores::VectorSearchOptions { k: search.k, min_score: search.min_score, mode: search.mode, ..Default::default() },
+                    &tokio_util::sync::CancellationToken::new(),
+                ).await
+            },
+        )
         .handle(
             "cli.accounts.link",
             |services: Arc<Services>, input: AccountLinkInput| async move {
@@ -42,10 +86,10 @@ pub fn register(server: &mut IpcServer) {
                 cli::cancel_subagent(&services, &input.run_id).await
             },
         )
-        .handle(
+        .handle_as(
             "cli.open",
-            |services: Arc<Services>, input: CliOpenInput| async move {
-                cli::open(&services, &input)
+            |services: Arc<Services>, caller: super::Caller, input: CliOpenInput| async move {
+                cli::open(&services, caller, &input).await
             },
         )
         .handle(

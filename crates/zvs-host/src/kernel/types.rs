@@ -105,6 +105,17 @@ pub trait VectorSearch: Send + Sync {
         cancel: &CancellationToken,
     ) -> Result<Vec<VectorSearchHitDto>, AppError>;
 
+    async fn search_dialog(
+        &self,
+        _conversation: Option<&str>,
+        store_id: &str,
+        query: &str,
+        options: VectorSearchOptions,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<VectorSearchHitDto>, AppError> {
+        self.search(store_id, query, options, cancel).await
+    }
+
     async fn list(&self) -> Result<Vec<VectorStoreDto>, AppError> {
         Err(unavailable())
     }
@@ -120,6 +131,25 @@ pub trait VectorSearch: Send + Sync {
         _indices: &[u64],
     ) -> Result<Vec<VectorChunkDto>, AppError> {
         Err(unavailable())
+    }
+
+    async fn chunks_dialog(
+        &self,
+        _conversation: Option<&str>,
+        store_id: &str,
+        document_id: &str,
+        indices: &[u64],
+    ) -> Result<Vec<VectorChunkDto>, AppError> {
+        self.chunks(store_id, document_id, indices).await
+    }
+
+    async fn document_dialog(
+        &self,
+        _conversation: Option<&str>,
+        store_id: &str,
+        document_id: &str,
+    ) -> Result<Option<VectorDocumentDto>, AppError> {
+        self.document(store_id, document_id).await
     }
 
     async fn document(
@@ -255,6 +285,10 @@ pub struct KernelServices {
 
 #[async_trait]
 pub trait ExecReview: Send + Sync {
+    fn check_tool(&self, _context: &StepContext, _tool: &str) -> Result<(), AppError> {
+        Ok(())
+    }
+
     async fn review(
         &self,
         context: &StepContext,

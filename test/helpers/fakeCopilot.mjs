@@ -34,12 +34,15 @@ process.stdin.on("data", (chunk) => {
           },
         ],
       };
-    if (request.method === "session.create") result = { sessionId: "session" };
+    if (request.method === "session.create") {
+      if (request.params.memory?.enabled !== false) process.exit(3);
+      result = { sessionId: "session" };
+    }
     if (request.method === "session.options.update") {
       const isolated =
         request.params.enableHostGitOperations === false &&
         request.params.manageScheduleEnabled === false &&
-        request.params.memory?.enabled === false &&
+        !("memory" in request.params) &&
         request.params.skipCustomInstructions === true &&
         request.params.installedPlugins?.length === 0;
       if (!isolated) process.exit(3);
