@@ -214,6 +214,11 @@ apart.
 Requests with `Authorization` carry the client's own `localStorage.token`; the page substitutes
 it before sending.
 
+On 2026-12-06, Studio diagnostics recorded successful token renewal followed by `401 Unauthorized`
+during a provider check. Qwen's identity probe now retries a rejected bearer with the work
+profile's cookies. It still checks the linked account ID and uses the credential returned by
+the cookie-backed probe when one is available.
+
 Rejected bearer, observed 2026-10-19. Qwen answers a bearer it no longer accepts with HTTP 200
 and `{"success": false, "data": {"code": "unauthorized", …}}`, not 401. `/models/` answers that
 envelope for any stale or foreign bearer and the list for no bearer at all; `GET /api/v1/auths/`

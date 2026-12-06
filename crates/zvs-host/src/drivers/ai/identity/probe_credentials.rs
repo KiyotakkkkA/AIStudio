@@ -2,7 +2,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;
-use zvs_contract::{AppError, ErrorDetails};
+use zvs_contract::{AccountFamily, AppError, ErrorDetails};
 
 use super::session::{account_family, account_session};
 use super::{SharedIdentityProbe, identity_probe, probe_renewing};
@@ -65,8 +65,8 @@ impl ProbeAccountCredentials {
         if result.identity.external_id != self.account.external_id {
             return Err(session_expired(ErrorDetails::new()));
         }
-        if let Some(credential) = result.credential {
-            return Ok(Some(credential));
+        if result.credential.is_some() || self.probe.family() == AccountFamily::QwenWeb {
+            return Ok(result.credential);
         }
         self.account
             .token_secret_id

@@ -595,7 +595,7 @@ async fn a_rejected_bearer_has_the_client_renew_its_session_before_the_request_i
         QWEN_IDENTITY_ENDPOINT,
         vec![
             FakeReply::json(401, &json!({ "detail": "expired" })),
-            FakeReply::json(200, &json!({ "id": "qwen-9" })),
+            FakeReply::json(200, &qwen_payload()),
         ],
     );
     let renewed = ProbeAccountCredentials::new(
@@ -607,9 +607,74 @@ async fn a_rejected_bearer_has_the_client_renew_its_session_before_the_request_i
     .current(&token())
     .await
     .expect("a token");
-    assert_eq!(renewed, Some(AccountToken::bearer("qwen-token-stale")));
-    assert_eq!(fixture.session.renewals().len(), 2);
+    assert_eq!(renewed, Some(AccountToken::bearer("qwen-token-1")));
+    assert_eq!(fixture.session.renewals().len(), 1);
+    let identity = fixture.session.requests_to(QWEN_IDENTITY_ENDPOINT);
+    assert_eq!(
+        identity[identity.len() - 2].request.header("authorization"),
+        Some("Bearer qwen-token-stale")
+    );
+    assert_eq!(
+        identity
+            .last()
+            .expect("cookie probe")
+            .request
+            .header("authorization"),
+        None
+    );
     assert_eq!(fixture.find(&account.id), Some(account));
+}
+
+#[tokio::test]
+async fn qwen_cookie_recovery_does_not_reuse_a_rejected_bearer_or_accept_a_different_account() {
+    let fixture = Fixture::new();
+    let account = fixture.account(AccountFamily::QwenWeb, "qwen-9");
+    fixture.update(
+        &account.id,
+        &AccountPatch {
+            token_secret_id: Some(Some(fixture.stale_secret())),
+            ..AccountPatch::default()
+        },
+    );
+    let credentials = ProbeAccountCredentials::new(
+        fixture.find(&account.id).expect("a stored account"),
+        fixture.shared_session(),
+        fixture.secrets.clone(),
+    )
+    .expect("credentials");
+
+    for (id, expected) in [
+        ("qwen-9", Ok(None)),
+        ("different", Err(AppErrorCode::ProviderSessionExpired)),
+    ] {
+        fixture.session.queue(
+            QWEN_IDENTITY_ENDPOINT,
+            vec![
+                FakeReply::json(401, &json!({ "detail": "expired" })),
+                FakeReply::json(200, &json!({ "id": id })),
+            ],
+        );
+        assert_eq!(
+            credentials
+                .current(&token())
+                .await
+                .map_err(|error| error.code),
+            expected
+        );
+    }
+
+    fixture.session.queue(
+        QWEN_IDENTITY_ENDPOINT,
+        vec![FakeReply::json(401, &json!({ "detail": "expired" }))],
+    );
+    assert_eq!(
+        credentials
+            .current(&token())
+            .await
+            .expect_err("signed out")
+            .code,
+        AppErrorCode::ProviderSessionExpired
+    );
 }
 
 #[tokio::test]

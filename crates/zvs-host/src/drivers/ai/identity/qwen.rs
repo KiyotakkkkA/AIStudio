@@ -6,6 +6,7 @@ use zvs_contract::{AccountFamily, AppError};
 use super::{
     AccountIdentity, IdentityProbe, Payload, ProbeResult, fetch_identity, malformed_identity,
 };
+use crate::drivers::ai::errors::is_session_expired;
 use crate::drivers::ai::transport::{AccountToken, DEFAULT_TOKEN_TYPE, SessionGateway};
 
 pub const QWEN_IDENTITY_ENDPOINT: &str = "https://chat.qwen.ai/api/v1/auths/";
@@ -71,14 +72,24 @@ impl IdentityProbe for QwenIdentityProbe {
         cancel: &CancellationToken,
     ) -> Result<ProbeResult, AppError> {
         let credential = session.account_token(QWEN_IDENTITY_ENDPOINT);
-        let payload = fetch_identity(
+        let payload = match fetch_identity(
             FAMILY,
             QWEN_IDENTITY_ENDPOINT,
             session,
             cancel,
             credential.as_ref(),
         )
-        .await?;
+        .await
+        {
+            Err(error) if credential.is_some() && is_session_expired(&error) => {
+                // A rejected bearer can hide an otherwise valid cookie session. Use only the
+                // credential returned by the cookie-backed identity endpoint on this path.
+                let payload =
+                    fetch_identity(FAMILY, QWEN_IDENTITY_ENDPOINT, session, cancel, None).await?;
+                return map_qwen_identity(&payload);
+            }
+            outcome => outcome?,
+        };
         let mut result = map_qwen_identity(&payload)?;
         result.credential = result.credential.or(credential);
         Ok(result)
