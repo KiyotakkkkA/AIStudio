@@ -57,7 +57,7 @@ are Rust.
 | D10 | Shell and host | **Tauri 2 (WebView2 on Windows); the whole host in Rust; no Node runtime in the shipped app** *(decided 2026-10-10; complete 2026-10-19, TASK_076)* | One language for host and core, so no FFI layer, no Node ABI rebuilds and no JSON hop to reach `zvs-core`. A much smaller install and memory footprint than a bundled Chromium. Capability-scoped IPC instead of a preload convention | A rewrite of ~22k lines of host TypeScript (Phase M). Multi-webview needs Tauri's `unstable` feature. Only WebView2 is verified. Electron APIs are replaced one by one, as listed below |
 | D11 | Account-mode providers | **Qwen only; no vendor whose web API demands a proof of work or other anti-automation challenge** *(decided 2026-10-19, ADR 0001)* | Account mode sends the requests the user's own signed-in page sends and nothing more; solving a vendor's anti-bot challenge would mean shipping code that defeats its abuse protection | DeepSeek is offered only through its official API (`openai-compatible`) or OpenRouter; existing `deepseek-web` rows are deleted by migration 0002 |
 | D12 | Inbound events | **No webhooks; integrations pull through supervised background workers (long polling, IDLE, interval polling)** *(decided 2026-10-28, ADR 0004)* | A desktop app has no public endpoint, and a listener open to the internet is a server product with its own attack surface | Event latency is the poll interval; events arrive only while the app runs |
-| D13 | Secrets | **A secret is a name, a value, a scope and metadata; no types, every picker lists every secret** *(decided 2026-11-02, ADR 0006)* | A type registry duplicated consumer configuration and hid usable secrets from pickers | Choosing the right secret is the user's job, helped by search |
+| D13 | Secrets | **A secret has a name, a value and metadata. Every picker lists every user secret.** *(ADR 0006, revised after scenarios were retired)* | Secret usage is recorded by consumer | Choosing the right secret is the user's job, helped by search |
 | D14 | Computer use | **The live Windows desktop driven by a Python sidecar (`uv run --script`) shipped in the bundled `computer-use` skill; generic function tools for every vision-capable provider; per-app grants** *(decided 2026-11-04)* | Screenshots, OS input and UI Automation come from the mature Windows Python stack (mss, Pillow, uiautomation, Win32 `SendInput`) without a native dependency in the host; the same tool set works for every provider that can read images | Needs uv (managed or global); one dialog controls the desktop at a time; Windows-only; providers without image input cannot use it |
 
 **D10, what replaced what.** `BrowserWindow` became a Tauri window with a `studio` webview.
@@ -621,10 +621,10 @@ Aggregates (initial): `secret`, `identity`, `provider`, `model`, `vector_store`,
 **Secrets at rest**: the secret *value* is encrypted with **Windows DPAPI** (current-user
 scope, called through the `windows` crate behind a `CryptoBackend` port; on other platforms
 the backend reports itself unavailable until verified). Desktop-private ciphertext is stored in SQLite;
-metadata (name, scope, tags, note, rotation date) is plaintext so the Secrets page can list
+metadata (name, tags, note, rotation date) is plaintext so the Secrets page can list
 and search without decrypting. Secrets have no types (D13, ADR 0006): the `type` column is a
 host-side kind, `user` for every secret the Secrets page shows and other values for
-host-internal credentials (account tokens), which `secrets.*` never lists or touches. Decryption happens in a service, only at point of use, and a
+host-internal credentials (account tokens), which `secrets.*` never lists or touches. Migration 49 removes the visibility column. Decryption happens in a service, only at point of use, and a
 decrypted value is never logged, never returned in a DTO, and never crosses IPC.
 The shared credential store uses the same OS protection. OpenAI OAuth refresh and revocation
 hold an OS lock for the credential while reading and applying provider changes. Existing
@@ -886,11 +886,14 @@ collapse them into one enum:
 
 | Axis | Values | What it decides |
 | --- | --- | --- |
-| **Adapter family** — `provider.adapter` | `openai-compatible`, `anthropic`, `qwen-web` | The wire shape: request/response mapping, model-list endpoint, streaming format |
+| **Adapter family** — `provider.adapter` | `openai`, `copilot`, `qwen-web`, `zai-web`, `openai-compatible`, `anthropic`, `local` | The wire shape: request/response mapping, model-list endpoint, streaming format |
 | **Auth mode** — `provider.auth_mode` | `api`, `account` | How a request is credentialed and which HTTP stack carries it |
 
-One adapter family serves many vendors: Ollama, OpenRouter, Mistral, LM Studio and vLLM are
-all `openai-compatible` rows differing only by base URL and secret. A vendor whose wire
+The connection form exposes the adapter family. Ollama, OpenRouter, Mistral, LM Studio and
+vLLM share the OpenAI-compatible adapter and use their own base URLs and secrets. Migration 49
+moves saved native Ollama URLs to `/v1`. The Anthropic family uses the Messages API and Models
+API with `x-api-key`, including on compatible gateways. Official Anthropic requests can use
+short-lived prompt caching for repeatable contexts. A vendor whose wire
 format is its own — Qwen — gets its own family. **Adding a vendor that speaks a
 known dialect must be a row, not a file.**
 

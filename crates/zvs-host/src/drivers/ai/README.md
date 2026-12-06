@@ -28,7 +28,7 @@ detail; this file is the map and the algorithms.
 | Adapter                         | Family / auth                   | Notes                                                                                      |
 | ------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------ |
 | `openai_compatible.rs`          | any OpenAI-dialect API, API key | Chat completions with SSE; `ToolCallAssembler` joins streamed tool-call fragments          |
-| `ollama.rs`                     | Ollama, local                   | NDJSON streaming, `/api/tags` model list                                                   |
+| `anthropic.rs`                  | Anthropic Messages API, API key | Models pagination, native tools, images, SSE, and cache usage                              |
 | `local.rs`                      | local embedding models          | `LocalModelStore` scans model folders; `LocalEmbeddingEngine` port                         |
 | `qwen_web.rs` + `qwen_web/`     | chat.qwen.ai account            | See `crates/zvs-qwen-web/README.md`                                                        |
 | `zai_web.rs` + `zai_web/`       | chat.z.ai account               | See `crates/zvs-zai-web/README.md`                                                         |

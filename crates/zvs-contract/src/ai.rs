@@ -4,11 +4,12 @@ use crate::enums::wire_enum;
 use crate::validate::no_refinements;
 
 wire_enum!(AdapterFamily {
-    OpenaiCompatible => "openai-compatible",
     Openai => "openai",
     Copilot => "copilot",
     QwenWeb => "qwen-web",
     ZaiWeb => "zai-web",
+    OpenaiCompatible => "openai-compatible",
+    Anthropic => "anthropic",
     Local => "local",
 });
 
@@ -98,7 +99,7 @@ impl AdapterFamily {
             Self::ZaiWeb => Some(AccountFamily::ZaiWeb),
             Self::Openai => Some(AccountFamily::Openai),
             Self::Copilot => Some(AccountFamily::Copilot),
-            Self::OpenaiCompatible | Self::Local => None,
+            Self::OpenaiCompatible | Self::Anthropic | Self::Local => None,
         }
     }
 }
@@ -138,11 +139,12 @@ mod tests {
                 .map(|family| family.as_str())
                 .collect::<Vec<_>>(),
             [
-                "openai-compatible",
                 "openai",
                 "copilot",
                 "qwen-web",
                 "zai-web",
+                "openai-compatible",
+                "anthropic",
                 "local"
             ]
         );

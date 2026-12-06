@@ -470,7 +470,6 @@ mod tests {
     use super::*;
     use crate::data::repositories::{ModelDraft, Repositories, SecretDraft};
     use crate::testing::{CLOCK_ORIGIN, temporary_database};
-    use zvs_contract::SecretScope;
 
     const NOW: Timestamp = CLOCK_ORIGIN;
 
@@ -491,7 +490,6 @@ mod tests {
                 id: None,
                 r#type: "custom".to_owned(),
                 name: name.to_owned(),
-                scope: SecretScope::Personal,
                 cipher: None,
                 cipher_version: 1,
                 hint: None,

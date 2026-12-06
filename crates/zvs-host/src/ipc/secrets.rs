@@ -19,13 +19,13 @@ pub const VALUE_REQUIRED: &str = "Значение секрета обязате
 pub fn register(server: &mut IpcServer) {
     server
         .handle(
-            "secrets.list",
+            "secrets.list@2",
             |services: Arc<Services>, input: SecretFilter| async move {
                 list(&services.secrets, &input)
             },
         )
         .handle(
-            "secrets.get",
+            "secrets.get@2",
             |services: Arc<Services>, input: SecretRef| async move {
                 to_secret_dto(&require_public_secret(
                     &services.secrets,
@@ -34,13 +34,13 @@ pub fn register(server: &mut IpcServer) {
             },
         )
         .handle(
-            "secrets.create",
+            "secrets.create@2",
             |services: Arc<Services>, input: CreateSecretInput| async move {
                 create(&services.secrets, input)
             },
         )
         .handle(
-            "secrets.update",
+            "secrets.update@2",
             |services: Arc<Services>, input: UpdateSecretInput| async move {
                 update(&services.secrets, input)
             },
@@ -62,7 +62,6 @@ pub fn register(server: &mut IpcServer) {
 fn list(secrets: &SecretService, input: &SecretFilter) -> Result<SecretsListOutput, AppError> {
     secrets
         .list(&RepositoryFilter {
-            scope: input.scope,
             r#type: Some(USER_SECRET),
             query: input.query.as_deref(),
         })?
@@ -82,7 +81,7 @@ fn create(secrets: &SecretService, input: CreateSecretInput) -> Result<SecretDto
             .rotation_days
             .and_then(|days| i64::try_from(days).ok()),
         rotates_at: None,
-        ..SecretCreateInput::new(USER_SECRET, input.name, input.scope)
+        ..SecretCreateInput::new(USER_SECRET, input.name)
     })?;
     to_secret_dto(&created)
 }
@@ -94,7 +93,6 @@ fn update(secrets: &SecretService, input: UpdateSecretInput) -> Result<SecretDto
         &id,
         SecretUpdateInput {
             name: input.name,
-            scope: input.scope,
             value: input.value.as_ref().map(Plaintext::from),
             tags: input.tags,
             note: input.note.map(Some),
@@ -132,7 +130,6 @@ mod tests {
     use std::time::Duration;
 
     use serde_json::{Value, json};
-    use zvs_contract::SecretScope;
 
     use super::*;
     use crate::platform::clock::FakeClock;
@@ -162,7 +159,6 @@ mod tests {
     fn draft() -> Value {
         json!({
             "name": "Ollama — personal",
-            "scope": "personal",
             "value": VALUE,
             "tags": ["llm"],
         })
@@ -190,7 +186,7 @@ mod tests {
         let server = server_for(&host);
         let created = data(
             server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.create", draft())
+                .dispatch(crate::ipc::Caller::Studio, "secrets.create@2", draft())
                 .await,
         );
         assert!(created.get("value").is_none());
@@ -210,10 +206,10 @@ mod tests {
         let server = server_for(&host);
         for payload in [
             with(draft(), json!({ "value": "   " })),
-            json!({ "name": "Без значения", "scope": "personal", "tags": [] }),
+            json!({ "name": "Без значения", "tags": [] }),
         ] {
             let response = server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.create", payload)
+                .dispatch(crate::ipc::Caller::Studio, "secrets.create@2", payload)
                 .await;
             assert_eq!(code(&response), "VALIDATION_FAILED");
             assert_eq!(response["error"]["message"], json!(VALUE_REQUIRED));
@@ -221,7 +217,7 @@ mod tests {
         assert_eq!(
             data(
                 server
-                    .dispatch(crate::ipc::Caller::Studio, "secrets.list", json!({}))
+                    .dispatch(crate::ipc::Caller::Studio, "secrets.list@2", json!({}))
                     .await
             ),
             json!([])
@@ -234,15 +230,15 @@ mod tests {
         let server = server_for(&host);
         let created = data(
             server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.create", draft())
+                .dispatch(crate::ipc::Caller::Studio, "secrets.create@2", draft())
                 .await,
         );
         let listed = data(
             server
                 .dispatch(
                     crate::ipc::Caller::Studio,
-                    "secrets.list",
-                    json!({ "scope": "personal" }),
+                    "secrets.list@2",
+                    json!({ "query": "Ollama" }),
                 )
                 .await,
         );
@@ -257,7 +253,7 @@ mod tests {
             server
                 .dispatch(
                     crate::ipc::Caller::Studio,
-                    "secrets.get",
+                    "secrets.get@2",
                     json!({ "id": created["id"] }),
                 )
                 .await,
@@ -268,7 +264,7 @@ mod tests {
                 server
                     .dispatch(
                         crate::ipc::Caller::Studio,
-                        "secrets.list",
+                        "secrets.list@2",
                         json!({ "query": "personal" })
                     )
                     .await
@@ -282,7 +278,7 @@ mod tests {
                 &server
                     .dispatch(
                         crate::ipc::Caller::Studio,
-                        "secrets.get",
+                        "secrets.get@2",
                         json!({ "id": MISSING })
                     )
                     .await
@@ -297,7 +293,7 @@ mod tests {
         let server = server_for(&host);
         let created = data(
             server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.create", draft())
+                .dispatch(crate::ipc::Caller::Studio, "secrets.create@2", draft())
                 .await,
         );
         let encrypt_calls = host.crypto.encrypt_calls();
@@ -305,7 +301,7 @@ mod tests {
             server
                 .dispatch(
                     crate::ipc::Caller::Studio,
-                    "secrets.update",
+                    "secrets.update@2",
                     json!({ "id": created["id"], "name": "Ollama — work" }),
                 )
                 .await,
@@ -316,7 +312,7 @@ mod tests {
 
         let replaced = data(
             server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.update",
+                .dispatch(crate::ipc::Caller::Studio, "secrets.update@2",
                     json!({ "id": created["id"], "value": "osk_live_ffffffffffffffffffffffffffffffff9999" }),
                 )
                 .await,
@@ -327,7 +323,7 @@ mod tests {
                 &server
                     .dispatch(
                         crate::ipc::Caller::Studio,
-                        "secrets.update",
+                        "secrets.update@2",
                         json!({ "id": MISSING, "name": "x" })
                     )
                     .await
@@ -342,14 +338,14 @@ mod tests {
         let server = server_for(&host);
         let created = data(
             server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.create", draft())
+                .dispatch(crate::ipc::Caller::Studio, "secrets.create@2", draft())
                 .await,
         );
         let reminded = data(
             server
                 .dispatch(
                     crate::ipc::Caller::Studio,
-                    "secrets.update",
+                    "secrets.update@2",
                     json!({ "id": created["id"], "rotationDays": 7 }),
                 )
                 .await,
@@ -360,7 +356,7 @@ mod tests {
             server
                 .dispatch(
                     crate::ipc::Caller::Studio,
-                    "secrets.update",
+                    "secrets.update@2",
                     json!({ "id": created["id"], "rotationDays": null }),
                 )
                 .await,
@@ -377,30 +373,26 @@ mod tests {
             .secrets
             .create(SecretCreateInput {
                 value: Some(Plaintext::new("internal-account-credential")),
-                ..SecretCreateInput::new(
-                    "account-token",
-                    "qwen-web account token",
-                    SecretScope::Personal,
-                )
+                ..SecretCreateInput::new("account-token", "qwen-web account token")
             })
             .expect("creates");
         assert_eq!(
             data(
                 server
-                    .dispatch(crate::ipc::Caller::Studio, "secrets.list", json!({}))
+                    .dispatch(crate::ipc::Caller::Studio, "secrets.list@2", json!({}))
                     .await
             ),
             json!([])
         );
         let visible = data(
             server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.create", draft())
+                .dispatch(crate::ipc::Caller::Studio, "secrets.create@2", draft())
                 .await,
         );
         assert_eq!(
             data(
                 server
-                    .dispatch(crate::ipc::Caller::Studio, "secrets.list", json!({}))
+                    .dispatch(crate::ipc::Caller::Studio, "secrets.list@2", json!({}))
                     .await
             )
             .as_array()
@@ -411,9 +403,9 @@ mod tests {
             [visible["id"].clone()]
         );
         for (channel, payload) in [
-            ("secrets.get", json!({ "id": token.id })),
+            ("secrets.get@2", json!({ "id": token.id })),
             (
-                "secrets.update",
+                "secrets.update@2",
                 json!({ "id": token.id, "value": "replacement" }),
             ),
             ("secrets.remove", json!({ "id": token.id })),
@@ -436,7 +428,7 @@ mod tests {
         let server = server_for(&host);
         let created = data(
             server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.create", draft())
+                .dispatch(crate::ipc::Caller::Studio, "secrets.create@2", draft())
                 .await,
         );
         let id = created["id"].as_str().expect("an id").to_owned();
@@ -459,7 +451,7 @@ mod tests {
                 server
                     .dispatch(
                         crate::ipc::Caller::Studio,
-                        "secrets.get",
+                        "secrets.get@2",
                         json!({ "id": id })
                     )
                     .await
@@ -512,7 +504,7 @@ mod tests {
         assert_eq!(
             data(
                 server
-                    .dispatch(crate::ipc::Caller::Studio, "secrets.list", json!({}))
+                    .dispatch(crate::ipc::Caller::Studio, "secrets.list@2", json!({}))
                     .await
             ),
             json!([])
@@ -540,26 +532,26 @@ mod tests {
         let mut responses = Vec::new();
         let created = data(
             server
-                .dispatch(crate::ipc::Caller::Studio, "secrets.create", draft())
+                .dispatch(crate::ipc::Caller::Studio, "secrets.create@2", draft())
                 .await,
         );
         responses.push(created.clone());
         for (channel, payload) in [
-            ("secrets.list", json!({})),
-            ("secrets.get", json!({ "id": created["id"] })),
+            ("secrets.list@2", json!({})),
+            ("secrets.get@2", json!({ "id": created["id"] })),
             (
-                "secrets.update",
+                "secrets.update@2",
                 json!({ "id": created["id"], "value": VALUE }),
             ),
             (
-                "secrets.update",
+                "secrets.update@2",
                 json!({ "id": created["id"], "value": "  " }),
             ),
             (
-                "secrets.create",
+                "secrets.create@2",
                 with(draft(), json!({ "note": VALUE, "value": "  " })),
             ),
-            ("secrets.create", draft()),
+            ("secrets.create@2", draft()),
             ("secrets.remove", json!({ "id": created["id"] })),
         ] {
             responses.push(

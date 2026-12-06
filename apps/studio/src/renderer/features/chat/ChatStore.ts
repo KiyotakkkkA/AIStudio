@@ -507,7 +507,7 @@ export default class ChatStore {
           kind: "openai-compatible",
           adapter: account.adapter,
           authMode: "account",
-          baseUrl: suggestedBaseUrl("openai-compatible", account.adapter),
+          baseUrl: suggestedBaseUrl(account.adapter),
           secretId: null,
           accountId: account.id,
           capabilities: ["text"],

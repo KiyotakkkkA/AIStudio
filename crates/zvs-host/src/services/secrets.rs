@@ -2,8 +2,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use zvs_contract::{
-    AppError, AppErrorCode, RotationStatus, SecretDto, SecretId, SecretScope, SecretSummaryDto,
-    Timestamp,
+    AppError, AppErrorCode, RotationStatus, SecretDto, SecretId, SecretSummaryDto, Timestamp,
 };
 
 use crate::data::repositories::{SecretDraft, SecretFilter, SecretPatch, secret_in_use};
@@ -28,7 +27,6 @@ pub struct SecretSummary {
     pub id: String,
     pub r#type: String,
     pub name: String,
-    pub scope: SecretScope,
     pub cipher_version: i64,
     pub hint: Option<String>,
     pub usage_count: u64,
@@ -45,7 +43,6 @@ pub struct SecretSummary {
 pub struct SecretCreateInput {
     pub r#type: String,
     pub name: String,
-    pub scope: SecretScope,
     pub value: Option<Plaintext>,
     pub tags: Vec<String>,
     pub note: Option<String>,
@@ -54,11 +51,10 @@ pub struct SecretCreateInput {
 }
 
 impl SecretCreateInput {
-    pub fn new(r#type: impl Into<String>, name: impl Into<String>, scope: SecretScope) -> Self {
+    pub fn new(r#type: impl Into<String>, name: impl Into<String>) -> Self {
         Self {
             r#type: r#type.into(),
             name: name.into(),
-            scope,
             value: None,
             tags: Vec::new(),
             note: None,
@@ -71,7 +67,6 @@ impl SecretCreateInput {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SecretUpdateInput {
     pub name: Option<String>,
-    pub scope: Option<SecretScope>,
     pub value: Option<Plaintext>,
     pub tags: Option<Vec<String>>,
     pub note: Option<Option<String>>,
@@ -228,7 +223,6 @@ impl SecretService {
                 id: None,
                 r#type: input.r#type,
                 name,
-                scope: input.scope,
                 cipher,
                 cipher_version: CIPHER_VERSION,
                 hint: value.map(|value| compute_hint(value.expose())),
@@ -270,7 +264,6 @@ impl SecretService {
         if let Some(name) = &input.name {
             patch.name = Some(require_text(name, "name")?);
         }
-        patch.scope = input.scope;
         patch.tags = input.tags.map(|tags| json!(tags).to_string());
         patch.note = input.note;
         if let Some(rotation_days) = input.rotation_days {
@@ -411,7 +404,6 @@ fn to_summary(row: SecretRow, now: Timestamp, usage_count: u64) -> Result<Secret
         id: row.id,
         r#type: row.r#type,
         name: row.name,
-        scope: row.scope,
         cipher_version: row.cipher_version,
         hint: row.hint,
         usage_count,
@@ -474,7 +466,6 @@ pub fn to_secret_summary_dto(summary: &SecretSummary) -> Result<SecretSummaryDto
     Ok(SecretSummaryDto {
         id,
         name: summary.name.clone(),
-        scope: summary.scope,
         hint: summary.hint.clone(),
         tags: summary.tags.clone(),
         usage_count: summary.usage_count,
@@ -489,7 +480,6 @@ pub fn to_secret_dto(summary: &SecretSummary) -> Result<SecretDto, AppError> {
     Ok(SecretDto {
         id: base.id,
         name: base.name,
-        scope: base.scope,
         hint: base.hint,
         tags: base.tags,
         usage_count: base.usage_count,
@@ -547,7 +537,7 @@ mod tests {
         SecretCreateInput {
             value: Some(Plaintext::new(VALUE)),
             tags: vec!["llm".to_owned()],
-            ..SecretCreateInput::new(USER_SECRET, "OpenRouter — main", SecretScope::Personal)
+            ..SecretCreateInput::new(USER_SECRET, "OpenRouter — main")
         }
     }
 
@@ -772,11 +762,7 @@ mod tests {
         );
 
         let bare = service
-            .create(SecretCreateInput::new(
-                USER_SECRET,
-                "no value",
-                SecretScope::Public,
-            ))
+            .create(SecretCreateInput::new(USER_SECRET, "no value"))
             .expect("creates without a value");
         assert_eq!(bare.hint, None);
         assert_eq!(code(service.resolve(&bare.id)), AppErrorCode::SecretMissing);
@@ -929,11 +915,7 @@ mod tests {
         let token = service
             .create(SecretCreateInput {
                 value: Some(Plaintext::new("internal-account-credential")),
-                ..SecretCreateInput::new(
-                    "account-token",
-                    "qwen-web account token",
-                    SecretScope::Personal,
-                )
+                ..SecretCreateInput::new("account-token", "qwen-web account token")
             })
             .expect("creates");
         let error = to_secret_summary_dto(&token).expect_err("refuses");

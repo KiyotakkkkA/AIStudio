@@ -7,7 +7,6 @@ describe("secret DTOs", () => {
   const summary = {
     id,
     name: "Ollama — personal",
-    scope: "personal" as const,
     hint: "osk_live_…4f2a",
     tags: ["llm", "cloud"],
     usageCount: 2,
@@ -24,7 +23,6 @@ describe("secret DTOs", () => {
       "name",
       "rotatesAt",
       "rotationStatus",
-      "scope",
       "tags",
       "updatedAt",
       "usageCount",
@@ -47,7 +45,6 @@ describe("secret DTOs", () => {
   it("defaults the optional halves of CreateSecretInput", () => {
     const parsed = CreateSecretInput.parse({
       name: "Mistral",
-      scope: "shared",
       value: "abc",
     });
     expect(parsed.tags).toEqual([]);

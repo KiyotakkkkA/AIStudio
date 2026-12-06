@@ -57,7 +57,6 @@ export const SECRETS: SecretSummaryDto[] = [
   {
     id: SECRET,
     name: "Ollama — личный",
-    scope: "personal",
     hint: "osk_live_••••4f2a",
     tags: [],
     usageCount: 1,

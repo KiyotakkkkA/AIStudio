@@ -4,7 +4,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use zvs_contract::{AppErrorCode, RunOutcomeStatus};
 
-use super::adapters::{OllamaAdapter, OpenAiCompatibleAdapter};
+use super::adapters::OpenAiCompatibleAdapter;
 use super::http::{HttpClient, HttpClientOptions, ProxyMode};
 use super::ports::{ChatMessage, GenerateRequest, TextGenerationDriver};
 use super::stream_to_events::stream_to_events;
@@ -138,9 +138,10 @@ async fn live_ollama_streams_a_completion() {
     })
     .expect("a client");
     let mut options =
-        ApiTransportOptions::new(format!("{}/api", origin.trim_end_matches('/')), http);
+        ApiTransportOptions::new(format!("{}/v1", origin.trim_end_matches('/')), http);
     options.timeout_seconds = Some(300.0);
-    let driver = OllamaAdapter::new(Arc::new(ApiTransport::new(options)), silent_logger());
+    let driver =
+        OpenAiCompatibleAdapter::new(Arc::new(ApiTransport::new(options)), silent_logger());
     let models = driver
         .list_models(&CancellationToken::new())
         .await

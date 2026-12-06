@@ -135,7 +135,6 @@ function secret(secretId: SecretId, name: string): SecretSummaryDto {
   return {
     id: secretId,
     name,
-    scope: "personal",
     hint: null,
     tags: [],
     usageCount: 0,
@@ -177,7 +176,7 @@ function storeWith(accounts: IntegrationAccountDto[]) {
     listed = listed.filter((entry) => entry.id !== input.id);
     return { id: input.id, removed: true as const };
   });
-  bridge.handle("secrets.list", () => [secret(SECRET_A, "Пароль"), secret(SECRET_B, "Токен")]);
+  bridge.handle("secrets.list@2", () => [secret(SECRET_A, "Пароль"), secret(SECRET_B, "Токен")]);
   bridge.handle("workers.list", () => []);
   const store = new PluginStore(createIpcClient(contract, bridge), events, { clock });
   return { bridge, events, clock, store, listed: () => listed };

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zvs_contract::{
     AppErrorCode, CreateIntegrationInput, IntegrationAccountDto, IntegrationConfig,
-    IntegrationKind, IntegrationStatus, IntegrationValue, SecretId, SecretScope, ToolTier,
+    IntegrationKind, IntegrationStatus, IntegrationValue, SecretId, ToolTier,
 };
 
 use super::*;
@@ -102,7 +102,7 @@ impl Rig {
             .secrets
             .create(SecretCreateInput {
                 value: Some(Plaintext::new(TOKEN)),
-                ..SecretCreateInput::new("user", name, SecretScope::Personal)
+                ..SecretCreateInput::new("user", name)
             })
             .expect("a secret")
             .id;

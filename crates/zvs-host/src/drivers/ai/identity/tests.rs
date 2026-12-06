@@ -4,7 +4,7 @@ use std::time::Duration;
 use futures::StreamExt;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
-use zvs_contract::{AccountFamily, AppErrorCode, SecretScope};
+use zvs_contract::{AccountFamily, AppErrorCode};
 
 use super::*;
 use crate::data::repositories::{AccountDraft, AccountPatch, SecretFilter};
@@ -93,11 +93,7 @@ impl Fixture {
     }
 
     fn stale_secret(&self) -> String {
-        let mut input = SecretCreateInput::new(
-            ACCOUNT_TOKEN_SECRET_TYPE,
-            "qwen-web:qwen-9",
-            SecretScope::Personal,
-        );
+        let mut input = SecretCreateInput::new(ACCOUNT_TOKEN_SECRET_TYPE, "qwen-web:qwen-9");
         input.value = Some(Plaintext::new("qwen-token-stale"));
         self.secrets.create(input).expect("a secret").id
     }

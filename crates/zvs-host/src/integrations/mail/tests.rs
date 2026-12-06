@@ -7,7 +7,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 use zvs_contract::{
     AppErrorCode, CreateIntegrationInput, IntegrationAccountDto, IntegrationConfig,
-    IntegrationKind, IntegrationValue, SecretId, SecretScope, UpdateIntegrationInput, Validate,
+    IntegrationKind, IntegrationValue, SecretId, UpdateIntegrationInput, Validate,
 };
 
 use super::oauth::{MailGrant, OAuthClient, XOAuth2};
@@ -86,7 +86,7 @@ impl Rig {
             .secrets
             .create(SecretCreateInput {
                 value: Some(Plaintext::new(value)),
-                ..SecretCreateInput::new("user", name, SecretScope::Personal)
+                ..SecretCreateInput::new("user", name)
             })
             .expect("a secret")
             .id;

@@ -3,17 +3,14 @@ use std::collections::HashMap;
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use serde_json::{Value, json};
-use zvs_contract::{AppError, AppErrorCode, SecretScope, Timestamp};
+use zvs_contract::{AppError, AppErrorCode, Timestamp};
 
 use crate::data::DataError;
-use crate::data::schema::{
-    ScopeColumn, SecretCipherRow, SecretConsumerKind, SecretRow, SecretUsageRow,
-};
+use crate::data::schema::{SecretCipherRow, SecretConsumerKind, SecretRow, SecretUsageRow};
 use crate::platform::ids::new_id;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SecretFilter<'a> {
-    pub scope: Option<SecretScope>,
     pub r#type: Option<&'a str>,
     pub query: Option<&'a str>,
 }
@@ -23,7 +20,6 @@ pub struct SecretDraft {
     pub id: Option<String>,
     pub r#type: String,
     pub name: String,
-    pub scope: SecretScope,
     pub cipher: Option<Vec<u8>>,
     pub cipher_version: i64,
     pub hint: Option<String>,
@@ -39,7 +35,6 @@ pub struct SecretDraft {
 pub struct SecretPatch {
     pub r#type: Option<String>,
     pub name: Option<String>,
-    pub scope: Option<SecretScope>,
     pub cipher: Option<Option<Vec<u8>>>,
     pub cipher_version: Option<i64>,
     pub hint: Option<Option<String>>,
@@ -64,7 +59,6 @@ impl SecretPatch {
         };
         push("type", self.r#type.as_deref().map(text));
         push("name", self.name.as_deref().map(text));
-        push("scope", self.scope.map(|scope| text(scope.as_str())));
         push(
             "cipher",
             self.cipher
@@ -128,10 +122,6 @@ impl<'c> SecretRepository<'c> {
     pub fn list_summaries(&self, filter: &SecretFilter<'_>) -> rusqlite::Result<Vec<SecretRow>> {
         let mut conditions = Vec::new();
         let mut values: Vec<SqlValue> = Vec::new();
-        if let Some(scope) = filter.scope {
-            conditions.push("scope = ?");
-            values.push(SqlValue::Text(scope.as_str().to_owned()));
-        }
         if let Some(kind) = filter.r#type {
             conditions.push("type = ?");
             values.push(SqlValue::Text(kind.to_owned()));
@@ -195,8 +185,8 @@ impl<'c> SecretRepository<'c> {
             .unwrap_or_else(|| new_id().hyphenated().to_string());
         self.connection
             .prepare_cached(&format!(
-                "INSERT INTO secret (id, type, name, scope, cipher, cipher_version, hint, tags, note, rotation_days, rotates_at, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) RETURNING {}",
+                "INSERT INTO secret (id, type, name, cipher, cipher_version, hint, tags, note, rotation_days, rotates_at, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING {}",
                 SecretRow::COLUMNS
             ))?
             .query_row(
@@ -204,7 +194,6 @@ impl<'c> SecretRepository<'c> {
                     id,
                     draft.r#type,
                     draft.name,
-                    ScopeColumn(draft.scope),
                     draft.cipher,
                     draft.cipher_version,
                     draft.hint,
@@ -322,7 +311,6 @@ mod tests {
             id: None,
             r#type: "ollama".to_owned(),
             name: "Ollama — personal".to_owned(),
-            scope: SecretScope::Personal,
             cipher: Some(b"ciphertext".to_vec()),
             cipher_version: 1,
             hint: Some("…4f2a".to_owned()),
@@ -540,7 +528,7 @@ mod tests {
     }
 
     #[test]
-    fn summaries_are_filtered_by_scope_type_and_name_newest_first() {
+    fn summaries_are_filtered_by_type_and_name_newest_first() {
         let database = temporary_database();
         database
             .with_connection(|connection| {
@@ -550,7 +538,6 @@ mod tests {
                     ..draft()
                 })?;
                 secrets.create(&SecretDraft {
-                    scope: SecretScope::Shared,
                     updated_at: NOW + 3,
                     ..named("openrouter", "OpenRouter — main")
                 })?;
@@ -566,16 +553,6 @@ mod tests {
                 assert_eq!(
                     names(SecretFilter::default(), |row| row.r#type)?,
                     ["openrouter", "mistral", "ollama"]
-                );
-                assert_eq!(
-                    names(
-                        SecretFilter {
-                            scope: Some(SecretScope::Shared),
-                            ..SecretFilter::default()
-                        },
-                        |row| row.name
-                    )?,
-                    ["OpenRouter — main"]
                 );
                 assert_eq!(
                     names(

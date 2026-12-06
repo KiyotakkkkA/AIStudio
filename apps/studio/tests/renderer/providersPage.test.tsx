@@ -35,7 +35,7 @@ function renderPage(selectedProvider = provider()) {
   const bridge = createFakeBridge<Contract>();
   bridge.handle("settings.get", ({ key }) => ({ key }));
   bridge.handle("providers.adapters", () => ADAPTERS.map((entry) => ({ ...entry })));
-  bridge.handle("secrets.list", () => SECRETS.map((entry) => ({ ...entry })));
+  bridge.handle("secrets.list@2", () => SECRETS.map((entry) => ({ ...entry })));
   bridge.handle("accounts.list", () => [...ACCOUNTS]);
   bridge.handle("providers.list", ({ capability }: { capability?: ProviderCapability }) => {
     if (capability === "text") return [summary({ id: OLLAMA })];

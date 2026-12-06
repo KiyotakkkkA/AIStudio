@@ -5,14 +5,13 @@ import { Dropdown, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import Button from "../../ui/atoms/buttons/Button";
 import IconDropdownButton from "../../ui/atoms/buttons/IconDropdownButton";
 import Icon from "../../ui/atoms/Icon";
-import SegmentedControl from "../../ui/atoms/SegmentedControl";
 import SelectInput from "../../ui/atoms/SelectInput";
 import TextArea from "../../ui/atoms/TextArea";
 import TextInput from "../../ui/atoms/TextInput";
 import Field from "../../ui/molecules/Field";
 import TagsInput from "../../ui/molecules/TagsInput";
 import { ROTATION_OPTIONS, type SecretFormVm } from "./SecretFormVm";
-import { maskedHint, SCOPE_OPTIONS } from "./secretPresentation";
+import { maskedHint } from "./secretPresentation";
 import Alert from "../../ui/molecules/Alert";
 import ConfirmDialog from "../../ui/molecules/ConfirmDialog";
 import { ActionMenu, ActionMenuItem, ActionMenuSeparator } from "../../ui/molecules/ActionMenu";
@@ -89,7 +88,7 @@ function SecretForm({
                 id="secret-name"
                 value={vm.name}
                 maxLength={128}
-                placeholder="Ollama — личный"
+                placeholder="Ollama"
                 invalid={vm.errorOf("name") !== undefined}
                 onChange={(event) => {
                   vm.setName(event.target.value);
@@ -119,14 +118,6 @@ function SecretForm({
               />
             </Field>
           </div>
-          <Field label="Область видимости">
-            <SegmentedControl
-              label="Область видимости"
-              value={vm.scope}
-              options={SCOPE_OPTIONS}
-              onChange={vm.setScope}
-            />
-          </Field>
         </section>
 
         <section className="mx-auto flex w-full max-w-360 flex-col gap-4 rounded-card border border-line bg-main-850 p-5">

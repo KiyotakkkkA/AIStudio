@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 export const ADAPTER_FAMILIES = [
-  "openai-compatible",
   "openai",
   "copilot",
   "qwen-web",
   "zai-web",
+  "openai-compatible",
+  "anthropic",
   "local",
 ] as const;
 export const AdapterFamily = z.enum(ADAPTER_FAMILIES);

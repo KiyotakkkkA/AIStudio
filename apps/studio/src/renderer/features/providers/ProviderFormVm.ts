@@ -1,6 +1,7 @@
 import { makeAutoObservable } from "mobx";
 import {
   isLocalFamily,
+  isAccountFamily,
   LOCAL_BASE_URL,
   PROVIDER_CAPABILITIES,
   type AccountDto,
@@ -14,7 +15,6 @@ import {
   type ProviderConnectionInput,
   type ProviderDto,
   type ProviderId,
-  type ProviderKind,
   type ProviderSettingsDto,
   type SecretId,
   type TunableParameter,
@@ -65,7 +65,6 @@ interface Snapshot {
 export class ProviderFormVm {
   readonly providerId: ProviderId | null;
 
-  kind: ProviderKind = "ollama";
   adapter: AdapterFamily = "openai-compatible";
   authMode: AuthMode = "api";
   name = "";
@@ -106,9 +105,8 @@ export class ProviderFormVm {
 
     if (provider === null) {
       this.capabilities = [options.capability];
-      this.baseUrl = suggestedBaseUrl(this.kind, this.adapter);
+      this.baseUrl = suggestedBaseUrl(this.adapter);
     } else {
-      this.kind = provider.kind;
       this.adapter = provider.adapter;
       this.authMode = provider.authMode;
       this.name = provider.name;
@@ -204,29 +202,18 @@ export class ProviderFormVm {
     return null;
   }
 
-  setKind(kind: ProviderKind): void {
-    if (kind === this.kind) return;
-    const previous = suggestedBaseUrl(this.kind, this.adapter);
-    this.kind = kind;
-    if (this.baseUrl.trim().length === 0 || this.baseUrl === previous) {
-      this.baseUrl = suggestedBaseUrl(kind, this.adapter);
-    }
-    this.clearError("baseUrl");
-    this.forgetProbe();
-  }
-
   setAdapter(adapter: AdapterFamily): void {
     if (adapter === this.adapter) return;
-    const previous = suggestedBaseUrl(this.kind, this.adapter);
+    const changesAccountProtocol = isAccountFamily(this.adapter) || isAccountFamily(adapter);
+    const previous = suggestedBaseUrl(this.adapter);
     this.adapter = adapter;
-    if (this.baseUrl.trim().length === 0 || this.baseUrl === previous) {
-      this.baseUrl = suggestedBaseUrl(this.kind, adapter);
+    this.secretId = null;
+    this.accountId = null;
+    if (changesAccountProtocol || this.baseUrl.trim().length === 0 || this.baseUrl === previous) {
+      this.baseUrl = suggestedBaseUrl(adapter);
     }
     if (isLocalFamily(adapter)) {
-      this.kind = "openai-compatible";
       this.authMode = "api";
-      this.secretId = null;
-      this.accountId = null;
       this.capabilities = ["embedding"];
       this.clearError("baseUrl");
       this.clearError("secretId");
@@ -242,15 +229,6 @@ export class ProviderFormVm {
       (capability) => this.capabilityDisabledReason(capability) === null,
     );
     this.clearError("adapter");
-    this.forgetProbe();
-  }
-
-  setAuthMode(mode: AuthMode): void {
-    if (mode === this.authMode) return;
-    if (this.authModeDisabledReason(mode) !== null) return;
-    this.authMode = mode;
-    this.clearError("secretId");
-    this.clearError("accountId");
     this.forgetProbe();
   }
 
@@ -359,7 +337,7 @@ export class ProviderFormVm {
     if (this.authModeDisabledReason(this.authMode) !== null) {
       errors.authMode = this.authModeDisabledReason(this.authMode) ?? "";
     }
-    if (this.authMode === "api" && this.secretId === null) {
+    if (this.adapter === "anthropic" && this.secretId === null) {
       errors.secretId = "Выберите секрет с учётными данными.";
     }
     if (this.authMode === "account" && this.accountId === null) {
@@ -373,7 +351,7 @@ export class ProviderFormVm {
   effectiveBaseUrl(): string {
     if (this.isLocal) return LOCAL_BASE_URL;
     const typed = this.baseUrl.trim();
-    return typed.length > 0 ? typed : suggestedBaseUrl(this.kind, this.adapter);
+    return typed.length > 0 ? typed : suggestedBaseUrl(this.adapter);
   }
 
   settingsPayload(): ProviderSettingsDto {
@@ -392,7 +370,7 @@ export class ProviderFormVm {
 
   toConnectionInput(): ProviderConnectionInput {
     return {
-      kind: this.kind,
+      kind: "openai-compatible",
       adapter: this.adapter,
       authMode: this.authMode,
       baseUrl: this.effectiveBaseUrl(),
@@ -429,7 +407,6 @@ export class ProviderFormVm {
   private snapshot(): Snapshot {
     return {
       connection: JSON.stringify([
-        this.kind,
         this.adapter,
         this.authMode,
         this.baseUrl,

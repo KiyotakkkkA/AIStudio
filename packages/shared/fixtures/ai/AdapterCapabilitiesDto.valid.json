@@ -44,6 +44,19 @@
     }
   },
   {
+    "name": "Anthropic Messages API",
+    "value": {
+      "family": "anthropic",
+      "authModes": ["api"],
+      "streaming": true,
+      "liveModelList": true,
+      "embedding": false,
+      "image": false,
+      "honours": { "temperature": true, "topK": true, "topP": true, "maxOutputTokens": true },
+      "tools": "native"
+    }
+  },
+  {
     "name": "an account family",
     "value": {
       "family": "qwen-web",

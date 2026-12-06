@@ -1,23 +1,14 @@
 import { mdiKeyPlus, mdiPlus } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import type { SecretId } from "@zvs/shared";
-import Chip from "../../ui/atoms/Chip";
 import Icon from "../../ui/atoms/Icon";
 import Button from "../../ui/atoms/buttons/Button";
 import EmptyState from "../../ui/molecules/EmptyState";
 import EntityListPanel from "../../ui/molecules/EntityListPanel";
 import { useStore } from "../../stores/useStore";
 import SecretListItem from "./SecretListItem";
-import { SCOPE_FILTERS, type ScopeFilter } from "./SecretStore";
 import { ListSkeleton } from "../../ui/organisms/PageSkeletons";
 import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
-
-const FILTER_LABELS: Record<ScopeFilter, string> = {
-  all: "Все",
-  personal: "Личные",
-  shared: "Общие",
-  public: "Публичные",
-};
 
 interface SecretListProps {
   readonly onSelect: (id: SecretId) => void;
@@ -37,17 +28,6 @@ function SecretList({ onSelect, onCreate }: SecretListProps) {
         placeholder: "Поиск секретов…",
         onChange: secrets.setQuery,
       }}
-      filters={SCOPE_FILTERS.map((filter) => (
-        <Chip
-          key={filter}
-          tone={secrets.filter === filter ? "selected" : "neutral"}
-          onClick={() => {
-            secrets.setFilter(filter);
-          }}
-        >
-          {`${FILTER_LABELS[filter]} · ${String(secrets.counts[filter])}`}
-        </Chip>
-      ))}
       footer={
         <Button tone="primary" onClick={onCreate}>
           <Icon path={mdiPlus} size={15} />
@@ -69,7 +49,7 @@ function SecretList({ onSelect, onCreate }: SecretListProps) {
 
       {!secrets.isEmpty && !secrets.loading && secrets.visible.length === 0 ? (
         <p className="rounded-card bg-main-800 px-3 py-4.5 text-center text-[12px] text-main-400">
-          Ничего не найдено по текущему фильтру.
+          Ничего не найдено по запросу.
         </p>
       ) : null}
 

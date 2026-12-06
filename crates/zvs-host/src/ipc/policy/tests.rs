@@ -106,7 +106,7 @@ fn only_explicitly_allowed_channels_are_available_to_the_console() {
         "cli.connections.disconnect",
         "cli.consents.list",
         "cli.consents.answer",
-        "secrets.get",
+        "secrets.get@2",
         "settings.set",
         "accounts.link",
         "providers.create",

@@ -1,11 +1,5 @@
 import { makeAutoObservable } from "mobx";
-import type {
-  CreateSecretInput,
-  SecretDto,
-  SecretId,
-  SecretScope,
-  UpdateSecretInput,
-} from "@zvs/shared";
+import type { CreateSecretInput, SecretDto, SecretId, UpdateSecretInput } from "@zvs/shared";
 
 export const ROTATION_OPTIONS = [
   { value: "", label: "Никогда" },
@@ -22,7 +16,6 @@ const ROTATION_DAYS = ROTATION_OPTIONS.map((option) => Number(option.value)).fil
 
 interface Snapshot {
   readonly name: string;
-  readonly scope: SecretScope;
   readonly value: string;
   readonly tags: string;
   readonly note: string;
@@ -34,7 +27,6 @@ export class SecretFormVm {
   readonly copied: boolean;
 
   name = "";
-  scope: SecretScope = "personal";
   value = "";
   tags: string[] = [];
   note = "";
@@ -49,7 +41,6 @@ export class SecretFormVm {
     this.secretId = this.copied ? null : (secret?.id ?? null);
     if (secret !== undefined && secret !== null) {
       this.name = this.copied ? `${secret.name} (копия)` : secret.name;
-      this.scope = secret.scope;
       this.tags = [...secret.tags];
       this.note = secret.note ?? "";
       this.rotationDays = rotationDaysOf(secret);
@@ -75,7 +66,6 @@ export class SecretFormVm {
     const current = this.snapshot();
     return (
       current.name !== this.initial.name ||
-      current.scope !== this.initial.scope ||
       current.value !== this.initial.value ||
       current.tags !== this.initial.tags ||
       current.note !== this.initial.note ||
@@ -86,10 +76,6 @@ export class SecretFormVm {
   setName(name: string): void {
     this.name = name;
     this.clearError("name");
-  }
-
-  setScope(scope: SecretScope): void {
-    this.scope = scope;
   }
 
   setValue(value: string): void {
@@ -137,7 +123,6 @@ export class SecretFormVm {
     const note = this.note.trim();
     return {
       name: this.name.trim(),
-      scope: this.scope,
       ...(this.value.length > 0 ? { value: this.value } : {}),
       tags: [...this.tags],
       ...(note.length > 0 ? { note } : {}),
@@ -150,7 +135,6 @@ export class SecretFormVm {
     return {
       id: this.secretId,
       name: this.name.trim(),
-      scope: this.scope,
       ...(this.value.length > 0 ? { value: this.value } : {}),
       tags: [...this.tags],
       note: this.note.trim(),
@@ -170,7 +154,6 @@ export class SecretFormVm {
   private snapshot(): Snapshot {
     return {
       name: this.name,
-      scope: this.scope,
       value: this.value,
       tags: JSON.stringify(this.tags),
       note: this.note,

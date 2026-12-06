@@ -167,7 +167,7 @@ async fn allowed_channels_are_dispatched_and_others_refused() {
     );
 
     client
-        .send(json!({ "type": "call", "id": 2, "channel": "secrets.get", "payload": {} }))
+        .send(json!({ "type": "call", "id": 2, "channel": "secrets.get@2", "payload": {} }))
         .await;
     let Some(CliServerMessage::Result { id, envelope }) = client.next().await else {
         panic!("a result");

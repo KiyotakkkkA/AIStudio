@@ -137,7 +137,7 @@ function fakeHost() {
   bridge.handle("mcp.list", () => [...servers.values()]);
   bridge.handle("mcp.get", ({ id }) => detail(id));
   bridge.handle("mcp.health", ({ id }) => health({ serverId: id as McpServerId }));
-  bridge.handle("secrets.list", () => []);
+  bridge.handle("secrets.list@2", () => []);
   bridge.handle("mcp.create", (input) => {
     const created = server({ ...input, id: OTHER, status: "stopped", lastConnectedAt: null });
     servers.set(OTHER, created);

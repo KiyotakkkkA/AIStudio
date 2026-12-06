@@ -294,6 +294,11 @@ pub const MIGRATIONS: &[Migration<'static>] = &[
         name: "0048_remove_retired_feature_tables",
         sql: include_str!("../../migrations/0048_remove_retired_feature_tables.sql"),
     },
+    Migration {
+        id: 49,
+        name: "0049_simplify_connections",
+        sql: include_str!("../../migrations/0049_simplify_connections.sql"),
+    },
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -1612,7 +1617,13 @@ mod tests {
             Ok(())
         }).expect("seeds the previous schema");
         let report = migrate(&database, MIGRATIONS, &options).expect("removes retired tables");
-        assert_eq!(report.applied, ["0048_remove_retired_feature_tables"]);
+        assert_eq!(
+            report.applied,
+            [
+                "0048_remove_retired_feature_tables",
+                "0049_simplify_connections"
+            ]
+        );
         let backup = rusqlite::Connection::open(report.backup.expect("upgrade backup"))
             .expect("opens backup");
         let workflow: String = backup
@@ -1623,6 +1634,44 @@ mod tests {
         assert_eq!(
             query(&database, "SELECT value FROM integration_cursor"),
             ["23"]
+        );
+        assert!(query(&database, "PRAGMA foreign_key_check").is_empty());
+    }
+
+    #[test]
+    fn connection_migration_preserves_secret_ciphertext_and_moves_ollama_to_v1() {
+        let (database, clock) = fresh();
+        let backups = database.backups_dir();
+        let options = options(&backups, &clock);
+        let before = MIGRATIONS.partition_point(|migration| migration.id < 49);
+        migrate(&database, &MIGRATIONS[..before], &options).expect("applies through migration 48");
+        database.with_connection(|connection| {
+            connection.execute_batch(
+                "INSERT INTO secret (id, type, name, scope, cipher, created_at, updated_at) VALUES ('s1', 'user', 'API key', 'shared', X'616263', 1, 1);
+                 INSERT INTO provider (id, kind, name, base_url, secret_id, capabilities, created_at, updated_at) VALUES
+                    ('p1', 'ollama', 'Ollama', 'http://localhost:11434/api/', 's1', '[\"text\"]', 1, 1),
+                    ('p2', 'openrouter', 'Router', 'https://openrouter.ai/api/v1', NULL, '[\"text\"]', 1, 1);",
+            )?;
+            Ok(())
+        }).expect("seeds existing connections");
+        migrate(&database, MIGRATIONS, &options).expect("upgrades the connections");
+        assert!(
+            query(
+                &database,
+                "SELECT name FROM pragma_table_info('secret') WHERE name = 'scope'"
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            query(
+                &database,
+                "SELECT hex(secret.cipher) FROM provider JOIN secret ON secret.id = provider.secret_id"
+            ),
+            ["616263"]
+        );
+        assert_eq!(
+            query(&database, "SELECT base_url FROM provider ORDER BY id"),
+            ["http://localhost:11434/v1", "https://openrouter.ai/api/v1"]
         );
         assert!(query(&database, "PRAGMA foreign_key_check").is_empty());
     }

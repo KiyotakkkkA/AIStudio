@@ -514,7 +514,6 @@ impl McpService {
                         let mut input = SecretCreateInput::new(
                             "mcp",
                             format!("MCP · {}", crate::platform::ids::new_id()),
-                            zvs_contract::SecretScope::Personal,
                         );
                         input.value = Some(Plaintext::new(value));
                         let saved = self.inner.options.secrets.create_in(repositories, input)?;

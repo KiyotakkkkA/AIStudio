@@ -39,11 +39,7 @@ impl AccountService {
                 self.inner.secrets.ensure_reference_in(
                     &repositories,
                     &id,
-                    SecretCreateInput::new(
-                        ACCOUNT_TOKEN_SECRET_TYPE,
-                        format!("OpenAI · {id}"),
-                        SecretScope::Personal,
-                    ),
+                    SecretCreateInput::new(ACCOUNT_TOKEN_SECRET_TYPE, format!("OpenAI · {id}")),
                 )?;
                 let now = self.inner.clock.now();
                 let row = repositories.accounts.create(&AccountDraft {

@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { SecretName, SecretScope } from "./SecretDto.js";
+import { SecretName } from "./SecretDto.js";
 
 export const CreateSecretInput = z.object({
   name: SecretName,
-  scope: SecretScope,
   value: z
     .string()
     .optional()

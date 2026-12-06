@@ -86,7 +86,16 @@ export class ProviderStore {
   }
 
   get modelProviderKind() {
-    return this.form?.kind ?? this.detail?.kind;
+    const baseUrl = this.form?.effectiveBaseUrl() ?? this.detail?.baseUrl;
+    if (baseUrl === undefined) return undefined;
+    try {
+      const host = new URL(baseUrl).hostname;
+      if (host === "openrouter.ai" || host === "eu.openrouter.ai") return "openrouter";
+      if (host === "ollama.com") return "ollama";
+    } catch {
+      return undefined;
+    }
+    return undefined;
   }
 
   get supportsFreeFilter(): boolean {
@@ -129,7 +138,7 @@ export class ProviderStore {
     try {
       const adapters = this.adapters.length > 0 ? this.adapters : await this.fetchAdapters();
       const [secrets, accounts] = await Promise.all([
-        this.ipc.call("secrets.list", {}),
+        this.ipc.call("secrets.list@2", {}),
         this.ipc.call("accounts.list", undefined),
       ]);
       const lists = await Promise.all(
@@ -250,7 +259,7 @@ export class ProviderStore {
     if (query.length === 0) return this.summaries;
     return this.summaries.filter(
       (summary) =>
-        summary.name.toLowerCase().includes(query) || summary.kind.toLowerCase().includes(query),
+        summary.name.toLowerCase().includes(query) || summary.adapter.toLowerCase().includes(query),
     );
   }
 

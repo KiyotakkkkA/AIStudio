@@ -52,7 +52,7 @@ pub use permission::{
 };
 pub use provider::{ProviderRow, ProviderSettings};
 pub use run::{RunRow, StepRow};
-pub use secret::{ScopeColumn, SecretCipherRow, SecretRow};
+pub use secret::{SecretCipherRow, SecretRow};
 pub use secret_usage::{SecretConsumerKind, SecretUsageRow};
 pub use setting::SettingRow;
 pub use skill::SkillRow;

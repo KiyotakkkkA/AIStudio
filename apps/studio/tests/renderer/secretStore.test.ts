@@ -21,7 +21,6 @@ const CREATED = "0199aa11-1111-7111-8111-000000000003" as SecretId;
 function summary(overrides: Partial<SecretSummaryDto> & { id: SecretId }): SecretSummaryDto {
   return {
     name: "Ollama — личный",
-    scope: "personal",
     hint: "osk_live_••••4f2a",
     tags: ["llm"],
     usageCount: 2,
@@ -38,8 +37,8 @@ function detail(base: SecretSummaryDto): SecretDto {
 
 function storeWith(summaries: SecretSummaryDto[]) {
   const bridge = createFakeBridge<Contract>();
-  bridge.handle("secrets.list", () => summaries);
-  bridge.handle("secrets.get", ({ id }) => {
+  bridge.handle("secrets.list@2", () => summaries);
+  bridge.handle("secrets.get@2", ({ id }) => {
     const found = summaries.find((secret) => secret.id === id);
     if (found === undefined) throw new AppError(AppErrorCode.NOT_FOUND, "Секрет не найден");
     return detail(found);
@@ -48,10 +47,7 @@ function storeWith(summaries: SecretSummaryDto[]) {
 }
 
 test("load fetches the list", async () => {
-  const rows = [
-    summary({ id: OLLAMA }),
-    summary({ id: OPENROUTER, name: "OpenRouter", scope: "shared" }),
-  ];
+  const rows = [summary({ id: OLLAMA }), summary({ id: OPENROUTER, name: "OpenRouter" })];
   const { bridge, store } = storeWith(rows);
 
   await store.load();
@@ -59,14 +55,13 @@ test("load fetches the list", async () => {
   assert.equal(store.loaded, true);
   assert.equal(store.loading, false);
   assert.equal(store.total, 2);
-  assert.deepEqual(store.counts, { all: 2, personal: 1, shared: 1, public: 0 });
 
-  assert.equal(bridge.calls.filter((call) => call.channel === "secrets.list").length, 1);
+  assert.equal(bridge.calls.filter((call) => call.channel === "secrets.list@2").length, 1);
 });
 
 test("a failing host leaves the page usable and shows mapped copy", async () => {
   const bridge = createFakeBridge<Contract>();
-  bridge.fail("secrets.list", AppErrorCode.DB_ERROR, "raw host text");
+  bridge.fail("secrets.list@2", AppErrorCode.DB_ERROR, "raw host text");
   const store = new SecretStore(createIpcClient(contract, bridge));
 
   await store.load();
@@ -76,31 +71,22 @@ test("a failing host leaves the page usable and shows mapped copy", async () => 
   assert.notEqual(store.error, "raw host text");
 });
 
-test("filter and query narrow the list while counts follow the query", async () => {
+test("search narrows the list by name and tags", async () => {
   const { store } = storeWith([
     summary({ id: OLLAMA }),
     summary({
       id: OPENROUTER,
       name: "OpenRouter — main",
-      scope: "shared",
       tags: ["cloud"],
     }),
   ]);
   await store.load();
 
-  store.setFilter("shared");
-  assert.deepEqual(
-    store.visible.map((secret) => secret.id),
-    [OPENROUTER],
-  );
-
-  store.setFilter("all");
   store.setQuery("main");
   assert.deepEqual(
     store.visible.map((secret) => secret.id),
     [OPENROUTER],
   );
-  assert.deepEqual(store.counts, { all: 1, personal: 0, shared: 1, public: 0 });
 });
 
 test("selecting a secret loads its detail and builds a clean form", async () => {
@@ -138,9 +124,7 @@ test("a dirty form defers the next selection until the discard is confirmed", as
 test("create adds the secret to the list and selects it", async () => {
   const rows = [summary({ id: OLLAMA })];
   const { bridge, store } = storeWith(rows);
-  bridge.handle("secrets.create", (input) =>
-    detail(summary({ id: CREATED, name: input.name, scope: input.scope })),
-  );
+  bridge.handle("secrets.create@2", (input) => detail(summary({ id: CREATED, name: input.name })));
   await store.load();
   store.startCreate();
   store.form?.setName("Создать ключ");
@@ -152,13 +136,13 @@ test("create adds the secret to the list and selects it", async () => {
   assert.equal(store.total, 2);
   assert.equal(store.selectedId, CREATED);
   assert.equal(store.form?.dirty, false);
-  const call = bridge.calls.find((entry) => entry.channel === "secrets.create");
+  const call = bridge.calls.find((entry) => entry.channel === "secrets.create@2");
   assert.equal((call?.payload as { name: string }).name, "Создать ключ");
 });
 
 test("a validation failure from the host lands on the field, not in a banner", async () => {
   const { bridge, store } = storeWith([summary({ id: OLLAMA })]);
-  bridge.handle("secrets.create", () => {
+  bridge.handle("secrets.create@2", () => {
     throw new AppError(AppErrorCode.VALIDATION_FAILED, "raw host text", {
       details: {
         field: "name",
@@ -215,9 +199,7 @@ test("deleting an unused secret drops it from the list and clears the form", asy
 test("duplicating copies the configuration into a new form that still needs the value", async () => {
   const rows = [summary({ id: OLLAMA, tags: ["llm", "prod"] })];
   const { bridge, store } = storeWith(rows);
-  bridge.handle("secrets.create", (input) =>
-    detail(summary({ id: CREATED, name: input.name, scope: input.scope })),
-  );
+  bridge.handle("secrets.create@2", (input) => detail(summary({ id: CREATED, name: input.name })));
   await store.load();
   await store.select(OLLAMA);
 
@@ -235,7 +217,7 @@ test("duplicating copies the configuration into a new form that still needs the 
 
   form?.setValue("osk_live_other");
   assert.equal(await store.submit(), true);
-  const call = bridge.calls.find((entry) => entry.channel === "secrets.create");
+  const call = bridge.calls.find((entry) => entry.channel === "secrets.create@2");
   assert.deepEqual(call?.payload, {
     ...form?.toCreateInput(),
     value: "osk_live_other",

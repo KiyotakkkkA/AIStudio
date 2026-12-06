@@ -24,7 +24,7 @@ function renderTab(accounts: readonly AccountDto[] = []) {
   const bridge = createFakeBridge<Contract>();
   bridge.handle("settings.get", ({ key }) => ({ key }));
   bridge.handle("providers.adapters", () => ADAPTERS.map((entry) => ({ ...entry })));
-  bridge.handle("secrets.list", () => SECRETS.map((entry) => ({ ...entry })));
+  bridge.handle("secrets.list@2", () => SECRETS.map((entry) => ({ ...entry })));
   bridge.handle("accounts.list", () => [...accounts]);
   bridge.handle("providers.list", ({ capability }) =>
     capability === "text" ? [summary({ id: OLLAMA })] : [],

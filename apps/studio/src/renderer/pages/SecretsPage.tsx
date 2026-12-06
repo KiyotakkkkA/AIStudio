@@ -24,7 +24,7 @@ function SecretsPage() {
       title="Секреты"
       subtitle="Ключи и учётные данные для подключений и инструментов"
       actions={<SecretsHeaderActions />}
-      toolbar={<PageTabs label="Область видимости" value={tab} tabs={TABS} onChange={setTab} />}
+      toolbar={<PageTabs label="Разделы секретов" value={tab} tabs={TABS} onChange={setTab} />}
     >
       {tab === "secrets" ? <SecretsWorkspace /> : null}
 

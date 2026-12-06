@@ -274,8 +274,8 @@ pub use runtimes::{
 };
 pub use secrets::{
     CreateSecretInput, FieldDefault, FieldDescriptor, FieldKind, FieldOption, RotationStatus,
-    SecretDto, SecretFilter, SecretInput, SecretRef, SecretScope, SecretSummaryDto,
-    SecretsListOutput, SecretsRemoveOutput, UpdateSecretInput,
+    SecretDto, SecretFilter, SecretInput, SecretRef, SecretSummaryDto, SecretsListOutput,
+    SecretsRemoveOutput, UpdateSecretInput,
 };
 pub use settings::{
     SettingsGetInput, SettingsGetOutput, SettingsSetInput, SettingsSetOutput, check_setting_key,

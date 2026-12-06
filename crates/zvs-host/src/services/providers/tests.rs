@@ -1,7 +1,7 @@
 use regex::Regex;
 use rusqlite::params;
 use serde_json::json;
-use zvs_contract::{ModelCapability, ProbeOutcomeDto, ProviderKind, SecretScope, Validate};
+use zvs_contract::{ModelCapability, ProbeOutcomeDto, ProviderKind, Validate};
 
 use super::*;
 use crate::drivers::ai::mock::direct_http;
@@ -126,7 +126,7 @@ impl Fixture {
     }
 
     fn create_secret(&self, name: &str, value: &str, rotates_at: Option<Timestamp>) -> String {
-        let mut input = SecretCreateInput::new("user", name, SecretScope::Personal);
+        let mut input = SecretCreateInput::new("user", name);
         input.value = Some(Plaintext::new(value));
         input.rotates_at = rotates_at;
         self.secrets.create(input).expect("creates a secret").id
@@ -693,11 +693,12 @@ fn adapter_descriptors_list_every_family_with_its_wiring_state() {
             .map(|descriptor| (descriptor.capabilities.family, descriptor.implemented))
             .collect::<Vec<_>>(),
         [
-            (AdapterFamily::OpenaiCompatible, true),
             (AdapterFamily::Openai, true),
             (AdapterFamily::Copilot, true),
             (AdapterFamily::QwenWeb, true),
             (AdapterFamily::ZaiWeb, true),
+            (AdapterFamily::OpenaiCompatible, true),
+            (AdapterFamily::Anthropic, true),
             (AdapterFamily::Local, true),
         ]
     );

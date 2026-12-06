@@ -1,17 +1,5 @@
-import type { SecretScope, SecretSummaryDto } from "@zvs/shared";
+import type { SecretSummaryDto } from "@zvs/shared";
 import type { StatusTone } from "../../ui/atoms/statusTone";
-
-export const SCOPE_LABELS: Record<SecretScope, string> = {
-  personal: "Личный",
-  shared: "Общий",
-  public: "Публичный",
-};
-
-export const SCOPE_OPTIONS: readonly { value: SecretScope; label: string }[] = [
-  { value: "personal", label: "Личный" },
-  { value: "shared", label: "Общий" },
-  { value: "public", label: "Публичные метаданные" },
-];
 
 export function maskedHint(hint: string | null): string {
   return hint === null || hint.length === 0 ? "••••••••••••" : hint;

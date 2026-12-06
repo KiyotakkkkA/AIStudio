@@ -12,8 +12,8 @@ use zvs_contract::{
     IntegrationAccountDto, IntegrationAccountToolDto, IntegrationActivityDto,
     IntegrationActivityInput, IntegrationActivityLevel, IntegrationConfig, IntegrationId,
     IntegrationKind, IntegrationKindDto, IntegrationStatus, IntegrationTestResultDto,
-    IntegrationValue, RunOutcomeDto, RunOutcomeStatus, SecretId, SecretScope, Timestamp,
-    ToolSource, ToolTier, UpdateIntegrationInput, Validate, WorkerDto, WorkerStatus,
+    IntegrationValue, RunOutcomeDto, RunOutcomeStatus, SecretId, Timestamp, ToolSource, ToolTier,
+    UpdateIntegrationInput, Validate, WorkerDto, WorkerStatus,
 };
 
 use super::tools::{IntegrationToolNodeSpec, register_integration_tool_node};
@@ -553,11 +553,7 @@ impl IntegrationService {
                 let short: String = row.id.chars().take(8).collect();
                 let created = secrets.create(SecretCreateInput {
                     value: Some(signed.value),
-                    ..SecretCreateInput::new(
-                        USER_SECRET,
-                        format!("{} · OAuth · {short}", row.name),
-                        SecretScope::Personal,
-                    )
+                    ..SecretCreateInput::new(USER_SECRET, format!("{} · OAuth · {short}", row.name))
                 })?;
                 let secret = SecretId::parse(&created.id)
                     .ok_or_else(|| AppError::new(AppErrorCode::Unknown, ACCOUNT_NOT_FOUND))?;

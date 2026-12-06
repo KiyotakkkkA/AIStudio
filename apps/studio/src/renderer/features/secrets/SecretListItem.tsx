@@ -1,7 +1,7 @@
 import type { SecretSummaryDto } from "@zvs/shared";
 import StatusDot from "../../ui/atoms/StatusDot";
 import ListRow from "../../ui/molecules/ListRow";
-import { maskedHint, metaLabel, SCOPE_LABELS, statusTone, usageLabel } from "./secretPresentation";
+import { maskedHint, metaLabel, statusTone, usageLabel } from "./secretPresentation";
 
 export interface SecretListItemProps {
   readonly secret: SecretSummaryDto;
@@ -21,7 +21,7 @@ export default function SecretListItem({ secret, selected, now, onSelect }: Secr
       </span>
       <span className="truncate text-[11px] text-main-400" title={metaLabel(secret, now)}>
         <span className="font-mono text-main-500">{maskedHint(secret.hint)}</span> ·{" "}
-        {SCOPE_LABELS[secret.scope]} · {usageLabel(secret.usageCount)}
+        {usageLabel(secret.usageCount)}
       </span>
     </ListRow>
   );

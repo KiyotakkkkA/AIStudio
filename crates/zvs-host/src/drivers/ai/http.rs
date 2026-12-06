@@ -44,7 +44,22 @@ impl HttpClient {
     }
 
     pub fn with_options(options: HttpClientOptions) -> Result<Self, AppError> {
+        Self::build(options, reqwest::redirect::Policy::default())
+    }
+
+    pub(crate) fn without_redirects() -> Result<Self, AppError> {
+        Self::build(
+            HttpClientOptions::default(),
+            reqwest::redirect::Policy::none(),
+        )
+    }
+
+    fn build(
+        options: HttpClientOptions,
+        redirect: reqwest::redirect::Policy,
+    ) -> Result<Self, AppError> {
         let mut builder = Client::builder()
+            .redirect(redirect)
             .use_rustls_tls()
             .tls_built_in_native_certs(true)
             .user_agent(USER_AGENT)

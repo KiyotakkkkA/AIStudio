@@ -53,33 +53,6 @@ impl<'de> Deserialize<'de> for SecretInput {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SecretScope {
-    Personal,
-    Shared,
-    Public,
-}
-
-impl SecretScope {
-    pub const ALL: &[Self] = &[Self::Personal, Self::Shared, Self::Public];
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Personal => "personal",
-            Self::Shared => "shared",
-            Self::Public => "public",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|scope| scope.as_str() == value)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RotationStatus {
     Ok,
@@ -98,7 +71,7 @@ pub enum FieldKind {
     Select,
 }
 
-no_refinements!(SecretScope, RotationStatus, FieldKind);
+no_refinements!(RotationStatus, FieldKind);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -229,12 +202,6 @@ pub struct SecretFilter {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "crate::wire::present"
     )]
-    pub scope: Option<SecretScope>,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::wire::present"
-    )]
     pub query: Option<String>,
 }
 
@@ -258,7 +225,6 @@ no_refinements!(SecretRef);
 #[serde(rename_all = "camelCase")]
 pub struct CreateSecretInput {
     pub name: String,
-    pub scope: SecretScope,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -317,12 +283,6 @@ pub struct UpdateSecretInput {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "crate::wire::present"
     )]
-    pub scope: Option<SecretScope>,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::wire::present"
-    )]
     pub value: Option<SecretInput>,
     #[serde(
         default,
@@ -365,7 +325,6 @@ impl Validate for UpdateSecretInput {
 pub struct SecretSummaryDto {
     pub id: SecretId,
     pub name: String,
-    pub scope: SecretScope,
     #[serde(deserialize_with = "crate::wire::nullable")]
     pub hint: Option<String>,
     pub tags: Vec<String>,
@@ -401,7 +360,6 @@ impl Validate for SecretSummaryDto {
 pub struct SecretDto {
     pub id: SecretId,
     pub name: String,
-    pub scope: SecretScope,
     #[serde(deserialize_with = "crate::wire::nullable")]
     pub hint: Option<String>,
     pub tags: Vec<String>,
@@ -419,7 +377,6 @@ impl SecretDto {
         SecretSummaryDto {
             id: self.id,
             name: self.name.clone(),
-            scope: self.scope,
             hint: self.hint.clone(),
             tags: self.tags.clone(),
             usage_count: self.usage_count,
@@ -461,7 +418,6 @@ mod tests {
     fn a_secret_input_never_prints_its_value() {
         let input: CreateSecretInput = serde_json::from_value(json!({
             "name": "Ollama",
-            "scope": "personal",
             "value": "osk_live_planted-value",
         }))
         .expect("parses");

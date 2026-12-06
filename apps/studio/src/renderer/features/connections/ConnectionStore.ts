@@ -150,7 +150,7 @@ export default class ConnectionStore {
     try {
       const [servers, secrets] = await Promise.all([
         this.ipc.call("mcp.list", undefined),
-        this.ipc.call("secrets.list", {}),
+        this.ipc.call("secrets.list@2", {}),
       ]);
       runInAction(() => {
         this.servers = [...servers];

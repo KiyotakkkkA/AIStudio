@@ -1,11 +1,10 @@
 import { z } from "zod";
 import { SecretId } from "../primitives/branded.js";
-import { SecretName, SecretScope } from "./SecretDto.js";
+import { SecretName } from "./SecretDto.js";
 
 export const UpdateSecretInput = z.object({
   id: SecretId,
   name: SecretName.optional(),
-  scope: SecretScope.optional(),
   value: z
     .string()
     .min(1)

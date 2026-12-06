@@ -1,31 +1,11 @@
 use rusqlite::Row;
-use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
-use zvs_contract::{SecretScope, Timestamp};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ScopeColumn(pub SecretScope);
-
-impl FromSql for ScopeColumn {
-    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
-        let text = value.as_str()?;
-        SecretScope::parse(text)
-            .map(Self)
-            .ok_or_else(|| FromSqlError::Other(format!("unknown secret scope «{text}»").into()))
-    }
-}
-
-impl ToSql for ScopeColumn {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(ToSqlOutput::from(self.0.as_str()))
-    }
-}
+use zvs_contract::Timestamp;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SecretRow {
     pub id: String,
     pub r#type: String,
     pub name: String,
-    pub scope: SecretScope,
     pub cipher_version: i64,
     pub hint: Option<String>,
     pub tags: String,
@@ -37,14 +17,13 @@ pub struct SecretRow {
 }
 
 impl SecretRow {
-    pub const COLUMNS: &str = "id, type, name, scope, cipher_version, hint, tags, note, rotation_days, rotates_at, created_at, updated_at";
+    pub const COLUMNS: &str = "id, type, name, cipher_version, hint, tags, note, rotation_days, rotates_at, created_at, updated_at";
 
     pub fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
         Ok(Self {
             id: row.get("id")?,
             r#type: row.get("type")?,
             name: row.get("name")?,
-            scope: row.get::<_, ScopeColumn>("scope")?.0,
             cipher_version: row.get("cipher_version")?,
             hint: row.get("hint")?,
             tags: row.get("tags")?,

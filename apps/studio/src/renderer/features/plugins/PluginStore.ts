@@ -227,7 +227,7 @@ export default class PluginStore {
           ? Promise.resolve(this.kinds)
           : this.ipc.call("integrations.kinds", undefined),
         this.ipc.call("integrations.list", undefined),
-        this.ipc.call("secrets.list", {}).catch((): SecretSummaryDto[] => []),
+        this.ipc.call("secrets.list@2", {}).catch((): SecretSummaryDto[] => []),
         this.ipc.call("workers.list", undefined).catch((): WorkerDto[] => []),
       ]);
       runInAction(() => {

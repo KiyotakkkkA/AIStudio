@@ -125,15 +125,14 @@ test("settings round-trip through the form untouched", () => {
   });
 });
 
-test("required fields match the host contract", () => {
+test("OpenAI-compatible connections accept a local endpoint without an API key", () => {
   const vm = formFor();
 
   assert.equal(vm.validate(), false);
   assert.equal(vm.errorOf("name"), "Укажите название подключения.");
-  assert.equal(vm.errorOf("secretId"), "Выберите секрет с учётными данными.");
 
   vm.setName("Ollama");
-  vm.setSecretId(SECRET);
+  vm.setBaseUrl("http://localhost:11434/v1");
 
   assert.equal(vm.validate(), true);
   assert.equal(CreateProviderInput.safeParse(vm.toCreateInput()).success, true);
@@ -160,7 +159,7 @@ test("an account-only family disables the API-key segment and switches the mode"
   );
   assert.equal(vm.authModeDisabledReason("account"), null);
 
-  vm.setAuthMode("api");
+  assert.notEqual(vm.authModeDisabledReason("api"), null);
   assert.equal(vm.authMode, "account");
 });
 
@@ -205,16 +204,21 @@ test("capabilities the family cannot serve are refused with a reason", () => {
   assert.deepEqual(vm.capabilities, ["text"]);
 });
 
-test("switching the vendor moves the untouched base URL with it", () => {
+test("switching protocol updates the default URL and clears the API credential", () => {
   const vm = formFor();
-  assert.equal(vm.baseUrl, "https://ollama.com/api");
-
-  vm.setKind("openrouter");
-  assert.equal(vm.baseUrl, "https://openrouter.ai/api/v1");
-
-  vm.setBaseUrl("http://localhost:11434/v1");
-  vm.setKind("mistral");
-  assert.equal(vm.baseUrl, "http://localhost:11434/v1");
+  assert.equal(vm.baseUrl, "https://api.openai.com/v1");
+  vm.setSecretId(SECRET);
+  vm.setAdapter("anthropic");
+  assert.equal(vm.baseUrl, "https://api.anthropic.com");
+  assert.equal(vm.secretId, null);
+  vm.setName("Clauden");
+  assert.equal(vm.validate(), false);
+  assert.notEqual(vm.errorOf("secretId"), undefined);
+  vm.setBaseUrl("https://clauden.best/v1");
+  vm.setAdapter("openai-compatible");
+  assert.equal(vm.baseUrl, "https://clauden.best/v1");
+  vm.setAdapter("qwen-web");
+  assert.equal(vm.baseUrl, "https://chat.qwen.ai/api/v2");
 });
 
 test("dirty tracking sees connection, name and settings edits", () => {

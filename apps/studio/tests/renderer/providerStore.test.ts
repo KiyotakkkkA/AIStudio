@@ -27,7 +27,7 @@ import {
 const TEXT_ROW = summary({ id: OLLAMA });
 
 test("OpenRouter filters intersect with search without dropping hidden selections", async () => {
-  const saved = provider({ kind: "openrouter" });
+  const saved = provider({ baseUrl: "https://openrouter.ai/api/v1" });
   const template = saved.models[0]!;
   saved.models = [
     { ...template, externalId: "free/private", isFree: true, noTraining: true },
@@ -77,7 +77,7 @@ test("Ollama free filter matches no model while the allowlist is empty", async (
     store.visibleRows.map((row) => row.externalId),
     [],
   );
-  store.form?.setKind("mistral");
+  store.form?.setBaseUrl("https://api.mistral.ai/v1");
   assert.equal(store.visibleRows.length, ids.length);
 });
 const EMBEDDING_ROW = summary({
@@ -91,7 +91,7 @@ function storeWith(options: { readonly detail?: ProviderDto } = {}) {
   const bridge = createFakeBridge<Contract>();
   const detail = options.detail ?? provider();
   bridge.handle("providers.adapters", () => ADAPTERS.map((entry) => ({ ...entry })));
-  bridge.handle("secrets.list", () => SECRETS.map((entry) => ({ ...entry })));
+  bridge.handle("secrets.list@2", () => SECRETS.map((entry) => ({ ...entry })));
   bridge.handle("accounts.list", () => [...ACCOUNTS]);
   bridge.handle("providers.list", ({ capability }) => {
     if (capability === "text") return [TEXT_ROW];

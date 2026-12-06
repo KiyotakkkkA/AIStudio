@@ -2,13 +2,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 use serde_json::json;
-use zvs_contract::{
-    AdapterFamily, AppError, AppErrorCode, AuthMode, ErrorDetails, ProviderKind, Timestamp,
-};
+use zvs_contract::{AdapterFamily, AppError, AppErrorCode, AuthMode, ErrorDetails, Timestamp};
 
 use super::adapters::{
-    AdapterContext, OLLAMA_CAPABILITIES, OllamaAdapter, QWEN_DEFAULT_TIMEOUT_SECONDS,
-    SharedEmbeddingEngine, SharedModelStore, ZAI_DEFAULT_TIMEOUT_SECONDS, adapter_entry_named,
+    AdapterContext, QWEN_DEFAULT_TIMEOUT_SECONDS, SharedEmbeddingEngine, SharedModelStore,
+    ZAI_DEFAULT_TIMEOUT_SECONDS, adapter_entry_named,
 };
 use super::capabilities::AdapterCapabilities;
 use super::errors::session_expired;
@@ -360,9 +358,6 @@ impl ProviderRegistry {
 
     pub fn capabilities(&self, provider_id: &str) -> Result<AdapterCapabilities, AppError> {
         let row = self.row(provider_id)?;
-        if !row.is_local() && row.kind == ProviderKind::Ollama {
-            return Ok(OLLAMA_CAPABILITIES);
-        }
         Ok(adapter_entry_named(&row.adapter)?.capabilities)
     }
 
@@ -401,14 +396,6 @@ impl ProviderRegistry {
             });
         }
         let local = row.is_local();
-        if row.kind == ProviderKind::Ollama && !local {
-            let transport = self.transport(row)?;
-            return Ok(AiDriver {
-                text: Some(Arc::new(OllamaAdapter::new(transport, self.logger.clone()))),
-                embedding: None,
-                image: None,
-            });
-        }
         let entry = adapter_entry_named(&row.adapter)?;
         if !local {
             Self::require_auth_mode(&entry.capabilities, row)?;
@@ -498,17 +485,27 @@ impl ProviderRegistry {
 
     fn transport(&self, row: &ProviderRow) -> Result<SharedTransport, AppError> {
         match row.auth() {
-            Some(AuthMode::Api) => Ok(Arc::new(ApiTransport::new(ApiTransportOptions {
-                base_url: row.base_url.clone(),
-                api_key: row
-                    .secret_id
-                    .as_ref()
-                    .map(|secret_id| ApiKey::new(secret_id.clone(), Arc::clone(&self.secrets))),
-                timeout_seconds: row.settings.timeout_seconds(),
-                headers: Vec::new(),
-                http: self.http.clone(),
-                logger: self.logger.clone(),
-            }))),
+            Some(AuthMode::Api) => {
+                let anthropic = row.adapter == AdapterFamily::Anthropic.as_str();
+                let http = if anthropic {
+                    // reqwest strips Authorization on cross-origin redirects, but not x-api-key.
+                    HttpClient::without_redirects()?
+                } else {
+                    self.http.clone()
+                };
+                Ok(Arc::new(ApiTransport::new(ApiTransportOptions {
+                    base_url: row.base_url.clone(),
+                    api_key: row
+                        .secret_id
+                        .as_ref()
+                        .map(|secret_id| ApiKey::new(secret_id.clone(), Arc::clone(&self.secrets))),
+                    use_x_api_key: anthropic,
+                    timeout_seconds: row.settings.timeout_seconds(),
+                    headers: Vec::new(),
+                    http,
+                    logger: self.logger.clone(),
+                })))
+            }
             Some(AuthMode::Account) => self.accounts.transport(row),
             None => Err(AppError::new(
                 AppErrorCode::ValidationFailed,
@@ -581,12 +578,11 @@ impl ProviderRegistry {
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use zvs_contract::ProviderKind;
 
     use serde_json::Value;
     use tokio_util::sync::CancellationToken;
-    use zvs_contract::{
-        AdapterFamily, LOCAL_BASE_URL, ProviderCapability, ProviderStatus, SecretScope,
-    };
+    use zvs_contract::{AdapterFamily, LOCAL_BASE_URL, ProviderCapability, ProviderStatus};
 
     use super::*;
     use crate::data::repositories::{ProviderDraft, ProviderPatch};
@@ -712,7 +708,7 @@ mod tests {
         ));
         assert_eq!(providers.size(), 1);
         assert!(first.text.is_some());
-        assert!(first.embedding.is_none());
+        assert!(first.embedding.is_some());
 
         fixture.update(
             &row.id,
@@ -766,7 +762,7 @@ mod tests {
         let key = secrets
             .create(SecretCreateInput {
                 value: Some(Plaintext::new("sk-first")),
-                ..SecretCreateInput::new("user", "Key", SecretScope::Personal)
+                ..SecretCreateInput::new("user", "Key")
             })
             .expect("a secret");
         let row = fixture.create(&ProviderDraft {
@@ -836,7 +832,6 @@ mod tests {
                         id: None,
                         r#type: "custom".to_owned(),
                         name: "Key".to_owned(),
-                        scope: SecretScope::Personal,
                         cipher: None,
                         cipher_version: 1,
                         hint: None,
@@ -985,7 +980,7 @@ mod tests {
     }
 
     #[test]
-    fn an_account_family_answers_account_not_linked_until_accounts_exist() {
+    fn a_missing_account_is_reported_only_for_account_adapters() {
         let fixture = Fixture::new();
         let row = fixture.create(&ProviderDraft {
             kind: ProviderKind::OpenaiCompatible,
@@ -1012,7 +1007,7 @@ mod tests {
                 .driver(&ollama.id)
                 .expect_err("refuses")
                 .code,
-            AppErrorCode::ProviderSessionExpired
+            AppErrorCode::ValidationFailed
         );
         fixture.sql(
             "UPDATE provider SET auth_mode = 'nope' WHERE id = ?1",
@@ -1020,7 +1015,10 @@ mod tests {
         );
         let unknown = fixture.registry().driver(&ollama.id).expect_err("refuses");
         assert_eq!(unknown.code, AppErrorCode::ValidationFailed);
-        assert_eq!(unknown.message, "Неизвестный режим авторизации");
+        assert_eq!(
+            unknown.message,
+            "adapter openai-compatible cannot run in nope mode"
+        );
     }
 
     struct LinkedAccounts {
@@ -1055,6 +1053,7 @@ mod tests {
             })
             .expect("an account");
         let row = fixture.create(&ProviderDraft {
+            adapter: AdapterFamily::QwenWeb,
             auth_mode: AuthMode::Account,
             account_id: Some("account-1".to_owned()),
             ..draft()
@@ -1225,7 +1224,7 @@ mod tests {
     }
 
     #[test]
-    fn capabilities_follow_the_family_with_ollama_as_its_own_dialect() {
+    fn capabilities_follow_the_adapter_for_legacy_vendor_kinds() {
         let fixture = Fixture::new();
         let ollama = fixture.create(&draft());
         let router = fixture.create(&router("https://openrouter.ai/api/v1".to_owned()));
@@ -1247,7 +1246,7 @@ mod tests {
         });
         assert_eq!(
             providers.capabilities(&ollama.id).expect("known"),
-            OLLAMA_CAPABILITIES
+            OPENAI_COMPATIBLE_CAPABILITIES
         );
         assert_eq!(
             providers.capabilities(&router.id).expect("known"),

@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zvs_contract::{
     AppErrorCode, CreateMcpServerInput, McpCapabilityKind, McpOAuthState, McpServerStatus,
-    McpStartup, McpTransport, McpValue, RunStatus, SecretScope, ToolListFilter, ToolSource,
-    ToolTier, UpdateMcpServerInput,
+    McpStartup, McpTransport, McpValue, RunStatus, ToolListFilter, ToolSource, ToolTier,
+    UpdateMcpServerInput,
 };
 
 use super::*;
@@ -173,7 +173,7 @@ impl Host {
         self.secrets
             .create(SecretCreateInput {
                 value: Some(Plaintext::new(value)),
-                ..SecretCreateInput::new("user", name, SecretScope::Personal)
+                ..SecretCreateInput::new("user", name)
             })
             .expect("a secret")
             .id

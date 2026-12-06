@@ -9,7 +9,6 @@ function storedSecret(overrides: Partial<SecretDto> = {}): SecretDto {
   return {
     id: ID,
     name: "Ollama — личный",
-    scope: "personal",
     hint: "osk_live_••••4f2a",
     tags: ["llm"],
     usageCount: 2,
@@ -21,7 +20,7 @@ function storedSecret(overrides: Partial<SecretDto> = {}): SecretDto {
   };
 }
 
-test("a new form starts clean and sends only a name, scope, value and metadata", () => {
+test("a new form starts clean and sends only a name, value and metadata", () => {
   const vm = new SecretFormVm();
   assert.equal(vm.isNew, true);
   assert.equal(vm.dirty, false);
@@ -33,7 +32,6 @@ test("a new form starts clean and sends only a name, scope, value and metadata",
   assert.equal(vm.validate(), true);
   assert.deepEqual(vm.toCreateInput(), {
     name: "Бот Telegram",
-    scope: "personal",
     value: "123456:token",
     tags: ["telegram"],
   });
@@ -76,10 +74,9 @@ test("the form reports dirty only after a real change", () => {
 });
 
 test("a copy keeps the configuration and asks for the value again", () => {
-  const vm = new SecretFormVm(storedSecret({ scope: "shared" }), true);
+  const vm = new SecretFormVm(storedSecret(), true);
   assert.equal(vm.isNew, true);
   assert.equal(vm.name, "Ollama — личный (копия)");
-  assert.equal(vm.scope, "shared");
   assert.equal(vm.dirty, true);
   assert.equal(vm.validate(), false);
 });

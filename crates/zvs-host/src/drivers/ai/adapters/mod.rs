@@ -1,7 +1,7 @@
 pub mod account_family;
+pub mod anthropic;
 pub mod copilot;
 pub mod local;
-pub mod ollama;
 pub mod openai;
 pub mod openai_compatible;
 pub mod qwen_web;
@@ -17,7 +17,6 @@ pub use local::{
     FileSystemModelStore, LOCAL_CAPABILITIES, LocalEmbeddingAdapter, LocalEmbeddingEngine,
     LocalModelStore, SharedEmbeddingEngine, SharedModelStore,
 };
-pub use ollama::{OLLAMA_CAPABILITIES, OllamaAdapter};
 pub use openai_compatible::{
     OPENAI_COMPATIBLE_CAPABILITIES, OpenAiCompatibleAdapter, ToolCallAssembler,
 };
@@ -119,6 +118,13 @@ impl AdapterFamilyEntry {
                     image: None,
                 })
             }
+            AdapterFamily::Anthropic => Ok(AiDriver {
+                text: Some(Arc::new(anthropic::AnthropicAdapter::new(
+                    context.require_transport()?,
+                ))),
+                embedding: None,
+                image: None,
+            }),
             AdapterFamily::Local => {
                 let models = context.local_models.clone().ok_or_else(|| {
                     AppError::new(
@@ -162,6 +168,10 @@ pub const fn adapter_entry(family: AdapterFamily) -> AdapterFamilyEntry {
         },
         AdapterFamily::OpenaiCompatible => AdapterFamilyEntry {
             capabilities: OPENAI_COMPATIBLE_CAPABILITIES,
+            implemented: true,
+        },
+        AdapterFamily::Anthropic => AdapterFamilyEntry {
+            capabilities: anthropic::ANTHROPIC_CAPABILITIES,
             implemented: true,
         },
         AdapterFamily::Local => AdapterFamilyEntry {

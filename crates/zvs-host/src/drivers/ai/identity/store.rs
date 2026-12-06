@@ -4,7 +4,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
-use zvs_contract::{AccountStatus, AppError, AppErrorCode, ErrorDetails, SecretScope};
+use zvs_contract::{AccountStatus, AppError, AppErrorCode, ErrorDetails};
 
 use super::session::account_family;
 use super::{AccountIdentity, ProbeFactory, ProbeResult, identity_probes, probe_renewing};
@@ -234,7 +234,6 @@ impl AccountCredentialStore {
         let mut input = SecretCreateInput::new(
             ACCOUNT_TOKEN_SECRET_TYPE,
             format!("{}:{}", row.adapter, row.external_id),
-            SecretScope::Personal,
         );
         input.value = Some(Plaintext::new(token));
         Ok(self.secrets.create(input)?.id)

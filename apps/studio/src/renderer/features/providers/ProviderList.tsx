@@ -10,7 +10,7 @@ import ListRow from "../../ui/molecules/ListRow";
 import { useStore } from "../../stores/useStore";
 import {
   CAPABILITY_LIST_HEADINGS,
-  KIND_LABELS,
+  ADAPTER_LABELS,
   statusTone,
   summaryLine,
 } from "./providerPresentation";
@@ -75,9 +75,9 @@ function ProviderList({ onSelect, onCreate }: ProviderListProps) {
                   ? "text-warn"
                   : "text-main-400"
             }`}
-            title={`${KIND_LABELS[summary.kind]} · ${summaryLine(summary)}`}
+            title={`${ADAPTER_LABELS[summary.adapter]} · ${summaryLine(summary)}`}
           >
-            <span className="text-main-500">{KIND_LABELS[summary.kind]}</span> ·{" "}
+            <span className="text-main-500">{ADAPTER_LABELS[summary.adapter]}</span> ·{" "}
             {summaryLine(summary)}
           </span>
         </ListRow>

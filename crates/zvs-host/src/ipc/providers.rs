@@ -253,11 +253,12 @@ mod tests {
         assert_eq!(
             families,
             [
-                json!(["openai-compatible", true]),
                 json!(["openai", true]),
                 json!(["copilot", true]),
                 json!(["qwen-web", true]),
                 json!(["zai-web", true]),
+                json!(["openai-compatible", true]),
+                json!(["anthropic", true]),
                 json!(["local", true]),
             ]
         );

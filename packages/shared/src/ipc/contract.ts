@@ -193,7 +193,7 @@ import {
 } from "../downloads/index.js";
 import { CreateSecretInput } from "../secrets/CreateSecretInput.js";
 import { UpdateSecretInput } from "../secrets/UpdateSecretInput.js";
-import { SecretDto, SecretScope, SecretSummaryDto } from "../secrets/SecretDto.js";
+import { SecretDto, SecretSummaryDto } from "../secrets/SecretDto.js";
 import {
   CreateProviderInput,
   ProbeRequest,
@@ -312,7 +312,6 @@ import {
 import { ProfileAvatarDto } from "../profile.js";
 
 export const SecretFilter = z.object({
-  scope: SecretScope.optional(),
   query: z.string().max(128).optional(),
 });
 export type SecretFilter = z.infer<typeof SecretFilter>;
@@ -716,19 +715,19 @@ export const contract = defineContract({
     input: z.object({ key: SettingKey, value: Json }),
     output: z.object({ key: SettingKey, value: Json, updatedAt: Timestamp }),
   },
-  "secrets.list": {
+  "secrets.list@2": {
     input: SecretFilter,
     output: z.array(SecretSummaryDto),
   },
-  "secrets.get": {
+  "secrets.get@2": {
     input: SecretRef,
     output: SecretDto,
   },
-  "secrets.create": {
+  "secrets.create@2": {
     input: CreateSecretInput,
     output: SecretDto,
   },
-  "secrets.update": {
+  "secrets.update@2": {
     input: UpdateSecretInput,
     output: SecretDto,
   },

@@ -95,6 +95,7 @@ pub fn normalise_timeout(seconds: Option<f64>) -> f64 {
 pub struct ApiTransportOptions {
     pub base_url: String,
     pub api_key: Option<ApiKey>,
+    pub use_x_api_key: bool,
     pub timeout_seconds: Option<f64>,
     pub headers: Vec<(String, String)>,
     pub http: HttpClient,
@@ -106,6 +107,7 @@ impl ApiTransportOptions {
         Self {
             base_url: base_url.into(),
             api_key: None,
+            use_x_api_key: false,
             timeout_seconds: None,
             headers: Vec::new(),
             http,
@@ -117,6 +119,7 @@ impl ApiTransportOptions {
 pub struct ApiTransport {
     base_url: String,
     api_key: Option<ApiKey>,
+    use_x_api_key: bool,
     timeout_seconds: f64,
     headers: Vec<(String, String)>,
     http: HttpClient,
@@ -139,6 +142,7 @@ impl ApiTransport {
         Self {
             base_url: options.base_url,
             api_key: options.api_key,
+            use_x_api_key: options.use_x_api_key,
             timeout_seconds: normalise_timeout(options.timeout_seconds),
             headers: options.headers,
             http: options.http,
@@ -175,8 +179,13 @@ impl ApiTransport {
         if key.is_empty() {
             return Ok(None);
         }
-        let bearer = Zeroizing::new(format!("Bearer {key}"));
-        let mut value = HeaderValue::from_str(&bearer).map_err(|_| request_failed())?;
+        let mut value = if self.use_x_api_key {
+            HeaderValue::from_str(key)
+        } else {
+            let bearer = Zeroizing::new(format!("Bearer {key}"));
+            HeaderValue::from_str(&bearer)
+        }
+        .map_err(|_| request_failed())?;
         value.set_sensitive(true);
         Ok(Some(value))
     }
@@ -198,7 +207,12 @@ impl ApiTransport {
             set("content-type", "application/json")?;
         }
         if let Some(authorization) = self.authorization()? {
-            headers.insert(reqwest::header::AUTHORIZATION, authorization);
+            let name = if self.use_x_api_key {
+                HeaderName::from_static("x-api-key")
+            } else {
+                reqwest::header::AUTHORIZATION
+            };
+            headers.insert(name, authorization);
         }
         Ok(headers)
     }

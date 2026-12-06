@@ -15,7 +15,7 @@ use url::Url;
 use zvs_contract::{
     AccountDto, AccountFamily, AccountId, AccountLinkResult, AccountStatus,
     AccountsCancelLinkOutput, AccountsUnlinkOutput, AppError, AppErrorCode, HostEventDraft,
-    RunOutcomeDto, RunOutcomeStatus, SecretScope, Timestamp,
+    RunOutcomeDto, RunOutcomeStatus, Timestamp,
 };
 
 use super::crypto::Plaintext;
@@ -1002,7 +1002,6 @@ impl Inner {
                             } else {
                                 format!("{adapter} account token")
                             },
-                            SecretScope::Personal,
                         );
                         if shared.is_none() {
                             input.value = Some(Plaintext::new(credential.token.clone()));

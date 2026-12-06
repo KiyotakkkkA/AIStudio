@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use zvs_contract::{
     AppError, AppErrorCode, CreateIntegrationInput, FieldDescriptor, FieldKind, FieldOption,
     IntegrationAccountDto, IntegrationCheckDto, IntegrationConfig, IntegrationKind,
-    IntegrationStatus, IntegrationToolDto, IntegrationValue, SecretId, SecretScope, ToolSource,
-    ToolTier, UpdateIntegrationInput,
+    IntegrationStatus, IntegrationToolDto, IntegrationValue, SecretId, ToolSource, ToolTier,
+    UpdateIntegrationInput,
 };
 
 use super::*;
@@ -192,7 +192,7 @@ impl Rig {
             .secrets
             .create(SecretCreateInput {
                 value: Some(crate::services::crypto::Plaintext::new(value)),
-                ..SecretCreateInput::new("user", name, SecretScope::Personal)
+                ..SecretCreateInput::new("user", name)
             })
             .expect("a secret")
             .id;

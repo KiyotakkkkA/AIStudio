@@ -11,9 +11,6 @@ import type {
 import { consumersFrom, errorCopy, fieldErrorsFrom, type SecretConsumerRef } from "./errorCopy";
 import { SecretFormVm } from "./SecretFormVm";
 
-export const SCOPE_FILTERS = ["all", "personal", "shared", "public"] as const;
-export type ScopeFilter = (typeof SCOPE_FILTERS)[number];
-
 export interface SecretConflict {
   readonly id: SecretId;
   readonly name: string;
@@ -31,7 +28,6 @@ export class SecretStore {
   selected: SecretDto | null = null;
   form: SecretFormVm | null = null;
   pending: PendingIntent | null = null;
-  filter: ScopeFilter = "all";
   query = "";
   loading = false;
   loaded = false;
@@ -44,7 +40,7 @@ export class SecretStore {
     makeAutoObservable<SecretStore, "ipc">(this, { ipc: false }, { autoBind: true });
   }
 
-  get matchingQuery(): SecretSummaryDto[] {
+  get visible(): SecretSummaryDto[] {
     const query = this.query.trim().toLowerCase();
     if (query.length === 0) return this.summaries;
     return this.summaries.filter(
@@ -52,20 +48,6 @@ export class SecretStore {
         secret.name.toLowerCase().includes(query) ||
         secret.tags.some((tag) => tag.toLowerCase().includes(query)),
     );
-  }
-
-  get visible(): SecretSummaryDto[] {
-    if (this.filter === "all") return this.matchingQuery;
-    return this.matchingQuery.filter((secret) => secret.scope === this.filter);
-  }
-
-  get counts(): Record<ScopeFilter, number> {
-    const counts: Record<ScopeFilter, number> = { all: 0, personal: 0, shared: 0, public: 0 };
-    for (const secret of this.matchingQuery) {
-      counts.all += 1;
-      counts[secret.scope] += 1;
-    }
-    return counts;
   }
 
   get total(): number {
@@ -85,7 +67,7 @@ export class SecretStore {
     this.loading = true;
     this.error = null;
     try {
-      const summaries = await this.ipc.call("secrets.list", {});
+      const summaries = await this.ipc.call("secrets.list@2", {});
       runInAction(() => {
         this.summaries = [...summaries];
         this.loaded = true;
@@ -105,7 +87,7 @@ export class SecretStore {
     this.selected = null;
     this.form = null;
     try {
-      const secret = await this.ipc.call("secrets.get", { id });
+      const secret = await this.ipc.call("secrets.get@2", { id });
       runInAction(() => {
         if (this.selectedId !== id) return;
         this.selected = secret;
@@ -181,10 +163,6 @@ export class SecretStore {
     this.form = new SecretFormVm(this.selected);
   }
 
-  setFilter(filter: ScopeFilter): void {
-    this.filter = filter;
-  }
-
   setQuery(query: string): void {
     this.query = query;
   }
@@ -208,11 +186,11 @@ export class SecretStore {
   }
 
   async create(input: CreateSecretInput): Promise<boolean> {
-    return await this.persist(async () => await this.ipc.call("secrets.create", input));
+    return await this.persist(async () => await this.ipc.call("secrets.create@2", input));
   }
 
   async update(input: UpdateSecretInput): Promise<boolean> {
-    return await this.persist(async () => await this.ipc.call("secrets.update", input));
+    return await this.persist(async () => await this.ipc.call("secrets.update@2", input));
   }
 
   async removeSelected(): Promise<boolean> {
@@ -285,7 +263,6 @@ export class SecretStore {
     const summary: SecretSummaryDto = {
       id: secret.id,
       name: secret.name,
-      scope: secret.scope,
       hint: secret.hint,
       tags: [...secret.tags],
       usageCount: secret.usageCount,

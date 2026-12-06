@@ -2,12 +2,9 @@ import { mdiAccountCircleOutline, mdiKeyOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import {
   PROVIDER_CAPABILITIES,
-  PROVIDER_KINDS,
   type AccountId,
   type AdapterFamily,
-  type ProviderKind,
   type SecretId,
-  isAccountFamily,
 } from "@zvs/shared";
 import Button from "../../ui/atoms/buttons/Button";
 import Chip from "../../ui/atoms/Chip";
@@ -16,15 +13,14 @@ import SelectInput from "../../ui/atoms/SelectInput";
 import StatusDot from "../../ui/atoms/StatusDot";
 import TextInput from "../../ui/atoms/TextInput";
 import Field from "../../ui/molecules/Field";
-import AuthModeSwitch from "./AuthModeSwitch";
 import type { ProviderFormVm } from "./ProviderFormVm";
 import {
   ADAPTER_LABELS,
   CAPABILITY_LABELS,
-  KIND_LABELS,
   PROVIDER_TYPE_LABEL,
   STATUS_LABELS,
   statusTone,
+  suggestedBaseUrl,
 } from "./providerPresentation";
 import { useStore } from "../../stores/useStore";
 import Alert from "../../ui/molecules/Alert";
@@ -39,8 +35,6 @@ function ConnectionCard({ vm, onManageSecrets }: ConnectionCardProps) {
   const summary = providers.selectedSummary;
   const pickable = providers.secrets;
   const account = vm.account;
-  const hasAuthModeChoice = !vm.isLocal && vm.descriptor.authModes.length > 1;
-  const showsVendor = !vm.isLocal && !isAccountFamily(vm.adapter);
 
   return (
     <section className="flex min-w-0 flex-col gap-3.5 rounded-card border border-line bg-main-850 p-5">
@@ -99,32 +93,10 @@ function ConnectionCard({ vm, onManageSecrets }: ConnectionCardProps) {
             />
           </Field>
         </div>
-
-        {showsVendor ? (
-          <Field label="Вендор">
-            <SelectInput
-              label="Вендор"
-              value={vm.kind}
-              options={PROVIDER_KINDS.map((kind) => ({ value: kind, label: KIND_LABELS[kind] }))}
-              onChange={(value) => {
-                vm.setKind(value as ProviderKind);
-              }}
-            />
-          </Field>
-        ) : null}
       </div>
 
       {vm.isLocal ? null : (
         <div className="flex flex-col gap-3">
-          {hasAuthModeChoice ? (
-            <Field label="Способ авторизации" error={vm.errorOf("authMode")}>
-              <AuthModeSwitch
-                value={vm.authMode}
-                disabledReason={vm.authModeDisabledReason}
-                onChange={vm.setAuthMode}
-              />
-            </Field>
-          ) : null}
           {vm.usesAccount ? (
             <Field label="Связанный аккаунт" error={vm.errorOf("accountId")}>
               {vm.accountOptions.length === 0 ? (
@@ -182,7 +154,7 @@ function ConnectionCard({ vm, onManageSecrets }: ConnectionCardProps) {
                   id="provider-base-url"
                   mono
                   value={vm.baseUrl}
-                  placeholder="https://ollama.com/v1"
+                  placeholder={suggestedBaseUrl(vm.adapter)}
                   invalid={vm.errorOf("baseUrl") !== undefined}
                   onChange={(event) => {
                     vm.setBaseUrl(event.target.value);
@@ -192,6 +164,7 @@ function ConnectionCard({ vm, onManageSecrets }: ConnectionCardProps) {
 
               <Field
                 label="API-токен"
+                required={vm.adapter === "anthropic"}
                 help="Ключ доступа из раздела «Секреты»."
                 error={vm.errorOf("secretId")}
               >
@@ -203,10 +176,15 @@ function ConnectionCard({ vm, onManageSecrets }: ConnectionCardProps) {
                       placeholder="Выберите секрет"
                       searchable
                       invalid={vm.errorOf("secretId") !== undefined}
-                      options={pickable.map((secret) => ({
-                        value: secret.id,
-                        label: `${secret.name} — ${secret.hint}`,
-                      }))}
+                      options={[
+                        ...(vm.adapter === "openai-compatible"
+                          ? [{ value: "", label: "Без API-токена" }]
+                          : []),
+                        ...pickable.map((secret) => ({
+                          value: secret.id,
+                          label: `${secret.name} — ${secret.hint}`,
+                        })),
+                      ]}
                       onChange={(value) => {
                         vm.setSecretId(value === "" ? null : (value as SecretId));
                       }}

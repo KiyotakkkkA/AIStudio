@@ -1,12 +1,10 @@
 import { LOCAL_BASE_URL } from "@zvs/shared";
 import type {
   AdapterFamily,
-  AuthMode,
   ModelCapability,
   ProbeOutcomeDto,
   ProbeResultDto,
   ProviderCapability,
-  ProviderKind,
   ProviderStatus,
   ProviderSummaryDto,
 } from "@zvs/shared";
@@ -27,25 +25,14 @@ export const CAPABILITY_LIST_HEADINGS: Record<ProviderCapability, string> = {
   image: "Провайдеры изображений",
 };
 
-export const KIND_LABELS: Record<ProviderKind, string> = {
-  ollama: "Ollama",
-  openrouter: "OpenRouter",
-  mistral: "Mistral",
-  "openai-compatible": "Иное (совместимое с OpenAI)",
-};
-
 export const ADAPTER_LABELS: Record<AdapterFamily, string> = {
   openai: "OpenAI (подписка ChatGPT)",
   copilot: "GitHub Copilot (подписка)",
   "openai-compatible": "Совместимый с OpenAI (API)",
+  anthropic: "Совместимый с Anthropic (API)",
   "qwen-web": "Qwen (веб)",
   "zai-web": "Z.ai (веб)",
   local: "Локальные модели",
-};
-
-export const AUTH_MODE_LABELS: Record<AuthMode, string> = {
-  api: "API-ключ",
-  account: "Аккаунт",
 };
 
 export const MODEL_CAPABILITY_LABELS: Record<ModelCapability, string> = {
@@ -64,23 +51,18 @@ export const PARAMETER_LABELS = {
   maxOutputTokens: "Бюджет ответа",
 } as const;
 
-const KIND_BASE_URLS: Record<ProviderKind, string> = {
-  ollama: "https://ollama.com/api",
-  openrouter: "https://openrouter.ai/api/v1",
-  mistral: "https://api.mistral.ai/v1",
-  "openai-compatible": "",
-};
-
 const ADAPTER_BASE_URLS: Partial<Record<AdapterFamily, string>> = {
   openai: "https://api.openai.com/v1",
+  "openai-compatible": "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com",
   copilot: "https://api.githubcopilot.com",
   "qwen-web": "https://chat.qwen.ai/api/v2",
   "zai-web": "https://chat.z.ai/api",
   local: LOCAL_BASE_URL,
 };
 
-export function suggestedBaseUrl(kind: ProviderKind, adapter: AdapterFamily): string {
-  return ADAPTER_BASE_URLS[adapter] ?? KIND_BASE_URLS[kind];
+export function suggestedBaseUrl(adapter: AdapterFamily): string {
+  return ADAPTER_BASE_URLS[adapter] ?? "";
 }
 
 export function statusTone(status: ProviderStatus): StatusTone {

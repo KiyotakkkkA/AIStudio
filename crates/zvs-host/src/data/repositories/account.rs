@@ -335,7 +335,7 @@ impl<'c> AccountRepository<'c> {
 
 #[cfg(test)]
 mod tests {
-    use zvs_contract::{AdapterFamily, AuthMode, ProviderCapability, ProviderKind, SecretScope};
+    use zvs_contract::{AdapterFamily, AuthMode, ProviderCapability, ProviderKind};
 
     use super::*;
     use crate::data::repositories::{ProviderDraft, ProviderPatch, Repositories, SecretDraft};
@@ -374,7 +374,6 @@ mod tests {
                 id: None,
                 r#type: "custom".to_owned(),
                 name: name.to_owned(),
-                scope: SecretScope::Personal,
                 cipher: None,
                 cipher_version: 1,
                 hint: None,
