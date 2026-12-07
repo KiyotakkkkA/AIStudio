@@ -64,6 +64,8 @@ export const STATUS_TONES: Readonly<Record<BrowserAgentStatus, StatusTone>> = {
 
 const TOOL_ACTIONS: Readonly<Record<string, string>> = {
   "browser.navigate": "переход",
+  "browser.tabs": "просмотр открытых вкладок",
+  "browser.select_tab": "переключение вкладки",
   "browser.read_page": "чтение страницы",
   "browser.screenshot": "снимок страницы",
   "browser.find": "поиск на странице",

@@ -160,9 +160,17 @@ pub struct Handles {
     by_handle: HashMap<String, ElementRef>,
     by_node: HashMap<(String, i64), String>,
     next: u64,
+    tab: String,
 }
 
 impl Handles {
+    pub fn for_tab(label: &str) -> Self {
+        Self {
+            tab: format!("-{label}"),
+            ..Self::default()
+        }
+    }
+
     pub fn issue(&mut self, origin: &str, node: &AxNode) -> Option<String> {
         let backend = node.backend_dom_node_id?;
         let key = (origin.to_owned(), backend);
@@ -173,7 +181,7 @@ impl Handles {
             self.clear();
         }
         self.next += 1;
-        let handle = format!("e{}", self.next);
+        let handle = format!("e{}{}", self.next, self.tab);
         self.by_handle.insert(
             handle.clone(),
             ElementRef {
@@ -415,6 +423,21 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn tabs_issue_different_handles_for_the_same_backend_node() {
+        let nodes = fixture();
+        let mut first = Handles::for_tab("tab-1");
+        let mut second = Handles::for_tab("tab-2");
+        let handle = first
+            .issue("https://example.com", &nodes[0])
+            .expect("handle");
+        assert_ne!(
+            second.issue("https://example.com", &nodes[0]).as_deref(),
+            Some(handle.as_str())
+        );
+        assert!(second.get(&handle).is_none());
+    }
 
     fn fixture() -> Vec<AxNode> {
         serde_json::from_value(json!([

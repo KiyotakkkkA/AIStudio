@@ -23,7 +23,8 @@ use zvs_contract::{
     BrowserTheme, SiteIconDto, SiteIconInput,
 };
 use zvs_host::browser::automation::{
-    DownloadedFile, NO_BROWSER_TAB, PageMatches, PageScreenshot, PageSnapshot, PageState, conflict,
+    BROWSER_TARGET_CHANGED, DownloadedFile, NO_BROWSER_TAB, OpenTab, PageMatches, PageScreenshot,
+    PageSnapshot, PageState, SharedAutomation, conflict,
 };
 use zvs_host::browser::network::{NetworkLog, har};
 use zvs_host::browser::{
@@ -36,7 +37,7 @@ use zvs_host::platform::navigation::{SharedNavigator, WorkspaceRoute};
 use zvs_host::platform::paths::utc_stamp;
 use zvs_host::platform::theme::PaletteMode;
 
-use crate::browser::automation::{DownloadHooks, Downloads, Session, Sessions};
+use crate::browser::automation::{Document, DownloadHooks, Downloads, Session, Sessions};
 use crate::browser::bearer::{BearerTokens, request_filters};
 use crate::browser::cdp::{DEFAULT_CALL_TIMEOUT, WebviewCdp};
 use crate::browser::cookies::{CookieMeta, cleared_domains};
@@ -106,7 +107,14 @@ struct Inner {
 }
 
 #[derive(Clone)]
-pub struct BrowserWorkspace(Arc<Inner>);
+pub struct BrowserWorkspace(Arc<Inner>, Option<Arc<PinnedTab>>);
+
+struct PinnedTab {
+    id: String,
+    label: String,
+    session: Arc<Session>,
+    document: Document,
+}
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -148,36 +156,39 @@ impl BrowserWorkspace {
                 |browser| browser.join("downloads"),
             )
         });
-        let workspace = Self(Arc::new(Inner {
-            app,
-            profile,
-            lifecycle,
-            tokens,
-            navigator,
-            agent,
-            links: Mutex::default(),
-            subscription: Mutex::default(),
-            model: Mutex::default(),
-            chrome: Mutex::default(),
-            creating: Mutex::default(),
-            sites: Mutex::default(),
-            recorders: Mutex::default(),
-            sessions: Sessions::default(),
-            downloads: Arc::new(Downloads::with_pending(
-                download_dir,
-                pending_downloads_dir(&profile_dir),
-            )),
-            shown: Mutex::default(),
-            subscribers: Mutex::default(),
-            work: Mutex::new(sender),
-            labels: AtomicU64::new(0),
-            hooked: AtomicBool::new(false),
-            autofill: Mutex::default(),
-            library: std::sync::OnceLock::new(),
-            icons: std::sync::OnceLock::new(),
-            extensions: Mutex::default(),
-            extensions_synced: AtomicBool::new(false),
-        }));
+        let workspace = Self(
+            Arc::new(Inner {
+                app,
+                profile,
+                lifecycle,
+                tokens,
+                navigator,
+                agent,
+                links: Mutex::default(),
+                subscription: Mutex::default(),
+                model: Mutex::default(),
+                chrome: Mutex::default(),
+                creating: Mutex::default(),
+                sites: Mutex::default(),
+                recorders: Mutex::default(),
+                sessions: Sessions::default(),
+                downloads: Arc::new(Downloads::with_pending(
+                    download_dir,
+                    pending_downloads_dir(&profile_dir),
+                )),
+                shown: Mutex::default(),
+                subscribers: Mutex::default(),
+                work: Mutex::new(sender),
+                labels: AtomicU64::new(0),
+                hooked: AtomicBool::new(false),
+                autofill: Mutex::default(),
+                library: std::sync::OnceLock::new(),
+                icons: std::sync::OnceLock::new(),
+                extensions: Mutex::default(),
+                extensions_synced: AtomicBool::new(false),
+            }),
+            None,
+        );
         let finished = Arc::downgrade(&workspace.0);
         let subscription = workspace.0.lifecycle.subscribe(move |event| {
             if let BrowserLifecycleEvent::LinkFinished { url } = event
@@ -763,7 +774,7 @@ impl BrowserWorkspace {
             .on_permission_request(|_, _| PermissionResponse::Deny)
             .on_page_load(move |_, _| {
                 if let Some(inner) = publisher.upgrade() {
-                    BrowserWorkspace(inner).post(Work::Layout);
+                    BrowserWorkspace(inner, None).post(Work::Layout);
                 }
             });
         if let Some(args) = crate::e2e::browser_args() {
@@ -814,7 +825,7 @@ impl BrowserWorkspace {
             .on_new_window(move |url, features| {
                 opener
                     .upgrade()
-                    .and_then(|inner| BrowserWorkspace(inner).adopt_popup(&url, &features))
+                    .and_then(|inner| BrowserWorkspace(inner, None).adopt_popup(&url, &features))
                     .unwrap_or(NewWindowResponse::Deny)
             })
     }
@@ -1171,41 +1182,136 @@ impl BrowserWorkspace {
     }
 
     fn session(&self) -> Result<(String, Arc<Session>), AppError> {
+        if let Some(tab) = &self.1 {
+            return Ok((tab.label.clone(), tab.session.clone()));
+        }
         let label = self
             .active_label()
             .ok_or_else(|| conflict(NO_BROWSER_TAB))?;
+        let session = self.session_for(&label)?;
+        Ok((label, session))
+    }
+
+    fn session_for(&self, label: &str) -> Result<Arc<Session>, AppError> {
         let webview = lock(&self.0.sites)
-            .get(&label)
+            .get(label)
             .cloned()
             .ok_or_else(|| conflict(NO_BROWSER_TAB))?;
-        let session = self
+        Ok(self
             .0
             .sessions
-            .open(&label, || WebviewCdp::client(webview, DEFAULT_CALL_TIMEOUT));
-        Ok((label, session))
+            .open(label, || WebviewCdp::client(webview, DEFAULT_CALL_TIMEOUT)))
     }
 
     async fn engaged(&self) -> Result<(String, Arc<Session>), AppError> {
         let (label, session) = self.session()?;
+        if self.active_label().as_deref() != Some(label.as_str()) {
+            return Err(conflict(BROWSER_TARGET_CHANGED));
+        }
         for other in self.0.sessions.all() {
             if !Arc::ptr_eq(&other, &session) {
                 let _ = other.present(false).await;
             }
         }
         let _ = session.present(true).await;
+        self.verify().await?;
+        if self.active_label().as_deref() != Some(label.as_str()) {
+            return Err(conflict(BROWSER_TARGET_CHANGED));
+        }
         Ok((label, session))
     }
 }
 
 #[async_trait]
 impl AutomationPort for BrowserWorkspace {
+    async fn bind(
+        self: Arc<Self>,
+        tab_id: Option<&str>,
+        allow_empty: bool,
+    ) -> Result<SharedAutomation, AppError> {
+        let target = {
+            let model = lock(&self.0.model);
+            if let Some(id) = tab_id {
+                let label = model.label_of(id).ok_or_else(|| conflict(UNKNOWN_TAB))?;
+                Some((id.to_owned(), label))
+            } else {
+                model
+                    .active()
+                    .map(|tab| (tab.id.clone(), tab.label.clone()))
+            }
+        };
+        let Some((id, label)) = target else {
+            return if allow_empty {
+                Ok(self)
+            } else {
+                Err(conflict(NO_BROWSER_TAB))
+            };
+        };
+        let session = self.session_for(&label)?;
+        let document = session.document().await?;
+        Ok(Arc::new(Self(
+            self.0.clone(),
+            Some(Arc::new(PinnedTab {
+                id,
+                label,
+                session,
+                document,
+            })),
+        )))
+    }
+
+    async fn verify(&self) -> Result<(), AppError> {
+        if let Some(tab) = &self.1
+            && tab.document != tab.session.document().await?
+        {
+            return Err(conflict(BROWSER_TARGET_CHANGED));
+        }
+        Ok(())
+    }
+
+    fn tabs(&self) -> Vec<OpenTab> {
+        let state = lock(&self.0.model).state();
+        state
+            .tabs
+            .into_iter()
+            .filter_map(|tab| {
+                let origin = site_origin(&tab.url);
+                if origin.is_none() && !tab.url.is_empty() {
+                    return None;
+                }
+                Some(OpenTab {
+                    active: state.active_id.as_deref() == Some(tab.id.as_str()),
+                    id: tab.id,
+                    title: tab.title,
+                    origin,
+                })
+            })
+            .collect()
+    }
+
+    async fn select_tab(&self) -> Result<PageState, AppError> {
+        let tab = self.1.as_ref().ok_or_else(|| conflict(NO_BROWSER_TAB))?;
+        let workspace = self.clone();
+        let id = tab.id.clone();
+        off_thread(move || workspace.command(BrowserCommand::Switch { id }).map(drop))
+            .await
+            .map_err(|_| conflict(UNKNOWN_TAB))?;
+        tab.session.page().await
+    }
+
     fn target(&self, handle: &str) -> Option<ElementTarget> {
+        if let Some(tab) = &self.1 {
+            return tab.session.target(handle, Some(&tab.document));
+        }
         let label = self.active_label()?;
-        self.0.sessions.get(&label)?.target(handle)
+        self.0.sessions.get(&label)?.target(handle, None)
     }
 
     fn origin(&self) -> Option<String> {
-        self.active_origin()
+        self.1.as_ref().map_or_else(
+            || self.active_origin(),
+            |tab| site_origin(&tab.document.url),
+        )
     }
 
     async fn highlight(&self, handle: Option<&str>) -> Result<(), AppError> {
@@ -1214,7 +1320,7 @@ impl AutomationPort for BrowserWorkspace {
     }
 
     async fn navigate(&self, url: &str) -> Result<PageState, AppError> {
-        if self.active_label().is_none() {
+        if self.1.is_none() && self.active_label().is_none() {
             let workspace = self.clone();
             off_thread(move || workspace.ensure_tab())
                 .await
@@ -1296,7 +1402,7 @@ fn run(inner: &Weak<Inner>, receiver: &Receiver<Work>) {
         let Some(inner) = inner.upgrade() else {
             return;
         };
-        let workspace = BrowserWorkspace(inner);
+        let workspace = BrowserWorkspace(inner, None);
         match work {
             Work::Signal(label, signal) => workspace.signal(&label, signal),
             Work::Adopt(label) => workspace.adopt(&label),

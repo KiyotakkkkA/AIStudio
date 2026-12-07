@@ -37,6 +37,8 @@ pub struct SiteDecision {
 pub const fn site_action(capability: BrowserCapability) -> BrowserSiteAction {
     match capability {
         BrowserCapability::Navigate
+        | BrowserCapability::Tabs
+        | BrowserCapability::SelectTab
         | BrowserCapability::ReadPage
         | BrowserCapability::Screenshot
         | BrowserCapability::Find => BrowserSiteAction::Browse,

@@ -1979,6 +1979,8 @@ absent.
 | Node | Site action | Default | Notes |
 | --- | --- | --- | --- |
 | `browser.navigate` | browse | allow | Blocked schemes: `file:`, `data:`, `javascript:` |
+| `browser.tabs` | browse | allow | Lists open Studio tabs with an effective `allow` rule for browsing |
+| `browser.select_tab` | browse | allow | Selects an existing Studio tab by its ID and continues from its live page |
 | `browser.read_page` | browse | allow | Accessibility tree, not raw DOM — smaller and less injectable |
 | `browser.screenshot` | browse | allow | Saves JPEG to the owner's attachments/browser folder and returns its path; pixels require a separate fs.read call |
 | `browser.find` | browse | allow | Locates an element, returns a handle |
@@ -2010,8 +2012,10 @@ exceed what Tools allows, only narrow it.
 > `ask`. Every browser node resolves its origin and element in `prepare` and declares them in
 > `access` (TASK_078); the person step raises the approval with scope `site:<origin>` and, for an
 > element, the target's role and name, and the node's attendant reports it to the agent panel. The model sees elements only as opaque handles (`e12`) issued from
-> the accessibility tree and kept per tab with their origin; the driver maps a handle to a
-> backend node id and refuses it when the page's origin has changed or the node is gone.
+> the accessibility tree and namespaced to the tab that issued them; the driver maps a handle to a
+> backend node id and refuses it when the page's origin has changed or the node is gone. The host
+> pins the tab and CDP document at preparation and verifies them before acting, including after an
+> approval. A tab switch invalidates an action prepared against the previous active tab.
 > `credentials.rs` decides a credential or payment field from the input type, autocomplete
 > tokens and the words in its name, id, placeholder, aria-label and labels; the driver checks
 > it before focusing and again after. A click is refused when the element, or whatever is

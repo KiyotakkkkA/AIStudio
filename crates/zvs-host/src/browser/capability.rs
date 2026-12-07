@@ -3,6 +3,8 @@ use zvs_contract::ToolTier;
 use super::policy::is_web_url;
 
 pub const BROWSER_NAVIGATE: &str = "browser.navigate";
+pub const BROWSER_TABS: &str = "browser.tabs";
+pub const BROWSER_SELECT_TAB: &str = "browser.select_tab";
 pub const BROWSER_READ_PAGE: &str = "browser.read_page";
 pub const BROWSER_SCREENSHOT: &str = "browser.screenshot";
 pub const BROWSER_FIND: &str = "browser.find";
@@ -14,6 +16,8 @@ pub const BROWSER_DOWNLOAD: &str = "browser.download";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BrowserCapability {
     Navigate,
+    Tabs,
+    SelectTab,
     ReadPage,
     Screenshot,
     Find,
@@ -31,8 +35,10 @@ pub enum BrowserTier {
 }
 
 impl BrowserCapability {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Navigate,
+        Self::Tabs,
+        Self::SelectTab,
         Self::ReadPage,
         Self::Screenshot,
         Self::Find,
@@ -45,6 +51,8 @@ impl BrowserCapability {
     pub const fn key(self) -> &'static str {
         match self {
             Self::Navigate => BROWSER_NAVIGATE,
+            Self::Tabs => BROWSER_TABS,
+            Self::SelectTab => BROWSER_SELECT_TAB,
             Self::ReadPage => BROWSER_READ_PAGE,
             Self::Screenshot => BROWSER_SCREENSHOT,
             Self::Find => BROWSER_FIND,
@@ -63,7 +71,12 @@ impl BrowserCapability {
 
     pub const fn tier(self) -> BrowserTier {
         match self {
-            Self::Navigate | Self::ReadPage | Self::Screenshot | Self::Find => BrowserTier::Auto,
+            Self::Navigate
+            | Self::Tabs
+            | Self::SelectTab
+            | Self::ReadPage
+            | Self::Screenshot
+            | Self::Find => BrowserTier::Auto,
             Self::Click | Self::Type => BrowserTier::PerSite,
             Self::Submit | Self::Download => BrowserTier::AlwaysAsk,
         }
@@ -74,7 +87,10 @@ impl BrowserCapability {
     }
 
     pub const fn side_effect(self) -> bool {
-        !matches!(self, Self::ReadPage | Self::Screenshot | Self::Find)
+        !matches!(
+            self,
+            Self::Tabs | Self::ReadPage | Self::Screenshot | Self::Find
+        )
     }
 }
 
@@ -120,6 +136,8 @@ mod tests {
             tiers,
             [
                 ("browser.navigate", BrowserTier::Auto),
+                ("browser.tabs", BrowserTier::Auto),
+                ("browser.select_tab", BrowserTier::Auto),
                 ("browser.read_page", BrowserTier::Auto),
                 ("browser.screenshot", BrowserTier::Auto),
                 ("browser.find", BrowserTier::Auto),

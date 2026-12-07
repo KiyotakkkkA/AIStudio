@@ -7,6 +7,8 @@ use zvs_contract::{AppError, AppErrorCode};
 use super::page::PageElement;
 
 pub const NO_BROWSER_TAB: &str = "Нет открытой вкладки браузера";
+pub const BROWSER_TARGET_CHANGED: &str =
+    "Вкладка или страница изменилась. Выберите вкладку снова и повторите действие";
 pub const UNKNOWN_HANDLE: &str =
     "Элемент не найден: получите его заново через browser.find или browser.read_page";
 pub const STALE_HANDLE: &str =
@@ -42,6 +44,13 @@ pub fn failed(message: &str) -> AppError {
 pub struct PageState {
     pub url: String,
     pub title: String,
+}
+
+pub struct OpenTab {
+    pub id: String,
+    pub title: String,
+    pub origin: Option<String>,
+    pub active: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +92,24 @@ pub struct ElementTarget {
 
 #[async_trait]
 pub trait AutomationPort: Send + Sync {
+    async fn bind(
+        self: Arc<Self>,
+        tab_id: Option<&str>,
+        allow_empty: bool,
+    ) -> Result<SharedAutomation, AppError>;
+
+    async fn verify(&self) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    fn tabs(&self) -> Vec<OpenTab> {
+        Vec::new()
+    }
+
+    async fn select_tab(&self) -> Result<PageState, AppError> {
+        Err(conflict(NO_BROWSER_TAB))
+    }
+
     fn target(&self, handle: &str) -> Option<ElementTarget>;
 
     fn origin(&self) -> Option<String>;

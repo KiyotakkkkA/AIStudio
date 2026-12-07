@@ -164,8 +164,19 @@ struct AxTree {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Navigated {
-    #[serde(default)]
+    frame_id: String,
+    loader_id: Option<String>,
     error_text: Option<String>,
+    #[serde(default)]
+    is_download: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LifecycleEvent {
+    frame_id: String,
+    loader_id: String,
+    name: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -227,17 +238,54 @@ fn center(quad: &[f64]) -> Option<(f64, f64)> {
 pub struct Session {
     cdp: CdpClient,
     enabled: tokio::sync::Mutex<bool>,
-    handles: Mutex<Handles>,
+    handles: Mutex<ObservedHandles>,
     presence: tokio::sync::Mutex<Option<String>>,
     cursor: Mutex<Option<(f64, f64)>>,
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Document {
+    pub id: String,
+    pub loader_id: String,
+    pub url: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DocumentReply {
+    frame_tree: DocumentTree,
+}
+
+#[derive(Deserialize)]
+struct DocumentTree {
+    frame: Document,
+}
+
+struct ObservedHandles {
+    document: Option<Document>,
+    handles: Handles,
+}
+
+impl ObservedHandles {
+    fn observe(&mut self, document: Document) -> &mut Handles {
+        if self.document.as_ref() != Some(&document) {
+            self.handles.clear();
+            self.document = Some(document);
+        }
+        &mut self.handles
+    }
+}
+
 impl Session {
-    pub fn new(cdp: CdpClient) -> Self {
+    fn new(cdp: CdpClient, handles: Handles) -> Self {
         Self {
             cdp,
             enabled: tokio::sync::Mutex::new(false),
-            handles: Mutex::default(),
+            handles: Mutex::new(ObservedHandles {
+                document: None,
+                handles,
+            }),
             presence: tokio::sync::Mutex::new(None),
             cursor: Mutex::default(),
         }
@@ -247,14 +295,21 @@ impl Session {
         self.cdp.close();
     }
 
-    pub fn target(&self, handle: &str) -> Option<ElementTarget> {
-        lock(&self.handles)
-            .get(handle)
-            .map(|element| ElementTarget {
-                origin: element.origin.clone(),
-                role: element.role.clone(),
-                name: element.name.clone(),
-            })
+    pub async fn document(&self) -> Result<Document, AppError> {
+        let reply: DocumentReply = decode(self.send("Page.getFrameTree", json!({})).await?)?;
+        Ok(reply.frame_tree.frame)
+    }
+
+    pub fn target(&self, handle: &str, document: Option<&Document>) -> Option<ElementTarget> {
+        let observed = lock(&self.handles);
+        if document.is_some() && observed.document.as_ref() != document {
+            return None;
+        }
+        observed.handles.get(handle).map(|element| ElementTarget {
+            origin: element.origin.clone(),
+            role: element.role.clone(),
+            name: element.name.clone(),
+        })
     }
 
     async fn send(&self, method: &str, params: Value) -> Result<Value, AppError> {
@@ -363,7 +418,9 @@ impl Session {
             }
             *enabled = false;
         }
-        lock(&self.handles).clear();
+        let mut observed = lock(&self.handles);
+        observed.handles.clear();
+        observed.document = None;
     }
 
     pub async fn page(&self) -> Result<PageState, AppError> {
@@ -384,29 +441,52 @@ impl Session {
         self.ensure_enabled().await?;
         let mut loaded = self
             .cdp
-            .subscribe("Page.loadEventFired")
+            .subscribe("Page.lifecycleEvent")
             .map_err(|error| broken(&error))?;
+        self.send("Page.setLifecycleEventsEnabled", json!({ "enabled": true }))
+            .await?;
         let navigated: Navigated =
             decode(self.send("Page.navigate", json!({ "url": url })).await?)?;
         if let Some(error) = navigated.error_text.filter(|text| !text.is_empty()) {
             return Err(failed(NAVIGATION_FAILED).with_detail("cause", error));
         }
-        let _ = tokio::time::timeout(LOAD_TIMEOUT, loaded.next()).await;
+        if navigated.is_download {
+            return Err(failed(NAVIGATION_FAILED));
+        }
+        if let Some(loader) = navigated.loader_id {
+            tokio::time::timeout(LOAD_TIMEOUT, async {
+                while let Some(event) = loaded.next_as::<LifecycleEvent>().await {
+                    let event = event.map_err(|error| broken(&error))?;
+                    if event.name == "load"
+                        && event.loader_id == loader
+                        && event.frame_id == navigated.frame_id
+                    {
+                        return Ok(());
+                    }
+                }
+                Err(failed(NAVIGATION_FAILED))
+            })
+            .await
+            .map_err(|_| failed(NAVIGATION_FAILED))??;
+        }
         self.page().await
     }
 
-    async fn tree(&self) -> Result<(PageState, Vec<AxNode>), AppError> {
+    async fn tree(&self) -> Result<(PageState, Document, Vec<AxNode>), AppError> {
         self.ensure_enabled().await?;
+        let document = self.document().await?;
         let page = self.page().await?;
         let tree: AxTree = decode(self.send("Accessibility.getFullAXTree", json!({})).await?)?;
-        Ok((page, tree.nodes))
+        Ok((page, document, tree.nodes))
     }
 
     pub async fn read_page(&self) -> Result<PageSnapshot, AppError> {
-        let (page, nodes) = self.tree().await?;
-        let origin = site_origin(&page.url);
+        let (page, document, nodes) = self.tree().await?;
+        let origin = site_origin(&document.url);
+        let mut observed = lock(&self.handles);
+        let handles = observed.observe(document);
         let outline = match &origin {
-            Some(origin) => page::outline(&nodes, Some((origin, &mut lock(&self.handles)))),
+            Some(origin) => page::outline(&nodes, Some((origin, handles))),
             None => page::outline(&nodes, None),
         };
         Ok(PageSnapshot {
@@ -418,9 +498,12 @@ impl Session {
     }
 
     pub async fn find(&self, query: &str, role: Option<&str>) -> Result<PageMatches, AppError> {
-        let (page, nodes) = self.tree().await?;
-        let matches = match site_origin(&page.url) {
-            Some(origin) => page::find(&nodes, &origin, &mut lock(&self.handles), query, role),
+        let (page, document, nodes) = self.tree().await?;
+        let origin = site_origin(&document.url);
+        let mut observed = lock(&self.handles);
+        let handles = observed.observe(document);
+        let matches = match origin {
+            Some(origin) => page::find(&nodes, &origin, handles, query, role),
             None => Vec::new(),
         };
         Ok(PageMatches { page, matches })
@@ -453,24 +536,25 @@ impl Session {
         })
     }
 
-    async fn resolve(&self, handle: &str) -> Result<Resolved, AppError> {
-        self.ensure_enabled().await?;
-        let element = lock(&self.handles)
+    fn observed_element(&self, handle: &str, document: &Document) -> Result<ElementRef, AppError> {
+        let observed = lock(&self.handles);
+        let element = observed
+            .handles
             .get(handle)
-            .cloned()
             .ok_or_else(|| conflict(UNKNOWN_HANDLE))?;
-        let page = self.page().await?;
-        if site_origin(&page.url).as_deref() != Some(element.origin.as_str()) {
+        if observed.document.as_ref() != Some(document) {
             return Err(conflict(STALE_HANDLE));
         }
-        let frame = self
-            .cdp
-            .main_frame()
-            .await
-            .map_err(|error| broken(&error))?;
+        Ok(element.clone())
+    }
+
+    async fn resolve(&self, handle: &str) -> Result<Resolved, AppError> {
+        self.ensure_enabled().await?;
+        let document = self.document().await?;
+        let element = self.observed_element(handle, &document)?;
         let world = self
             .cdp
-            .create_isolated_world(&frame, WORLD)
+            .create_isolated_world(&document.id, WORLD)
             .await
             .map_err(|error| broken(&error))?;
         let object_id = self
@@ -544,14 +628,8 @@ impl Session {
             return Ok(());
         };
         self.ensure_enabled().await?;
-        let element = lock(&self.handles)
-            .get(handle)
-            .cloned()
-            .ok_or_else(|| conflict(UNKNOWN_HANDLE))?;
-        let page = self.page().await?;
-        if site_origin(&page.url).as_deref() != Some(element.origin.as_str()) {
-            return Err(conflict(STALE_HANDLE));
-        }
+        let document = self.document().await?;
+        let element = self.observed_element(handle, &document)?;
         self.send(
             "Overlay.highlightNode",
             json!({
@@ -1126,7 +1204,7 @@ impl Sessions {
         Arc::clone(
             lock(&self.0)
                 .entry(label.to_owned())
-                .or_insert_with(|| Arc::new(Session::new(connect()))),
+                .or_insert_with(|| Arc::new(Session::new(connect(), Handles::for_tab(label)))),
         )
     }
 
