@@ -34,7 +34,7 @@ use crate::platform::clock::{SharedClock, SystemClock};
 use crate::platform::events::{EventBus, EventSink};
 use crate::platform::external::{open_in_system_browser, system_url_opener};
 use crate::platform::ids::system_ids;
-use crate::platform::logger::{FileLogger, LogLevel, LoggerOptions, silent_logger};
+use crate::platform::logger::{ExtendedLogger, FileLogger, LogLevel, LoggerOptions, silent_logger};
 use crate::platform::paths::StudioLayout;
 use crate::policy::{ExecPolicyOptions, ExecPolicyService};
 use crate::services::accounts::{AccountBrowser, AccountServiceOptions};
@@ -175,6 +175,11 @@ impl LocalHost {
             DatabaseAccounts::new(database.clone(), None, secrets.clone(), logger.clone())
                 .with_openai_secrets(credentials.clone()),
         );
+        drivers.logger = logger.clone();
+        drivers.extended_logger = Some(ExtendedLogger::new(logger.clone(), {
+            let settings = SettingService::new(database.clone(), clock.clone());
+            move || settings.extended_diagnostics_enabled()
+        }));
         let drivers = Arc::new(ProviderRegistry::new(drivers));
         let providers = ProviderService::new(ProviderServiceOptions::new(
             database.clone(),

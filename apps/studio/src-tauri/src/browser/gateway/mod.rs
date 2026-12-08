@@ -167,8 +167,9 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn unreachable() -> AppError {
+fn unreachable(reason: &'static str) -> AppError {
     AppError::new(AppErrorCode::ProviderUnreachable, UNREACHABLE_MESSAGE)
+        .with_detail("reason", reason)
 }
 
 fn refused_origin() -> AppError {
@@ -414,14 +415,14 @@ impl Body {
             }
             Some(PageMessage::Error { .. }) => {
                 self.exchange.settle();
-                self.fail(unreachable())
+                self.fail(unreachable("gateway-body-error"))
             }
             Some(PageMessage::Head { .. } | PageMessage::Challenge) => {
                 self.fail(protocol_violation())
             }
             None => {
                 self.exchange.settle();
-                self.fail(unreachable())
+                self.fail(unreachable("gateway-body-closed"))
             }
         }
     }
@@ -551,7 +552,7 @@ impl AccountGateway {
                         "Could not open the account gateway",
                         &[("origin", json!(origin)), ("error", json!(error))],
                     );
-                    return Err(unreachable());
+                    return Err(unreachable("gateway-page-open"));
                 }
                 Err(_) => {
                     logger.log(
@@ -567,7 +568,9 @@ impl AccountGateway {
             *current = Some(live.clone());
             Ok(live)
         });
-        opening.await.map_err(|_| unreachable())?
+        opening
+            .await
+            .map_err(|_| unreachable("gateway-task-ended"))?
     }
 
     async fn discard(&self, origin: &str, broken: &Live) {
@@ -610,7 +613,7 @@ impl AccountGateway {
                 if attempts < 2 {
                     continue;
                 }
-                return Err(unreachable());
+                return Err(unreachable("gateway-route-unavailable"));
             };
             let exchange = Exchange {
                 page: Arc::clone(&live.page),
@@ -668,7 +671,7 @@ impl AccountGateway {
                     if attempts < 2 {
                         continue;
                     }
-                    return Err(unreachable());
+                    return Err(unreachable("gateway-request-start"));
                 }
             }
         }
@@ -746,9 +749,13 @@ impl AccountGateway {
                     final_url,
                     redirected,
                 })) => break Ok((status, headers, final_url, redirected)),
-                Some(Some(PageMessage::Error { .. }) | None) => {
+                Some(Some(PageMessage::Error { .. })) => {
                     exchange.settle();
-                    break Err(unreachable());
+                    break Err(unreachable("gateway-response-error"));
+                }
+                Some(None) => {
+                    exchange.settle();
+                    break Err(unreachable("gateway-response-closed"));
                 }
                 Some(Some(PageMessage::Chunk { .. } | PageMessage::End)) => {
                     break Err(protocol_violation());

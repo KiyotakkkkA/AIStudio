@@ -77,6 +77,7 @@ import { EXTENSIONS_ID, EXTENSIONS_LABEL } from "../browser/browserExtensionsCop
 import {
   APP_ROW_LABELS,
   CLI_ROW_LABELS,
+  DIAGNOSTICS_ROW,
   FONT_FAMILY_LABEL,
   FONT_SIZE_LABEL,
   FX_EFFECTS_LABEL,
@@ -195,6 +196,7 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { id: DATA_IMPORT_ID, section: "data", label: DATA_IMPORT_TITLE },
   { id: STORAGE_CLEAR_ID, section: "data", label: STORAGE_CLEAR_CACHE },
   { id: STORAGE_RESET_ID, section: "data", label: STORAGE_RESET_LABEL },
+  { id: DIAGNOSTICS_ROW.key, section: "diagnostics", label: DIAGNOSTICS_ROW.label },
   { id: SETTING_IDS.components, section: "components", label: SECTION_LABELS.components },
   { id: CLI_SETTING_ID, section: "cli", label: CLI_TITLE },
   { id: CLI_THEME_SETTING_ID, section: "cli", label: CLI_THEME_LABEL },

@@ -38,6 +38,38 @@ pub trait Logger: Send + Sync {
 
 pub type SharedLogger = Arc<dyn Logger>;
 
+/// Emits opt-in diagnostics through the same logger and level filters as ordinary logs.
+#[derive(Clone)]
+pub struct ExtendedLogger {
+    logger: SharedLogger,
+    enabled: Arc<dyn Fn() -> bool + Send + Sync>,
+}
+
+impl ExtendedLogger {
+    pub fn new(logger: SharedLogger, enabled: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        Self {
+            logger,
+            enabled: Arc::new(enabled),
+        }
+    }
+
+    pub fn log(
+        &self,
+        level: LogLevel,
+        scope: &str,
+        message: &str,
+        fields: impl FnOnce() -> Vec<Field<'static>>,
+    ) -> bool {
+        if !(self.enabled)() {
+            return false;
+        }
+        let mut fields = fields();
+        fields.push(("extended", Value::Bool(true)));
+        self.logger.log(level, scope, message, &fields);
+        true
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SilentLogger;
 

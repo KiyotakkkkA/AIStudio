@@ -67,7 +67,9 @@ use zvs_host::platform::device::{DeviceProbe, DeviceProbeOptions};
 use zvs_host::platform::disk::free_bytes;
 use zvs_host::platform::events::{EventBus, EventBusOptions, EventRecorder};
 use zvs_host::platform::ids::system_ids;
-use zvs_host::platform::logger::{FileLogger, LogLevel, LoggerOptions, SharedLogger};
+use zvs_host::platform::logger::{
+    ExtendedLogger, FileLogger, LogLevel, LoggerOptions, SharedLogger,
+};
 use zvs_host::platform::metrics::nvidia_monitor;
 use zvs_host::platform::navigation::SharedNavigator;
 use zvs_host::platform::paths::{PathEnvironment, SharedPaths, StudioLayout, StudioPaths};
@@ -858,6 +860,10 @@ fn compose(
         paths.assets_dir.clone(),
     )));
     registry.logger = logger.clone();
+    registry.extended_logger = Some(ExtendedLogger::new(logger.clone(), {
+        let settings = settings.clone();
+        move || settings.extended_diagnostics_enabled()
+    }));
     let registry = Arc::new(ProviderRegistry::new(registry));
     let providers = ProviderService::new(ProviderServiceOptions::new(
         Arc::clone(&database),

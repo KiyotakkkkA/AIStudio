@@ -329,16 +329,34 @@ pub fn network_failure(error: &(dyn StdError + 'static)) -> AppError {
                 .is_some_and(reqwest::Error::is_timeout)
         })
     {
-        return AppError::new(AppErrorCode::ProviderUnreachable, TIMED_OUT_MESSAGE);
+        return AppError::new(AppErrorCode::ProviderUnreachable, TIMED_OUT_MESSAGE)
+            .with_detail("reason", "network-timeout");
     }
     if chain.iter().any(|cause| {
         cause
             .downcast_ref::<reqwest::Error>()
             .is_some_and(reqwest::Error::is_connect)
     }) {
-        return AppError::new(AppErrorCode::ProviderUnreachable, UNREACHABLE_MESSAGE);
+        return AppError::new(AppErrorCode::ProviderUnreachable, UNREACHABLE_MESSAGE)
+            .with_detail("reason", "network-connect");
     }
-    request_failed()
+    let reason = chain
+        .iter()
+        .find_map(|cause| cause.downcast_ref::<reqwest::Error>())
+        .map_or("network-error", |error| {
+            if error.is_body() {
+                "network-body"
+            } else if error.is_decode() {
+                "network-decode"
+            } else if error.is_builder() {
+                "network-request-build"
+            } else if error.is_redirect() {
+                "network-redirect"
+            } else {
+                "network-error"
+            }
+        });
+    request_failed().with_detail("reason", reason)
 }
 
 pub fn raw_error_text(error: &AppError) -> String {
@@ -665,10 +683,11 @@ mod tests {
         let slow = network_failure(&plain("operation timed out"));
         assert_eq!(slow.code, AppErrorCode::ProviderUnreachable);
         assert_eq!(slow.message, TIMED_OUT_MESSAGE);
-        assert_eq!(slow.details, None);
+        assert_eq!(detail(&slow, "reason"), Some(&json!("network-timeout")));
         let boom = network_failure(&plain("boom"));
         assert_eq!(boom.code, AppErrorCode::Unknown);
         assert_eq!(boom.message, REQUEST_FAILED_MESSAGE);
+        assert_eq!(detail(&boom, "reason"), Some(&json!("network-error")));
     }
 
     #[test]

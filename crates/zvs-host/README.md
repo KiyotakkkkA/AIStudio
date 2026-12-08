@@ -372,8 +372,8 @@ and races it against the provider timeout (`settings.timeoutSeconds`, else 30 s)
 `CancellationToken` and the service's own shutdown token. The timeout covers building the
 driver too. The result is a `ProbeOutcome` (`probe_outcome.rs`): `ok`, `ok-empty`,
 `auth-failed`, `account-not-linked`, `session-expired`, `unreachable`, `rate-limited` or
-`error`. Vendor messages never reach the outcome; they go to the `warn` line
-`Probe did not succeed` as `raw`. `provider_status.rs` turns the outcome and the credential
+`error`. A failed probe records its kind and structured error metadata through the shared
+provider diagnostics. `provider_status.rs` turns the outcome and the credential
 lifetimes (secret `rotatesAt`, account `token_expires_at` in seconds) into the card status.
 
 A saved probe runs as a spawned task keyed by provider id, so a second caller joins the first

@@ -10,6 +10,7 @@ detail; this file is the map and the algorithms.
 | Path                      | Contents                                                                                                                     |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `ports.rs`                | The driver traits, `GenerateRequest`, `ChatMessage`, `ToolSpec`, `ToolCall`, `TextDelta`, `TokenUsage`                       |
+| `diagnostics.rs`          | Shared failure logging for provider drivers, transports and connection probes                                                |
 | `registry.rs`             | `ProviderRegistry`: builds, caches and invalidates drivers; `DatabaseAccounts`                                               |
 | `capabilities.rs`         | `AdapterCapabilities`, `Honours` (which tunables a family respects), `unsupported_parameters`                                |
 | `http.rs`                 | `HttpClient`: one `reqwest` client (rustls, OS roots, system proxy, no cookie store)                                         |
@@ -45,6 +46,18 @@ snapshot. Asking for a driver whose stored fingerprint differs rebuilds it, so a
 provider or a re-link takes effect on the next call without explicit cache management.
 `invalidate_by_secret` and `invalidate_by_account` drop drivers when a secret or account
 changes underneath them. Building a driver resolves no secret; the key is read per request.
+
+## Diagnostics
+
+The registry observes driver operations and shared HTTP transports. Failure entries in the
+`providers` scope carry the operation, elapsed time, and available error codes. Stream failures
+also carry the number of items received. Transport endpoints are logged as known route names.
+
+For a new opt-in diagnostic, accept an `ExtendedLogger` and call
+`extended.log(level, scope, message, || fields)`. The closure builds fields only when
+`diagnostics.extended` is enabled. Use structured metadata and keep credentials, prompts,
+response bodies and arbitrary URLs out of fields. Text and image generation currently use the
+opt-in logger for request counts, duration and outcome, with first-item timing for streams.
 
 ## Cancellation and timeouts
 

@@ -14,6 +14,7 @@ const APP_SETTING_KEYS = [
   "memory.enabled",
   "memory.model",
   "cli.confirmLoosening",
+  "diagnostics.extended",
 ] as const;
 export type AppSettingKey = (typeof APP_SETTING_KEYS)[number];
 
@@ -28,6 +29,7 @@ const APP_SETTING_DEFAULTS: Record<AppSettingKey, boolean> = {
   "memory.enabled": true,
   "memory.model": true,
   "cli.confirmLoosening": true,
+  "diagnostics.extended": false,
 };
 
 const APP_SETTING_DEPENDENTS: Partial<Record<AppSettingKey, readonly AppSettingKey[]>> = {

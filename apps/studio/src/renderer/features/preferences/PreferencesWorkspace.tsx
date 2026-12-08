@@ -24,6 +24,7 @@ import {
   mdiFileImportOutline,
   mdiHarddisk,
   mdiInformationOutline,
+  mdiPulse,
   mdiMicrophoneOutline,
   mdiPackageVariantClosed,
   mdiPaletteOutline,
@@ -82,6 +83,7 @@ import {
   APP_DESCRIPTION,
   APP_NAME,
   APP_ROW_LABELS,
+  DIAGNOSTICS_ROW,
   DIAGNOSTICS_TITLE,
   FONT_FAMILY_HINT,
   FONT_FAMILY_LABEL,
@@ -232,6 +234,7 @@ const SECTION_ICONS: Record<PreferenceSection, string> = {
   memory: mdiBrain,
   data: mdiHarddisk,
   about: mdiInformationOutline,
+  diagnostics: mdiPulse,
   components: mdiPackageVariantClosed,
   cli: mdiConsole,
   voice: mdiMicrophoneOutline,
@@ -1409,6 +1412,7 @@ function PreferencesWorkspace() {
                 {section === "memory" ? <MemorySection /> : null}
                 {section === "data" ? <DataSection /> : null}
                 {section === "about" ? <AboutSection /> : null}
+                {section === "diagnostics" ? <ToggleSettingRow row={DIAGNOSTICS_ROW} /> : null}
                 {section === "cli" ? <CliSection /> : null}
                 {section === "voice" ? <VoiceSection /> : null}
                 {section === "browser" ? <BrowserPreferences /> : null}

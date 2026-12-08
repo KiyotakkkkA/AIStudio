@@ -9,6 +9,7 @@ use super::adapters::{
     ZAI_DEFAULT_TIMEOUT_SECONDS, adapter_entry_named,
 };
 use super::capabilities::AdapterCapabilities;
+use super::diagnostics::ProviderDiagnostics;
 use super::errors::session_expired;
 use super::http::HttpClient;
 use super::identity::ProbeAccountCredentials;
@@ -19,7 +20,7 @@ use super::transport::{
 };
 use crate::data::schema::{AccountRow, ProviderRow};
 use crate::data::{Database, Repositories};
-use crate::platform::logger::{LogLevel, SharedLogger, silent_logger};
+use crate::platform::logger::{ExtendedLogger, LogLevel, SharedLogger, silent_logger};
 
 pub trait ProviderSource: Send + Sync {
     fn find_by_id(&self, id: &str) -> Result<Option<ProviderRow>, AppError>;
@@ -267,6 +268,7 @@ pub struct ProviderRegistryOptions {
     pub local_models: Option<SharedModelStore>,
     pub local_engine: Option<SharedEmbeddingEngine>,
     pub logger: SharedLogger,
+    pub extended_logger: Option<ExtendedLogger>,
 }
 
 impl ProviderRegistryOptions {
@@ -283,6 +285,7 @@ impl ProviderRegistryOptions {
             local_models: None,
             local_engine: None,
             logger: silent_logger(),
+            extended_logger: None,
         }
     }
 }
@@ -302,6 +305,7 @@ pub struct ProviderRegistry {
     local_models: Option<SharedModelStore>,
     local_engine: RwLock<Option<SharedEmbeddingEngine>>,
     logger: SharedLogger,
+    extended_logger: Option<ExtendedLogger>,
     cache: Mutex<HashMap<String, CacheEntry>>,
 }
 
@@ -336,6 +340,7 @@ impl ProviderRegistry {
             local_models: options.local_models,
             local_engine: RwLock::new(options.local_engine),
             logger: options.logger,
+            extended_logger: options.extended_logger,
             cache: Mutex::new(HashMap::new()),
         }
     }
@@ -385,6 +390,19 @@ impl ProviderRegistry {
     }
 
     pub fn ephemeral_driver(&self, row: &ProviderRow) -> Result<AiDriver, AppError> {
+        let diagnostics =
+            ProviderDiagnostics::new(row, &self.logger).with_extended(&self.extended_logger);
+        let started = tokio::time::Instant::now();
+        self.build_driver(row, &diagnostics)
+            .map(|driver| diagnostics.driver(driver))
+            .inspect_err(|error| diagnostics.failure("build-driver", started, error, &[]))
+    }
+
+    fn build_driver(
+        &self,
+        row: &ProviderRow,
+        diagnostics: &ProviderDiagnostics,
+    ) -> Result<AiDriver, AppError> {
         if row.adapter == "copilot" {
             Self::require_auth_mode(&super::adapters::copilot::COPILOT_CAPABILITIES, row)?;
             return Ok(AiDriver {
@@ -410,7 +428,7 @@ impl ProviderRegistry {
             transport: if local {
                 None
             } else {
-                Some(self.transport(row)?)
+                Some(diagnostics.transport(self.transport(row)?))
             },
             logger: self.logger.clone(),
             local_models: self.local_models.clone(),
@@ -741,6 +759,43 @@ mod tests {
         assert_eq!(error.code, AppErrorCode::Unknown);
         assert_eq!(error.message, "adapter made-up is not implemented yet");
         assert_eq!(fixture.key.calls(), 0);
+    }
+
+    #[tokio::test]
+    async fn registry_logs_http_and_driver_failures_without_the_vendor_response() {
+        let server = MockServer::start().await;
+        let private = "private vendor response";
+        server.reply(
+            "/api/v1/models",
+            Reply::json(json!({ "error": { "message": private } })).with_status(503),
+        );
+        let fixture = Fixture::new();
+        let row = fixture.create(&router(server.url("/api/v1")));
+        let logger = MemoryLogger::shared();
+        let providers = ProviderRegistry::new(ProviderRegistryOptions {
+            logger: logger.clone(),
+            ..ProviderRegistryOptions::new(
+                Arc::new(DatabaseProviders::new(fixture.database.shared())),
+                fixture.key.clone(),
+                direct_http(),
+            )
+        });
+
+        let error = providers
+            .text(&row.id)
+            .expect("builds")
+            .list_models(&CancellationToken::new())
+            .await
+            .expect_err("preserves the failure");
+        assert_eq!(error.code, AppErrorCode::ProviderUnreachable);
+        let entries = logger.matching(crate::drivers::ai::diagnostics::FAILURE_MESSAGE);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].fields["operation"], json!("http-request"));
+        assert_eq!(entries[0].fields["endpoint"], json!("models"));
+        assert_eq!(entries[0].fields["status"], json!(503));
+        assert_eq!(entries[1].fields["operation"], json!("list-text-models"));
+        assert_eq!(entries[1].fields["providerId"], json!(row.id));
+        assert!(!format!("{entries:?}").contains(private));
     }
 
     #[tokio::test]

@@ -12,6 +12,7 @@ use crate::platform::theme::{
 };
 
 pub type SettingDto = SettingsSetOutput;
+pub const EXTENDED_DIAGNOSTICS_SETTING_KEY: &str = "diagnostics.extended";
 
 #[derive(Clone)]
 pub struct SettingService {
@@ -37,6 +38,11 @@ impl SettingService {
             .into_iter()
             .map(to_dto)
             .collect()
+    }
+
+    pub fn extended_diagnostics_enabled(&self) -> bool {
+        self.get(EXTENDED_DIAGNOSTICS_SETTING_KEY)
+            .is_ok_and(|setting| setting.is_some_and(|setting| setting.value == Value::Bool(true)))
     }
 
     pub fn apply_appearance(&self, port: &dyn ThemePort) -> Result<(), AppError> {

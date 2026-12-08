@@ -358,9 +358,16 @@ async fn each_failure_code_maps_to_its_kind_without_exposing_vendor_messages() {
                 }
             );
         }
-        let logged = fixture.logger.matching("Probe did not succeed");
+        let logged = fixture
+            .logger
+            .matching(crate::drivers::ai::diagnostics::FAILURE_MESSAGE)
+            .into_iter()
+            .filter(|entry| entry.fields["operation"] == json!("probe"))
+            .collect::<Vec<_>>();
         assert_eq!(logged.len(), 1);
         assert_eq!(logged[0].fields["kind"], json!(kind));
+        assert_eq!(logged[0].fields["code"], json!(code));
+        assert!(!format!("{logged:?}").contains("private payload"));
     }
 }
 

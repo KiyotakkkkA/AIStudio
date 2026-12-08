@@ -60,6 +60,7 @@ export const PREFERENCE_SECTIONS = [
   "memory",
   "data",
   "about",
+  "diagnostics",
   "components",
   "cli",
   "voice",

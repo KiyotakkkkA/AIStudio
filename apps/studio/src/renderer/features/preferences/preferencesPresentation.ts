@@ -53,6 +53,7 @@ export const SECTION_LABELS: Record<PreferenceSection, string> = {
   memory: "Память",
   data: "Данные",
   about: "О приложении",
+  diagnostics: DIAGNOSTICS_TITLE,
   browser: "Браузер",
   device: DEVICE_TITLE,
   components: "Компоненты",
@@ -68,7 +69,16 @@ export const PREFERENCE_GROUPS: readonly {
 }[] = [
   {
     label: PREFERENCES_GROUP,
-    sections: ["general", "profile", "appearance", "notifications", "memory", "data", "about"],
+    sections: [
+      "general",
+      "profile",
+      "appearance",
+      "notifications",
+      "memory",
+      "data",
+      "about",
+      "diagnostics",
+    ],
   },
   { label: EXTENSIONS_GROUP, sections: ["browser", "device", "components", "voice", "cli"] },
 ];
@@ -81,6 +91,7 @@ export const SECTION_HINTS: Record<PreferenceSection, string> = {
   memory: "Сохранённые сведения, полученные в диалогах.",
   data: "Место на диске, занятое данными приложения, и очистка кэша.",
   about: "Справка об установленном приложении",
+  diagnostics: "Параметры журналирования работы приложения.",
   components: "Среды выполнения для MCP-серверов.",
   cli: "Настройка утилиты командной строки.",
   voice: "Настройка распознавания голоса и управление голосовым вводом.",
@@ -96,6 +107,12 @@ export interface ToggleRowCopy {
   readonly label: string;
   readonly hint: string;
 }
+
+export const DIAGNOSTICS_ROW: ToggleRowCopy = {
+  key: "diagnostics.extended",
+  label: "Разрешить приложению собирать расширенные диагностические данные",
+  hint: "Запись дополнительных сведений о ходе и длительности генерации в журнал приложения.",
+};
 
 export const GENERAL_ROWS: readonly ToggleRowCopy[] = [
   {

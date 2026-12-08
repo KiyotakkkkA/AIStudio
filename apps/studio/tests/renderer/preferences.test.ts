@@ -133,7 +133,16 @@ test("the application group lists its sections in order and the extensions group
   ).toEqual([
     [
       "Приложение",
-      ["Общие", "Профиль", "Внешний вид", "Уведомления", "Память", "Данные", "О приложении"],
+      [
+        "Общие",
+        "Профиль",
+        "Внешний вид",
+        "Уведомления",
+        "Память",
+        "Данные",
+        "О приложении",
+        SECTION_LABELS.diagnostics,
+      ],
     ],
     [
       "Расширения",
@@ -172,11 +181,17 @@ test("application settings load with their defaults and persist each toggle", as
     "memory.enabled": true,
     "memory.model": true,
     "cli.confirmLoosening": true,
+    "diagnostics.extended": false,
   });
   await store.set("notifications.enabled", false);
   await store.set("app.autostart", true);
+  await store.set("diagnostics.extended", true);
   expect(stored.get("notifications.enabled")).toBe(false);
   expect(stored.get("app.autostart")).toBe(true);
+  expect(stored.get("diagnostics.extended")).toBe(true);
+  const restored = appSettings(Object.fromEntries(stored)).store;
+  await restored.load();
+  expect(restored.values["diagnostics.extended"]).toBe(true);
 });
 
 test("notification kinds keep their values while notifications are off", async () => {

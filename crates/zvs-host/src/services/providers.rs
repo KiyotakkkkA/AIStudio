@@ -29,7 +29,8 @@ use crate::data::schema::{AccountRow, ModelRow, ProviderRow, ProviderSettings};
 use crate::data::{DataError, Database, Repositories};
 use crate::drivers::ai::adapters::{adapter_entry, adapter_entry_named};
 use crate::drivers::ai::capabilities::AdapterCapabilities;
-use crate::drivers::ai::errors::{cancelled, raw_error_text, timed_out};
+use crate::drivers::ai::diagnostics::ProviderDiagnostics;
+use crate::drivers::ai::errors::{cancelled, timed_out};
 use crate::drivers::ai::ports::{AiDriver, DiscoveredModel};
 use crate::drivers::ai::registry::ProviderRegistry;
 use crate::platform::clock::SharedClock;
@@ -588,6 +589,7 @@ impl Inner {
             .unwrap_or(Duration::from_secs(self.timeout_seconds));
         let controller = self.shutdown.child_token();
         let started = self.clock.now();
+        let diagnostics_started = tokio::time::Instant::now();
         let result = tokio::select! {
             biased;
             () = controller.cancelled() => Err(cancelled()),
@@ -610,15 +612,11 @@ impl Inner {
             }
             Err(error) => {
                 let outcome = failure_outcome(&error);
-                self.logger.log(
-                    LogLevel::Warn,
-                    "providers",
-                    "Probe did not succeed",
-                    &[
-                        ("raw", json!(raw_error_text(&error))),
-                        ("providerId", json!(row.id)),
-                        ("kind", json!(outcome.kind())),
-                    ],
+                ProviderDiagnostics::new(row, &self.logger).failure(
+                    "probe",
+                    diagnostics_started,
+                    &error,
+                    &[("kind", json!(outcome.kind()))],
                 );
                 outcome
             }

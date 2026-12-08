@@ -4,6 +4,7 @@ import { contract, type Contract } from "@zvs/shared";
 import { createFakeBridge } from "../../../../test/helpers/fakeBridge.ts";
 import { UiStore } from "../../src/renderer/stores/UiStore.ts";
 import {
+  DIAGNOSTICS_ROW,
   FONT_FAMILY_LABEL,
   FONT_SIZE_LABEL,
   NOTIFICATION_KIND_ROWS,
@@ -37,6 +38,7 @@ test("every setting id is unique and a notification kind falls back to its maste
   expect(new Set(ids).size).toBe(ids.length);
   const kind = SETTING_ENTRIES.find((entry) => entry.id === NOTIFICATION_KIND_ROWS[0]!.key);
   expect(kind?.fallback).toBe(NOTIFICATIONS_ROW.key);
+  expect(searchSettings(DIAGNOSTICS_ROW.label)[0]?.entry.section).toBe("diagnostics");
 });
 
 test("revealing a setting opens its section and picking another section clears the target", () => {
