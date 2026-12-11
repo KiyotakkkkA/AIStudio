@@ -15,6 +15,7 @@
   --color-window-canvas: var(--zvs-window-canvas);
   --color-window-frame: var(--zvs-window-frame);
   --color-window-workspace: var(--zvs-window-workspace);
+  --color-window-section: var(--zvs-window-section);
   --color-window-sidebar: var(--zvs-window-sidebar);
 }
 
@@ -304,6 +305,7 @@ body,
   --zvs-window-canvas: var(--color-main-950);
   --zvs-window-frame: var(--color-main-950);
   --zvs-window-workspace: var(--color-main-900);
+  --zvs-window-section: var(--color-main-850);
   --zvs-window-sidebar: var(--color-main-800);
 }
 
@@ -311,6 +313,7 @@ body,
   --zvs-window-canvas: color-mix(in srgb, var(--color-main-950) 60%, transparent);
   --zvs-window-frame: transparent;
   --zvs-window-workspace: color-mix(in srgb, var(--color-main-900) 20%, transparent);
+  --zvs-window-section: color-mix(in srgb, var(--color-main-850) 32%, transparent);
   --zvs-window-sidebar: color-mix(in srgb, var(--color-main-800) 32%, transparent);
 }
 

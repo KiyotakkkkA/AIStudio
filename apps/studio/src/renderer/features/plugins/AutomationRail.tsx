@@ -43,7 +43,7 @@ function AutomationRail({ store }: { readonly store: PluginStore }) {
   return (
     <aside
       aria-label={RAIL_LABEL}
-      className="flex min-h-0 w-71.5 flex-none flex-col border-l border-line bg-main-800"
+      className="flex min-h-0 w-71.5 flex-none flex-col border-l border-line bg-window-sidebar"
     >
       <ScrollArea className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 py-4">
         <div className={`mt-0.5 ${HEADING}`}>{TOOLS_HEADING}</div>

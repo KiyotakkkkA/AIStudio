@@ -31,7 +31,7 @@ export default observer(function DownloadDetailRail({ store }: { readonly store:
     return (
       <aside
         aria-label="Детали загрузки"
-        className="flex w-78.5 flex-none flex-col border-l border-line bg-main-800"
+        className="flex w-78.5 flex-none flex-col border-l border-line bg-window-sidebar"
       >
         {awaitingData(store) ? (
           <RailSkeleton />
@@ -72,7 +72,7 @@ export default observer(function DownloadDetailRail({ store }: { readonly store:
   return (
     <aside
       aria-label="Детали загрузки"
-      className="flex w-78.5 flex-none flex-col border-l border-line bg-main-800"
+      className="flex w-78.5 flex-none flex-col border-l border-line bg-window-sidebar"
     >
       <ScrollArea className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 py-4">
         {item?.kind === "runtime" && isToolchainRef(item.ref) && store.runtimeError !== null ? (

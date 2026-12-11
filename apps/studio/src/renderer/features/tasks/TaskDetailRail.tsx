@@ -29,7 +29,7 @@ export default observer(function TaskDetailRail({ store }: { readonly store: Tas
   return (
     <aside
       aria-label="Детали запуска"
-      className="flex w-80 flex-none flex-col border-l border-line bg-main-800"
+      className="flex w-80 flex-none flex-col border-l border-line bg-window-sidebar"
     >
       {run === null && awaitingData(store) ? (
         <RailSkeleton />

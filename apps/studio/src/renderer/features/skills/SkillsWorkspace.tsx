@@ -207,7 +207,7 @@ function SkillsWorkspace() {
                   <SkillFileView store={store} vm={form} />
                 )}
               </div>
-              <div className="flex flex-none items-center justify-end gap-3 border-t border-line bg-main-900 px-4.5 py-3">
+              <div className="flex flex-none items-center justify-end gap-3 border-t border-line bg-window-workspace px-4.5 py-3">
                 <Button
                   tone="secondary"
                   disabled={(!form.isNew && !form.dirty) || store.saving}
