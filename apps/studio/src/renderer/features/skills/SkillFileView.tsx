@@ -2,6 +2,7 @@ import { mdiDeleteOutline, mdiFileOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { CodeView } from "@kiyotakkkka/zvs-uikit-lib/code-view";
+import type { ReactNode } from "react";
 import Button from "../../ui/atoms/buttons/Button";
 import Icon from "../../ui/atoms/Icon";
 import EmptyState from "../../ui/molecules/EmptyState";
@@ -34,7 +35,15 @@ function languageOf(path: string): string {
   return LANGUAGES[extension] ?? "text";
 }
 
-function SkillFileView({ store, vm }: { readonly store: SkillStore; readonly vm: SkillFormVm }) {
+function SkillFileView({
+  store,
+  vm,
+  actions,
+}: {
+  readonly store: SkillStore;
+  readonly vm: SkillFormVm;
+  readonly actions: ReactNode;
+}) {
   const path = store.openPath;
   const row = vm.fileRows.find((entry) => entry.path === path) ?? null;
   const file = store.openFile;
@@ -42,7 +51,7 @@ function SkillFileView({ store, vm }: { readonly store: SkillStore; readonly vm:
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-11 flex-none items-center gap-2.5 border-b border-line px-4.5">
+      <div className="flex min-h-11 flex-none flex-wrap items-center gap-2.5 border-b border-line px-4.5 py-1.5">
         <Icon path={mdiFileOutline} size={15} />
         <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-main-100">
           {path}
@@ -54,6 +63,7 @@ function SkillFileView({ store, vm }: { readonly store: SkillStore; readonly vm:
           <Icon path={mdiDeleteOutline} size={15} />
           Удалить файл
         </Button>
+        {actions}
       </div>
       {error === undefined ? null : <Alert className="mx-4.5 mt-3">{error}</Alert>}
       <div className="flex min-h-0 flex-1 flex-col p-4.5">

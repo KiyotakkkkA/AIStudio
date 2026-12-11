@@ -52,6 +52,26 @@ function SkillsWorkspace() {
     return store.dispose;
   }, [store]);
 
+  const formActions =
+    form === null ? null : (
+      <div className="ml-auto flex flex-none items-center gap-2">
+        <Button
+          tone="secondary"
+          disabled={(!form.isNew && !form.dirty) || store.saving}
+          onClick={store.resetForm}
+        >
+          Отменить
+        </Button>
+        <Button
+          tone="primary"
+          disabled={store.saving || (!form.isNew && !form.dirty)}
+          onClick={() => void store.submit()}
+        >
+          {store.saving ? "Сохранение…" : "Сохранить"}
+        </Button>
+      </div>
+    );
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <PageHeader
@@ -202,26 +222,10 @@ function SkillsWorkspace() {
               <div className="flex min-h-0 flex-1">
                 <SkillFileTree store={store} vm={form} />
                 {store.openPath === MANIFEST_PATH ? (
-                  <SkillManifestView store={store} vm={form} />
+                  <SkillManifestView store={store} vm={form} actions={formActions} />
                 ) : (
-                  <SkillFileView store={store} vm={form} />
+                  <SkillFileView store={store} vm={form} actions={formActions} />
                 )}
-              </div>
-              <div className="flex flex-none items-center justify-end gap-3 border-t border-line bg-window-workspace px-4.5 py-3">
-                <Button
-                  tone="secondary"
-                  disabled={(!form.isNew && !form.dirty) || store.saving}
-                  onClick={store.resetForm}
-                >
-                  Отменить
-                </Button>
-                <Button
-                  tone="primary"
-                  disabled={store.saving || (!form.isNew && !form.dirty)}
-                  onClick={() => void store.submit()}
-                >
-                  {store.saving ? "Сохранение…" : "Сохранить"}
-                </Button>
               </div>
             </div>
           </>

@@ -53,7 +53,7 @@ function SkillFileTree({ store, vm }: { readonly store: SkillStore; readonly vm:
         Файлы навыка
       </div>
       <ScrollArea className="flex min-h-0 flex-1 flex-col">
-        <TreeView aria-label="Файлы навыка" className="border-none">
+        <TreeView aria-label="Файлы навыка" className="rounded-none border-none bg-transparent">
           <TreeView.Element
             label={MANIFEST_PATH}
             description="Описание и инструкции"

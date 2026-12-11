@@ -1,6 +1,7 @@
 import { mdiAccountOutline, mdiPowerPlugOffOutline, mdiTagOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
+import type { ReactNode } from "react";
 import Chip from "../../ui/atoms/Chip";
 import Icon from "../../ui/atoms/Icon";
 import TextArea from "../../ui/atoms/TextArea";
@@ -15,15 +16,37 @@ import Alert from "../../ui/molecules/Alert";
 function SkillManifestView({
   store,
   vm,
+  actions,
 }: {
   readonly store: SkillStore;
   readonly vm: SkillFormVm;
+  readonly actions: ReactNode;
 }) {
   const skill = vm.isNew ? null : store.selectedSkill;
   const storedIssues = skill?.status === "invalid" && !vm.dirty ? skill.issues : [];
 
   return (
     <ScrollArea className="flex min-h-0 flex-1 flex-col gap-3.5 px-4.5 py-4">
+      <div className="flex flex-none flex-wrap items-center justify-between gap-2">
+        {skill === null || (skill.version === null && skill.author === null) ? null : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {skill.version === null ? null : (
+              <Chip title="Версия">
+                <Icon path={mdiTagOutline} size={12} />
+                {skill.version}
+              </Chip>
+            )}
+            {skill.author === null ? null : (
+              <Chip title="Автор">
+                <Icon path={mdiAccountOutline} size={12} />
+                {skill.author}
+              </Chip>
+            )}
+          </div>
+        )}
+        {actions}
+      </div>
+
       {storedIssues.length > 0 ? (
         <Alert title="Навык нельзя использовать, пока ошибки не исправлены.">
           {storedIssues.map((issue) => (
@@ -42,23 +65,6 @@ function SkillManifestView({
       ) : null}
 
       {vm.banner === null ? null : <Alert>{vm.banner}</Alert>}
-
-      {skill === null || (skill.version === null && skill.author === null) ? null : (
-        <div className="flex flex-none flex-wrap items-center gap-1.5">
-          {skill.version === null ? null : (
-            <Chip title="Версия">
-              <Icon path={mdiTagOutline} size={12} />
-              {skill.version}
-            </Chip>
-          )}
-          {skill.author === null ? null : (
-            <Chip title="Автор">
-              <Icon path={mdiAccountOutline} size={12} />
-              {skill.author}
-            </Chip>
-          )}
-        </div>
-      )}
 
       <div className="flex-none">
         <Field label="Название" htmlFor="skill-name" required error={vm.errorOf("name")}>
