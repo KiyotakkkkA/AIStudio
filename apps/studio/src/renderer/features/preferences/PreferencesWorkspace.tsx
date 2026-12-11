@@ -1412,7 +1412,11 @@ function PreferencesWorkspace() {
                 {section === "memory" ? <MemorySection /> : null}
                 {section === "data" ? <DataSection /> : null}
                 {section === "about" ? <AboutSection /> : null}
-                {section === "diagnostics" ? <ToggleSettingRow row={DIAGNOSTICS_ROW} /> : null}
+                {section === "diagnostics" ? (
+                  <div className="rounded-card border border-line bg-main-850 px-4">
+                    <ToggleSettingRow row={DIAGNOSTICS_ROW} />
+                  </div>
+                ) : null}
                 {section === "cli" ? <CliSection /> : null}
                 {section === "voice" ? <VoiceSection /> : null}
                 {section === "browser" ? <BrowserPreferences /> : null}
