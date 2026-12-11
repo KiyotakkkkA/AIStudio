@@ -111,7 +111,7 @@ export interface ToggleRowCopy {
 export const DIAGNOSTICS_ROW: ToggleRowCopy = {
   key: "diagnostics.extended",
   label: "Разрешить приложению собирать расширенные диагностические данные",
-  hint: "Запись дополнительных сведений о ходе и длительности генерации в журнал приложения.",
+  hint: "Запись дополнительных сведений в журналы.",
 };
 
 export const GENERAL_ROWS: readonly ToggleRowCopy[] = [
