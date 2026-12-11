@@ -120,6 +120,16 @@ fn every_export_table_is_valid_and_private_settings_are_excluded() {
 fn archive_round_trip_restores_files_and_links_without_rewriting_message_text() {
     let source = fixture();
     seed(&source);
+    source
+        .database
+        .with_connection(|connection| {
+            connection.execute(
+                "INSERT INTO setting (key,value,updated_at) VALUES ('ui.fx.blur','true',1)",
+                [],
+            )?;
+            Ok(())
+        })
+        .expect("background blur setting");
     let blobs = source._directory.join("blobs");
     let package = package(&source, vec![Connections, Conversations, Settings], &blobs);
     let archive_path = source._directory.join("sample.dbox");
@@ -158,6 +168,12 @@ fn archive_round_trip_restores_files_and_links_without_rewriting_message_text() 
             let content: String =
                 connection.query_row("SELECT content FROM message", [], |row| row.get(0))?;
             assert_eq!(content, format!("Literal {PROVIDER}"));
+            let background_blur: String = connection.query_row(
+                "SELECT value FROM setting WHERE key = 'ui.fx.blur'",
+                [],
+                |row| row.get(0),
+            )?;
+            assert_eq!(background_blur, "true");
             Ok((id, provider))
         })
         .expect("links");

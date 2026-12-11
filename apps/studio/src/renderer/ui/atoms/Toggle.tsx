@@ -3,12 +3,20 @@ import { InputCheckSlided } from "@kiyotakkkka/zvs-uikit-lib";
 export interface ToggleProps {
   readonly checked: boolean;
   readonly label: string;
+  readonly accessibleLabel?: string;
   readonly onChange: (checked: boolean) => void;
   readonly id?: string;
   readonly disabled?: boolean;
 }
 
-export default function Toggle({ checked, label, onChange, id, disabled = false }: ToggleProps) {
+export default function Toggle({
+  checked,
+  label,
+  accessibleLabel,
+  onChange,
+  id,
+  disabled = false,
+}: ToggleProps) {
   return (
     <InputCheckSlided
       ref={
@@ -29,7 +37,10 @@ export default function Toggle({ checked, label, onChange, id, disabled = false 
       }}
       variant="tertiary"
     >
-      <span className="text-[13px] text-main-200">{label}</span>
+      {accessibleLabel === undefined ? null : <span className="sr-only">{accessibleLabel}</span>}
+      <span className="text-[13px] text-main-200" aria-hidden={accessibleLabel !== undefined}>
+        {label}
+      </span>
     </InputCheckSlided>
   );
 }

@@ -27,6 +27,7 @@ export function bindAppearance(ui: UiStore, root: HTMLElement = document.documen
     autorun(() => {
       root.dataset.motion = ui.motion;
       root.dataset.effects = ui.effects;
+      root.toggleAttribute("data-background-blur", ui.backgroundBlur);
     }),
     autorun(() => {
       const stack = fontStack(ui.fontFamily);

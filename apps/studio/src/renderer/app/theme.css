@@ -440,6 +440,22 @@ select:focus-visible,
   backdrop-filter: none !important;
 }
 
+:root[data-background-blur] :is(.zvs-blur-backdrop, .fixed:has(> [aria-modal="true"])) {
+  backdrop-filter: blur(16px) !important;
+}
+
+:root[data-background-blur] .zvs-blur-surface {
+  background-color: color-mix(in srgb, var(--color-main-900) 82%, transparent);
+  backdrop-filter: blur(12px) !important;
+}
+
+@media (width <= 1250px) {
+  :root[data-background-blur] .zvs-viewer-dock {
+    background-color: color-mix(in srgb, var(--color-main-900) 82%, transparent);
+    backdrop-filter: blur(12px) !important;
+  }
+}
+
 .zvs-shimmer::after {
   background: linear-gradient(90deg, transparent, var(--zvs-shimmer), transparent);
 }

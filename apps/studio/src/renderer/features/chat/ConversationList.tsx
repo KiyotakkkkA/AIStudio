@@ -47,7 +47,7 @@ interface ConversationAction {
   readonly run: () => void;
 }
 
-const CONTEXT_MENU = `w-48 ${MENU_PANEL} backdrop-blur-none`;
+const CONTEXT_MENU = `w-48 ${MENU_PANEL}`;
 
 function select(action: ConversationAction) {
   return (event: MouseEvent<HTMLButtonElement>) => {

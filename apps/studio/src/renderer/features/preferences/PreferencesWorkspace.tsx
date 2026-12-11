@@ -10,7 +10,7 @@ import {
 } from "./dataTransferCopy";
 import DataTransferSettings from "./DataTransferSettings";
 import { observer } from "mobx-react-lite";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   mdiAccountCircleOutline,
@@ -91,6 +91,8 @@ import {
   FONT_SIZE_HINT,
   FONT_SIZE_LABEL,
   FONT_SIZE_OPTIONS,
+  BACKGROUND_BLUR_HINT,
+  BACKGROUND_BLUR_LABEL,
   FX_EFFECTS_HINT,
   FX_EFFECTS_LABEL,
   FX_HINT,
@@ -242,14 +244,6 @@ const SECTION_ICONS: Record<PreferenceSection, string> = {
   device: mdiDevices,
 };
 
-function NestedSettings({ children }: { readonly children: ReactNode }) {
-  return (
-    <div className="my-3 ml-1 rounded-r-control border-l-2 border-line bg-main-900/50 px-4 *:data-setting:py-3">
-      {children}
-    </div>
-  );
-}
-
 const InfoTableRows = observer(function InfoTableRows({
   group,
   rows,
@@ -346,6 +340,18 @@ const AppearanceSection = observer(function AppearanceSection() {
       </PreferenceContainer>
       <PreferenceContainer title="Эффекты интерфейса">
         <SettingRow
+          id={SETTING_IDS.backgroundBlur}
+          label={BACKGROUND_BLUR_LABEL}
+          hint={BACKGROUND_BLUR_HINT}
+        >
+          <Toggle
+            accessibleLabel={BACKGROUND_BLUR_LABEL}
+            label={ui.backgroundBlur ? TOGGLE_ON : TOGGLE_OFF}
+            checked={ui.backgroundBlur}
+            onChange={ui.setBackgroundBlur}
+          />
+        </SettingRow>
+        <SettingRow
           id={SETTING_IDS.fx}
           label={FX_LABEL}
           hint={ui.fxPreset === null && ui.osReducedMotion ? `${FX_HINT} ${FX_OS_NOTE}` : FX_HINT}
@@ -360,8 +366,8 @@ const AppearanceSection = observer(function AppearanceSection() {
             }}
           />
         </SettingRow>
-        <Reveal show={ui.fxPreset === "custom"}>
-          <NestedSettings>
+        {ui.fxPreset === "custom" ? (
+          <>
             <SettingRow id={SETTING_IDS.fxMotion} label={FX_MOTION_LABEL} hint={FX_MOTION_HINT}>
               <SegmentedControl
                 label={FX_MOTION_LABEL}
@@ -384,8 +390,8 @@ const AppearanceSection = observer(function AppearanceSection() {
                 }}
               />
             </SettingRow>
-          </NestedSettings>
-        </Reveal>
+          </>
+        ) : null}
       </PreferenceContainer>
     </div>
   );

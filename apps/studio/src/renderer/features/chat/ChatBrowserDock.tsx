@@ -39,7 +39,7 @@ export default observer(function ChatBrowserDock({ store }: { readonly store: Ch
         onPointerDown={startResize}
         className="w-1.5 flex-none cursor-col-resize bg-main-800 transition-colors hover:bg-accent-line"
       />
-      <BrowserSurface suspended={store.folderRequest !== null} />
+      <BrowserSurface compact suspended={store.folderRequest !== null} />
     </section>
   );
 });

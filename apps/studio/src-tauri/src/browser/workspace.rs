@@ -9,7 +9,8 @@ use async_trait::async_trait;
 use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::webview::{
-    DownloadEvent, NewWindowFeatures, NewWindowResponse, PermissionResponse, WebviewBuilder,
+    DownloadEvent, NewWindowFeatures, NewWindowResponse, PageLoadEvent, PermissionResponse,
+    WebviewBuilder,
 };
 use tauri::window::WindowBuilder;
 use tauri::{
@@ -66,6 +67,13 @@ fn pending_downloads_dir(profile: &std::path::Path) -> PathBuf {
         || profile.join("pending-downloads"),
         |browser| browser.join("pending-downloads"),
     )
+}
+
+fn apply_chrome_display(chrome: &Webview, (compact, background_blur): (bool, bool)) {
+    let _ = chrome.eval(format!(
+        "document.documentElement.toggleAttribute('data-browser-compact', {compact});\n\
+         document.documentElement.toggleAttribute('data-background-blur', {background_blur});"
+    ));
 }
 
 enum Work {
@@ -212,8 +220,11 @@ impl BrowserWorkspace {
 
     pub fn mount(&self, bounds: BrowserBounds) -> Result<(), String> {
         let _creating = lock(&self.0.creating);
-        lock(&self.0.model).mount(bounds);
+        let display_changed = lock(&self.0.model).mount(bounds);
         self.ensure_chrome()?;
+        if display_changed && let Some(chrome) = lock(&self.0.chrome).clone() {
+            apply_chrome_display(&chrome, (bounds.compact, bounds.background_blur));
+        }
         if lock(&self.0.model).is_empty() {
             self.open_tab(None)?;
         }
@@ -772,8 +783,12 @@ impl BrowserWorkspace {
             .on_new_window(|_, _| NewWindowResponse::Deny)
             .on_download(|_, _| false)
             .on_permission_request(|_, _| PermissionResponse::Deny)
-            .on_page_load(move |_, _| {
+            .on_page_load(move |chrome, payload| {
                 if let Some(inner) = publisher.upgrade() {
+                    if payload.event() == PageLoadEvent::Finished {
+                        let display = lock(&inner.model).chrome_display();
+                        apply_chrome_display(&chrome, display);
+                    }
                     BrowserWorkspace(inner, None).post(Work::Layout);
                 }
             });

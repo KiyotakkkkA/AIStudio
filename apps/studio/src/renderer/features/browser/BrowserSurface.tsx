@@ -6,13 +6,16 @@ import { BROWSER_AREA, BROWSER_MOUNT_FAILED } from "./browserCopy";
 
 export default observer(function BrowserSurface({
   suspended = false,
+  compact = false,
   className = "",
 }: {
   readonly suspended?: boolean;
+  readonly compact?: boolean;
   readonly className?: string;
 }) {
   const { ui } = useStore();
   const zoom = interfaceZoom(ui.fontSize);
+  const { backgroundBlur } = ui;
   const hidden = suspended;
   const panel = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
@@ -27,6 +30,8 @@ export default observer(function BrowserSurface({
         y: rect.y * zoom,
         width: rect.width * zoom,
         height: rect.height * zoom,
+        compact,
+        backgroundBlur,
       };
       void window.zvs.call("browser.mount", region).catch(() => {
         if (!disposed) setError(true);
@@ -42,7 +47,7 @@ export default observer(function BrowserSurface({
       window.removeEventListener("resize", update);
       void window.zvs.call("browser.hide", undefined).catch(() => undefined);
     };
-  }, [zoom, hidden]);
+  }, [zoom, hidden, compact, backgroundBlur]);
   return (
     <div ref={panel} className={`relative min-h-0 flex-1 ${className}`} aria-label={BROWSER_AREA}>
       {error && (

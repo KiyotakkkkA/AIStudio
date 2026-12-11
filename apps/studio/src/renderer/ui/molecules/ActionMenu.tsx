@@ -3,7 +3,7 @@ import { Dropdown } from "@kiyotakkkka/zvs-uikit-lib";
 import Icon from "../atoms/Icon";
 
 export const MENU_WIDTH = 192;
-const MENU_SURFACE = "rounded-card border-line bg-main-900 p-1";
+const MENU_SURFACE = "zvs-blur-surface rounded-card border-line bg-main-900 p-1";
 export const MENU_PANEL = `${MENU_SURFACE} shadow-pop`;
 export const MENU_ITEM = "text-[13px] text-main-100";
 export const MENU_DANGER = "text-[13px] text-err hover:bg-err-soft hover:text-err";

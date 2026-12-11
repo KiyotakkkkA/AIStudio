@@ -17,6 +17,10 @@ pub struct BrowserBounds {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    #[serde(default)]
+    pub compact: bool,
+    #[serde(default)]
+    pub background_blur: bool,
 }
 
 impl Validate for BrowserBounds {

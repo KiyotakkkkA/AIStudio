@@ -6,6 +6,8 @@ export const BrowserBounds = z.object({
   y: z.number().finite().min(0),
   width: z.number().finite().min(0),
   height: z.number().finite().min(0),
+  compact: z.boolean().default(false),
+  backgroundBlur: z.boolean().default(false),
 });
 export const BrowserCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("state") }),

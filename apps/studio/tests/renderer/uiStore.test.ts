@@ -41,7 +41,7 @@ test("the store restores rail and route from the host through the real bridge co
   assert.equal(ui.railWidth, 64);
   assert.deepEqual(
     bridge.calls.map((call) => call.channel),
-    Array.from({ length: 11 }, () => "settings.get"),
+    Array.from({ length: 12 }, () => "settings.get"),
   );
 });
 
@@ -206,6 +206,27 @@ test("stored effect values that are not levels fall back to the defaults", async
   assert.equal(ui.fxPreset, null);
   assert.equal(ui.customMotion, "full");
   assert.equal(ui.customEffects, "full");
+});
+
+test("background blur defaults off and persists independently of the effects preset", async () => {
+  const { bridge, stored } = settingsBridge({
+    "ui.fx.preset": "none",
+    "ui.fx.blur": "false",
+  });
+  const ui = new UiStore(client(bridge));
+  await ui.restore();
+  assert.equal(ui.backgroundBlur, false);
+
+  ui.setBackgroundBlur(true);
+  ui.setBackgroundBlur(true);
+  await Promise.resolve();
+  assert.equal(ui.effects, "none");
+  assert.equal(stored.get("ui.fx.blur"), true);
+  assert.equal(bridge.calls.filter((call) => call.channel === "settings.set").length, 1);
+
+  const reopened = new UiStore(client(bridge));
+  await reopened.restore();
+  assert.equal(reopened.backgroundBlur, true);
 });
 
 test("events pushed through the bridge reach the router that subscribed to the stream", () => {

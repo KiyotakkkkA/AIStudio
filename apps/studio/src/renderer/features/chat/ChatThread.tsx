@@ -656,7 +656,7 @@ export default observer(function ChatThread({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={pop}
-                className="fixed inset-0 z-50 flex items-center justify-center bg-main-950/85 p-10"
+                className="zvs-blur-backdrop fixed inset-0 z-50 flex items-center justify-center bg-main-950/85 p-10"
                 onClick={() => setPreview(null)}
               >
                 <motion.div

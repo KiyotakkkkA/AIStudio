@@ -19,6 +19,7 @@ pub const INVALID_ORDER: &str = "Некорректный порядок вкл�
 pub const NO_ACTIVE_TAB: &str = "Нет активной вкладки";
 
 const BLANK: &str = "about:blank";
+const COMPACT_CHROME_HEIGHT: f64 = 84.0;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PageSnapshot {
@@ -171,9 +172,15 @@ impl Model {
         self.zoom.unwrap_or(1.0)
     }
 
-    pub fn mount(&mut self, bounds: BrowserBounds) {
+    pub fn mount(&mut self, bounds: BrowserBounds) -> bool {
+        let display_changed = self.chrome_display() != (bounds.compact, bounds.background_blur);
         self.bounds = bounds;
         self.visible = true;
+        display_changed
+    }
+
+    pub fn chrome_display(&self) -> (bool, bool) {
+        (self.bounds.compact, self.bounds.background_blur)
     }
 
     pub const fn hide(&mut self) {
@@ -364,7 +371,11 @@ impl Model {
             .active()
             .filter(|tab| self.visible && !self.sites_visible && !tab.page.url.is_empty())
             .map(|tab| {
-                let chrome_height = CHROME_HEIGHT * self.zoom();
+                let chrome_height = if self.bounds.compact {
+                    COMPACT_CHROME_HEIGHT
+                } else {
+                    CHROME_HEIGHT
+                } * self.zoom();
                 let content = (height - chrome_height - STATUS_HEIGHT * self.zoom()).max(0.0);
                 let devtools = if self.devtools_visible {
                     devtools_height(content)
@@ -658,6 +669,7 @@ mod tests {
             y: 9.0,
             width: 1186.0,
             height: 862.0,
+            ..BrowserBounds::default()
         });
         model.apply(
             "site-c",
@@ -689,6 +701,37 @@ mod tests {
     }
 
     #[test]
+    fn the_chat_layout_uses_the_space_reclaimed_from_the_heading() {
+        let mut model = three();
+        let bounds = BrowserBounds {
+            width: 800.0,
+            height: 600.0,
+            ..BrowserBounds::default()
+        };
+        model.apply(
+            "site-c",
+            PageSignal::Snapshot(page("https://c.example/", "C")),
+        );
+        model.set_zoom(1.25);
+        assert!(model.mount(BrowserBounds {
+            compact: true,
+            ..bounds
+        }));
+        let site = |model: &Model| model.layout(800.0, 600.0).site.map(|(_, rect)| rect);
+        assert_eq!(
+            site(&model),
+            Some(Rect {
+                x: 0.0,
+                y: 105.0,
+                width: 800.0,
+                height: 460.0,
+            })
+        );
+        assert!(model.mount(bounds));
+        assert_eq!(site(&model).map(|rect| rect.y), Some(185.0));
+    }
+
+    #[test]
     fn the_chrome_and_status_bar_scale_with_the_interface_zoom() {
         let mut model = three();
         model.mount(BrowserBounds {
@@ -696,6 +739,7 @@ mod tests {
             y: 0.0,
             width: 800.0,
             height: 600.0,
+            ..BrowserBounds::default()
         });
         model.apply(
             "site-c",
@@ -727,6 +771,7 @@ mod tests {
             y: 0.0,
             width: 800.0,
             height: 600.0,
+            ..BrowserBounds::default()
         });
         model.apply(
             "site-c",
@@ -765,6 +810,7 @@ mod tests {
             y: 2000.0,
             width: 500.0,
             height: 100.0,
+            ..BrowserBounds::default()
         });
         let layout = model.layout(1000.0, 800.0);
         assert_eq!(
@@ -786,6 +832,7 @@ mod tests {
             y: 0.0,
             width: 800.0,
             height: 600.0,
+            ..BrowserBounds::default()
         });
         assert_eq!(model.layout(800.0, 600.0).site, None);
         model.apply(

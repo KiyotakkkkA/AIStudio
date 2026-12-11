@@ -157,6 +157,7 @@ pub fn portable_setting(key: &str) -> bool {
             | "ui.fx.preset"
             | "ui.fx.motion"
             | "ui.fx.effects"
+            | "ui.fx.blur"
             | "profile.style"
             | "profile.style.custom"
             | "profile.about"

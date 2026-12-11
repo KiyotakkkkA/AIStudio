@@ -20,6 +20,7 @@ const FONT_SIZE_KEY = "ui.font.size";
 const FX_PRESET_KEY = "ui.fx.preset";
 const FX_MOTION_KEY = "ui.fx.motion";
 const FX_EFFECTS_KEY = "ui.fx.effects";
+const BACKGROUND_BLUR_KEY = "ui.fx.blur";
 const PALETTE_KEYS: Readonly<Record<PaletteMode, string>> = {
   dark: "ui.palette.dark",
   light: "ui.palette.light",
@@ -87,6 +88,7 @@ export class UiStore {
   fxPreset: FxPreset | null = null;
   customMotion: FxLevel = "full";
   customEffects: FxLevel = "full";
+  backgroundBlur = false;
   osReducedMotion = false;
   osDark = false;
   palettes: Record<PaletteMode, string> = { ...DEFAULT_PALETTES };
@@ -143,6 +145,7 @@ export class UiStore {
       preset,
       motion,
       effects,
+      backgroundBlur,
       darkPalette,
       lightPalette,
     ] = await Promise.all([
@@ -155,6 +158,7 @@ export class UiStore {
       this.read(FX_PRESET_KEY),
       this.read(FX_MOTION_KEY),
       this.read(FX_EFFECTS_KEY),
+      this.read(BACKGROUND_BLUR_KEY),
       this.read(PALETTE_KEYS.dark),
       this.read(PALETTE_KEYS.light),
     ]);
@@ -170,6 +174,7 @@ export class UiStore {
       if (isFxPreset(preset)) this.fxPreset = preset;
       if (isFxLevel(motion)) this.customMotion = motion;
       if (isFxLevel(effects)) this.customEffects = effects;
+      if (typeof backgroundBlur === "boolean") this.backgroundBlur = backgroundBlur;
       this.customChosen = isFxLevel(motion) || isFxLevel(effects);
       if (typeof collapsed === "boolean") this.railCollapsed = collapsed;
       if (isRoutePath(route)) this.activeRoute = route;
@@ -251,6 +256,12 @@ export class UiStore {
 
   setOsReducedMotion(reduced: boolean): void {
     this.osReducedMotion = reduced;
+  }
+
+  setBackgroundBlur(enabled: boolean): void {
+    if (this.backgroundBlur === enabled) return;
+    this.backgroundBlur = enabled;
+    void this.write(BACKGROUND_BLUR_KEY, enabled);
   }
 
   openPreferences(section: PreferenceSection = "general"): void {

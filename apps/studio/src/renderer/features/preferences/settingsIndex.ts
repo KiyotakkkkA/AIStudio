@@ -76,6 +76,7 @@ import {
 import { EXTENSIONS_ID, EXTENSIONS_LABEL } from "../browser/browserExtensionsCopy";
 import {
   APP_ROW_LABELS,
+  BACKGROUND_BLUR_LABEL,
   CLI_ROW_LABELS,
   DIAGNOSTICS_ROW,
   FONT_FAMILY_LABEL,
@@ -111,6 +112,7 @@ export const SETTING_IDS = {
   railPicker: "appearance.railPicker",
   fontFamily: "appearance.fontFamily",
   fontSize: "appearance.fontSize",
+  backgroundBlur: "appearance.backgroundBlur",
   fx: "appearance.fx",
   fxMotion: "appearance.fxMotion",
   fxEffects: "appearance.fxEffects",
@@ -169,6 +171,7 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { id: SETTING_IDS.railPicker, section: "appearance", label: RAIL_PICKER_LABEL },
   { id: SETTING_IDS.fontFamily, section: "appearance", label: FONT_FAMILY_LABEL },
   { id: SETTING_IDS.fontSize, section: "appearance", label: FONT_SIZE_LABEL },
+  { id: SETTING_IDS.backgroundBlur, section: "appearance", label: BACKGROUND_BLUR_LABEL },
   { id: SETTING_IDS.fx, section: "appearance", label: FX_LABEL },
   {
     id: SETTING_IDS.fxMotion,

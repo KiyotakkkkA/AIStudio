@@ -278,8 +278,8 @@ function ViewerDock() {
       style={viewer.expanded ? undefined : { width: `${String(viewer.dockWidth)}px` }}
       className={`@container flex min-h-0 min-w-0 flex-col bg-main-900 outline-none ${
         viewer.expanded
-          ? "fixed inset-0 z-40"
-          : "relative border-l border-line max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
+          ? "zvs-blur-surface fixed inset-0 z-40"
+          : "zvs-viewer-dock relative border-l border-line max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
       }`}
     >
       {viewer.expanded ? null : (

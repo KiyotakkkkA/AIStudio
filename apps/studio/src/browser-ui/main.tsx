@@ -493,7 +493,7 @@ function BrowserApp() {
                   );
                 })}
                 {confirmation && (
-                  <div className="overlay">
+                  <div className="overlay zvs-blur-backdrop">
                     <div role="dialog" aria-modal="true" aria-labelledby="confirm-title">
                       <span className="dialog-mark">
                         <Icon path={mdiTrashCanOutline} size={18} />

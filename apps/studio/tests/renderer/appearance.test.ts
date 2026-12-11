@@ -29,6 +29,7 @@ test("the restored theme, palette and font land on the root before anything rend
     "ui.palette.dark": custom.id,
     "ui.font.family": "mono",
     "ui.fx.preset": "none",
+    "ui.fx.blur": true,
   });
   const root = document.createElement("html");
   const dispose = bindAppearance(ui, root);
@@ -41,6 +42,9 @@ test("the restored theme, palette and font land on the root before anything rend
   assert.notEqual(root.style.getPropertyValue("--font-sans"), "");
   assert.equal(root.dataset.motion, "none");
   assert.equal(root.dataset.effects, "none");
+  assert.equal(root.hasAttribute("data-background-blur"), true);
+  ui.setBackgroundBlur(false);
+  assert.equal(root.hasAttribute("data-background-blur"), false);
   dispose();
 });
 

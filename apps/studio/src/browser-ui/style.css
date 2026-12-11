@@ -1,12 +1,16 @@
 /*
  * Browser chrome in the ZVS Warm system: shares theme.css tokens, so it follows the same
  * theme and palette as the studio (BrowserState.appearance). 64px heading + 38px tabs + 46px toolbar
- * = CHROME_HEIGHT (148) in host/browser/policy.ts; the 28px footer is STATUS_HEIGHT.
+ * = CHROME_HEIGHT (148) in Rust. Chat uses the 84px layout without the heading.
  */
 :root {
+  --browser-chrome-height: 148px;
   font: 13px/1.5 var(--font-sans);
   color: var(--color-main-50);
   background: var(--color-main-900);
+}
+:root[data-browser-compact] {
+  --browser-chrome-height: 84px;
 }
 * {
   box-sizing: border-box;
@@ -121,8 +125,11 @@ input::placeholder {
 }
 
 header {
-  height: 148px;
+  height: var(--browser-chrome-height);
   background: var(--color-main-900);
+}
+:root[data-browser-compact] .page-heading {
+  display: none;
 }
 .page-heading {
   height: 64px;
@@ -407,7 +414,7 @@ header {
 
 main {
   position: absolute;
-  inset: 148px 0 28px;
+  inset: var(--browser-chrome-height) 0 28px;
   display: flex;
   overflow: hidden;
 }
@@ -1150,7 +1157,7 @@ tbody tr:hover .row-action,
 }
 .overlay {
   position: fixed;
-  inset: 148px 0 28px;
+  inset: var(--browser-chrome-height) 0 28px;
   display: grid;
   place-items: center;
   background: rgb(20 14 8 / 0.45);
