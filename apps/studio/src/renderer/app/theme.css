@@ -308,10 +308,14 @@ body,
 }
 
 :root[data-background-blur] {
-  --zvs-window-canvas: transparent;
-  --zvs-window-frame: color-mix(in srgb, var(--color-main-950) 66%, transparent);
-  --zvs-window-workspace: color-mix(in srgb, var(--color-main-900) 72%, transparent);
-  --zvs-window-sidebar: color-mix(in srgb, var(--color-main-800) 35%, transparent);
+  --zvs-window-canvas: color-mix(in srgb, var(--color-main-950) 60%, transparent);
+  --zvs-window-frame: transparent;
+  --zvs-window-workspace: color-mix(in srgb, var(--color-main-900) 20%, transparent);
+  --zvs-window-sidebar: color-mix(in srgb, var(--color-main-800) 32%, transparent);
+}
+
+:root[data-background-blur] body {
+  background: transparent;
 }
 
 body {

@@ -28,7 +28,11 @@ pub fn observe_site(_platform: &PlatformWebview, _sink: SignalSink) -> Result<()
     Err(UNSUPPORTED.to_owned())
 }
 
-pub fn round_corners(_platform: &PlatformWebview, _radius: i32) -> Result<(), String> {
+pub fn clip_to_rounded_frame(
+    _platform: &PlatformWebview,
+    _bounds: [i32; 4],
+    _radius: i32,
+) -> Result<(), String> {
     Err(UNSUPPORTED.to_owned())
 }
 

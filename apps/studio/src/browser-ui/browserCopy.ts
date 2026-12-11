@@ -20,10 +20,7 @@ export const SECURITY_HINT =
 export const ACTION_FAILED =
   "Действие не выполнено. Допустимы адреса HTTP и HTTPS, не более 30 вкладок.";
 
-export const STATUS_LOADING = "Загрузка…";
-export const STATUS_READY = "Готово";
 export const PROFILE_LABEL = "Рабочий профиль";
-export const PROFILE_FOOTER = "Загрузки только с подтверждением";
 
 export const SITES_TITLE = "Сайты и куки";
 export const SITES_HINT = "Куки рабочего профиля. Удаление куки может завершить сеанс на сайте.";

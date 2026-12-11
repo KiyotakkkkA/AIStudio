@@ -40,16 +40,6 @@ export const STATUS_LABELS: Readonly<Record<BrowserAgentStatus, string>> = {
   finished: "Завершено",
 };
 
-export const STATUS_LINES: Readonly<Record<BrowserAgentStatus, string>> = {
-  idle: "",
-  running: "Сеанс агента: выполнение",
-  approval: "Сеанс агента приостановлен — требуется подтверждение",
-  paused: "Сеанс агента приостановлен — превышен предел действий в минуту",
-  control: "Управление у пользователя — сеанс агента приостановлен",
-  stopped: "Сеанс агента остановлен",
-  finished: "Сеанс агента завершён",
-};
-
 export type StatusTone = "ok" | "busy" | "warn" | "err" | "idle";
 
 export const STATUS_TONES: Readonly<Record<BrowserAgentStatus, StatusTone>> = {

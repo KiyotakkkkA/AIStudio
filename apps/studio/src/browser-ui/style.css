@@ -24,7 +24,7 @@ body {
 :root[data-background-blur] :is(body, header) {
   background: transparent;
 }
-:root[data-background-blur] :is(.tabs, .toolbar, footer) {
+:root[data-background-blur] :is(.tabs, .toolbar) {
   background: color-mix(in srgb, var(--color-main-850) 30%, transparent);
 }
 button,
@@ -368,6 +368,12 @@ header {
     border-color 120ms ease-out,
     background-color 120ms ease-out;
 }
+.address-error {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--color-err);
+}
 .omnibox:hover {
   border-color: var(--color-line-strong);
 }
@@ -421,7 +427,7 @@ header {
 
 main {
   position: absolute;
-  inset: var(--browser-chrome-height) 0 28px;
+  inset: var(--browser-chrome-height) 0 0;
   display: flex;
   overflow: hidden;
 }
@@ -763,58 +769,10 @@ button.detail-tab[aria-selected="true"] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-footer {
-  position: fixed;
-  bottom: 0;
-  height: 28px;
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  align-items: center;
-  padding: 0 16px;
-  font-size: 11.5px;
-  color: var(--color-main-400);
-  background: var(--color-main-850);
-}
-.status {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 7px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.status-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 50%;
-  background: var(--color-ok);
-}
-.status.busy .status-dot {
-  background: var(--color-accent-dark);
-  animation: browser-pulse 1s ease-in-out infinite;
-}
-.status.err {
-  color: var(--color-err);
-}
-.status.err .status-dot {
-  background: var(--color-err);
-}
 @keyframes browser-pulse {
   50% {
     opacity: 0.35;
   }
-}
-.profile-line {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-main-500);
-  font: 10.5px var(--font-mono);
 }
 
 h1 {
@@ -1164,7 +1122,7 @@ tbody tr:hover .row-action,
 }
 .overlay {
   position: fixed;
-  inset: var(--browser-chrome-height) 0 28px;
+  inset: var(--browser-chrome-height) 0 0;
   display: grid;
   place-items: center;
   background: rgb(20 14 8 / 0.45);
@@ -1490,7 +1448,4 @@ button.ghost {
 }
 .agent-controls button.danger-soft:hover:not(:disabled) {
   background: var(--color-danger-medium);
-}
-.status.warn .status-dot {
-  background: var(--color-warn);
 }

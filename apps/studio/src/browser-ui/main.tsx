@@ -11,7 +11,6 @@ import {
   mdiCookieOutline,
   mdiClose,
   mdiDeleteSweepOutline,
-  mdiDownloadOffOutline,
   mdiLock,
   mdiLockOpenVariantOutline,
   mdiMagnify,
@@ -34,13 +33,7 @@ import ApprovalBar from "./ApprovalBar";
 import DownloadBar from "./DownloadBar";
 import IconButton from "./IconButton";
 import NetworkPanel from "./NetworkPanel";
-import {
-  AGENT_ACTION_FAILED,
-  AGENT_CLOSE,
-  AGENT_OPEN,
-  STATUS_LINES,
-  STATUS_TONES,
-} from "./agentCopy";
+import { AGENT_ACTION_FAILED, AGENT_CLOSE, AGENT_OPEN } from "./agentCopy";
 import { DEVTOOLS_CLOSE, DEVTOOLS_OPEN } from "./networkCopy";
 import { displayAddress } from "./address";
 import { BOOKMARK_ADD, BOOKMARK_REMOVE, BOOKMARKS_TITLE, bookmarkLabel } from "./bookmarkCopy";
@@ -50,7 +43,6 @@ import {
   CANCEL,
   CLEAR_SITE,
   CONFIRM_REMOVAL,
-  PROFILE_FOOTER,
   PROFILE_LABEL,
   REMOVE_COOKIE,
   SECURITY_HINT,
@@ -61,8 +53,6 @@ import {
   SITES_HINT,
   SITES_NOTHING_FOUND,
   SITES_TITLE,
-  STATUS_LOADING,
-  STATUS_READY,
   confirmTitle,
   cookiesWord,
   expiryLabel,
@@ -176,19 +166,7 @@ function BrowserApp() {
   const domains = [...new Set(filtered.map((cookie) => cookie.domain))].sort();
   const allDomains = new Set(cookies.map((cookie) => cookie.domain)).size;
   const agent = state.agent;
-  const agentActive = agent.status !== "idle";
-  const statusText =
-    error ||
-    active?.error ||
-    (agentActive ? STATUS_LINES[agent.status] : active?.loading ? STATUS_LOADING : STATUS_READY);
-  const statusTone =
-    error || active?.error
-      ? "err"
-      : agentActive
-        ? STATUS_TONES[agent.status]
-        : active?.loading
-          ? "busy"
-          : "ok";
+  const browserError = error || active?.error;
 
   return (
     <>
@@ -329,6 +307,12 @@ function BrowserApp() {
               }}
               onBlur={() => setEditing(false)}
             />
+            {browserError ? (
+              <span className="address-error" role="alert" title={browserError}>
+                <Icon path={mdiAlertCircleOutline} size={15} />
+                <span className="sr-only">{browserError}</span>
+              </span>
+            ) : null}
           </label>
           <div className="nav-group">
             <IconButton type="submit" path={mdiArrowRightCircleOutline} label="Перейти" />
@@ -575,16 +559,6 @@ function BrowserApp() {
         </div>
         {state.agentVisible && <AgentPanel agent={agent} busy={agentBusy} send={sendAgent} />}
       </main>
-      <footer>
-        <span role="status" className={`status ${statusTone}`}>
-          <span className="status-dot" aria-hidden="true" />
-          {statusText}
-        </span>
-        <span className="profile-line">
-          <Icon path={mdiDownloadOffOutline} size={12} />
-          {PROFILE_FOOTER}
-        </span>
-      </footer>
     </>
   );
 }

@@ -54,7 +54,7 @@ const CHROME_PAGE: &str = "browser-ui/index.html";
 const SITE_PREFIX: &str = "browser-site-";
 const BLANK: &str = "about:blank";
 const UNAVAILABLE: &str = "Studio window is unavailable";
-const CHROME_RADIUS: f64 = 15.0;
+const CHROME_RADIUS: f64 = 16.0;
 const HAR_CREATOR: &str = "AI Studio Desktop";
 const HAR_FILTER: &str = "Архив HTTP (HAR)";
 const HAR_FALLBACK_NAME: &str = "network";
@@ -141,6 +141,17 @@ fn logical(rect: Rect) -> tauri::Rect {
         position: LogicalPosition::new(rect.x, rect.y).into(),
         size: LogicalSize::new(rect.width, rect.height).into(),
     }
+}
+
+fn clip_browser_frame(webview: &Webview, viewport: Rect, frame: Rect, radius: f64, scale: f64) {
+    let px = |value: f64| (value * scale).round() as i32;
+    let left = px(frame.x) - px(viewport.x);
+    let top = px(frame.y) - px(viewport.y);
+    let bounds = [left, top, left + px(frame.width), top + px(frame.height)];
+    let radius = px(radius);
+    let _ = webview.with_webview(move |platform| {
+        let _ = site::clip_to_rounded_frame(&platform, bounds, radius);
+    });
 }
 
 fn blank() -> WebviewUrl {
@@ -1042,13 +1053,23 @@ impl BrowserWorkspace {
             return;
         };
         let size = size.to_logical::<f64>(scale);
-        let layout = lock(&self.0.model).layout(size.width, size.height);
+        let (layout, radius, compact) = {
+            let model = lock(&self.0.model);
+            (
+                model.layout(size.width, size.height),
+                CHROME_RADIUS * model.zoom(),
+                model.chrome_display().0,
+            )
+        };
+        let mut frame = layout.chrome;
+        if compact {
+            // The dock meets the chat divider on the left. Only its outer edge is rounded.
+            frame.x -= radius;
+            frame.width += radius;
+        }
         if layout.visible {
             let _ = chrome.set_bounds(logical(layout.chrome));
-            let radius = (CHROME_RADIUS * scale).round() as i32;
-            let _ = chrome.with_webview(move |platform| {
-                let _ = site::round_corners(&platform, radius);
-            });
+            clip_browser_frame(&chrome, layout.chrome, frame, radius, scale);
             let _ = chrome.show();
         } else {
             let _ = chrome.hide();
@@ -1069,6 +1090,7 @@ impl BrowserWorkspace {
         });
         if let Some((webview, rect)) = target {
             let _ = webview.set_bounds(logical(rect));
+            clip_browser_frame(&webview, rect, frame, radius, scale);
             let _ = webview.show();
         }
     }

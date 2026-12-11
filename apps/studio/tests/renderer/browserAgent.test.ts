@@ -3,7 +3,6 @@ import type { BrowserAgentAction, BrowserAgentApproval } from "@zvs/shared";
 import {
   ALWAYS_ASK_TOOLS,
   IRREVERSIBLE,
-  STATUS_LINES,
   actionMeta,
   actionTitle,
   approvalDetail,
@@ -108,6 +107,5 @@ describe("browser agent panel", () => {
     expect(canStop("paused")).toBe(true);
     expect(canStop("finished")).toBe(false);
     expect(canStop("stopped")).toBe(false);
-    expect(STATUS_LINES.idle).toBe("");
   });
 });

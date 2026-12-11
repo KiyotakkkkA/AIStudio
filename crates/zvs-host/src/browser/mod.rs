@@ -35,8 +35,8 @@ pub use nodes::{Browser, register_browser_nodes};
 pub use page::{AxNode, ElementRef, Handles, PageElement};
 pub use policy::{
     AGENT_PANEL_WIDTH, APPROVAL_HEIGHT, BROWSER_PARTITION, CHROME_HEIGHT, DEVTOOLS_SHARE,
-    NAVIGATION_BLOCKED, ONLY_WEB_ADDRESSES, PROFILE_DIR, STATUS_HEIGHT, TAB_LIMIT, devtools_height,
-    is_web_url, navigation_url, profile_dir,
+    NAVIGATION_BLOCKED, ONLY_WEB_ADDRESSES, PROFILE_DIR, TAB_LIMIT, devtools_height, is_web_url,
+    navigation_url, profile_dir,
 };
 pub use settings::{
     ACCOUNT_NEEDS_BROWSER, BROWSER_DISABLED, BrowserProfile, BrowserSettings, PROFILE_UNAVAILABLE,

@@ -6,7 +6,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use ::windows::Win32::Foundation::{HWND, RECT};
-use ::windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+use ::windows::Win32::Graphics::Gdi::{
+    CombineRgn, CreateRectRgnIndirect, CreateRoundRectRgn, DeleteObject, RGN_AND, RGN_ERROR,
+    SetWindowRgn,
+};
 use ::windows::Win32::UI::WindowsAndMessaging::GetClientRect;
 use ::windows::core::{BOOL, Error, HSTRING, Interface, PCWSTR, PWSTR, w};
 use tauri::webview::PlatformWebview;
@@ -233,7 +236,11 @@ pub fn observe_site(platform: &PlatformWebview, sink: SignalSink) -> ::windows::
     Ok(())
 }
 
-pub fn round_corners(platform: &PlatformWebview, radius: i32) -> ::windows::core::Result<()> {
+pub fn clip_to_rounded_frame(
+    platform: &PlatformWebview,
+    [left, top, right, bottom]: [i32; 4],
+    radius: i32,
+) -> ::windows::core::Result<()> {
     let controller = platform.controller();
     let mut host = HWND::default();
     let mut client = RECT::default();
@@ -241,16 +248,22 @@ pub fn round_corners(platform: &PlatformWebview, radius: i32) -> ::windows::core
         controller.ParentWindow(&raw mut host)?;
         GetClientRect(host, &raw mut client)?;
         let diameter = radius.saturating_mul(2);
-        let region = CreateRoundRectRgn(
-            0,
-            0,
-            client.right + 1,
-            client.bottom + 1,
-            diameter,
-            diameter,
-        );
+        let region = CreateRectRgnIndirect(&raw const client);
         if region.is_invalid() {
             return Err(Error::from_thread());
+        }
+        let frame = CreateRoundRectRgn(left, top, right + 1, bottom + 1, diameter, diameter);
+        if frame.is_invalid() {
+            let error = Error::from_thread();
+            let _ = DeleteObject(region.into());
+            return Err(error);
+        }
+        let intersection = CombineRgn(Some(region), Some(region), Some(frame), RGN_AND);
+        let error = (intersection == RGN_ERROR).then(Error::from_thread);
+        let _ = DeleteObject(frame.into());
+        if let Some(error) = error {
+            let _ = DeleteObject(region.into());
+            return Err(error);
         }
         if SetWindowRgn(host, Some(region), true) == 0 {
             let error = Error::from_thread();

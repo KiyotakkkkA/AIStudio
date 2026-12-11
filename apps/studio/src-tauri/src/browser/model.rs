@@ -4,8 +4,8 @@ use zvs_contract::{
     BrowserAppearance, BrowserBounds, BrowserSecurity, BrowserState, BrowserTab, BrowserTheme,
 };
 use zvs_host::browser::{
-    AGENT_PANEL_WIDTH, APPROVAL_HEIGHT, CHROME_HEIGHT, NAVIGATION_BLOCKED, STATUS_HEIGHT,
-    TAB_LIMIT, devtools_height,
+    AGENT_PANEL_WIDTH, APPROVAL_HEIGHT, CHROME_HEIGHT, NAVIGATION_BLOCKED, TAB_LIMIT,
+    devtools_height,
 };
 use zvs_host::platform::theme::PaletteMode;
 
@@ -376,7 +376,7 @@ impl Model {
                 } else {
                     CHROME_HEIGHT
                 } * self.zoom();
-                let content = (height - chrome_height - STATUS_HEIGHT * self.zoom()).max(0.0);
+                let content = (height - chrome_height).max(0.0);
                 let devtools = if self.devtools_visible {
                     devtools_height(content)
                 } else {
@@ -662,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn the_page_sits_below_the_chrome_and_above_the_status_bar() {
+    fn the_page_fills_the_space_below_the_chrome() {
         let mut model = three();
         model.mount(BrowserBounds {
             x: 245.0,
@@ -694,7 +694,7 @@ mod tests {
                     x: 245.0,
                     y: 157.0,
                     width: 1186.0,
-                    height: 686.0
+                    height: 714.0
                 }
             ))
         );
@@ -724,7 +724,7 @@ mod tests {
                 x: 0.0,
                 y: 105.0,
                 width: 800.0,
-                height: 460.0,
+                height: 495.0,
             })
         );
         assert!(model.mount(bounds));
@@ -732,7 +732,7 @@ mod tests {
     }
 
     #[test]
-    fn the_chrome_and_status_bar_scale_with_the_interface_zoom() {
+    fn the_chrome_scales_with_the_interface_zoom() {
         let mut model = three();
         model.mount(BrowserBounds {
             x: 0.0,
@@ -754,11 +754,11 @@ mod tests {
                 x: 0.0,
                 y: 185.0,
                 width: 800.0,
-                height: 380.0
+                height: 415.0
             })
         );
         model.set_devtools_visible(true);
-        assert_eq!(site(&model).map(|rect| rect.height), Some(209.0));
+        assert_eq!(site(&model).map(|rect| rect.height), Some(228.0));
         assert!(model.set_zoom(f64::NAN));
         assert!((model.zoom() - 1.0).abs() < f64::EPSILON);
     }
@@ -788,12 +788,12 @@ mod tests {
                 x: 0.0,
                 y: 185.0,
                 width: 370.0,
-                height: 285.0
+                height: 320.0
             })
         );
         assert!(model.state().agent_visible);
         model.set_devtools_visible(true);
-        assert_eq!(site(&model).map(|rect| rect.height), Some(114.0));
+        assert_eq!(site(&model).map(|rect| rect.height), Some(133.0));
         assert!(model.set_approval(false));
         model.set_agent_visible(false);
         assert_eq!(site(&model).map(|rect| rect.width), Some(800.0));
@@ -846,7 +846,7 @@ mod tests {
         model.set_devtools_visible(true);
         assert_eq!(
             model.layout(800.0, 600.0).site.map(|(_, rect)| rect.height),
-            Some(233.0)
+            Some(249.0)
         );
         assert!(model.state().devtools_visible);
         model.hide();

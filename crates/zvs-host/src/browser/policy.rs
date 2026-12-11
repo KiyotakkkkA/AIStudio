@@ -8,7 +8,6 @@ use zvs_contract::validate::js_trim;
 pub const BROWSER_PARTITION: &str = "persist:browser-work";
 pub const PROFILE_DIR: [&str; 2] = ["browser", "work"];
 pub const CHROME_HEIGHT: f64 = 148.0;
-pub const STATUS_HEIGHT: f64 = 28.0;
 pub const DEVTOOLS_SHARE: f64 = 0.45;
 pub const AGENT_PANEL_WIDTH: f64 = 344.0;
 pub const APPROVAL_HEIGHT: f64 = 76.0;
