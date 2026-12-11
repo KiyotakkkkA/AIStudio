@@ -774,6 +774,7 @@ impl BrowserWorkspace {
         let origin = app_origin(&self.0.app, false);
         let publisher = Arc::downgrade(&self.0);
         let mut builder = WebviewBuilder::new(BROWSER_UI, WebviewUrl::App(CHROME_PAGE.into()))
+            .transparent(cfg!(windows))
             .devtools(cfg!(debug_assertions))
             .on_navigation(move |url| {
                 origin

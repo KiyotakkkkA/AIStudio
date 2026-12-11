@@ -4,6 +4,7 @@ use serde_json::Value;
 
 pub const THEME_SETTING_KEY: &str = "ui.theme";
 pub const FONT_SIZE_SETTING_KEY: &str = "ui.font.size";
+pub const BACKGROUND_BLUR_SETTING_KEY: &str = "ui.fx.blur";
 pub const DARK_PALETTE_SETTING_KEY: &str = "ui.palette.dark";
 pub const LIGHT_PALETTE_SETTING_KEY: &str = "ui.palette.light";
 pub const PALETTE_ID_MAX: usize = 64;
@@ -65,6 +66,12 @@ pub trait ThemePort: Send + Sync {
     fn zoom(&self, _factor: f64) {}
 
     fn palette(&self, _mode: PaletteMode, _id: &str) {}
+
+    fn background_blur(&self, _enabled: bool) {}
+}
+
+pub fn apply_background_blur(value: Option<&Value>, port: &dyn ThemePort) {
+    port.background_blur(value.and_then(Value::as_bool).unwrap_or(false));
 }
 
 pub fn interface_zoom(value: Option<&Value>) -> f64 {

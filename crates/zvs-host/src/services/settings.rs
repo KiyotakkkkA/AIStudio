@@ -7,8 +7,8 @@ use crate::data::schema::SettingRow;
 use crate::data::{Database, Repositories};
 use crate::platform::clock::SharedClock;
 use crate::platform::theme::{
-    FONT_SIZE_SETTING_KEY, PaletteMode, THEME_SETTING_KEY, ThemePort, apply_interface_zoom,
-    apply_palette, apply_theme_source,
+    BACKGROUND_BLUR_SETTING_KEY, FONT_SIZE_SETTING_KEY, PaletteMode, THEME_SETTING_KEY, ThemePort,
+    apply_background_blur, apply_interface_zoom, apply_palette, apply_theme_source,
 };
 
 pub type SettingDto = SettingsSetOutput;
@@ -48,6 +48,7 @@ impl SettingService {
     pub fn apply_appearance(&self, port: &dyn ThemePort) -> Result<(), AppError> {
         let theme = self.get(THEME_SETTING_KEY)?;
         let font_size = self.get(FONT_SIZE_SETTING_KEY)?;
+        let background_blur = self.get(BACKGROUND_BLUR_SETTING_KEY)?;
         let palettes = PaletteMode::ALL
             .into_iter()
             .map(|mode| Ok((mode.setting_key(), self.get(mode.setting_key())?)))
@@ -57,6 +58,7 @@ impl SettingService {
             apply_palette(key, setting.as_ref().map(|setting| &setting.value), port);
         }
         apply_interface_zoom(font_size.as_ref().map(|setting| &setting.value), port);
+        apply_background_blur(background_blur.as_ref().map(|setting| &setting.value), port);
         Ok(())
     }
 

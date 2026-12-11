@@ -5,8 +5,8 @@ use zvs_contract::{SettingsGetInput, SettingsGetOutput, SettingsSetInput};
 
 use super::IpcServer;
 use crate::platform::theme::{
-    FONT_SIZE_SETTING_KEY, THEME_SETTING_KEY, apply_interface_zoom, apply_palette,
-    apply_theme_source,
+    BACKGROUND_BLUR_SETTING_KEY, FONT_SIZE_SETTING_KEY, THEME_SETTING_KEY, apply_background_blur,
+    apply_interface_zoom, apply_palette, apply_theme_source,
 };
 use crate::policy::EXEC_POLICY_KEY;
 use crate::services::Services;
@@ -39,6 +39,7 @@ pub fn register(server: &mut IpcServer) {
                     return Err(invalid("key", "reserved"));
                 }
                 if (input.key == crate::computer::settings::COMPUTER_ENABLED_KEY
+                    || input.key == BACKGROUND_BLUR_SETTING_KEY
                     || input.key == zvs_contract::CLI_CONFIRM_SETTING_KEY)
                     && !input.value.is_boolean()
                 {
@@ -63,6 +64,9 @@ pub fn register(server: &mut IpcServer) {
                 }
                 if input.key == FONT_SIZE_SETTING_KEY {
                     apply_interface_zoom(Some(&input.value), services.theme.as_ref());
+                }
+                if input.key == BACKGROUND_BLUR_SETTING_KEY {
+                    apply_background_blur(Some(&input.value), services.theme.as_ref());
                 }
                 apply_palette(&input.key, Some(&input.value), services.theme.as_ref());
                 Ok(result)
@@ -287,6 +291,27 @@ mod tests {
                 (PaletteMode::Light, "basic-white".to_owned()),
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn the_saved_background_blur_is_applied_to_the_platform() {
+        let (host, server) = server();
+        for (value, accepted) in [(json!(true), true), (json!("false"), false)] {
+            let response = server
+                .dispatch(
+                    crate::ipc::Caller::Studio,
+                    "settings.set",
+                    json!({ "key": BACKGROUND_BLUR_SETTING_KEY, "value": value }),
+                )
+                .await;
+            assert_eq!(response["ok"], json!(accepted));
+        }
+        assert_eq!(host.theme.blur(), [true]);
+
+        host.settings
+            .apply_appearance(host.theme.as_ref())
+            .expect("restores saved appearance");
+        assert_eq!(host.theme.blur(), [true, true]);
     }
 
     #[tokio::test]

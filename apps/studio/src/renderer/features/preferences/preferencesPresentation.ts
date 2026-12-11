@@ -185,7 +185,8 @@ export const FONT_SIZE_LABEL = "Размер шрифта";
 export const FONT_SIZE_HINT = "Масштаб текста и элементов интерфейса.";
 
 export const BACKGROUND_BLUR_LABEL = "Размытие фона";
-export const BACKGROUND_BLUR_HINT = "Размытие интерфейса за окнами, меню и панелями.";
+export const BACKGROUND_BLUR_HINT =
+  "Размытие рабочего стола и окон за полупрозрачным интерфейсом приложения.";
 
 export const FX_LABEL = "Эффекты";
 export const FX_HINT = "Анимации переходов и состояний.";

@@ -52,7 +52,7 @@ export default function NavRail({
       initial={false}
       animate={{ width: collapsed ? 64 : 244 }}
       transition={level === "none" ? { duration: 0 } : layout}
-      className="flex h-full flex-none flex-col overflow-hidden bg-main-950"
+      className="flex h-full flex-none flex-col overflow-hidden bg-window-frame"
     >
       <div
         className={`flex h-16 flex-none items-center gap-2.5 ${

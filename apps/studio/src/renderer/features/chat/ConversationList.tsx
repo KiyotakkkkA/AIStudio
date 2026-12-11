@@ -111,7 +111,7 @@ export default observer(function ConversationList({ store }: { readonly store: C
       transition={reveal}
       className={
         isPresent
-          ? "col-start-1 row-start-1 flex h-full min-h-0 w-full flex-col bg-main-800"
+          ? "col-start-1 row-start-1 flex h-full min-h-0 w-full flex-col bg-window-sidebar"
           : "absolute inset-y-0 left-0 z-10 flex w-66 flex-col bg-main-800 shadow-pop max-[850px]:w-50"
       }
     >

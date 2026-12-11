@@ -1064,6 +1064,7 @@ impl EventSink for MemorySink {
 pub struct RecordingTheme {
     applied: Mutex<Vec<ThemeSource>>,
     palettes: Mutex<Vec<(PaletteMode, String)>>,
+    blur: Mutex<Vec<bool>>,
 }
 
 impl RecordingTheme {
@@ -1084,6 +1085,13 @@ impl RecordingTheme {
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
+
+    pub fn blur(&self) -> Vec<bool> {
+        self.blur
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
 }
 
 impl ThemePort for RecordingTheme {
@@ -1099,6 +1107,13 @@ impl ThemePort for RecordingTheme {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push((mode, id.to_owned()));
+    }
+
+    fn background_blur(&self, enabled: bool) {
+        self.blur
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(enabled);
     }
 }
 

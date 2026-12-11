@@ -2,6 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde::Deserialize;
+use tauri::window::Color;
+#[cfg(windows)]
+use tauri::window::{Effect, EffectsBuilder};
 use tauri::{AppHandle, Manager, Runtime, Theme};
 use zvs_host::platform::theme::{PaletteMode, ThemeSource};
 
@@ -25,6 +28,7 @@ struct Appearance {
     source: ThemeSource,
     dark: String,
     light: String,
+    background_blur: bool,
 }
 
 impl Default for Appearance {
@@ -33,6 +37,7 @@ impl Default for Appearance {
             source: ThemeSource::System,
             dark: "zvs-dark".into(),
             light: "zvs-light".into(),
+            background_blur: false,
         }
     }
 }
@@ -97,6 +102,29 @@ pub fn set_palette<R: Runtime>(app: &AppHandle<R>, mode: PaletteMode, id: &str) 
     }
 }
 
+pub fn set_background_blur<R: Runtime>(app: &AppHandle<R>, enabled: bool) {
+    let Some(state) = app.try_state::<StudioChrome>() else {
+        return;
+    };
+    let mut appearance = state.0.lock().unwrap_or_else(PoisonError::into_inner);
+    if appearance.background_blur == enabled {
+        return;
+    }
+    appearance.background_blur = enabled;
+    #[cfg(windows)]
+    if let Some(window) = app.get_webview_window(STUDIO) {
+        let effects = enabled.then(|| {
+            EffectsBuilder::new()
+                .effect(Effect::Acrylic)
+                .color(Color(0, 0, 0, 32))
+                .build()
+        });
+        let _ = window.set_effects(effects);
+    }
+    drop(appearance);
+    refresh(app);
+}
+
 pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window(STUDIO) else {
         return;
@@ -107,13 +135,24 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
         let Some(state) = app.try_state::<StudioChrome>() else {
             return;
         };
-        let colors = state
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .colors(target.theme().unwrap_or(Theme::Light));
+        let (colors, acrylic) = {
+            let appearance = state.0.lock().unwrap_or_else(PoisonError::into_inner);
+            (
+                appearance.colors(target.theme().unwrap_or(Theme::Light)),
+                cfg!(windows) && appearance.background_blur,
+            )
+        };
         let [r, g, b] = colors.background;
-        let _ = target.set_background_color(Some(tauri::window::Color(r, g, b, 255)));
+        if acrylic {
+            // Windows ignores alpha for the native fill. Clear it separately so DWM and
+            // the transparent WebView2 canvas can expose the material.
+            let _ = target.as_ref().window().set_background_color(None);
+            let _ = target
+                .as_ref()
+                .set_background_color(Some(Color(0, 0, 0, 0)));
+        } else {
+            let _ = target.set_background_color(Some(Color(r, g, b, 255)));
+        }
         #[cfg(windows)]
         if let Ok(hwnd) = target.hwnd() {
             crate::platform::windows::chrome::hide_caption_icon(hwnd.0 as isize);

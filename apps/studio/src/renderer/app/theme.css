@@ -11,6 +11,13 @@
 @custom-variant fx-on (&:where([data-effects="reduced"] *, [data-effects="full"] *));
 @custom-variant fx-full (&:where([data-effects="full"] *));
 
+@theme inline {
+  --color-window-canvas: var(--zvs-window-canvas);
+  --color-window-frame: var(--zvs-window-frame);
+  --color-window-workspace: var(--zvs-window-workspace);
+  --color-window-sidebar: var(--zvs-window-sidebar);
+}
+
 /*
  * ZVS Warm — the studio design system.
  *
@@ -293,9 +300,23 @@ body,
   height: 100%;
 }
 
+:root {
+  --zvs-window-canvas: var(--color-main-950);
+  --zvs-window-frame: var(--color-main-950);
+  --zvs-window-workspace: var(--color-main-900);
+  --zvs-window-sidebar: var(--color-main-800);
+}
+
+:root[data-background-blur] {
+  --zvs-window-canvas: transparent;
+  --zvs-window-frame: color-mix(in srgb, var(--color-main-950) 66%, transparent);
+  --zvs-window-workspace: color-mix(in srgb, var(--color-main-900) 72%, transparent);
+  --zvs-window-sidebar: color-mix(in srgb, var(--color-main-800) 35%, transparent);
+}
+
 body {
   margin: 0;
-  background: var(--color-main-950);
+  background: var(--zvs-window-canvas);
   color: var(--color-main-50);
   font-family: var(--font-sans);
   font-size: 13px;

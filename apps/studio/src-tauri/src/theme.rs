@@ -66,6 +66,10 @@ impl<R: Runtime> ThemePort for TauriTheme<R> {
             workspace.zoom(factor);
         }
     }
+
+    fn background_blur(&self, enabled: bool) {
+        crate::studio_chrome::set_background_blur(&self.0, enabled);
+    }
 }
 
 #[cfg(test)]

@@ -8,11 +8,11 @@ export interface AppShellProps {
 
 export default function AppShell({ header, rail, children }: AppShellProps) {
   return (
-    <div className="flex size-full min-h-0 flex-col overflow-hidden bg-main-950">
+    <div className="flex size-full min-h-0 flex-col overflow-hidden bg-window-canvas">
       {header}
       <div className="flex min-h-0 flex-1">
         {rail}
-        <main className="mr-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-frame bg-main-900 shadow-frame">
+        <main className="mr-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-frame bg-window-workspace shadow-frame">
           {children}
         </main>
       </div>

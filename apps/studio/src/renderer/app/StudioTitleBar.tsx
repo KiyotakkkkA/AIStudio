@@ -66,7 +66,7 @@ export default function StudioTitleBar({
 
   return (
     <header
-      className="flex h-10 flex-none items-center bg-main-950 select-none"
+      className="flex h-10 flex-none items-center bg-window-frame select-none"
       onMouseDown={startDrag}
     >
       <div className="flex flex-none items-center gap-0.5 pl-2">

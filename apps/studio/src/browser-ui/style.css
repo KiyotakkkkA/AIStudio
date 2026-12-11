@@ -20,6 +20,13 @@ body {
   min-height: 100vh;
   background: var(--color-main-900);
 }
+:root[data-background-blur],
+:root[data-background-blur] :is(body, header) {
+  background: transparent;
+}
+:root[data-background-blur] :is(.tabs, .toolbar, footer) {
+  background: color-mix(in srgb, var(--color-main-850) 30%, transparent);
+}
 button,
 input {
   font: inherit;

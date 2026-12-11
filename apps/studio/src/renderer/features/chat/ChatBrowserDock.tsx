@@ -30,7 +30,7 @@ export default observer(function ChatBrowserDock({ store }: { readonly store: Ch
     <section
       aria-label={BROWSER_PANEL}
       style={{ flexBasis: `${String(store.browserWidth)}px` }}
-      className="flex min-h-0 min-w-0 shrink grow-0 bg-main-900"
+      className="flex min-h-0 min-w-0 shrink grow-0"
     >
       <div
         role="separator"

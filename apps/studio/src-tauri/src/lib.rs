@@ -79,8 +79,9 @@ use zvs_host::platform::shutdown::{
     DEFAULT_SHUTDOWN_CAP, ExitDecision, ShutdownCoordinator, ShutdownStage,
 };
 use zvs_host::platform::theme::{
-    FONT_SIZE_SETTING_KEY, PaletteMode, SharedThemePort, THEME_SETTING_KEY, apply_interface_zoom,
-    apply_palette, apply_theme_source,
+    BACKGROUND_BLUR_SETTING_KEY, FONT_SIZE_SETTING_KEY, PaletteMode, SharedThemePort,
+    THEME_SETTING_KEY, apply_background_blur, apply_interface_zoom, apply_palette,
+    apply_theme_source,
 };
 use zvs_host::platform::window_state::{WINDOW_STATE_KEY, WindowState, read_window_state};
 use zvs_host::policy::{ExecPolicyOptions, ExecPolicyService, SealedPackKeys};
@@ -459,6 +460,12 @@ fn launch(app: &AppHandle, paths: StudioPaths, shared: &SharedPaths) -> Result<(
                         zoom_services.theme.as_ref(),
                     );
                 }
+            }
+            if let Ok(stored) = zoom_services.settings.get(BACKGROUND_BLUR_SETTING_KEY) {
+                apply_background_blur(
+                    stored.as_ref().map(|setting| &setting.value),
+                    zoom_services.theme.as_ref(),
+                );
             }
             if let Some(studio) = app.get_window(window::STUDIO) {
                 studio.on_window_event(move |event| {
