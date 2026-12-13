@@ -25,6 +25,7 @@ import Icon from "../../ui/atoms/Icon";
 import IconButton from "../../ui/atoms/buttons/IconButton";
 import TextArea from "../../ui/atoms/TextArea";
 import ChatMessage from "./ChatMessage";
+import ChatFlow from "./ChatFlow";
 import CompactionMark from "./CompactionMark";
 import GenerationStatus from "../../ui/molecules/GenerationStatus";
 import { AUTO_COMPACTING, COMPACTING, COMPACTION_STOPPED } from "./compactionCopy";
@@ -86,7 +87,7 @@ export default observer(function ChatThread({
   readonly policy?: ExecPolicyBinding;
   readonly voice?: VoiceBinding;
 }) {
-  const { browserSettings } = useStore();
+  const { browserSettings, ui } = useStore();
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -98,6 +99,7 @@ export default observer(function ChatThread({
   const [focusId, setFocusId] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImageAttachmentDto | null>(null);
   const statsOpen = store.stats.open;
+  const empty = !store.loading && !store.active?.messages.length && !store.generating;
   const { motion: level } = useFx();
   const pop = useTransition("reveal");
   const scrollLatest = () => {
@@ -343,6 +345,7 @@ export default observer(function ChatThread({
         />
       ) : null}
       <div className={`relative min-h-0 flex-1 flex-col ${statsOpen ? "hidden" : "flex"}`}>
+        {empty && !statsOpen && <ChatFlow viewport={viewport} palette={ui.palette} />}
         <ScrollArea
           ref={viewport}
           showScrollbar={false}
@@ -380,7 +383,7 @@ export default observer(function ChatThread({
                 </div>
               </LoadingStatus>
             )}
-            {!store.loading && !store.active?.messages.length && !store.generating && (
+            {empty && (
               <div className="flex flex-col items-center py-20 text-center">
                 <AssistantAvatar
                   size={56}
