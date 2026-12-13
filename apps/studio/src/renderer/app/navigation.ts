@@ -1,4 +1,5 @@
 import {
+  mdiToolboxOutline,
   mdiBookOpenOutline,
   mdiChatOutline,
   mdiClockOutline,
@@ -26,6 +27,7 @@ const NAV_GROUPS: readonly NavGroupModel[] = [
     label: "Рабочее пространство",
     items: [
       { id: "chat", label: "Чат", icon: mdiChatOutline, path: ROUTES.chat },
+      { id: "workshop", label: "Мастерская", icon: mdiToolboxOutline, path: ROUTES.workshop },
       { id: "providers", label: "Провайдеры", icon: mdiLayersOutline, path: ROUTES.providers },
     ],
   },

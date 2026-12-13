@@ -1,0 +1,45 @@
+.pdf-print {
+  display: none;
+}
+
+@media print {
+  @page pdf-portrait {
+    size: portrait;
+    margin: 0;
+  }
+  @page pdf-landscape {
+    size: landscape;
+    margin: 0;
+  }
+  html:has(.pdf-print),
+  body:has(> .pdf-print) {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+    margin: 0;
+    padding: 0;
+  }
+  body:has(> .pdf-print) > :not(.pdf-print) {
+    display: none !important;
+  }
+  .pdf-print {
+    display: block;
+    print-color-adjust: exact;
+  }
+  .pdf-print img {
+    display: block;
+    width: 100%;
+    height: 100vh;
+    object-fit: contain;
+    break-inside: avoid;
+  }
+  .pdf-print img + img {
+    break-before: page;
+  }
+  .pdf-print .pdf-portrait {
+    page: pdf-portrait;
+  }
+  .pdf-print .pdf-landscape {
+    page: pdf-landscape;
+  }
+}

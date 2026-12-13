@@ -245,6 +245,31 @@ impl Validate for DocumentSaveResult {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DocumentExportInput {
+    pub format: String,
+    pub data: String,
+}
+
+impl Validate for DocumentExportInput {
+    fn validate(&self) -> Result<(), AppError> {
+        if !matches!(self.format.as_str(), "pdf" | "zip" | "png" | "jpg" | "txt") {
+            return Err(invalid("format", "extension"));
+        }
+        if self.data.is_empty()
+            || self.data.len() > 64 * 1024 * 1024
+            || !self.data.len().is_multiple_of(4)
+            || !self
+                .data
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+        {
+            return Err(invalid("data", "base64"));
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

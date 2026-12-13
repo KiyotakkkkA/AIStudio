@@ -61,7 +61,7 @@ Every command first checks `webview.label()` against the window it belongs to, s
 loaded in the built-in browser can never reach the host IPC. `ipc_call` handles the
 shell-only channels itself (`browser.mount`, `browser.hide`, which need window bounds, and
 `window.state`, `window.minimize`, `window.toggleMaximize`, `window.close`, `window.drag`,
-which drive the frameless studio window from its title bar) and passes everything else to `IpcServer::dispatch`, which validates input and returns the
+and `window.enterFullscreen`, `window.exitFullscreen`, which drive the frameless studio window) and passes everything else to `IpcServer::dispatch`, which validates input and returns the
 `{ ok, data | error }` envelope (PASSPORT §7). Events go to the renderer over a Tauri
 `Channel`.
 

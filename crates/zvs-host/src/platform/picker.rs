@@ -16,6 +16,10 @@ pub trait PickerPort: Send + Sync {
         ))
     }
 
+    async fn pick_pdfs(&self) -> Result<Vec<String>, AppError> {
+        self.pick(VectorSourceKind::File).await
+    }
+
     async fn pick_images(&self) -> Result<Vec<String>, AppError> {
         self.pick(VectorSourceKind::File).await
     }

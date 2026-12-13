@@ -6,7 +6,7 @@ import {
   startPosition,
   stepPosition,
 } from "../../src/renderer/app/historyPosition";
-import { readMaximized } from "../../src/renderer/app/windowFrame";
+import { createFullscreenQueue, readMaximized } from "../../src/renderer/app/windowFrame";
 
 describe("title bar history", () => {
   it("reads the router index from history state and ignores anything else", () => {
@@ -47,6 +47,25 @@ describe("title bar history", () => {
 });
 
 describe("window frame state", () => {
+  it("queues exit behind a pending fullscreen request and recovers from shell failure", async () => {
+    const calls: string[] = [];
+    let rejectFirst!: (error: Error) => void;
+    const first = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const request = createFullscreenQueue(async (channel) => {
+      calls.push(channel);
+      if (calls.length === 1) await first;
+    });
+    void request(true);
+    const exit = request(false);
+    await Promise.resolve();
+    expect(calls).toEqual(["window.enterFullscreen"]);
+    rejectFirst(new Error("unavailable"));
+    await exit;
+    expect(calls).toEqual(["window.enterFullscreen", "window.exitFullscreen"]);
+  });
+
   it("accepts only a boolean maximized flag from the host", () => {
     expect(readMaximized({ maximized: true })).toBe(true);
     expect(readMaximized({ maximized: false })).toBe(false);

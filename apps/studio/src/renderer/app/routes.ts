@@ -1,4 +1,5 @@
 export const ROUTES = {
+  workshop: "/workshop",
   browser: "/browser",
   secrets: "/secrets",
   providers: "/providers",

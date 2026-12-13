@@ -61,6 +61,21 @@ impl PickerPort for DialogPicker {
         Ok(path.and_then(path_text))
     }
 
+    async fn pick_pdfs(&self) -> Result<Vec<String>, AppError> {
+        let (sender, receiver) = oneshot::channel();
+        let mut dialog = self.0.dialog().file().add_filter("PDF", &["pdf"]);
+        if let Some(studio) = self.0.get_window(window::STUDIO) {
+            dialog = dialog.set_parent(&studio);
+        }
+        dialog.pick_files(move |paths| {
+            let _ = sender.send(paths.unwrap_or_default());
+        });
+        let paths = receiver
+            .await
+            .map_err(|_| AppError::new(AppErrorCode::Unknown, PICKER_CLOSED))?;
+        Ok(paths.into_iter().filter_map(path_text).collect())
+    }
+
     async fn pick_images(&self) -> Result<Vec<String>, AppError> {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         let mut dialog = self

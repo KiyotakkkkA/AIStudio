@@ -8,6 +8,19 @@ use crate::services::Services;
 pub fn register(server: &mut IpcServer) {
     server
         .handle(
+            "documents.pickPdf",
+            |services: Arc<Services>, (): ()| async move {
+                let picker = services.picker.as_ref().ok_or_else(|| {
+                    zvs_contract::AppError::new(
+                        zvs_contract::AppErrorCode::Conflict,
+                        super::vector_stores::PICKER_UNAVAILABLE,
+                    )
+                })?;
+                let paths = picker.pick_pdfs().await?;
+                Ok(paths.into_iter().map(|path| DocumentRef::Path { path }).collect::<Vec<_>>())
+            },
+        )
+        .handle(
             "documents.open",
             |services: Arc<Services>, input: DocumentRef| async move {
                 services.documents.open(input).await
@@ -34,6 +47,10 @@ pub fn register(server: &mut IpcServer) {
             |services: Arc<Services>, input: DocumentHandle| async move {
                 services.documents.reveal(&input.id)
             },
+        )
+        .handle(
+            "documents.export",
+            |services:Arc<Services>,input:zvs_contract::documents::DocumentExportInput| async move {services.documents.export(input).await},
         )
         .handle(
             "documents.save",
@@ -84,6 +101,15 @@ mod tests {
         response["error"]["code"].clone()
     }
 
+    #[tokio::test]
+    async fn picker_returns_document_references() {
+        let (host, server) = server();
+        host.picker.answer(&["C:/a.pdf", "C:/b.pdf"]);
+        assert_eq!(
+            call(&server, "documents.pickPdf", Value::Null).await,
+            json!([{"source":"path","path":"C:/a.pdf"},{"source":"path","path":"C:/b.pdf"}])
+        );
+    }
     #[tokio::test]
     async fn a_document_opens_pages_lists_and_closes_through_the_channels() {
         let (_host, server) = server();

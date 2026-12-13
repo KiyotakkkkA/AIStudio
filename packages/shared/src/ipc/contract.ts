@@ -165,6 +165,7 @@ import {
   DocumentPageDto,
   DocumentPageInput,
   DocumentRef,
+  DocumentExportInput,
   DocumentSaveResult,
 } from "../documents.js";
 import { RunDto, RunHandleDto, RunIdInput, StartRunInput } from "../runs/RunDto.js";
@@ -447,11 +448,13 @@ export const contract = defineContract({
   "terminal.restart": { input: TerminalRef, output: TerminalSessionDto },
   "terminal.clear": { input: TerminalRef, output: z.void() },
   "terminal.close": { input: TerminalRef, output: z.void() },
+  "documents.pickPdf": { input: z.void(), output: z.array(DocumentRef) },
   "documents.open": { input: DocumentRef, output: DocumentDto },
   "documents.page": { input: DocumentPageInput, output: DocumentPageDto },
   "documents.close": { input: DocumentHandle, output: z.void() },
   "documents.list": { input: z.void(), output: z.array(DocumentDto) },
   "documents.reveal": { input: DocumentHandle, output: z.void() },
+  "documents.export": { input: DocumentExportInput, output: DocumentSaveResult },
   "documents.save": { input: DocumentHandle, output: DocumentSaveResult },
   "artifacts.save": { input: ArtifactRef, output: ArtifactSaveResult },
   "artifacts.reveal": { input: ArtifactRef, output: z.void() },

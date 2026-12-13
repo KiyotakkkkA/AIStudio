@@ -631,6 +631,29 @@ async fn an_artifact_without_a_store_is_not_found() {
 }
 
 #[tokio::test]
+async fn export_uses_the_picker_and_limits_the_destination_extension() {
+    let picker = crate::testing::FakePicker::shared();
+    let fixture = fixture_with(|options| options.picker = Some(picker.clone()));
+    let input = || zvs_contract::documents::DocumentExportInput {
+        format: "pdf".into(),
+        data: "JVBERi0=".into(),
+    };
+    let target = fixture.folder.path().join("saved.pdf");
+    picker.answer(&[target.to_string_lossy().as_ref()]);
+    fixture.service.export(input()).await.expect("saves");
+    assert_eq!(std::fs::read(&target).expect("read"), b"%PDF-");
+    let other = target.with_extension("exe");
+    picker.answer(&[other.to_string_lossy().as_ref()]);
+    assert!(fixture.service.export(input()).await.is_err());
+    assert!(!other.exists());
+    picker.answer(&[]);
+    assert_eq!(
+        fixture.service.export(input()).await.expect("cancel").path,
+        None
+    );
+}
+
+#[tokio::test]
 async fn save_copies_the_viewed_document_to_the_picked_path() {
     let picker = crate::testing::FakePicker::shared();
     let fixture = fixture_with(|options| options.picker = Some(picker.clone()));

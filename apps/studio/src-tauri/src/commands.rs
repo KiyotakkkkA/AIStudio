@@ -20,6 +20,8 @@ pub const BROWSER_HIDE: &str = "browser.hide";
 pub const WINDOW_STATE: &str = "window.state";
 pub const WINDOW_MINIMIZE: &str = "window.minimize";
 pub const WINDOW_TOGGLE_MAXIMIZE: &str = "window.toggleMaximize";
+pub const WINDOW_ENTER_FULLSCREEN: &str = "window.enterFullscreen";
+pub const WINDOW_EXIT_FULLSCREEN: &str = "window.exitFullscreen";
 pub const WINDOW_CLOSE: &str = "window.close";
 pub const WINDOW_DRAG: &str = "window.drag";
 const INVALID_BOUNDS: &str = "Invalid browser bounds";
@@ -92,6 +94,7 @@ enum WindowAction {
     State,
     Minimize,
     ToggleMaximize,
+    Fullscreen(bool),
     Close,
     Drag,
 }
@@ -102,6 +105,8 @@ impl WindowAction {
             WINDOW_STATE => Some(Self::State),
             WINDOW_MINIMIZE => Some(Self::Minimize),
             WINDOW_TOGGLE_MAXIMIZE => Some(Self::ToggleMaximize),
+            WINDOW_ENTER_FULLSCREEN => Some(Self::Fullscreen(true)),
+            WINDOW_EXIT_FULLSCREEN => Some(Self::Fullscreen(false)),
             WINDOW_CLOSE => Some(Self::Close),
             WINDOW_DRAG => Some(Self::Drag),
             _ => None,
@@ -124,6 +129,10 @@ fn apply_window<R: Runtime>(window: &Window<R>, action: WindowAction) -> tauri::
                 window.maximize()?;
             }
             !maximized
+        }
+        WindowAction::Fullscreen(enabled) => {
+            window.set_fullscreen(enabled)?;
+            maximized
         }
         WindowAction::Close => {
             window.close()?;
@@ -278,6 +287,14 @@ mod tests {
         assert_eq!(
             WindowAction::parse(WINDOW_TOGGLE_MAXIMIZE),
             Some(WindowAction::ToggleMaximize)
+        );
+        assert_eq!(
+            WindowAction::parse(WINDOW_ENTER_FULLSCREEN),
+            Some(WindowAction::Fullscreen(true))
+        );
+        assert_eq!(
+            WindowAction::parse(WINDOW_EXIT_FULLSCREEN),
+            Some(WindowAction::Fullscreen(false))
         );
         assert_eq!(WindowAction::parse(WINDOW_CLOSE), Some(WindowAction::Close));
         assert_eq!(WindowAction::parse(WINDOW_DRAG), Some(WindowAction::Drag));

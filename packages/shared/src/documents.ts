@@ -87,6 +87,16 @@ export const DocumentPageDto = z
   });
 export type DocumentPageDto = z.infer<typeof DocumentPageDto>;
 
+export const DocumentExportInput = z.object({
+  format: z.enum(["pdf", "zip", "png", "jpg", "txt"]),
+  data: z
+    .string()
+    .min(1)
+    .max(64 * 1024 * 1024)
+    .base64(),
+});
+export type DocumentExportInput = z.infer<typeof DocumentExportInput>;
+
 export const DocumentSaveResult = z.object({
   path: z.string().min(1).max(DOCUMENT_PATH_MAX).optional(),
 });

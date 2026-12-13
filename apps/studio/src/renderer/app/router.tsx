@@ -5,6 +5,7 @@ import RouteFallback from "./RouteFallback";
 import { DEFAULT_ROUTE, ROUTES, STANDALONE_BROWSER_ROUTE } from "./routes";
 
 const SecretsPage = lazy(() => import("../pages/SecretsPage"));
+const WorkshopPage = lazy(() => import("../pages/WorkshopPage"));
 const ProvidersPage = lazy(() => import("../pages/ProvidersPage"));
 const VectorStoresPage = lazy(() => import("../pages/VectorStoresPage"));
 const GalleryPage = lazy(() => import("../pages/GalleryPage"));
@@ -39,6 +40,7 @@ const routes: RouteObject[] = [
     children: [
       { index: true, element: <Navigate to={DEFAULT_ROUTE} replace /> },
       page(ROUTES.secrets, SecretsPage),
+      page(ROUTES.workshop, WorkshopPage),
       page(ROUTES.providers, ProvidersPage),
       page(ROUTES.vectorStores, VectorStoresPage),
       page(ROUTES.gallery, GalleryPage),

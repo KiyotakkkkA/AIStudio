@@ -1,0 +1,5 @@
+[
+  { "name": "exe", "value": { "format": "exe", "data": "YQ==" } },
+  { "name": "txt", "value": { "format": "txt", "data": "" } },
+  { "name": "pdf", "value": { "format": "pdf", "data": "!" } }
+]

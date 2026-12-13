@@ -457,6 +457,58 @@ impl DocumentService {
         (self.options().reveal)(&resolved)
     }
 
+    pub async fn export(
+        &self,
+        input: zvs_contract::documents::DocumentExportInput,
+    ) -> Result<DocumentSaveResult, AppError> {
+        let picker =
+            self.options().picker.clone().ok_or_else(|| {
+                AppError::new(AppErrorCode::NotImplemented, SAVE_DIALOG_UNAVAILABLE)
+            })?;
+        let format = input.format;
+        let bytes = blocking(move || {
+            STANDARD
+                .decode(input.data)
+                .map_err(|_| AppError::new(AppErrorCode::ValidationFailed, DOCUMENT_SAVE_FAILED))
+        })
+        .await?;
+        let Some(target) = picker.save_as(&format!("Документ.{format}")).await? else {
+            return Ok(DocumentSaveResult { path: None });
+        };
+        let path = PathBuf::from(&target);
+        let forbidden = self.options().forbidden.clone();
+        blocking(move || {
+            use std::io::Write;
+            let failure = || AppError::new(AppErrorCode::Unknown, DOCUMENT_SAVE_FAILED);
+            if !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case(format.as_str()))
+            {
+                return Err(AppError::new(
+                    AppErrorCode::ValidationFailed,
+                    DOCUMENT_INVALID_PATH,
+                ));
+            }
+            let parent = canonical(path.parent().ok_or_else(failure)?).map_err(|_| failure())?;
+            if forbidden
+                .as_ref()
+                .is_some_and(|folders| folders.refuses(&parent))
+            {
+                return Err(AppError::new(
+                    AppErrorCode::PermissionDenied,
+                    DOCUMENT_FORBIDDEN,
+                ));
+            }
+            let mut file = tempfile::NamedTempFile::new_in(&parent).map_err(|_| failure())?;
+            file.write_all(&bytes).map_err(|_| failure())?;
+            file.persist(parent.join(path.file_name().ok_or_else(failure)?))
+                .map_err(|_| failure())?;
+            Ok(())
+        })
+        .await?;
+        Ok(DocumentSaveResult { path: Some(target) })
+    }
+
     pub async fn save(&self, id: &DocumentId) -> Result<DocumentSaveResult, AppError> {
         let row = self.row(id)?;
         let picker =

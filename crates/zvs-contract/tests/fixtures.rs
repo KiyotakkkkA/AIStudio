@@ -1531,6 +1531,10 @@ const TABLE: &[(&str, Check)] = &[
         round_trip::<zvs_contract::chat::DocumentSelectionDto>,
     ),
     (
+        "documents/DocumentExportInput",
+        round_trip::<zvs_contract::documents::DocumentExportInput>,
+    ),
+    (
         "documents/DocumentSaveResult",
         round_trip::<zvs_contract::documents::DocumentSaveResult>,
     ),

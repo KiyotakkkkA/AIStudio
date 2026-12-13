@@ -395,6 +395,7 @@ const schemas: Record<string, z.ZodType> = {
   "artifacts/GalleryListDto": artifacts.GalleryListDto,
   "artifacts/GalleryThumbnailDto": artifacts.GalleryThumbnailDto,
   "chat/DocumentSelectionDto": DocumentSelectionDto,
+  "documents/DocumentExportInput": documents.DocumentExportInput,
   "documents/DocumentSaveResult": documents.DocumentSaveResult,
   "documents/DocumentKind": documents.DocumentKind,
   "documents/DocumentOfficeFormat": documents.DocumentOfficeFormat,

@@ -6,6 +6,7 @@ import { AccountStore } from "../features/providers/AccountStore";
 import { ProviderStore } from "../features/providers/ProviderStore";
 import { SecretStore } from "../features/secrets/SecretStore";
 import { UiStore } from "./UiStore";
+import WorkshopStore from "../features/workshop/WorkshopStore";
 import ViewerStore from "./ViewerStore";
 import VectorStoreStore from "../features/vector-stores/VectorStoreStore";
 import GalleryStore from "../features/gallery/GalleryStore";
@@ -45,6 +46,7 @@ export interface RootStoreEnvironment {
 export class RootStore {
   private readonly disposeFeatureSwitch: IReactionDisposer;
   readonly ui: UiStore;
+  readonly workshop = new WorkshopStore();
   readonly viewer: ViewerStore;
   readonly secrets: SecretStore;
   readonly providers: ProviderStore;
@@ -147,6 +149,7 @@ export class RootStore {
         environment: false,
         disposeFeatureSwitch: false,
         ui: false,
+        workshop: false,
         viewer: false,
         secrets: false,
         providers: false,
@@ -193,6 +196,7 @@ export class RootStore {
   dispose(): void {
     this.disposeFeatureSwitch();
     this.cliAccess.dispose();
+    this.workshop.close();
     this.viewer.dispose();
     this.accounts.dispose();
     this.vectorStores.dispose();
