@@ -34,8 +34,8 @@ import { pluginChipLabel } from "../plugins/pluginPresentation";
 import { GOAL_EMPTY, GOAL_PLACEHOLDER } from "./goalCopy";
 import { QUEUE_HINT } from "./queueCopy";
 import SelectionChips from "./SelectionChips";
-import ImageAttachments, { ImageLightbox } from "./ImageAttachments";
-import FileAttachments from "./FileAttachments";
+import { ImageLightbox } from "./ImageAttachments";
+import ChatAttachments from "./ChatAttachments";
 import { UPLOAD_FILES, LOADING_FILES } from "./imageCopy";
 import type { ImageAttachmentDto } from "@zvs/shared";
 import type ChatStore from "./ChatStore";
@@ -127,20 +127,15 @@ export default observer(function ChatComposer({
               <span className="block h-full w-2/5 animate-zvs-sweep bg-linear-to-r from-transparent via-accent-dark to-transparent" />
             </span>
           ) : null}
-          <ImageAttachments
+          <ChatAttachments
             images={store.composer.images}
+            files={store.composer.files}
+            owner={owner}
             load={store.loadImage}
-            size={48}
-            onRemove={store.composer.removeImage}
-            onOpen={setPreview}
+            onOpenImage={setPreview}
+            onRemoveImage={store.composer.removeImage}
+            onRemoveFile={store.composer.removeFile}
           />
-          {store.composer.files.length > 0 && (
-            <FileAttachments
-              files={store.composer.files}
-              owner={owner}
-              onRemove={store.composer.removeFile}
-            />
-          )}
           <ImageLightbox image={preview} load={store.loadImage} close={() => setPreview(null)} />
           {store.composer.selections.length > 0 ? (
             <div className="px-1">

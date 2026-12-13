@@ -31,7 +31,7 @@ function useImageData(
   return state;
 }
 
-function Thumb({
+export function ImageAttachmentThumb({
   image,
   load,
   size,
@@ -109,7 +109,7 @@ export default function ImageAttachments({
   return (
     <div className={`flex flex-wrap gap-2 px-1 ${className}`}>
       {images.map((image) => (
-        <Thumb
+        <ImageAttachmentThumb
           key={image.id}
           image={image}
           load={load}

@@ -1,5 +1,5 @@
-import ImageAttachments, { ImageLightbox } from "./ImageAttachments";
-import FileAttachments from "./FileAttachments";
+import { ImageLightbox } from "./ImageAttachments";
+import ChatAttachments from "./ChatAttachments";
 import type { ImageAttachmentDto } from "@zvs/shared";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
@@ -73,6 +73,9 @@ import PluginMark from "../plugins/PluginMark";
 import { pluginChipLabel } from "../plugins/pluginPresentation";
 import { useStore } from "../../stores/useStore";
 import { alwaysAllowable } from "./approvalModel";
+
+const USER_MESSAGE_CLASS =
+  "max-w-full rounded-[18px] rounded-br-md bg-main-700 px-4 py-2.5 text-[13.5px] leading-relaxed text-main-50 wrap-break-word whitespace-pre-wrap";
 
 export default observer(function ChatThread({
   store,
@@ -399,14 +402,14 @@ export default observer(function ChatThread({
                   </div>
                 ) : message.role === "user" ? (
                   <div key={message.id} className="group flex justify-end">
-                    <div className="flex max-w-[78%] flex-col items-end">
-                      <ImageAttachments
+                    <div className="flex min-w-0 max-w-[78%] flex-col items-end">
+                      <ChatAttachments
                         images={message.images ?? []}
+                        files={message.files ?? []}
+                        owner={message.conversationId}
                         load={store.loadImage}
-                        className="mb-1.5 justify-end"
-                        onOpen={setPreview}
+                        onOpenImage={setPreview}
                       />
-                      <FileAttachments files={message.files ?? []} owner={message.conversationId} />
                       {editingId === message.id ? (
                         <div className="w-[min(78vw,620px)] space-y-2 rounded-card bg-main-900 p-2.5 shadow-pop">
                           <TextArea
@@ -456,9 +459,7 @@ export default observer(function ChatThread({
                             </span>
                           ) : null}
                           {message.content && (
-                            <div className="rounded-[18px] rounded-br-md bg-main-700 px-4 py-2.5 text-[13.5px] leading-relaxed text-main-50 wrap-break-word whitespace-pre-wrap">
-                              {message.content}
-                            </div>
+                            <div className={USER_MESSAGE_CLASS}>{message.content}</div>
                           )}
                         </>
                       )}
@@ -527,16 +528,17 @@ export default observer(function ChatThread({
               store.pendingUserImages.length > 0 ||
               store.pendingUserFiles.length > 0) && (
               <div className="flex justify-end">
-                <div className="max-w-[78%] animate-zvs-rise rounded-[18px] rounded-br-md bg-main-700 px-4 py-2.5 text-[13.5px] leading-relaxed text-main-50 wrap-break-word whitespace-pre-wrap">
-                  <ImageAttachments
+                <div className="flex min-w-0 max-w-[78%] animate-zvs-rise flex-col items-end">
+                  <ChatAttachments
                     images={store.pendingUserImages}
+                    files={store.pendingUserFiles}
+                    owner={store.active?.id}
                     load={store.loadImage}
-                    size={64}
-                    className="mb-1.5 justify-end"
-                    onOpen={setPreview}
+                    onOpenImage={setPreview}
                   />
-                  <FileAttachments files={store.pendingUserFiles} owner={store.active?.id} />
-                  {store.pendingUserText}
+                  {store.pendingUserText && (
+                    <div className={USER_MESSAGE_CLASS}>{store.pendingUserText}</div>
+                  )}
                 </div>
               </div>
             )}
