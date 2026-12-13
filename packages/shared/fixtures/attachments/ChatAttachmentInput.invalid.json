@@ -6,5 +6,15 @@
       "providerId": "0199aa11-1111-7111-8111-111111111111",
       "imageCount": 6
     }
+  },
+  {
+    "name": "Clipboard import cannot specify a path",
+    "value": {
+      "id": "0199aa11-2222-7111-8111-111111111111",
+      "providerId": "0199aa11-1111-7111-8111-111111111111",
+      "imageCount": 0,
+      "paths": ["C:/work/report.pdf"],
+      "source": "clipboard"
+    }
   }
 ]

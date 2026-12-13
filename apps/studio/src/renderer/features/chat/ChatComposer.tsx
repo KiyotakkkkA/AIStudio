@@ -33,6 +33,7 @@ import { QUEUE_HINT } from "./queueCopy";
 import SelectionChips from "./SelectionChips";
 import { ImageLightbox } from "./ImageAttachments";
 import ChatAttachments from "./ChatAttachments";
+import { shouldPasteAttachments } from "./attachmentPaste";
 import { UPLOAD_FILES, LOADING_FILES } from "./imageCopy";
 import type { ImageAttachmentDto } from "@zvs/shared";
 import type ChatStore from "./ChatStore";
@@ -237,6 +238,13 @@ export default observer(function ChatComposer({
                 store.commandMatches.length > 0 ? commandOptionId(store.commandIndex) : undefined
               }
               onChange={(event) => store.typeText(event.target.value)}
+              onPaste={(event) => {
+                if (!event.nativeEvent.isTrusted || !shouldPasteAttachments(event.clipboardData)) {
+                  return;
+                }
+                event.preventDefault();
+                void store.importAttachments("clipboard");
+              }}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing) return;
                 if (store.commandMatches.length > 0) {

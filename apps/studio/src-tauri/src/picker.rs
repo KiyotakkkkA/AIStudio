@@ -3,6 +3,8 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tokio::sync::oneshot;
 use zvs_contract::{AppError, AppErrorCode, VectorSourceKind};
+#[cfg(windows)]
+use zvs_host::platform::picker::ClipboardAttachments;
 use zvs_host::platform::picker::PickerPort;
 
 use crate::window;
@@ -44,6 +46,18 @@ impl PickerPort for DialogPicker {
             .await
             .map_err(|_| AppError::new(AppErrorCode::Unknown, PICKER_CLOSED))?;
         Ok(paths.into_iter().filter_map(path_text).collect())
+    }
+
+    #[cfg(windows)]
+    fn clipboard_attachments(&self) -> Result<ClipboardAttachments, AppError> {
+        if !self
+            .0
+            .get_window(window::STUDIO)
+            .is_some_and(|studio| studio.is_focused().unwrap_or(false))
+        {
+            return Ok(ClipboardAttachments::Empty);
+        }
+        crate::platform::windows::clipboard::read_attachments()
     }
 
     async fn pick_executable(&self) -> Result<Option<String>, AppError> {

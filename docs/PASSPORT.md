@@ -945,7 +945,9 @@ known dialect must be a row, not a file.**
 
 ### Vision input (2026-11-04)
 
-Studio's file picker and composer file drops both use the studio-only attachment import.
+Studio's file picker, composer file drops, and composer clipboard pastes use the studio-only
+attachment import. A paste of non-text clipboard content reads only files and images through
+the native Studio picker port. Screenshot bytes stay on the host and use the same image limits.
 The host identifies files through the document viewer's format detection and applies the
 viewer's path checks. Non-images are copied into the dialog's attachments folder. Messages
 store references for the viewer, and the host inserts one `Attachment: <absolute path>` line

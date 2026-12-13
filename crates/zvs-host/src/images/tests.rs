@@ -6,6 +6,27 @@ fn png() -> Vec<u8> {
 }
 
 #[test]
+fn clipboard_png_uses_owned_storage_and_checks_format_and_size() {
+    let root = crate::testing::temporary_directory("clipboard-image");
+    let loader = ImageLoader::new(ArtifactStore::new(root.path().join("conversations")));
+    let bytes = png();
+    let image = loader
+        .import_png("first", "Screenshot.png", bytes.clone())
+        .unwrap();
+    assert_eq!(image.name, "Screenshot.png");
+    assert_eq!(&*loader.load("first", &image).unwrap().bytes, bytes);
+    assert!(loader.load("other", &image).is_err());
+    assert!(
+        loader
+            .import_png("first", "Screenshot.png", vec![0])
+            .is_err()
+    );
+    let mut large = bytes;
+    large.resize(IMAGE_BYTES_MAX as usize + 1, 0);
+    assert!(loader.import_png("first", "Screenshot.png", large).is_err());
+}
+
+#[test]
 fn browser_screenshots_have_owned_paths_immutable_previews_and_branch_copies() {
     let root = crate::testing::temporary_directory("browser-images");
     let store = ArtifactStore::new(root.path().join("conversations"));

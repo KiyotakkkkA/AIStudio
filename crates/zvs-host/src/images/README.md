@@ -19,9 +19,10 @@ these stages without implementing file selection, storage or vendor uploads agai
    Z.ai sends multipart form data. Pure request builders live in the provider crates, and I/O
    remains behind the host transport. Upload errors fail the turn; there is no text-only fallback.
 
-Studio uses `chat.attachments.import` for the native file picker and composer file drops. The host
-checks the selected paths and routes supported images to the image loader. Import validates file signatures rather than
-trusting extensions, caps each file at 20 MiB and each message at five images, bounds reads and
+Studio uses `chat.attachments.import` for the native file picker, composer file drops, and
+composer clipboard pastes. The host checks selected paths and routes supported images and
+clipboard PNG bytes to the same image store. Image import validates file signatures rather than
+trusting extensions, caps each image at 20 MiB and each message at five images, bounds reads and
 rolls back a failed batch. It does not decode or resize images. Unsupported/corrupt image
 contents beyond header validation may still be refused by the provider.
 

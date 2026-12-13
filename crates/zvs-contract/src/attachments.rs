@@ -36,10 +36,21 @@ pub struct ChatAttachmentInput {
     pub image_count: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<AttachmentSource>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AttachmentSource {
+    Clipboard,
 }
 
 impl Validate for ChatAttachmentInput {
     fn validate(&self) -> Result<(), AppError> {
+        if self.source.is_some() && !self.paths.is_empty() {
+            return Err(invalid("source", "exclusive"));
+        }
         if self.image_count > crate::IMAGES_MAX {
             return Err(invalid("imageCount", "maximum"));
         }

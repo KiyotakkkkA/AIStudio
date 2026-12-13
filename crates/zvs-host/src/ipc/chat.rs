@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use zvs_contract::attachments::ChatAttachmentInput;
+use zvs_contract::attachments::{AttachmentSource, ChatAttachmentInput};
 
 use zvs_contract::{
     AppError, AppErrorCode, BindFolderInput, BranchConversationInput, ChatAnswerInput,
@@ -13,7 +13,15 @@ use zvs_contract::{
 
 use super::IpcServer;
 use super::vector_stores::PICKER_UNAVAILABLE;
+use crate::platform::picker::ClipboardAttachments;
 use crate::services::Services;
+
+fn attachment_unavailable() -> AppError {
+    AppError::new(
+        AppErrorCode::Unknown,
+        crate::chat_attachments::ATTACHMENT_UNAVAILABLE,
+    )
+}
 
 pub fn register(server: &mut IpcServer) {
     server
@@ -174,12 +182,19 @@ pub fn register(server: &mut IpcServer) {
         .handle(
             "chat.attachments.import",
             |services: Arc<Services>, mut input: ChatAttachmentInput| async move {
-                if input.paths.is_empty() {
+                if input.source.is_none() && input.paths.is_empty() {
                     let picker = services.picker.as_ref().ok_or_else(|| AppError::new(AppErrorCode::Conflict, PICKER_UNAVAILABLE))?;
                     input.paths = picker.pick(VectorSourceKind::File).await?;
                 }
-                tokio::task::spawn_blocking(move || services.chat.import_attachments(&services.documents, &input))
-                    .await.map_err(|_| AppError::new(AppErrorCode::Unknown, crate::chat_attachments::ATTACHMENT_UNAVAILABLE))?
+                tokio::task::spawn_blocking(move || {
+                    let clipboard = if input.source == Some(AttachmentSource::Clipboard) {
+                        services.picker.as_ref().ok_or_else(attachment_unavailable)?.clipboard_attachments()?
+                    } else {
+                        ClipboardAttachments::Files(std::mem::take(&mut input.paths))
+                    };
+                    services.chat.import_attachments(&services.documents, &input, clipboard)
+                })
+                .await.map_err(|_| attachment_unavailable())?
             },
         )
         .handle(

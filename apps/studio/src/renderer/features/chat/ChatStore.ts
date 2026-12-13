@@ -748,14 +748,14 @@ export default class ChatStore {
     const id = this.active?.id;
     return id === undefined ? Promise.resolve(null) : readImageData(this.ipc, id, image);
   };
-  async importAttachments(paths?: string[]) {
+  async importAttachments(source?: string[] | "clipboard") {
     const providerId = this.provider?.id;
     if (
       providerId === undefined ||
       this.generating ||
       this.loading ||
       this.importingAttachments ||
-      paths?.length === 0
+      (Array.isArray(source) && source.length === 0)
     )
       return;
     const revision = this.revision;
@@ -767,7 +767,7 @@ export default class ChatStore {
         id,
         providerId,
         imageCount: this.composer.images.length,
-        paths: paths ?? [],
+        ...(source === "clipboard" ? { source, paths: [] } : { paths: source ?? [] }),
       });
       runInAction(() => {
         if (revision !== this.revision || this.active?.id !== id) return;

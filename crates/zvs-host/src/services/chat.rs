@@ -3137,7 +3137,14 @@ impl ChatService {
         &self,
         documents: &crate::documents::DocumentService,
         input: &zvs_contract::attachments::ChatAttachmentInput,
+        attachments: crate::platform::picker::ClipboardAttachments,
     ) -> Result<zvs_contract::attachments::ChatAttachmentsDto, AppError> {
+        use crate::platform::picker::ClipboardAttachments;
+        use zvs_contract::attachments::{AttachmentImageIssue, ChatAttachmentsDto};
+
+        if matches!(attachments, ClipboardAttachments::Empty) {
+            return Ok(ChatAttachmentsDto::default());
+        }
         let owner = input.id.to_string();
         let _lease = self.inner.database.reserve_dialog(&owner, ACTIVE_TURN)?;
         self.inner.conversation(&owner)?;
@@ -3147,14 +3154,31 @@ impl ChatService {
                 crate::chat_attachments::ATTACHMENT_UNAVAILABLE,
             )
         })?;
-        crate::chat_attachments::import(
-            loader,
-            documents,
-            &owner,
-            &input.paths,
-            self.inner.supports_images(&input.provider_id.to_string())?,
-            input.image_count,
-        )
+        let supports_images = self.inner.supports_images(&input.provider_id.to_string())?;
+        match attachments {
+            ClipboardAttachments::Files(paths) => crate::chat_attachments::import(
+                loader,
+                documents,
+                &owner,
+                &paths,
+                supports_images,
+                input.image_count,
+            ),
+            ClipboardAttachments::Png(bytes) => {
+                let mut result = ChatAttachmentsDto::default();
+                if !supports_images {
+                    result.image_issue = Some(AttachmentImageIssue::UnsupportedProvider);
+                } else if input.image_count >= zvs_contract::IMAGES_MAX {
+                    result.image_issue = Some(AttachmentImageIssue::Limit);
+                } else {
+                    result
+                        .images
+                        .push(loader.import_png(&owner, "Снимок экрана.png", bytes)?);
+                }
+                Ok(result)
+            }
+            ClipboardAttachments::Empty => Ok(ChatAttachmentsDto::default()),
+        }
     }
 
     pub fn get_page(

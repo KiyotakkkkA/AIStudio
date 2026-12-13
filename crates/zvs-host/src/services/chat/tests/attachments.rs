@@ -3,6 +3,7 @@ use crate::artifacts::ArtifactStore;
 use crate::documents::{DocumentService, DocumentServiceOptions};
 use crate::drivers::core::InProcessCore;
 use crate::images::ImageLoader;
+use crate::platform::picker::ClipboardAttachments;
 use zvs_contract::attachments::{AttachmentImageIssue, ChatAttachmentInput};
 use zvs_contract::{DocumentKind, DocumentRef, IMAGES_MAX};
 
@@ -40,8 +41,10 @@ async fn document_attachments_survive_in_history_and_open_in_the_viewer() {
                 id: conversation,
                 provider_id: harness.provider_id,
                 image_count: IMAGES_MAX,
-                paths,
+                paths: Vec::new(),
+                source: None,
             },
+            ClipboardAttachments::Files(paths),
         )
         .unwrap();
     assert_eq!(attached.files.len(), IMAGES_MAX + 1);

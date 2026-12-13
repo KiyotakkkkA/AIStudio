@@ -719,6 +719,34 @@ const imageAttachment = {
 };
 const fileAttachment = { id: "b222dc0d-1910-427d-b25e-291a8570e557", name: "report.pdf" };
 
+test("clipboard paste appends files and screenshots to the draft without sending", async () => {
+  const { store, bridge, events } = setup();
+  const vision = provider({ adapter: "qwen-web", authMode: "account" });
+  store.providers = [vision];
+  store.composer.selectProvider(vision);
+  store.active = { ...structuredClone(conversation), providerId: vision.id };
+  store.composer.setText("Existing draft");
+  const existingFile = { ...fileAttachment, id: "b222dc0d-1910-427d-b25e-291a8570e558" };
+  store.composer.setFiles([existingFile]);
+  let clipboard = { images: [] as (typeof imageAttachment)[], files: [fileAttachment] };
+  bridge.handle("chat.attachments.import", (input) => {
+    expect(input).toMatchObject({ id: conversation.id, source: "clipboard", paths: [] });
+    return clipboard;
+  });
+  const send = vi.fn(() => handle);
+  bridge.handle("chat.send", send);
+  await store.importAttachments("clipboard");
+  clipboard = { images: [imageAttachment], files: [] };
+  await store.importAttachments("clipboard");
+  expect(store.composer.files).toEqual([existingFile, fileAttachment]);
+  expect(store.composer.images).toEqual([imageAttachment]);
+  expect(store.composer.text).toBe("Existing draft");
+  expect(store.canSend).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+  store.dispose();
+  events.dispose();
+});
+
 test("a drop can attach and send documents on a provider without vision", async () => {
   const { store, bridge, events } = setup();
   store.providers = [saved];

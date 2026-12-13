@@ -257,6 +257,19 @@ fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, AppError> {
     Ok(bytes)
 }
 
+fn describe_image(name: &str, bytes: &[u8]) -> Result<ImageAttachmentDto, AppError> {
+    let attachment = ImageAttachmentDto {
+        id: uuid::Uuid::new_v4().to_string(),
+        name: zvs_contract::validate::js_trim(name).to_owned(),
+        mime_type: mime(bytes)
+            .ok_or_else(|| failure(IMAGE_INVALID))?
+            .to_owned(),
+        size_bytes: bytes.len() as u64,
+    };
+    attachment.validate()?;
+    Ok(attachment)
+}
+
 impl ImageLoader {
     pub const fn new(store: ArtifactStore) -> Self {
         Self { store }
@@ -356,24 +369,41 @@ impl ImageLoader {
         if paths.len() > IMAGES_MAX {
             return Err(failure(IMAGES_FULL));
         }
-        let folder = self.folder(owner)?;
-        let mut prepared = Vec::new();
-        for path in paths {
-            let bytes = read_bounded(Path::new(path), IMAGE_BYTES_MAX)?;
-            let mime_type = mime(&bytes).ok_or_else(|| failure(IMAGE_INVALID))?;
-            let name = Path::new(path)
-                .file_name()
-                .and_then(|name| name.to_str())
-                .ok_or_else(|| failure(IMAGE_INVALID))?;
-            let attachment = ImageAttachmentDto {
-                id: uuid::Uuid::new_v4().to_string(),
-                name: zvs_contract::validate::js_trim(name).to_owned(),
-                mime_type: mime_type.to_owned(),
-                size_bytes: bytes.len() as u64,
-            };
-            attachment.validate()?;
-            prepared.push((attachment, bytes));
+        let prepared = paths
+            .iter()
+            .map(|path| {
+                let path = Path::new(path);
+                let bytes = read_bounded(path, IMAGE_BYTES_MAX)?;
+                let name = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .ok_or_else(|| failure(IMAGE_INVALID))?;
+                Ok((describe_image(name, &bytes)?, bytes))
+            })
+            .collect::<Result<Vec<_>, AppError>>()?;
+        self.persist(owner, prepared)
+    }
+
+    pub(crate) fn import_png(
+        &self,
+        owner: &str,
+        name: &str,
+        bytes: Vec<u8>,
+    ) -> Result<ImageAttachmentDto, AppError> {
+        if mime(&bytes) != Some("image/png") {
+            return Err(failure(IMAGE_INVALID));
         }
+        let attachment = describe_image(name, &bytes)?;
+        self.persist(owner, vec![(attachment.clone(), bytes)])?;
+        Ok(attachment)
+    }
+
+    fn persist(
+        &self,
+        owner: &str,
+        prepared: Vec<(ImageAttachmentDto, Vec<u8>)>,
+    ) -> Result<Vec<ImageAttachmentDto>, AppError> {
+        let folder = self.folder(owner)?;
         let changes: Vec<_> = prepared
             .iter()
             .flat_map(|(image, bytes)| {
