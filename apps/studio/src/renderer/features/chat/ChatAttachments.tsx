@@ -5,12 +5,15 @@ import Icon from "../../ui/atoms/Icon";
 import { formatIcon } from "./ArtifactTile";
 import { ImageAttachmentThumb, type ImageDataLoader } from "./ImageAttachments";
 import { REMOVE_FILE } from "./imageCopy";
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 
 const VISIBLE_ATTACHMENTS = 5;
 const IMAGE_SIZE = 64;
 const FILE_WIDTH = 192;
 const GAP = 8;
 const PADDING = 4;
+// Image remove buttons extend 6px beyond the thumbnail.
+const REMOVABLE_IMAGE_PADDING = 8;
 
 function fileBadge(format: string) {
   switch (format) {
@@ -96,6 +99,7 @@ export default function ChatAttachments({
   images,
   owner,
   load,
+  fullWidth = false,
   onOpenImage,
   onRemoveImage,
   onRemoveFile,
@@ -104,30 +108,33 @@ export default function ChatAttachments({
   readonly images: readonly ImageAttachmentDto[];
   readonly owner?: ConversationId;
   readonly load: ImageDataLoader;
+  readonly fullWidth?: boolean;
   readonly onOpenImage: (image: ImageAttachmentDto) => void;
   readonly onRemoveImage?: (id: string) => void;
   readonly onRemoveFile?: (id: string) => void;
 }) {
   if (files.length === 0 && images.length === 0) return null;
+  const padding =
+    onRemoveImage !== undefined && images.length > 0 ? REMOVABLE_IMAGE_PADDING : PADDING;
   const visibleImages = Math.min(images.length, VISIBLE_ATTACHMENTS);
   const visibleWidth =
     visibleImages * IMAGE_SIZE +
     (VISIBLE_ATTACHMENTS - visibleImages) * FILE_WIDTH +
     (VISIBLE_ATTACHMENTS - 1) * GAP +
-    2 * PADDING;
+    2 * padding;
 
   return (
-    <div
-      className="w-fit max-w-full overflow-x-auto overscroll-x-contain"
+    <ScrollArea
+      className={`max-w-full overflow-x-auto overscroll-x-contain ${fullWidth ? "w-full" : "w-fit"}`}
       style={
-        files.length + images.length > VISIBLE_ATTACHMENTS
+        !fullWidth && files.length + images.length > VISIBLE_ATTACHMENTS
           ? { maxWidth: `min(100%, ${visibleWidth}px)` }
           : undefined
       }
     >
       <div
         className="flex w-max items-center pt-2 pb-1.5"
-        style={{ columnGap: GAP, paddingInline: PADDING }}
+        style={{ columnGap: GAP, paddingInline: padding }}
       >
         {images.map((image) => (
           <ImageAttachmentThumb
@@ -147,6 +154,6 @@ export default function ChatAttachments({
           />
         )}
       </div>
-    </div>
+    </ScrollArea>
   );
 }

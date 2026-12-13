@@ -108,7 +108,7 @@ function PdfTools({ showPages, togglePages }: { showPages: boolean; togglePages:
         ) : null}
         <div className="ml-auto flex items-center gap-1">
           <IconButton
-            tooltip="top-left"
+            tooltip="top-right"
             path={mdiMinus}
             label="Уменьшить (Ctrl + колесо вниз)"
             disabled={w.zoom <= MIN_ZOOM}
@@ -120,7 +120,7 @@ function PdfTools({ showPages, togglePages }: { showPages: boolean; togglePages:
             </Button>
           </Tooltip>
           <IconButton
-            tooltip="top-left"
+            tooltip="top-right"
             path={mdiPlus}
             label="Увеличить (Ctrl + колесо вверх)"
             disabled={w.zoom >= MAX_ZOOM}

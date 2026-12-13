@@ -1,8 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
-import { isTauri } from "@tauri-apps/api/core";
-import { TauriEvent } from "@tauri-apps/api/event";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   mdiChevronDown,
   mdiClose,
@@ -43,6 +40,13 @@ import VoiceMenu, { type VoiceBinding } from "../voice/VoiceMenu";
 import { appendDictation } from "../voice/dictation";
 
 const MESSAGE_MAX = 100000;
+const CHAT_FILE_DROP = "zvs:chat-file-drop";
+
+interface FileDropWebView {
+  postMessageWithAdditionalObjects?: (message: string, files: File[]) => void;
+  addEventListener(type: "message", listener: (event: MessageEvent<unknown>) => void): void;
+  removeEventListener(type: "message", listener: (event: MessageEvent<unknown>) => void): void;
+}
 
 function insidePopup(target: HTMLElement, form: HTMLElement): boolean {
   for (
@@ -69,6 +73,7 @@ export default observer(function ChatComposer({
   const [storesOpen, setStoresOpen] = useState(false);
   const [preview, setPreview] = useState<ImageAttachmentDto | null>(null);
   const wasGenerating = useRef(store.generating);
+  const webview = (window as Window & { chrome?: { webview?: FileDropWebView } }).chrome?.webview;
 
   useEffect(() => {
     if (wasGenerating.current && !store.generating) {
@@ -79,26 +84,25 @@ export default observer(function ChatComposer({
   const owner = store.active?.id;
   useEffect(() => setPreview(null), [owner]);
   useEffect(() => {
-    if (!isTauri()) return;
-    let disposed = false;
-    const listener = getCurrentWebview()
-      .listen<{ paths: string[]; position: { x: number; y: number } }>(
-        TauriEvent.DRAG_DROP,
-        ({ payload }) => {
-          if (disposed || !formRef.current) return;
-          const { x, y } = payload.position;
-          const scale = window.devicePixelRatio;
-          if (formRef.current.contains(document.elementFromPoint(x / scale, y / scale))) {
-            void store.importAttachments(payload.paths);
-          }
-        },
-      )
-      .catch(() => undefined);
-    return () => {
-      disposed = true;
-      void listener.then((unlisten) => unlisten?.()).catch(() => undefined);
+    if (!webview?.postMessageWithAdditionalObjects) return;
+    const receiveFiles = ({ data }: MessageEvent<unknown>) => {
+      if (
+        formRef.current &&
+        typeof data === "object" &&
+        data !== null &&
+        "type" in data &&
+        data.type === CHAT_FILE_DROP &&
+        "paths" in data &&
+        Array.isArray(data.paths) &&
+        data.paths.length > 0 &&
+        data.paths.every((path): path is string => typeof path === "string")
+      ) {
+        void store.importAttachments(data.paths);
+      }
     };
-  }, [store]);
+    webview.addEventListener("message", receiveFiles);
+    return () => webview.removeEventListener("message", receiveFiles);
+  }, [store, webview]);
 
   return (
     <div className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-0 pb-4">
@@ -107,6 +111,15 @@ export default observer(function ChatComposer({
       ) : (
         <form
           ref={formRef}
+          onDragOver={(event) => {
+            if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            const files = Array.from(event.dataTransfer.files);
+            if (files.length === 0) return;
+            event.preventDefault();
+            webview?.postMessageWithAdditionalObjects?.(CHAT_FILE_DROP, files);
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             void store.send();
@@ -128,6 +141,7 @@ export default observer(function ChatComposer({
             </span>
           ) : null}
           <ChatAttachments
+            fullWidth
             images={store.composer.images}
             files={store.composer.files}
             owner={owner}

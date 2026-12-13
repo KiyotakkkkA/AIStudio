@@ -16,29 +16,11 @@ test("isolation forwards every command granted to an application webview", () =>
       permissions: string[];
     };
     for (const permission of capability.permissions) {
-      if (permission.startsWith("core:event:")) {
-        const action = permission.replace("core:event:allow-", "");
-        const payload = {
-          cmd: `plugin:event|${action}`,
-          payload: { event: "tauri://drag-drop", target: { kind: "Webview", label: "studio" } },
-        };
-        expect(filter(payload)).toBe(payload);
-        continue;
-      }
       const command = permission.replace(/^allow-/, "").replaceAll("-", "_");
       const payload = { cmd: command, callback: 1, error: 2, payload: {} };
       expect(filter(payload)).toBe(payload);
     }
   }
-});
-
-test("event listening is limited to file drops on Studio", () => {
-  const request = (event: string, label: string) => ({
-    cmd: "plugin:event|listen",
-    payload: { event, target: { kind: "Webview", label } },
-  });
-  expect(() => filter(request("tauri://drag-drop", "browser-ui"))).toThrow();
-  expect(() => filter(request("tauri://webview-created", "studio"))).toThrow();
 });
 
 test("isolation forwards channel fetches for streamed host state", () => {

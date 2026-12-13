@@ -96,6 +96,8 @@ pub fn create_studio<R: Runtime>(
         config.decorations = true;
     }
     let origin = app_origin(app, config.use_https_scheme);
+    #[cfg(windows)]
+    let drop_origin = origin.clone().filter(|_| page.is_none());
     let shown = Arc::new(AtomicBool::new(hidden));
 
     let mut builder = WebviewWindowBuilder::from_config(app, &config)?
@@ -125,6 +127,16 @@ pub fn create_studio<R: Runtime>(
             }
         })
         .build()?;
+    #[cfg(windows)]
+    if let Some(origin) = drop_origin {
+        window.with_webview(move |platform| {
+            if let Err(error) =
+                crate::platform::windows::webview2::enable_chat_file_drop(&platform, origin)
+            {
+                eprintln!("Failed to register Studio file drops: {error}");
+            }
+        })?;
+    }
     window.set_background_color(Some(canvas_color(window.theme().unwrap_or(Theme::Light))))?;
     if page.is_none() {
         crate::studio_chrome::install(app);

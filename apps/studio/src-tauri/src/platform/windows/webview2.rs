@@ -19,9 +19,10 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
     COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT, ICoreWebView2, ICoreWebView2_2,
     ICoreWebView2_13, ICoreWebView2_22, ICoreWebView2BrowserExtensionList, ICoreWebView2Cookie,
-    ICoreWebView2CookieList, ICoreWebView2NavigationStartingEventArgs,
+    ICoreWebView2CookieList, ICoreWebView2File, ICoreWebView2NavigationStartingEventArgs,
     ICoreWebView2NavigationStartingEventArgs3, ICoreWebView2Profile, ICoreWebView2Profile2,
     ICoreWebView2Profile6, ICoreWebView2Profile7, ICoreWebView2Settings2,
+    ICoreWebView2WebMessageReceivedEventArgs2,
 };
 use webview2_com::{
     BrowserExtensionRemoveCompletedHandler, CallDevToolsProtocolMethodCompletedHandler,
@@ -30,8 +31,8 @@ use webview2_com::{
     GetCookiesCompletedHandler, HistoryChangedEventHandler, NavigationCompletedEventHandler,
     NavigationStartingEventHandler, ProcessFailedEventHandler,
     ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler,
-    SourceChangedEventHandler, WebResourceRequestedEventHandler, WindowCloseRequestedEventHandler,
-    take_pwstr,
+    SourceChangedEventHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler,
+    WindowCloseRequestedEventHandler, take_pwstr,
 };
 use zvs_host::browser::is_web_url;
 
@@ -60,6 +61,44 @@ fn string(read: impl FnOnce(*mut PWSTR) -> ::windows::core::Result<()>) -> Strin
         return String::new();
     }
     take_pwstr(value)
+}
+
+pub(crate) fn enable_chat_file_drop(
+    platform: &PlatformWebview,
+    origin: tauri::Url,
+) -> ::windows::core::Result<()> {
+    const MESSAGE: &str = "zvs:chat-file-drop";
+    let webview = core(platform)?;
+    let handler = WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
+        let (Some(sender), Some(args)) = (sender, args) else {
+            return Ok(());
+        };
+        let message = string(|value| unsafe { args.TryGetWebMessageAsString(value) });
+        if message != MESSAGE {
+            return Ok(());
+        }
+        let source = string(|value| unsafe { args.Source(value) });
+        if !tauri::Url::parse(&source)
+            .is_ok_and(|source| crate::window::same_origin(&source, &origin))
+        {
+            return Ok(());
+        }
+
+        let args = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?;
+        let objects = unsafe { args.AdditionalObjects()? };
+        let mut count = 0;
+        unsafe { objects.Count(&raw mut count)? };
+        let paths: Vec<_> = (0..count)
+            .filter_map(|index| unsafe { objects.GetValueAtIndex(index).ok() })
+            .filter_map(|object| object.cast::<ICoreWebView2File>().ok())
+            .map(|file| string(|value| unsafe { file.Path(value) }))
+            .filter(|path| std::path::Path::new(path).is_absolute())
+            .collect();
+        let reply = serde_json::json!({ "type": MESSAGE, "paths": paths });
+        unsafe { sender.PostWebMessageAsJson(&HSTRING::from(reply.to_string())) }
+    }));
+    let mut token = 0;
+    unsafe { webview.add_WebMessageReceived(&handler, &raw mut token) }
 }
 
 fn flag(read: impl FnOnce(*mut BOOL) -> ::windows::core::Result<()>) -> bool {

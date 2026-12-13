@@ -162,7 +162,7 @@ function PdfEditor() {
             <h2 className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">
               Редактор PDF
             </h2>
-            <div className="flex min-h-72 flex-1 flex-col items-center justify-center gap-4 rounded-card border border-line bg-tile p-6 text-center">
+            <div className="flex min-h-72 flex-1 flex-col items-center justify-center gap-4 rounded-card text-center">
               <Icon path={mdiFilePdfBox} size={52} className="text-main-400" />
               <div className="max-w-96">
                 <h3 className="mb-2 text-lg font-medium">Откройте один или несколько файлов</h3>
