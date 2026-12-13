@@ -23,6 +23,7 @@ fn row(conversation: ConversationId, role: MessageRole, content: &str, at: i64) 
         sources: Vec::new(),
         tool_calls: Vec::new(),
         images: Vec::new(),
+        files: Vec::new(),
         selections: Vec::new(),
         commands: Vec::new(),
         plugins: Vec::new(),

@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
+import { isTauri } from "@tauri-apps/api/core";
+import { TauriEvent } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   mdiChevronDown,
   mdiClose,
@@ -31,8 +34,10 @@ import { pluginChipLabel } from "../plugins/pluginPresentation";
 import { GOAL_EMPTY, GOAL_PLACEHOLDER } from "./goalCopy";
 import { QUEUE_HINT } from "./queueCopy";
 import SelectionChips from "./SelectionChips";
-import ImageAttachments from "./ImageAttachments";
-import { UPLOAD_IMAGE, LOADING_IMAGES } from "./imageCopy";
+import ImageAttachments, { ImageLightbox } from "./ImageAttachments";
+import FileAttachments from "./FileAttachments";
+import { UPLOAD_FILES, LOADING_FILES } from "./imageCopy";
+import type { ImageAttachmentDto } from "@zvs/shared";
 import type ChatStore from "./ChatStore";
 import VoiceMenu, { type VoiceBinding } from "../voice/VoiceMenu";
 import { appendDictation } from "../voice/dictation";
@@ -62,6 +67,7 @@ export default observer(function ChatComposer({
   const formRef = useRef<HTMLFormElement>(null);
   const hintId = useId();
   const [storesOpen, setStoresOpen] = useState(false);
+  const [preview, setPreview] = useState<ImageAttachmentDto | null>(null);
   const wasGenerating = useRef(store.generating);
 
   useEffect(() => {
@@ -70,6 +76,29 @@ export default observer(function ChatComposer({
     }
     wasGenerating.current = store.generating;
   }, [store.generating]);
+  const owner = store.active?.id;
+  useEffect(() => setPreview(null), [owner]);
+  useEffect(() => {
+    if (!isTauri()) return;
+    let disposed = false;
+    const listener = getCurrentWebview()
+      .listen<{ paths: string[]; position: { x: number; y: number } }>(
+        TauriEvent.DRAG_DROP,
+        ({ payload }) => {
+          if (disposed || !formRef.current) return;
+          const { x, y } = payload.position;
+          const scale = window.devicePixelRatio;
+          if (formRef.current.contains(document.elementFromPoint(x / scale, y / scale))) {
+            void store.importAttachments(payload.paths);
+          }
+        },
+      )
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      void listener.then((unlisten) => unlisten?.()).catch(() => undefined);
+    };
+  }, [store]);
 
   return (
     <div className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-0 pb-4">
@@ -103,7 +132,16 @@ export default observer(function ChatComposer({
             load={store.loadImage}
             size={48}
             onRemove={store.composer.removeImage}
+            onOpen={setPreview}
           />
+          {store.composer.files.length > 0 && (
+            <FileAttachments
+              files={store.composer.files}
+              owner={owner}
+              onRemove={store.composer.removeFile}
+            />
+          )}
+          <ImageLightbox image={preview} load={store.loadImage} close={() => setPreview(null)} />
           {store.composer.selections.length > 0 ? (
             <div className="px-1">
               <SelectionChips
@@ -247,20 +285,18 @@ export default observer(function ChatComposer({
                 rounded="rounded-lg"
                 className="rounded-card border-line bg-main-900 p-1 shadow-pop"
               >
-                {store.supportsImages && (
-                  <Dropdown.Item
-                    role="menuitem"
-                    rounded="rounded-lg"
-                    className="text-[13px] text-main-100"
-                    disabled={store.pickingImages || store.generating || store.loading}
-                    onClick={() => void store.pickImages()}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Icon path={mdiUpload} size={17} className="text-main-400" />
-                      {store.pickingImages ? LOADING_IMAGES : UPLOAD_IMAGE}
-                    </span>
-                  </Dropdown.Item>
-                )}
+                <Dropdown.Item
+                  role="menuitem"
+                  rounded="rounded-lg"
+                  className="text-[13px] text-main-100"
+                  disabled={store.importingAttachments || store.generating || store.loading}
+                  onClick={() => void store.importAttachments()}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon path={mdiUpload} size={17} className="text-main-400" />
+                    {store.importingAttachments ? LOADING_FILES : UPLOAD_FILES}
+                  </span>
+                </Dropdown.Item>
                 <Dropdown.Item
                   role="menuitem"
                   rounded="rounded-lg"

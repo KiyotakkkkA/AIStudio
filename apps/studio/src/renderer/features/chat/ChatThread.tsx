@@ -1,14 +1,12 @@
-import ImageAttachments, { ImagePreview } from "./ImageAttachments";
-import { CLOSE_IMAGE } from "./imageCopy";
+import ImageAttachments, { ImageLightbox } from "./ImageAttachments";
+import FileAttachments from "./FileAttachments";
 import type { ImageAttachmentDto } from "@zvs/shared";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { observer } from "mobx-react-lite";
 import { Dropdown, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import Button from "../../ui/atoms/buttons/Button";
 import {
   mdiChartBoxOutline,
-  mdiClose,
   mdiCodeJson,
   mdiConsole,
   mdiExportVariant,
@@ -109,14 +107,6 @@ export default observer(function ChatThread({
     setPreview(null);
     scrollLatest();
   }, [store.active?.id, store.revealed]);
-  useEffect(() => {
-    if (preview === null) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPreview(null);
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [preview]);
   useLayoutEffect(() => {
     if (pinned.current) scrollLatest();
   }, [
@@ -416,6 +406,7 @@ export default observer(function ChatThread({
                         className="mb-1.5 justify-end"
                         onOpen={setPreview}
                       />
+                      <FileAttachments files={message.files ?? []} owner={message.conversationId} />
                       {editingId === message.id ? (
                         <div className="w-[min(78vw,620px)] space-y-2 rounded-card bg-main-900 p-2.5 shadow-pop">
                           <TextArea
@@ -429,7 +420,9 @@ export default observer(function ChatThread({
                             <Button
                               tone="primary"
                               disabled={
-                                (!editingText.trim() && (message.images?.length ?? 0) === 0) ||
+                                (!editingText.trim() &&
+                                  (message.images?.length ?? 0) === 0 &&
+                                  (message.files?.length ?? 0) === 0) ||
                                 store.generating
                               }
                               onClick={() => {
@@ -530,7 +523,9 @@ export default observer(function ChatThread({
                   ))}
               </Fragment>
             ))}
-            {(store.pendingUserText || store.pendingUserImages.length > 0) && (
+            {(store.pendingUserText ||
+              store.pendingUserImages.length > 0 ||
+              store.pendingUserFiles.length > 0) && (
               <div className="flex justify-end">
                 <div className="max-w-[78%] animate-zvs-rise rounded-[18px] rounded-br-md bg-main-700 px-4 py-2.5 text-[13.5px] leading-relaxed text-main-50 wrap-break-word whitespace-pre-wrap">
                   <ImageAttachments
@@ -540,6 +535,7 @@ export default observer(function ChatThread({
                     className="mb-1.5 justify-end"
                     onOpen={setPreview}
                   />
+                  <FileAttachments files={store.pendingUserFiles} owner={store.active?.id} />
                   {store.pendingUserText}
                 </div>
               </div>
@@ -648,43 +644,7 @@ export default observer(function ChatThread({
             onSelect={(id) => void jumpToPin(id)}
           />
         )}
-        {createPortal(
-          <AnimatePresence>
-            {preview !== null && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={pop}
-                className="zvs-blur-backdrop fixed inset-0 z-50 flex items-center justify-center bg-main-950/85 p-10"
-                onClick={() => setPreview(null)}
-              >
-                <motion.div
-                  initial={{ opacity: 0, scale: level === "full" ? 0.85 : 1 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: level === "full" ? 0.85 : 1 }}
-                  transition={pop}
-                  className="relative flex max-h-full max-w-full flex-col items-center gap-2"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <ImagePreview image={preview} load={store.loadImage} />
-                  <span className="max-w-full truncate text-[12px] text-main-300">
-                    {preview.name}
-                  </span>
-                  <span className="absolute -top-2.5 -right-2.5">
-                    <IconButton
-                      size="sm"
-                      path={mdiClose}
-                      label={CLOSE_IMAGE}
-                      onClick={() => setPreview(null)}
-                    />
-                  </span>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>,
-          document.body,
-        )}
+        <ImageLightbox image={preview} load={store.loadImage} close={() => setPreview(null)} />
       </div>
       <AnimatePresence>
         {jump && !statsOpen && (

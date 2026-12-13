@@ -1,6 +1,7 @@
 mod database;
 pub(crate) mod dialogs;
 mod migrate;
+pub(crate) use dialogs::ensure_message_files;
 pub mod repositories;
 pub mod schema;
 

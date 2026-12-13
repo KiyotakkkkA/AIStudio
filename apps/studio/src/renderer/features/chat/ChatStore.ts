@@ -6,8 +6,8 @@ import {
   COMPACTION_STEP_DOMAIN,
   RECAP_STEP_DOMAIN,
   ChatWakeStepDto,
-  IMAGES_MAX,
   type ImageAttachmentDto,
+  type FileAttachmentDto,
   WAKE_STEP_DOMAIN,
   QUEUE_STEP_DOMAIN,
   ChatToolCallDto,
@@ -62,7 +62,7 @@ import {
 } from "@zvs/shared";
 import type { EventRouter, RoutedEvent } from "../../app/EventRouter";
 import ConversationVm from "./ConversationVm";
-import { IMAGES_FULL } from "./imageCopy";
+import { IMAGES_FULL, IMAGES_UNSUPPORTED } from "./imageCopy";
 import { readImageData } from "./imageData";
 import { accountProviderLabel } from "../providers/accountPresentation";
 import { suggestedBaseUrl } from "../providers/providerPresentation";
@@ -151,8 +151,9 @@ export default class ChatStore {
   autoCompacting = false;
   compactionEnded = false;
   undoingCompaction = false;
-  pickingImages = false;
+  importingAttachments = false;
   private retryImages: ImageAttachmentDto[] = [];
+  private retryFiles: FileAttachmentDto[] = [];
   branching = false;
   stopping = false;
   error: string | null = null;
@@ -747,25 +748,36 @@ export default class ChatStore {
     const id = this.active?.id;
     return id === undefined ? Promise.resolve(null) : readImageData(this.ipc, id, image);
   };
-  async pickImages() {
-    if (!this.supportsImages || this.generating || this.loading || this.pickingImages) return;
-    if (this.composer.images.length >= IMAGES_MAX) {
-      this.error = IMAGES_FULL;
+  async importAttachments(paths?: string[]) {
+    const providerId = this.provider?.id;
+    if (
+      providerId === undefined ||
+      this.generating ||
+      this.loading ||
+      this.importingAttachments ||
+      paths?.length === 0
+    )
       return;
-    }
     const revision = this.revision;
-    this.pickingImages = true;
+    this.importingAttachments = true;
     this.error = null;
     try {
       const id = await this.ensureConversation();
-      const images = await this.ipc.call("chat.images.pick", { id });
+      const { images, files, imageIssue } = await this.ipc.call("chat.attachments.import", {
+        id,
+        providerId,
+        imageCount: this.composer.images.length,
+        paths: paths ?? [],
+      });
       runInAction(() => {
         if (revision !== this.revision || this.active?.id !== id) return;
-        if (this.composer.images.length + images.length > IMAGES_MAX) {
+        this.composer.setFiles([...this.composer.files, ...files]);
+        if (this.supportsImages) this.composer.setImages([...this.composer.images, ...images]);
+        if (imageIssue === "unsupportedProvider" || (!this.supportsImages && images.length > 0)) {
+          this.error = IMAGES_UNSUPPORTED;
+        } else if (imageIssue === "limit") {
           this.error = IMAGES_FULL;
-          return;
         }
-        this.composer.setImages([...this.composer.images, ...images]);
       });
     } catch (error) {
       runInAction(() => {
@@ -773,7 +785,7 @@ export default class ChatStore {
       });
     } finally {
       runInAction(() => {
-        this.pickingImages = false;
+        this.importingAttachments = false;
       });
     }
   }
@@ -783,9 +795,11 @@ export default class ChatStore {
       !this.loading &&
       !this.generating &&
       !this.changingOpenaiMode &&
-      !this.pickingImages &&
+      !this.importingAttachments &&
       !this.goals.active &&
-      (this.composer.text.trim().length > 0 || this.composer.images.length > 0)
+      (this.composer.text.trim().length > 0 ||
+        this.composer.images.length > 0 ||
+        this.composer.files.length > 0)
     );
   }
   get canQueue() {
@@ -806,7 +820,10 @@ export default class ChatStore {
     return this.composer.commands.includes(GOAL_COMMAND);
   }
   get canRetry() {
-    return !this.generating && (this.retryText.length > 0 || this.retryImages.length > 0);
+    return (
+      !this.generating &&
+      (this.retryText.length > 0 || this.retryImages.length > 0 || this.retryFiles.length > 0)
+    );
   }
   get sessionInput() {
     return (
@@ -1270,8 +1287,9 @@ export default class ChatStore {
         this.retryText = "";
         this.pendingTurn = false;
         this.composer.setText("");
-        this.composer.clearImages();
+        this.composer.clearFilesAndImages();
         this.retryImages = [];
+        this.retryFiles = [];
         if (live !== null && this.run === null) {
           this.restore(live);
           if (this.mounted) this.subscribe();
@@ -1310,8 +1328,9 @@ export default class ChatStore {
     this.retryText = "";
     this.pendingTurn = false;
     this.composer.setText("");
-    this.composer.clearImages();
+    this.composer.clearFilesAndImages();
     this.retryImages = [];
+    this.retryFiles = [];
   }
 
   async renameConversation(id: ConversationId) {
@@ -1436,6 +1455,7 @@ export default class ChatStore {
     }
     const plugins = [...this.composer.plugins];
     const images = [...this.composer.images];
+    const files = [...this.composer.files];
     const text = typed?.text ?? this.composer.text.trim();
     this.sending = true;
     this.runStartedAt = Date.now();
@@ -1443,6 +1463,7 @@ export default class ChatStore {
     this.outcome = null;
     this.retryText = text;
     this.retryImages = images;
+    this.retryFiles = files;
     this.liveText = "";
     this.liveSources = [];
     this.liveSelections = [];
@@ -1457,6 +1478,7 @@ export default class ChatStore {
         conversationId: id,
         text,
         images,
+        files,
         providerId: this.composer.providerId ?? undefined,
         modelId: this.composer.modelId,
         settings: { temperature: this.composer.temperature },
@@ -1693,23 +1715,31 @@ export default class ChatStore {
   }
 
   async refreshMessage(messageId: MessageId, content: string) {
-    const images = this.active?.messages.find((message) => message.id === messageId)?.images ?? [];
+    const message = this.active?.messages.find((item) => item.id === messageId);
     const selections = this.messageSelections(messageId);
     if (!(await this.truncateMessage(messageId))) return;
     this.composer.setText(content);
     this.composer.setSelections(selections);
-    this.composer.setImages(images);
+    this.composer.setImages(message?.images ?? []);
+    this.composer.setFiles(message?.files ?? []);
     await this.send();
   }
 
   async editMessage(messageId: MessageId, content: string): Promise<boolean> {
     const text = content.trim();
-    const images = this.active?.messages.find((message) => message.id === messageId)?.images ?? [];
+    const message = this.active?.messages.find((item) => item.id === messageId);
+    const images = message?.images ?? [];
+    const files = message?.files ?? [];
     const selections = this.messageSelections(messageId);
-    if ((!text && images.length === 0) || !(await this.truncateMessage(messageId))) return false;
+    if (
+      (!text && images.length === 0 && files.length === 0) ||
+      !(await this.truncateMessage(messageId))
+    )
+      return false;
     this.composer.setText(text);
     this.composer.setSelections(selections);
     this.composer.setImages(images);
+    this.composer.setFiles(files);
     await this.send();
     return true;
   }
@@ -1724,11 +1754,15 @@ export default class ChatStore {
     if (this.canRetry) {
       this.composer.setText(this.retryText);
       this.composer.setImages(this.retryImages);
+      this.composer.setFiles(this.retryFiles);
       void this.send();
     }
   }
   get pendingUserImages() {
     return this.pendingTurn ? this.retryImages : [];
+  }
+  get pendingUserFiles() {
+    return this.pendingTurn ? this.retryFiles : [];
   }
   get pendingUserText() {
     return this.pendingTurn ? this.retryText : "";

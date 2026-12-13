@@ -378,7 +378,7 @@ impl<'c> ChatRepository<'c> {
     }
 
     fn put_message(&self, row: &MessageRow, project: bool) -> rusqlite::Result<()> {
-        const COLUMNS: &str = "id, conversation_id, role, content, reasoning, sources, selections, commands, plugins, offered_tools, rounds, tokens_in, tokens_out, tokens_cached, tokens_reasoning, usage_estimated, duration_ms, run_id, partial, pinned, event, created_at, images, recap";
+        const COLUMNS: &str = "id, conversation_id, role, content, reasoning, sources, selections, commands, plugins, offered_tools, rounds, tokens_in, tokens_out, tokens_cached, tokens_reasoning, usage_estimated, duration_ms, run_id, partial, pinned, event, created_at, images, recap, files";
         let conflict = if project {
             upsert(COLUMNS)
         } else {
@@ -386,7 +386,7 @@ impl<'c> ChatRepository<'c> {
         };
         self.connection
             .prepare_cached(&format!(
-                "INSERT INTO message ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24) {conflict}",
+                "INSERT INTO message ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25) {conflict}",
             ))?
             .execute(params![
                 row.id,
@@ -413,6 +413,7 @@ impl<'c> ChatRepository<'c> {
                 row.created_at,
                 json_text(&row.images)?,
                 row.recap,
+                json_text(&row.files)?,
             ])?;
         if project {
             self.connection.execute(
@@ -601,6 +602,7 @@ mod tests {
             sources: Vec::new(),
             tool_calls: Vec::new(),
             images: Vec::new(),
+            files: Vec::new(),
             selections: Vec::new(),
             commands: Vec::new(),
             plugins: Vec::new(),
@@ -704,6 +706,10 @@ mod tests {
             id: "m2".to_owned(),
             pinned: false,
             created_at: 2,
+            files: vec![zvs_contract::attachments::FileAttachmentDto {
+                id: uuid::Uuid::new_v4(),
+                name: "report.pdf".to_owned(),
+            }],
             ..initial.clone()
         };
         let compaction = CompactionRow {

@@ -529,5 +529,29 @@
       "createdAt": 3,
       "recap": "Изменены два файла, тесты проходят."
     }
+  },
+  {
+    "name": "user file attachment",
+    "value": {
+      "id": "0199aa11-3333-7111-8111-111111111111",
+      "conversationId": "0199aa11-2222-7111-8111-111111111111",
+      "role": "user",
+      "content": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "tokensIn": 12,
+      "tokensOut": 0,
+      "usageEstimated": true,
+      "durationMs": 0,
+      "runId": null,
+      "partial": false,
+      "createdAt": 3,
+      "files": [
+        {
+          "id": "b222dc0d-1910-427d-b25e-291a8570e557",
+          "name": "report.pdf"
+        }
+      ]
+    }
   }
 ]

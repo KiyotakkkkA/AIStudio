@@ -262,6 +262,10 @@ impl ImageLoader {
         Self { store }
     }
 
+    pub(crate) const fn store(&self) -> &ArtifactStore {
+        &self.store
+    }
+
     pub fn save_browser(
         &self,
         owner: &str,
@@ -315,7 +319,7 @@ impl ImageLoader {
         }
     }
 
-    fn folder(&self, owner: &str) -> Result<PathBuf, AppError> {
+    pub(crate) fn folder(&self, owner: &str) -> Result<PathBuf, AppError> {
         if !crate::conversations::is_owner(owner) {
             return Err(failure(IMAGE_MISSING));
         }

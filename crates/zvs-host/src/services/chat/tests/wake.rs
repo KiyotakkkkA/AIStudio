@@ -112,6 +112,7 @@ fn event_row(conversation: ConversationId, created_at: i64) -> MessageRow {
         sources: Vec::new(),
         tool_calls: Vec::new(),
         images: Vec::new(),
+        files: Vec::new(),
         selections: Vec::new(),
         commands: Vec::new(),
         plugins: Vec::new(),

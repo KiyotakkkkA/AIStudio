@@ -298,7 +298,7 @@ fn conversation() -> Vec<MessageDto> {
 }
 
 fn prepare(messages: &[MessageDto], window: i64) -> (PreparedHistory, HashMap<MessageId, Carried>) {
-    let history = model_history(messages);
+    let history = model_history(messages, None);
     let sent = sendable_messages(messages);
     let mut prepared = window_chat_history(
         "system",
@@ -429,7 +429,7 @@ fn shedding_shortens_results_oldest_first_then_drops_records_then_sources() {
 fn messages_are_never_dropped_to_make_room_for_carried_parts() {
     let messages = conversation();
     let bare = {
-        let history = model_history(&messages);
+        let history = model_history(&messages, None);
         window_chat_history(
             "system",
             &history,
@@ -457,7 +457,7 @@ fn carried_parts_never_take_more_than_their_share_of_the_history_room() {
     let (prepared, _) = prepare(&messages, 1_400);
     assert!(prepared.tokens_in <= 1_300);
     let carried_cost = prepared.tokens_in
-        - messages_cost(&model_history(&messages)[prepared.trimmed..])
+        - messages_cost(&model_history(&messages, None)[prepared.trimmed..])
         - tokens("system")
         - MESSAGE_OVERHEAD
         - messages_cost(&[ChatMessage::user("Что дальше?")]);

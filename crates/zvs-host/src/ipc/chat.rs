@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use zvs_contract::attachments::ChatAttachmentInput;
 
 use zvs_contract::{
     AppError, AppErrorCode, BindFolderInput, BranchConversationInput, ChatAnswerInput,
@@ -171,14 +172,14 @@ pub fn register(server: &mut IpcServer) {
             },
         )
         .handle(
-            "chat.images.pick",
-            |services: Arc<Services>, input: ConversationRef| async move {
-                services.chat.get(&input.id)?;
-                let picker = services.picker.clone().ok_or_else(|| AppError::new(AppErrorCode::Conflict, PICKER_UNAVAILABLE))?;
-                let paths = picker.pick_images().await?;
-                let loader = crate::images::ImageLoader::new(services.artifacts.clone());
-                tokio::task::spawn_blocking(move || loader.import(&input.id.to_string(), &paths))
-                    .await.map_err(|_| AppError::new(AppErrorCode::Unknown, crate::images::IMAGE_MISSING))?
+            "chat.attachments.import",
+            |services: Arc<Services>, mut input: ChatAttachmentInput| async move {
+                if input.paths.is_empty() {
+                    let picker = services.picker.as_ref().ok_or_else(|| AppError::new(AppErrorCode::Conflict, PICKER_UNAVAILABLE))?;
+                    input.paths = picker.pick(VectorSourceKind::File).await?;
+                }
+                tokio::task::spawn_blocking(move || services.chat.import_attachments(&services.documents, &input))
+                    .await.map_err(|_| AppError::new(AppErrorCode::Unknown, crate::chat_attachments::ATTACHMENT_UNAVAILABLE))?
             },
         )
         .handle(

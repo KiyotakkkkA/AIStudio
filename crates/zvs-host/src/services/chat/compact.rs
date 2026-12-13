@@ -134,13 +134,13 @@ pub fn summary_tokens(summary: &str) -> i64 {
     tokens(&summary_text(summary)) + MESSAGE_OVERHEAD
 }
 
-fn message_tokens(message: &MessageDto) -> i64 {
+fn message_tokens(message: &MessageDto, folder: Option<&std::path::Path>) -> i64 {
     let calls: i64 = message
         .tool_calls
         .iter()
         .map(|call| tokens(&call_entry(call)))
         .sum();
-    tokens(&with_selections(&message.content, &message.selections)) + MESSAGE_OVERHEAD + calls
+    tokens(&crate::services::chat_prompt::model_text(message, folder)) + MESSAGE_OVERHEAD + calls
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -182,6 +182,7 @@ fn summary_message(compaction: &ChatCompactionDto, conversation_id: Conversation
         event: None,
         created_at: compaction.created_at,
         images: Vec::new(),
+        files: Vec::new(),
         recap: None,
     }
 }
@@ -211,11 +212,11 @@ pub fn compacted_view(messages: &[MessageDto], compactions: &[ChatCompactionDto]
     }
 }
 
-pub fn history_tokens(messages: &[MessageDto]) -> i64 {
+pub fn history_tokens(messages: &[MessageDto], folder: Option<&std::path::Path>) -> i64 {
     messages
         .iter()
         .filter(|message| sendable(message))
-        .map(message_tokens)
+        .map(|message| message_tokens(message, folder))
         .sum()
 }
 
@@ -442,7 +443,7 @@ fn plan(
     if fresh.len() < needed {
         return Err(too_short());
     }
-    let tokens_before = history_tokens(&view.messages);
+    let tokens_before = history_tokens(&view.messages, None);
     if trigger == CompactionTrigger::Manual && tokens_before < COMPACT_MIN_TOKENS {
         return Err(too_short());
     }

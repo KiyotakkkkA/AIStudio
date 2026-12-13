@@ -101,5 +101,18 @@
         }
       ]
     }
+  },
+  {
+    "name": "file only",
+    "value": {
+      "conversationId": "0199aa11-2222-7111-8111-111111111111",
+      "text": "",
+      "files": [
+        {
+          "id": "b222dc0d-1910-427d-b25e-291a8570e557",
+          "name": "report.pdf"
+        }
+      ]
+    }
   }
 ]

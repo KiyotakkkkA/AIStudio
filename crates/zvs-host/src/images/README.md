@@ -19,8 +19,8 @@ these stages without implementing file selection, storage or vendor uploads agai
    Z.ai sends multipart form data. Pure request builders live in the provider crates, and I/O
    remains behind the host transport. Upload errors fail the turn; there is no text-only fallback.
 
-The first UI consumer is `chat.images.pick` (input `ConversationRef`, output image references).
-The native picker filters PNG, JPEG, GIF and WebP. Import validates file signatures rather than
+Studio uses `chat.attachments.import` for the native file picker and composer file drops. The host
+checks the selected paths and routes supported images to the image loader. Import validates file signatures rather than
 trusting extensions, caps each file at 20 MiB and each message at five images, bounds reads and
 rolls back a failed batch. It does not decode or resize images. Unsupported/corrupt image
 contents beyond header validation may still be refused by the provider.

@@ -945,8 +945,16 @@ known dialect must be a row, not a file.**
 
 ### Vision input (2026-11-04)
 
+Studio's file picker and composer file drops both use the studio-only attachment import.
+The host identifies files through the document viewer's format detection and applies the
+viewer's path checks. Non-images are copied into the dialog's attachments folder. Messages
+store references for the viewer, and the host inserts one `Attachment: <absolute path>` line
+per file in the model request. Ordinary files share the dialog's storage quota and have no
+per-message count cap.
+
 Image attachments use a reusable host loading stage, `zvs-host::images::ImageLoader`.
-Native file selection imports bounded PNG/JPEG/GIF/WebP copies into the conversation's attachments
+Attachment import accepts up to five PNG/JPEG/GIF/WebP images per message for an image-capable
+provider and reports rejected images to the composer. It copies accepted images into the conversation's attachments
 folder; IPC and persisted run inputs carry opaque metadata references, never image bytes or
 vendor URLs. Message history persists references, and context windowing precedes integrity
 checks and pixel loading on blocking tasks. Only Qwen and Z.ai receive pixels. Switching to
@@ -1833,8 +1841,8 @@ downloads and runtimes → indexing → tools and MCP → chat → e2e parity �
 ## 20. Document viewer (D8)
 
 **Not a route.** A dock that opens beside whatever is on screen and can expand to cover the
-window. It has no nav entry and no URL of its own; it is opened by a citation in chat, a file
-in a run, a document row in a vector store, or a drop onto the window.
+window. It has no nav entry and no URL of its own. A chat attachment, a citation, a file in a run,
+or a document row in a vector store can open it.
 
 ### Rendering
 

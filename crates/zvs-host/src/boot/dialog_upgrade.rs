@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use super::{BootError, StepContext, StepProgress, project_struct, validate_dialogs};
 use crate::data::repositories::ChatRepository;
-use crate::data::{DataError, MIGRATIONS, PrepareOptions, prepare_with};
+use crate::data::{DataError, MIGRATIONS, PrepareOptions, ensure_message_files, prepare_with};
 use crate::dialog_history::{DialogChange, DialogHistory, HISTORY_FILE};
 use crate::platform::{clock::SystemClock, logger::silent_logger};
 
@@ -55,7 +55,11 @@ pub(super) fn upgrade(
         super::validate_history(&current)?;
     }
     let (converted, unsupported) = database
-        .with_connection(|connection| stage(connection, &current, &history, report))
+        .with_connection(|connection| {
+            // The legacy snapshot keeps its message table for export into dialog history.
+            ensure_message_files(connection)?;
+            stage(connection, &current, &history, report)
+        })
         .map_err(failed)?;
     super::validate_history(&history)?;
     for id in converted {

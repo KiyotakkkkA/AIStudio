@@ -158,7 +158,7 @@ async fn blocking<T: Send + 'static>(
     })?
 }
 
-fn read_source(path: PathBuf, max: u64) -> Result<Vec<u8>, AppError> {
+pub(crate) fn read_source(path: PathBuf, max: u64) -> Result<Vec<u8>, AppError> {
     let metadata = std::fs::metadata(extended(&path)).map_err(|error| io_failure(&path, &error))?;
     if !metadata.is_file() {
         return Err(
@@ -227,32 +227,50 @@ impl DocumentService {
             .ok_or_else(|| not_found(STORE_DOCUMENT_NOT_FOUND).with_detail("documentId", id))
     }
 
+    pub(crate) fn resolve_user_path(&self, path: &str) -> Result<PathBuf, AppError> {
+        let requested = PathBuf::from(path);
+        if !requested.is_absolute() {
+            return Err(
+                AppError::new(AppErrorCode::ValidationFailed, DOCUMENT_INVALID_PATH)
+                    .with_detail("path", path),
+            );
+        }
+        let resolved = canonical(&requested).map_err(|error| io_failure(&requested, &error))?;
+        let folder = resolved.parent().unwrap_or(&resolved);
+        if self
+            .options()
+            .forbidden
+            .as_ref()
+            .is_some_and(|forbidden| forbidden.refuses(folder))
+        {
+            return Err(
+                AppError::new(AppErrorCode::PermissionDenied, DOCUMENT_FORBIDDEN)
+                    .with_detail("path", path_text(&resolved)),
+            );
+        }
+        Ok(resolved)
+    }
+
     fn resolve(&self, reference: &DocumentRef) -> Result<(PathBuf, Option<u64>), AppError> {
         match reference {
-            DocumentRef::Path { path } => {
-                let requested = PathBuf::from(path);
-                if !requested.is_absolute() {
-                    return Err(AppError::new(
-                        AppErrorCode::ValidationFailed,
-                        DOCUMENT_INVALID_PATH,
-                    )
-                    .with_detail("path", path.clone()));
-                }
-                let resolved =
-                    canonical(&requested).map_err(|error| io_failure(&requested, &error))?;
-                let folder = resolved.parent().unwrap_or(&resolved);
-                if self
+            DocumentRef::Path { path } => Ok((self.resolve_user_path(path)?, None)),
+            DocumentRef::Attachment {
+                conversation_id,
+                file,
+            } => {
+                let artifacts = self
                     .options()
-                    .forbidden
+                    .artifacts
                     .as_ref()
-                    .is_some_and(|forbidden| forbidden.refuses(folder))
-                {
-                    return Err(
-                        AppError::new(AppErrorCode::PermissionDenied, DOCUMENT_FORBIDDEN)
-                            .with_detail("path", path_text(&resolved)),
-                    );
-                }
-                Ok((resolved, None))
+                    .ok_or_else(|| not_found(DOCUMENT_FILE_NOT_FOUND))?;
+                Ok((
+                    crate::chat_attachments::resolve(
+                        artifacts,
+                        &conversation_id.to_string(),
+                        file,
+                    )?,
+                    None,
+                ))
             }
             DocumentRef::Citation { citation } => self.resolve_citation(citation),
             DocumentRef::StoreDocument { document_id } => {

@@ -3,6 +3,7 @@ import {
   CHAT_SELECTIONS_MAX,
   IMAGES_MAX,
   type ImageAttachmentDto,
+  type FileAttachmentDto,
   type ChatCommand,
   type DocumentSelectionDto,
   type IntegrationId,
@@ -16,6 +17,7 @@ import {
 export default class ConversationVm {
   text = "";
   images: ImageAttachmentDto[] = [];
+  files: FileAttachmentDto[] = [];
   providerId: ProviderId | null = null;
   modelId = "";
   temperature = 0.7;
@@ -39,8 +41,15 @@ export default class ConversationVm {
   removeImage(id: string) {
     this.images = this.images.filter((image) => image.id !== id);
   }
-  clearImages() {
+  clearFilesAndImages() {
     this.images = [];
+    this.files = [];
+  }
+  setFiles(files: readonly FileAttachmentDto[]) {
+    this.files = [...files];
+  }
+  removeFile(id: string) {
+    this.files = this.files.filter((file) => file.id !== id);
   }
   setText(value: string) {
     this.text = value;
@@ -101,17 +110,23 @@ export default class ConversationVm {
     this.plugins = this.plugins.filter((plugin) => plugin !== value);
   }
   get hasAttachments() {
-    return this.images.length > 0 || this.commands.length > 0 || this.plugins.length > 0;
+    return (
+      this.images.length > 0 ||
+      this.files.length > 0 ||
+      this.commands.length > 0 ||
+      this.plugins.length > 0
+    );
   }
   removeLastAttachment() {
-    if (this.images.length > 0) this.images = this.images.slice(0, -1);
+    if (this.files.length > 0) this.files = this.files.slice(0, -1);
+    else if (this.images.length > 0) this.images = this.images.slice(0, -1);
     else if (this.plugins.length > 0) this.plugins = this.plugins.slice(0, -1);
     else this.commands = this.commands.slice(0, -1);
   }
   clearAttachments() {
     this.commands = [];
     this.plugins = [];
-    this.images = [];
+    this.clearFilesAndImages();
   }
   selectProvider(provider: ProviderDto) {
     this.providerId = provider.id;

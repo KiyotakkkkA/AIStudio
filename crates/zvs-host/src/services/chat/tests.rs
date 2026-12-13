@@ -1,3 +1,4 @@
+mod attachments;
 mod compact;
 mod images;
 mod knowledge;

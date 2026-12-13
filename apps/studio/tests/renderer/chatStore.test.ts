@@ -17,6 +17,7 @@ import {
 import { createFakeBridge } from "../../../../test/helpers/fakeBridge.ts";
 import { createEventRouter } from "../../src/renderer/app/EventRouter.ts";
 import { clearImageDataCache } from "../../src/renderer/features/chat/imageData.ts";
+import { IMAGES_UNSUPPORTED } from "../../src/renderer/features/chat/imageCopy.ts";
 import ChatStore, { SELECTIONS_FULL } from "../../src/renderer/features/chat/ChatStore.ts";
 import { shouldPinToBottom } from "../../src/renderer/features/chat/scroll.ts";
 import { ADAPTERS, MODEL, model, provider } from "./providerFixtures.ts";
@@ -716,6 +717,38 @@ const imageAttachment = {
   mimeType: "image/png" as const,
   sizeBytes: 68,
 };
+const fileAttachment = { id: "b222dc0d-1910-427d-b25e-291a8570e557", name: "report.pdf" };
+
+test("a drop can attach and send documents on a provider without vision", async () => {
+  const { store, bridge, events } = setup();
+  store.providers = [saved];
+  store.composer.selectProvider(saved);
+  store.active = structuredClone(conversation);
+  const files = Array.from({ length: 6 }, (_, index) => ({
+    id: `b222dc0d-1910-427d-b25e-291a8570e55${index}`,
+    name: `report-${index}.pdf`,
+  }));
+  const paths = [...files.map((file) => `C:/files/${file.name}`), "C:/files/image.png"];
+  bridge.handle("chat.attachments.import", (input) => {
+    expect(input).toMatchObject({ providerId: saved.id, paths });
+    return { files, images: [], imageIssue: "unsupportedProvider" };
+  });
+  let sent: unknown;
+  bridge.handle("chat.send", (input) => {
+    sent = input;
+    return handle;
+  });
+  await store.importAttachments(paths);
+  expect(store.error).toBe(IMAGES_UNSUPPORTED);
+  expect(store.composer.files).toEqual(files);
+  expect(store.canSend).toBe(true);
+  await store.send();
+  expect(sent).toMatchObject({ text: "", files, images: [] });
+  expect(store.composer.files).toEqual([]);
+  expect(store.pendingUserFiles).toEqual(files);
+  store.dispose();
+  events.dispose();
+});
 
 test.each(["qwen-web", "zai-web"] as const)(
   "%s loads and sends image-only messages",
@@ -725,13 +758,13 @@ test.each(["qwen-web", "zai-web"] as const)(
     store.providers = [vision];
     store.composer.selectProvider(vision);
     store.active = { ...structuredClone(conversation), providerId: vision.id };
-    bridge.handle("chat.images.pick", () => [imageAttachment]);
+    bridge.handle("chat.attachments.import", () => ({ images: [imageAttachment], files: [] }));
     let sent: unknown;
     bridge.handle("chat.send", (input) => {
       sent = input;
       return handle;
     });
-    await store.pickImages();
+    await store.importAttachments();
     expect(store.composer.images).toEqual([imageAttachment]);
     expect(store.canSend).toBe(true);
     await store.send();
@@ -766,32 +799,33 @@ test("switching to an unsupported provider preserves image references without al
   events.dispose();
 });
 
-test("an image picker result is discarded after switching conversations", async () => {
+test("a picker result is discarded after switching conversations", async () => {
   const { store, bridge, events } = setup();
   const vision = provider({ adapter: "qwen-web", authMode: "account" });
   store.providers = [vision];
   store.composer.selectProvider(vision);
   store.active = { ...structuredClone(conversation), providerId: vision.id };
-  let finish: (images: (typeof imageAttachment)[]) => void = () => undefined;
+  let finish: () => void = () => undefined;
   let markStarted: () => void = () => undefined;
   const started = new Promise<void>((resolve) => {
     markStarted = resolve;
   });
   bridge.handle(
-    "chat.images.pick",
+    "chat.attachments.import",
     () =>
       new Promise((resolve) => {
-        finish = resolve;
+        finish = () => resolve({ images: [imageAttachment], files: [fileAttachment] });
         markStarted();
       }),
   );
-  const picking = store.pickImages();
+  const picking = store.importAttachments();
   await started;
   store.newChat();
-  finish([imageAttachment]);
+  finish();
   await picking;
   expect(store.composer.images).toEqual([]);
-  expect(store.pickingImages).toBe(false);
+  expect(store.composer.files).toEqual([]);
+  expect(store.importingAttachments).toBe(false);
   store.dispose();
   events.dispose();
 });

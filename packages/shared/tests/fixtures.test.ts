@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ImageAttachmentDto } from "../src/images.js";
+import { ChatAttachmentInput, ChatAttachmentsDto, FileAttachmentDto } from "../src/attachments.js";
 import * as skills from "../src/skills/index.js";
 import * as toolchain from "../src/toolchain/index.js";
 import * as files from "../src/files.js";
@@ -616,6 +617,9 @@ const schemas: Record<string, z.ZodType> = {
   "images/ImageReadInput": contract["chat.images.read"].input,
   "images/ImageDataDto": contract["chat.images.read"].output,
   "chat/MessageDto": MessageDto,
+  "attachments/FileAttachmentDto": FileAttachmentDto,
+  "attachments/ChatAttachmentInput": ChatAttachmentInput,
+  "attachments/ChatAttachmentsDto": ChatAttachmentsDto,
   "chat/ConversationDetailDto": ConversationDetailDto,
   "chat/ChatSendInput": contract["chat.send"].input,
   "chat/ChatAttachInput": contract["chat.attach"].input,

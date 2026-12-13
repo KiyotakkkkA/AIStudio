@@ -44,6 +44,8 @@ impl Migration<'_> {
     }
 }
 
+pub(super) const MESSAGE_FILES_SQL: &str = include_str!("../../migrations/0050_message_files.sql");
+
 pub const MIGRATIONS: &[Migration<'static>] = &[
     Migration {
         id: 0,
@@ -298,6 +300,11 @@ pub const MIGRATIONS: &[Migration<'static>] = &[
         id: 49,
         name: "0049_simplify_connections",
         sql: include_str!("../../migrations/0049_simplify_connections.sql"),
+    },
+    Migration {
+        id: 50,
+        name: "0050_message_files",
+        sql: MESSAGE_FILES_SQL,
     },
 ];
 
@@ -1621,7 +1628,8 @@ mod tests {
             report.applied,
             [
                 "0048_remove_retired_feature_tables",
-                "0049_simplify_connections"
+                "0049_simplify_connections",
+                "0050_message_files"
             ]
         );
         let backup = rusqlite::Connection::open(report.backup.expect("upgrade backup"))

@@ -829,6 +829,18 @@ const TABLE: &[(&str, Check)] = &[
     ),
     ("chat/MessageDto", round_trip::<zvs_contract::MessageDto>),
     (
+        "attachments/FileAttachmentDto",
+        round_trip::<zvs_contract::attachments::FileAttachmentDto>,
+    ),
+    (
+        "attachments/ChatAttachmentInput",
+        round_trip::<zvs_contract::attachments::ChatAttachmentInput>,
+    ),
+    (
+        "attachments/ChatAttachmentsDto",
+        round_trip::<zvs_contract::attachments::ChatAttachmentsDto>,
+    ),
+    (
         "chat/ConversationDetailDto",
         round_trip::<zvs_contract::ConversationDetailDto>,
     ),

@@ -6,6 +6,7 @@ pub mod artifacts;
 pub mod background;
 pub mod boot;
 pub mod browser;
+mod chat_attachments;
 pub mod chat_export;
 pub mod chat_files;
 pub mod cli;

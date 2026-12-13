@@ -387,6 +387,7 @@ fn message_dto(row: MessageRow) -> Result<MessageDto, AppError> {
         sources: row.sources,
         tool_calls: row.tool_calls,
         images: row.images,
+        files: row.files,
         selections: row.selections,
         commands: row.commands,
         plugins: row.plugins,
@@ -421,6 +422,10 @@ fn as_i64(value: u64) -> i64 {
 }
 
 impl Inner {
+    fn attachment_folder(&self, owner: &str) -> Option<std::path::PathBuf> {
+        crate::chat_attachments::folder(self.images.as_ref()?.store(), owner)
+    }
+
     fn supports_images(&self, provider: &str) -> Result<bool, AppError> {
         crate::images::supports_provider(&self.database, provider)
     }
@@ -837,7 +842,9 @@ impl Inner {
                     first
                         .images
                         .first()
-                        .map_or(DEFAULT_CONVERSATION_TITLE, |image| image.name.as_str())
+                        .map(|image| image.name.as_str())
+                        .or_else(|| first.files.first().map(|file| file.name.as_str()))
+                        .unwrap_or(DEFAULT_CONVERSATION_TITLE)
                 } else {
                     &first.content
                 };
@@ -1284,6 +1291,7 @@ pub fn mcp_instructions_block(name: &str, namespace: &str, text: &str) -> String
 
 struct Preview {
     images_supported: bool,
+    attachment_folder: Option<std::path::PathBuf>,
     model: Model,
     parts: PromptParts,
     offered: Vec<OfferedTool>,
@@ -1369,7 +1377,7 @@ impl Preview {
         let system_part = self.parts.compose_where(|section| !in_tool_block(section));
         let sent = sendable_messages(&self.view.messages);
         let mut carried = HashMap::new();
-        let mut history = model_history(&self.view.messages);
+        let mut history = model_history(&self.view.messages, self.attachment_folder.as_deref());
         if !self.images_supported {
             crate::images::text_references(&mut history);
         }
@@ -1792,7 +1800,8 @@ impl PlainNode for PrepareNode {
             &conversation.messages[..position],
             &conversation.compactions,
         );
-        let mut history = model_history(&view.messages);
+        let attachment_folder = inner.attachment_folder(&input.conversation_id);
+        let mut history = model_history(&view.messages, attachment_folder.as_deref());
         let images_supported = inner.supports_images(&input.provider_id)?;
         if !images_supported {
             crate::images::text_references(&mut history);
@@ -1986,22 +1995,21 @@ impl PlainNode for PrepareNode {
                 tool_specs_json(&offered)
             )
         };
-        let mut current = ChatMessage::user(with_selections(&user.content, &user.selections))
-            .with_images(user.images.clone());
+        let mut current = super::chat_prompt::model_message(user, attachment_folder.as_deref());
         if !images_supported {
             crate::images::text_references(std::slice::from_mut(&mut current));
         }
         let used = tokens(&system)
             + MESSAGE_OVERHEAD * 2
             + tokens(&current.content)
-            + history_tokens(&view.messages);
+            + history_tokens(&view.messages, attachment_folder.as_deref());
         if position > 0
             && inner.assistant.preferences().auto_compact
             && over_threshold(used, model.context_window - model.max_output_tokens)
             && let Some(fresh) = self.auto_compact(context, &input, position).await?
         {
             view = fresh;
-            history = model_history(&view.messages);
+            history = model_history(&view.messages, attachment_folder.as_deref());
             if !images_supported {
                 crate::images::text_references(&mut history);
             }
@@ -2088,6 +2096,7 @@ impl PlainNode for PrepareNode {
                 .collect(),
             tool_calls: Vec::new(),
             images: Vec::new(),
+            files: Vec::new(),
             selections: Vec::new(),
             commands: Vec::new(),
             plugins: Vec::new(),
@@ -3124,6 +3133,30 @@ impl ChatService {
         self.inner.get(&id.to_string())
     }
 
+    pub(crate) fn import_attachments(
+        &self,
+        documents: &crate::documents::DocumentService,
+        input: &zvs_contract::attachments::ChatAttachmentInput,
+    ) -> Result<zvs_contract::attachments::ChatAttachmentsDto, AppError> {
+        let owner = input.id.to_string();
+        let _lease = self.inner.database.reserve_dialog(&owner, ACTIVE_TURN)?;
+        self.inner.conversation(&owner)?;
+        let loader = self.inner.images.as_ref().ok_or_else(|| {
+            AppError::new(
+                AppErrorCode::Conflict,
+                crate::chat_attachments::ATTACHMENT_UNAVAILABLE,
+            )
+        })?;
+        crate::chat_attachments::import(
+            loader,
+            documents,
+            &owner,
+            &input.paths,
+            self.inner.supports_images(&input.provider_id.to_string())?,
+            input.image_count,
+        )
+    }
+
     pub fn get_page(
         &self,
         input: &zvs_contract::GetConversationInput,
@@ -3631,17 +3664,25 @@ impl ChatService {
             .inner
             .resolve_model(&provider_id, &model_id, &settings)?;
         input.validate()?;
-        if !input.images.is_empty() {
+        if !input.images.is_empty() || !input.files.is_empty() {
             let loader = self.inner.images.as_ref().ok_or_else(|| {
                 AppError::new(AppErrorCode::Conflict, crate::images::IMAGE_MISSING)
             })?;
             for image in &input.images {
                 loader.validate_reference(&conversation_id, image)?;
             }
+            for file in &input.files {
+                crate::chat_attachments::resolve(loader.store(), &conversation_id, file)?;
+            }
         }
         let text = input.text().to_owned();
-        let mut current = ChatMessage::user(with_selections(&text, &input.selections))
-            .with_images(input.images.clone());
+        let folder = self.inner.attachment_folder(&conversation_id);
+        let prompt_text = crate::chat_attachments::with_paths(
+            with_selections(&text, &input.selections),
+            folder.as_deref(),
+            &input.files,
+        );
+        let mut current = ChatMessage::user(prompt_text.clone()).with_images(input.images.clone());
         if !self.inner.supports_images(&provider_id)? {
             crate::images::text_references(std::slice::from_mut(&mut current));
         }
@@ -3665,6 +3706,7 @@ impl ChatService {
                 sources: Vec::new(),
                 tool_calls: Vec::new(),
                 images: Vec::new(),
+                files: Vec::new(),
                 selections: Vec::new(),
                 commands: Vec::new(),
                 plugins: Vec::new(),
@@ -3771,6 +3813,7 @@ impl ChatService {
             sources: Vec::new(),
             tool_calls: Vec::new(),
             images: input.images.clone(),
+            files: input.files.clone(),
             selections: input.selections.clone(),
             commands: if woken {
                 Vec::new()
@@ -3784,7 +3827,7 @@ impl ChatService {
             },
             offered_tools: Vec::new(),
             rounds: Vec::new(),
-            tokens_in: tokens(&with_selections(&text, &input.selections)),
+            tokens_in: tokens(&prompt_text),
             tokens_out: 0,
             tokens_cached: 0,
             tokens_reasoning: 0,
@@ -4047,6 +4090,9 @@ impl ChatService {
         Ok(Preview {
             view,
             images_supported,
+            attachment_folder: conversation_id
+                .as_deref()
+                .and_then(|id| self.inner.attachment_folder(id)),
             model,
             parts,
             shape: carry_shape(tool_mode, &offered),
@@ -4108,9 +4154,14 @@ impl ChatService {
                 .iter()
                 .map(|tool| tool.key.clone())
                 .collect(),
-            history: compacted_entries(&preview.view.covered)
+            history: compacted_entries(&preview.view.covered, preview.attachment_folder.as_deref())
                 .into_iter()
-                .chain(history_entries(&preview.view.messages, trimmed, &carried))
+                .chain(history_entries(
+                    &preview.view.messages,
+                    trimmed,
+                    &carried,
+                    preview.attachment_folder.as_deref(),
+                ))
                 .collect(),
         })
     }

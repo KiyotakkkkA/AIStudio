@@ -11,6 +11,7 @@ import {
 import { CLI_CONFIRM_SETTING_KEY } from "../cli.js";
 import { z } from "zod";
 import { CliImageImportInput, ImageAttachments, ImageDataDto, ImageReadInput } from "../images.js";
+import { ChatAttachmentInput, ChatAttachmentsDto } from "../attachments.js";
 import { ProviderUsageDto } from "../providers/ProviderDto.js";
 import {
   ChatContextDto,
@@ -365,7 +366,7 @@ export const contract = defineContract({
   "chat.activity": { input: z.void(), output: ChatActivityDto },
   "chat.stats": { input: ChatContextInput, output: ChatStatsDto },
   "chat.commands": { input: z.void(), output: z.array(ChatCommandDto) },
-  "chat.images.pick": { input: ConversationRef, output: ImageAttachments },
+  "chat.attachments.import": { input: ChatAttachmentInput, output: ChatAttachmentsDto },
   "chat.images.read": { input: ImageReadInput, output: ImageDataDto },
   "chat.send": { input: ChatSendInput, output: RunHandleDto },
   "chat.attach": { input: ChatAttachInput, output: ChatAttachDto.nullable() },

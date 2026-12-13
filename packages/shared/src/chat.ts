@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ImageAttachments } from "./images.js";
+import { FileAttachmentDto } from "./attachments.js";
 import {
   ConversationId,
   DocumentId,
@@ -337,6 +338,7 @@ export const MessageDto = z
     sources: z.array(ChatSourceDto).max(CHAT_SOURCES_MAX).default([]),
     toolCalls: z.array(ChatToolCallDto).default([]),
     images: ImageAttachments.optional(),
+    files: z.array(FileAttachmentDto).optional(),
     selections: Selections.default([]),
     commands: ChatCommands.default([]),
     plugins: z.array(ChatPluginDto).max(CHAT_PLUGINS_MAX).default([]),
@@ -377,6 +379,7 @@ export type ConversationDetailDto = z.infer<typeof ConversationDetailDto>;
 export const ChatSendInput = z
   .object({
     images: ImageAttachments.default([]),
+    files: z.array(FileAttachmentDto).default([]),
     conversationId: ConversationId,
     text: z.string().trim().max(100000),
     providerId: ProviderId.optional(),
@@ -387,7 +390,9 @@ export const ChatSendInput = z
     plugins: ChatPluginIds.default([]),
     vendor: VendorTurnOptions.optional(),
   })
-  .refine((input) => input.text.length > 0 || input.images.length > 0, { path: ["text"] });
+  .refine((input) => input.text.length > 0 || input.images.length > 0 || input.files.length > 0, {
+    path: ["text"],
+  });
 export type ChatSendInput = z.infer<typeof ChatSendInput>;
 
 export const QUEUE_STEP_DOMAIN = "queue";

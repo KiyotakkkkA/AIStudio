@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 
 use zvs_contract::{
     ChatHistoryEntryDto, ChatHistoryStatus, ChatPromptSection, MessageDto, MessageId, MessageRole,
@@ -100,12 +101,17 @@ const fn chat_role(role: MessageRole) -> ChatRole {
     }
 }
 
-pub fn model_message(message: &MessageDto) -> ChatMessage {
-    ChatMessage::new(
-        chat_role(message.role),
+pub(super) fn model_text(message: &MessageDto, folder: Option<&Path>) -> String {
+    crate::chat_attachments::with_paths(
         with_selections(&message.content, &message.selections),
+        folder,
+        &message.files,
     )
-    .with_images(message.images.clone())
+}
+
+pub fn model_message(message: &MessageDto, folder: Option<&Path>) -> ChatMessage {
+    ChatMessage::new(chat_role(message.role), model_text(message, folder))
+        .with_images(message.images.clone())
 }
 
 pub fn sendable_messages(messages: &[MessageDto]) -> Vec<&MessageDto> {
@@ -115,10 +121,10 @@ pub fn sendable_messages(messages: &[MessageDto]) -> Vec<&MessageDto> {
         .collect()
 }
 
-pub fn model_history(messages: &[MessageDto]) -> Vec<ChatMessage> {
+pub fn model_history(messages: &[MessageDto], folder: Option<&Path>) -> Vec<ChatMessage> {
     sendable_messages(messages)
         .into_iter()
-        .map(model_message)
+        .map(|message| model_message(message, folder))
         .collect()
 }
 
@@ -130,12 +136,13 @@ pub fn history_entries(
     messages: &[MessageDto],
     trimmed: usize,
     carried: &HashMap<MessageId, Carried>,
+    folder: Option<&Path>,
 ) -> Vec<ChatHistoryEntryDto> {
     let mut remaining = trimmed;
     messages
         .iter()
         .map(|message| {
-            let text = with_selections(&message.content, &message.selections);
+            let text = model_text(message, folder);
             let status = if !sendable(message) {
                 ChatHistoryStatus::Skipped
             } else if remaining > 0 {
@@ -160,11 +167,14 @@ pub fn history_entries(
         .collect()
 }
 
-pub fn compacted_entries(messages: &[MessageDto]) -> Vec<ChatHistoryEntryDto> {
+pub fn compacted_entries(
+    messages: &[MessageDto],
+    folder: Option<&Path>,
+) -> Vec<ChatHistoryEntryDto> {
     messages
         .iter()
         .map(|message| {
-            let text = with_selections(&message.content, &message.selections);
+            let text = model_text(message, folder);
             ChatHistoryEntryDto {
                 message_id: message.id,
                 role: message.role,
@@ -236,7 +246,7 @@ mod tests {
             message(IDS[3], "assistant", "Ответ"),
         ];
         assert_eq!(
-            model_history(&messages),
+            model_history(&messages, None),
             [
                 ChatMessage::user("Вопрос"),
                 ChatMessage::user("Повтор"),
@@ -253,7 +263,7 @@ mod tests {
             message(IDS[2], "user", "Повтор"),
             message(IDS[3], "assistant", "Ответ"),
         ];
-        let entries = history_entries(&messages, 2, &HashMap::new());
+        let entries = history_entries(&messages, 2, &HashMap::new(), None);
         assert_eq!(
             entries.iter().map(|entry| entry.status).collect::<Vec<_>>(),
             [

@@ -4,6 +4,7 @@ pub mod agentic;
 pub mod ai;
 pub mod artifacts;
 pub mod assistant;
+pub mod attachments;
 pub mod browser;
 pub mod browser_data;
 pub mod browser_extensions;

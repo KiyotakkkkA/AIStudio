@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ArtifactId } from "./artifacts.js";
+import { FileAttachmentDto } from "./attachments.js";
 import { ChatCitationDto } from "./chat.js";
-import { DocumentId } from "./primitives/branded.js";
+import { ConversationId, DocumentId } from "./primitives/branded.js";
 
 export const DOCUMENT_PATH_MAX = 32767;
 export const DOCUMENT_TEXT_PAGE_MAX = 262_144;
@@ -29,6 +30,11 @@ export const DocumentRef = z.discriminatedUnion("source", [
   z.object({ source: z.literal("storeDocument"), documentId: DocumentId }),
   z.object({ source: z.literal("document"), documentId: DocumentId }),
   z.object({ source: z.literal("artifact"), artifactId: ArtifactId }),
+  z.object({
+    source: z.literal("attachment"),
+    conversationId: ConversationId,
+    file: FileAttachmentDto,
+  }),
 ]);
 export type DocumentRef = z.infer<typeof DocumentRef>;
 

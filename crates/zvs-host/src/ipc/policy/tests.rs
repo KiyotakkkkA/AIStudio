@@ -115,7 +115,7 @@ fn only_explicitly_allowed_channels_are_available_to_the_console() {
         "execPolicy.confirmPack",
         "runs.cancel",
         "subagents.set",
-        "chat.images.pick",
+        "chat.attachments.import",
     ] {
         let row = policy(studio_only).expect("a row");
         assert!(!row.callers.cli, "{studio_only}");
