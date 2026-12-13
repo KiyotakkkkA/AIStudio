@@ -20,10 +20,10 @@ export default function ListRow({
   children,
 }: ListRowProps) {
   const tone = dashed
-    ? "border-dashed border-line-strong bg-transparent text-main-400 hover:border-accent-line hover:bg-accent-soft hover:text-accent-medium"
+    ? "border border-dashed border-line-strong bg-transparent text-main-400 hover:border-accent-line hover:bg-accent-soft hover:text-accent-medium"
     : selected
-      ? "border-transparent bg-main-700/70"
-      : "border-transparent bg-transparent hover:bg-main-800";
+      ? "bg-accent-soft text-main-50"
+      : "bg-transparent hover:bg-main-800";
 
   return (
     <button
@@ -31,10 +31,12 @@ export default function ListRow({
       disabled={disabled}
       aria-current={selected ? "true" : undefined}
       onClick={onClick}
-      className={`flex w-full gap-3 rounded-card border px-3.5 py-3 text-left ${tone} disabled:cursor-not-allowed disabled:opacity-50`}
+      className={`flex w-full gap-2.5 rounded-xl px-3 py-2 text-left ${tone} disabled:cursor-not-allowed disabled:opacity-50`}
     >
       {leading}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 self-stretch">
+        {children}
+      </div>
       {trailing}
     </button>
   );

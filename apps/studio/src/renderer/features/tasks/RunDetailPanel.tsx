@@ -22,7 +22,7 @@ export default observer(function RunDetailPanel({ store }: { readonly store: Run
     return (
       <section
         aria-label="Детали запуска"
-        className="flex w-105 flex-none flex-col border-l border-line bg-window-sidebar p-4"
+        className="flex w-[clamp(19rem,29vw,26.25rem)] flex-none flex-col mx-3 mb-4 overflow-hidden rounded-card bg-window-sidebar p-4"
       >
         <DetailSkeleton label="Загрузка запуска…" sections={3} />
       </section>
@@ -31,7 +31,7 @@ export default observer(function RunDetailPanel({ store }: { readonly store: Run
     return (
       <section
         aria-label="Детали запуска"
-        className="flex w-105 flex-none items-center justify-center border-l border-line bg-window-sidebar p-4"
+        className="flex w-[clamp(19rem,29vw,26.25rem)] flex-none items-center justify-center mx-3 mb-4 overflow-hidden rounded-card bg-window-sidebar p-4"
       >
         <EmptyState
           icon={mdiHistory}
@@ -44,7 +44,7 @@ export default observer(function RunDetailPanel({ store }: { readonly store: Run
   return (
     <section
       aria-label="Детали запуска"
-      className="flex w-105 flex-none flex-col border-l border-line bg-window-sidebar"
+      className="flex w-[clamp(19rem,29vw,26.25rem)] flex-none flex-col mx-3 mb-4 overflow-hidden rounded-card bg-window-sidebar"
     >
       <ScrollArea className="flex min-h-0 flex-1 flex-col gap-3 p-3.5">
         <div className="flex items-center gap-2">

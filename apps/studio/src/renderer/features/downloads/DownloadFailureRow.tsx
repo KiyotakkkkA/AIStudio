@@ -24,8 +24,8 @@ export default function DownloadFailureRow({
 }: DownloadFailureRowProps) {
   return (
     <div
-      className={`flex items-center gap-3 border-b border-line px-5 py-3 ${
-        selected ? "bg-main-750 shadow-[inset_2px_0_0_var(--color-err)]" : "hover:bg-main-800"
+      className={`flex items-center gap-3 mb-2 rounded-card px-5 py-3 ${
+        selected ? "bg-accent-soft" : "bg-tile hover:bg-main-700"
       }`}
     >
       <button

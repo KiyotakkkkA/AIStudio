@@ -17,20 +17,10 @@
   --color-window-workspace: var(--zvs-window-workspace);
   --color-window-section: var(--zvs-window-section);
   --color-window-sidebar: var(--zvs-window-sidebar);
+  --color-tile: var(--zvs-tile);
 }
 
-/*
- * ZVS Warm — the studio design system.
- *
- * Baseline follows the ZVS product family (Artifactory, ZVS ID, Testix): Onest type,
- * 13px body, 11px tracked uppercase eyebrows, hairline borders, 8px controls, 12px cards,
- * a 16px inset content frame and soft layered shadows. Colour stays warm — sand paper in
- * the light theme, roasted umber in the dark one, an ember accent in both.
- *
- * `main-*` is an ink scale, not a lightness scale: 900 is the page surface, 50 is the
- * strongest ink. Both themes keep that meaning, which is why the UI kit (built on the same
- * scale) re-themes without overrides.
- */
+/* Mosaic uses the same surface-to-ink scale in both modes. */
 
 @theme {
   --color-main-50: var(--zvs-main-50);
@@ -91,9 +81,10 @@
   --font-sans: "Onest Variable", "Onest", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", Consolas, "Cascadia Mono", monospace;
 
+  /* Match the native browser clip at every interface zoom. */
   --radius-frame: 16px;
-  --radius-card: 12px;
-  --radius-control: 8px;
+  --radius-card: 15px;
+  --radius-control: 11px;
   --radius-pill: 6px;
 
   --shadow-card: var(--zvs-shadow-card);
@@ -152,33 +143,33 @@
   }
 }
 
-/* Light — warm paper. */
+/* Light — Mosaic. */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --zvs-main-950: #ece6dd;
+  --zvs-main-950: #f1f4fa;
   --zvs-main-900: #ffffff;
-  --zvs-main-850: #fdfbf8;
-  --zvs-main-800: #faf7f3;
-  --zvs-main-750: #ebe4da;
-  --zvs-main-700: #f2ede6;
-  --zvs-main-600: #ddd4c8;
-  --zvs-main-500: #8a7e71;
-  --zvs-main-400: #6c6258;
-  --zvs-main-300: #574e46;
-  --zvs-main-200: #453d36;
-  --zvs-main-100: #2f2924;
-  --zvs-main-50: #1e1915;
+  --zvs-main-850: #f7f9fd;
+  --zvs-main-800: #f0f4fb;
+  --zvs-main-750: #e3eaf6;
+  --zvs-main-700: #e8eef9;
+  --zvs-main-600: #cdd6e8;
+  --zvs-main-500: #60718c;
+  --zvs-main-400: #51647f;
+  --zvs-main-300: #405270;
+  --zvs-main-200: #2e405e;
+  --zvs-main-100: #20324e;
+  --zvs-main-50: #14233d;
 
-  --zvs-accent-light: #9a4214;
-  --zvs-accent-medium: #b04c18;
-  --zvs-accent-dark: #c2571c;
-  --zvs-accent-soft: #fbece1;
-  --zvs-accent-line: #f0c9ad;
+  --zvs-accent-light: #193fb5;
+  --zvs-accent-medium: #214cd7;
+  --zvs-accent-dark: #214cd7;
+  --zvs-accent-soft: #e4ecff;
+  --zvs-accent-line: #b0c5ff;
   --zvs-on-accent: #ffffff;
-  --zvs-line: rgb(90 60 30 / 0.085);
-  --zvs-line-strong: rgb(90 60 30 / 0.16);
+  --zvs-line: rgb(27 47 86 / 0.085);
+  --zvs-line-strong: rgb(27 47 86 / 0.16);
 
   --zvs-ok: #4d7a2a;
   --zvs-warn: #a46b0d;
@@ -193,40 +184,40 @@
   --zvs-err-line: #efc0b9;
   --zvs-info-line: #bfd3de;
 
-  --zvs-shadow-card: 0 1px 2px rgb(60 40 20 / 0.04), 0 8px 24px rgb(60 40 20 / 0.05);
-  --zvs-shadow-pop: 0 2px 6px rgb(60 40 20 / 0.06), 0 18px 44px rgb(60 40 20 / 0.12);
-  --zvs-shadow-frame: 0 1px 2px rgb(60 40 20 / 0.04), 0 10px 30px rgb(60 40 20 / 0.06);
+  --zvs-shadow-card: 0 1px 2px rgb(22 47 90 / 0.04), 0 8px 24px rgb(22 47 90 / 0.05);
+  --zvs-shadow-pop: 0 2px 6px rgb(22 47 90 / 0.06), 0 18px 44px rgb(22 47 90 / 0.12);
+  --zvs-shadow-frame: 0 1px 2px rgb(22 47 90 / 0.04), 0 10px 30px rgb(22 47 90 / 0.06);
   --zvs-shimmer: rgb(120 90 60 / 0.08);
   --zvs-scrollbar: rgb(120 100 80 / 0.3);
 }
 
-/* Dark — roasted umber. */
+/* Dark — Mosaic. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --zvs-main-950: #0f0d0b;
-    --zvs-main-900: #181513;
-    --zvs-main-850: #1c1916;
-    --zvs-main-800: #1f1b18;
-    --zvs-main-750: #302a25;
-    --zvs-main-700: #2a2521;
-    --zvs-main-600: #463e37;
-    --zvs-main-500: #8c8074;
-    --zvs-main-400: #a89b8d;
-    --zvs-main-300: #c3b7a9;
-    --zvs-main-200: #d8cec2;
-    --zvs-main-100: #ebe3d8;
-    --zvs-main-50: #f7f1e8;
+    --zvs-main-950: #0e1422;
+    --zvs-main-900: #141c2d;
+    --zvs-main-850: #182236;
+    --zvs-main-800: #1e293e;
+    --zvs-main-750: #31415c;
+    --zvs-main-700: #293750;
+    --zvs-main-600: #40516b;
+    --zvs-main-500: #9badc8;
+    --zvs-main-400: #afbed6;
+    --zvs-main-300: #c4d0e3;
+    --zvs-main-200: #d5def0;
+    --zvs-main-100: #e4ecfb;
+    --zvs-main-50: #f3f7ff;
 
-    --zvs-accent-light: #ffb27a;
-    --zvs-accent-medium: #f2914d;
-    --zvs-accent-dark: #e57532;
-    --zvs-accent-soft: rgb(229 117 50 / 0.14);
-    --zvs-accent-line: rgb(229 117 50 / 0.38);
-    --zvs-on-accent: #1a1007;
-    --zvs-line: rgb(255 235 210 / 0.065);
-    --zvs-line-strong: rgb(255 235 210 / 0.13);
+    --zvs-accent-light: #b2ceff;
+    --zvs-accent-medium: #92b8ff;
+    --zvs-accent-dark: #80aaff;
+    --zvs-accent-soft: rgb(128 170 255 / 0.14);
+    --zvs-accent-line: rgb(128 170 255 / 0.38);
+    --zvs-on-accent: #0e1422;
+    --zvs-line: rgb(207 224 255 / 0.065);
+    --zvs-line-strong: rgb(207 224 255 / 0.13);
 
     --zvs-ok: #a9be6a;
     --zvs-warn: #e5b350;
@@ -252,28 +243,28 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --zvs-main-950: #0f0d0b;
-  --zvs-main-900: #181513;
-  --zvs-main-850: #1c1916;
-  --zvs-main-800: #1f1b18;
-  --zvs-main-750: #302a25;
-  --zvs-main-700: #2a2521;
-  --zvs-main-600: #463e37;
-  --zvs-main-500: #8c8074;
-  --zvs-main-400: #a89b8d;
-  --zvs-main-300: #c3b7a9;
-  --zvs-main-200: #d8cec2;
-  --zvs-main-100: #ebe3d8;
-  --zvs-main-50: #f7f1e8;
+  --zvs-main-950: #0e1422;
+  --zvs-main-900: #141c2d;
+  --zvs-main-850: #182236;
+  --zvs-main-800: #1e293e;
+  --zvs-main-750: #31415c;
+  --zvs-main-700: #293750;
+  --zvs-main-600: #40516b;
+  --zvs-main-500: #9badc8;
+  --zvs-main-400: #afbed6;
+  --zvs-main-300: #c4d0e3;
+  --zvs-main-200: #d5def0;
+  --zvs-main-100: #e4ecfb;
+  --zvs-main-50: #f3f7ff;
 
-  --zvs-accent-light: #ffb27a;
-  --zvs-accent-medium: #f2914d;
-  --zvs-accent-dark: #e57532;
-  --zvs-accent-soft: rgb(229 117 50 / 0.14);
-  --zvs-accent-line: rgb(229 117 50 / 0.38);
-  --zvs-on-accent: #1a1007;
-  --zvs-line: rgb(255 235 210 / 0.065);
-  --zvs-line-strong: rgb(255 235 210 / 0.13);
+  --zvs-accent-light: #b2ceff;
+  --zvs-accent-medium: #92b8ff;
+  --zvs-accent-dark: #80aaff;
+  --zvs-accent-soft: rgb(128 170 255 / 0.14);
+  --zvs-accent-line: rgb(128 170 255 / 0.38);
+  --zvs-on-accent: #0e1422;
+  --zvs-line: rgb(207 224 255 / 0.065);
+  --zvs-line-strong: rgb(207 224 255 / 0.13);
 
   --zvs-ok: #a9be6a;
   --zvs-warn: #e5b350;
@@ -307,16 +298,25 @@ body,
   --zvs-window-workspace: var(--color-main-900);
   --zvs-window-section: var(--color-main-850);
   --zvs-window-sidebar: var(--color-main-800);
+  --zvs-tile: var(--color-main-800);
 }
 
 :root[data-background-blur] {
   --zvs-window-canvas: color-mix(in srgb, var(--color-main-950) 60%, transparent);
   --zvs-window-frame: transparent;
-  --zvs-window-workspace: color-mix(in srgb, var(--color-main-900) 20%, transparent);
+  --zvs-tile: color-mix(in srgb, var(--color-main-800) 72%, transparent);
+  --zvs-window-workspace: color-mix(in srgb, var(--color-main-900) 48%, transparent);
   --zvs-window-section: color-mix(in srgb, var(--color-main-850) 32%, transparent);
-  --zvs-window-sidebar: color-mix(in srgb, var(--color-main-800) 32%, transparent);
+  --zvs-window-sidebar: color-mix(in srgb, var(--color-main-800) 48%, transparent);
 }
 
+.studio-workspace {
+  isolation: isolate;
+}
+:root[data-background-blur] .studio-workspace {
+  box-shadow: none;
+  clip-path: inset(0 round var(--radius-frame));
+}
 :root[data-background-blur] body {
   background: transparent;
 }
@@ -352,6 +352,74 @@ select:focus-visible,
   outline: none;
 }
 
+.mosaic-catalogue {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: 10px;
+}
+.mosaic-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  overflow-x: auto;
+  padding: 2px 20px 12px;
+}
+.mosaic-filters > p {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.mosaic-filters > button {
+  flex: 0 0 auto;
+  background: var(--zvs-tile);
+  height: 35px;
+  padding-inline: 12px;
+  border-radius: 11px;
+}
+.mosaic-filters > button:hover {
+  background: var(--color-main-700);
+}
+.mosaic-filters > button[aria-pressed="true"] {
+  background: var(--color-accent-dark);
+}
+.mosaic-facets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+  width: clamp(11rem, 15vw, 15rem);
+  margin: 0 8px 16px 16px;
+  padding: 12px;
+  overflow-y: auto;
+  background: var(--color-window-section);
+  border-radius: var(--radius-card);
+}
+.mosaic-facets button[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+  color: var(--color-main-50);
+}
+.mosaic-facets button[aria-pressed="true"] > span:last-child {
+  background: transparent;
+  color: var(--color-main-300);
+}
+.mosaic-facets button[aria-pressed="true"]::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  transform: rotate(-45deg);
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  margin-bottom: 3px;
+}
+.mosaic-facets p:not(:last-child) {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 13px;
+  color: var(--color-main-200);
+}
 .zvs-scroll-area {
   scrollbar-color: var(--zvs-scrollbar) transparent;
 }
@@ -472,8 +540,21 @@ select:focus-visible,
   backdrop-filter: blur(16px) !important;
 }
 
-:root[data-background-blur] .zvs-blur-surface {
-  background-color: color-mix(in srgb, var(--color-main-900) 82%, transparent);
+:is(.zvs-blur-surface, .shadow-pop.bg-main-900, .shadow-pop.bg-main-850, [role="menu"]) {
+  border-color: var(--color-line-strong);
+}
+:is([role="menu"], .zvs-blur-surface, .shadow-pop.bg-main-900)
+  :is([role="menuitem"], [role="menuitemradio"], [role="option"]) {
+  border-radius: 9px;
+  min-height: 31px;
+}
+:is([role="menu"], .zvs-blur-surface) :is([aria-checked="true"], [aria-selected="true"]) {
+  background: var(--color-accent-soft);
+  color: var(--color-main-50);
+}
+:root[data-background-blur]
+  :is(.zvs-blur-surface, .shadow-pop.bg-main-900, .shadow-pop.bg-main-850, [role="menu"]) {
+  background-color: color-mix(in srgb, var(--color-main-900) 91%, transparent);
   backdrop-filter: blur(12px) !important;
 }
 

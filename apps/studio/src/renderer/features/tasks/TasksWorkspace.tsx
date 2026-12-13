@@ -8,7 +8,7 @@ import Chip from "../../ui/atoms/Chip";
 import PageHeader from "../../ui/organisms/PageHeader";
 import EmptyState from "../../ui/molecules/EmptyState";
 import TaskDetailRail from "./TaskDetailRail";
-import TaskFilterRail from "./TaskFilterRail";
+import TaskFilterRail, { TaskFilters } from "./TaskFilterRail";
 import TaskRow from "./TaskRow";
 import Alert from "../../ui/molecules/Alert";
 import { TableSkeleton } from "../../ui/organisms/PageSkeletons";
@@ -70,26 +70,27 @@ export default observer(function TasksWorkspace() {
         }
       />
 
-      <div className="flex min-h-0 flex-1">
+      <TaskFilters store={store} />
+      <div className="flex min-h-0 flex-1 overflow-x-auto">
         <TaskFilterRail store={store} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {store.error === null ? null : (
             <Alert
-  bar
-  action={
-    <Button
-      size="sm"
-      tone="ghost"
-      onClick={() => {
-        void store.load();
-      }}
-    >
-      Повторить
-    </Button>
-  }
->
-  {store.error}
-</Alert>
+              bar
+              action={
+                <Button
+                  size="sm"
+                  tone="ghost"
+                  onClick={() => {
+                    void store.load();
+                  }}
+                >
+                  Повторить
+                </Button>
+              }
+            >
+              {store.error}
+            </Alert>
           )}
           <ScrollArea className="flex min-h-0 flex-1 flex-col">
             {awaitingData(store) ? <TableSkeleton grouped rows={7} /> : null}

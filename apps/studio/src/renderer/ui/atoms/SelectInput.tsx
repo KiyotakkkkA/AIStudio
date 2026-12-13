@@ -47,10 +47,10 @@ export default function SelectInput({
       <Select.Trigger className={trigger} rounded="" />
       <Select.Menu
         label={label}
-        rounded="rounded-xl"
-        className="border-line bg-main-900 p-1 shadow-pop"
+        rounded=""
+        className="zvs-blur-surface rounded-[14px] border-line bg-main-900 p-1.5 shadow-pop"
       >
-        <Select.Options rounded="rounded-md" className="text-[13px]" />
+        <Select.Options rounded="rounded-lg" className="text-[13px] leading-5" />
       </Select.Menu>
     </Select>
   );

@@ -29,7 +29,7 @@ export default observer(function TaskDetailRail({ store }: { readonly store: Tas
   return (
     <aside
       aria-label="Детали запуска"
-      className="flex w-80 flex-none flex-col border-l border-line bg-window-sidebar"
+      className="flex w-[clamp(16rem,22vw,21rem)] flex-none flex-col mx-3 mb-4 overflow-hidden rounded-card bg-window-sidebar"
     >
       {run === null && awaitingData(store) ? (
         <RailSkeleton />
@@ -84,9 +84,7 @@ export default observer(function TaskDetailRail({ store }: { readonly store: Tas
 
           {run.approval === undefined ? null : (
             <div className="flex flex-col gap-2 rounded-card border border-warn/40 bg-main-800 p-2.75">
-              <p className="m-0 text-[12px] text-warn">
-                Требуется решение: {run.approval.subject}
-              </p>
+              <p className="m-0 text-[12px] text-warn">Требуется решение: {run.approval.subject}</p>
               <p className="m-0 font-mono text-[11px] text-main-500">
                 область {run.approval.scope} · до {formatDateTime(run.approval.expiresAt)}
               </p>
@@ -128,10 +126,7 @@ export default observer(function TaskDetailRail({ store }: { readonly store: Tas
 
           <div className="flex-1" />
           <div className="flex gap-2">
-            <Button
-              tone="secondary"
-              onClick={() => void navigate(`${ROUTES.runs}?run=${run.id}`)}
-            >
+            <Button tone="secondary" onClick={() => void navigate(`${ROUTES.runs}?run=${run.id}`)}>
               Полный журнал
             </Button>
             <IconButton

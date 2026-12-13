@@ -13,7 +13,7 @@ import EmptyState from "../../ui/molecules/EmptyState";
 import CatalogueRow from "./CatalogueRow";
 import DownloadDetailRail from "./DownloadDetailRail";
 import DownloadFailureRow from "./DownloadFailureRow";
-import DownloadFilterRail from "./DownloadFilterRail";
+import DownloadFilterRail, { DownloadFilters } from "./DownloadFilterRail";
 import DownloadProgressRow from "./DownloadProgressRow";
 import DownloadQueueRow from "./DownloadQueueRow";
 import { formatRate, SECTION_LABELS } from "./downloadPresentation";
@@ -83,7 +83,8 @@ export default observer(function DownloadsWorkspace() {
         }
       />
 
-      <div className="flex min-h-0 flex-1">
+      <DownloadFilters store={store} />
+      <div className="flex min-h-0 flex-1 overflow-x-auto">
         <DownloadFilterRail store={store} />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -106,39 +107,33 @@ export default observer(function DownloadsWorkspace() {
             </Alert>
           )}
 
-          <ScrollArea className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-center gap-2.5 border-b border-line bg-window-section px-5 py-2">
-              <span className="flex-1 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-                Выполняется
-              </span>
-              <Chip>
-                <span className="font-mono">↓ {formatRate(store.totalRate)}</span>
-              </Chip>
-              <Chip>
-                {store.runningCount} из {store.concurrency} слотов
-              </Chip>
-            </div>
-
-            {store.active.length === 0 ? (
-              <p className="border-b border-line p-4  text-[12px] text-main-500">
-                Сейчас ничего не загружается. Выберите артефакт в каталоге ниже.
-              </p>
-            ) : (
-              store.active.map((download) => (
-                <DownloadProgressRow
-                  key={download.id}
-                  download={download}
-                  rate={store.rateOf(download)}
-                  etaMs={store.etaOf(download)}
-                  selected={store.isSelected(download)}
-                  busy={busy}
-                  onSelect={() => store.selectDownload(download)}
-                  onPause={() => void store.pause(download.id)}
-                  onResume={() => void store.resume(download.id)}
-                  onCancel={() => void store.cancel(download.id)}
-                />
-              ))
-            )}
+          <ScrollArea className="flex min-h-0 flex-1 flex-col px-3">
+            {store.active.length > 0 || store.queued.length > 0 ? (
+              <div className="mb-2 flex items-center gap-2.5 py-2">
+                <span className="flex-1 text-sm font-semibold text-main-100">Выполняется</span>
+                <Chip>
+                  <span className="font-mono">↓ {formatRate(store.totalRate)}</span>
+                </Chip>
+                <Chip>
+                  {store.runningCount.toLocaleString("ru-RU")} из{" "}
+                  {store.concurrency.toLocaleString("ru-RU")} слотов
+                </Chip>
+              </div>
+            ) : null}
+            {store.active.map((download) => (
+              <DownloadProgressRow
+                key={download.id}
+                download={download}
+                rate={store.rateOf(download)}
+                etaMs={store.etaOf(download)}
+                selected={store.isSelected(download)}
+                busy={busy}
+                onSelect={() => store.selectDownload(download)}
+                onPause={() => void store.pause(download.id)}
+                onResume={() => void store.resume(download.id)}
+                onCancel={() => void store.cancel(download.id)}
+              />
+            ))}
 
             {store.queued.map((download, index) => (
               <DownloadQueueRow
@@ -176,11 +171,9 @@ export default observer(function DownloadsWorkspace() {
               </>
             )}
 
-            <div className="flex items-center gap-2.5 border-y border-line bg-window-section px-5 py-2">
-              <span className="flex-1 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-                Каталог
-              </span>
-              <div className="w-45">
+            <div className="flex items-center gap-2.5 pb-2">
+              <span className="text-base font-semibold text-main-100">Каталог</span>
+              <div className="w-56">
                 <TextInput
                   preset="search"
                   aria-label="Фильтр каталога"
@@ -223,19 +216,25 @@ export default observer(function DownloadsWorkspace() {
             ) : store.kind === "all" ? (
               store.sections.map(({ section, items }) => (
                 <section key={section} aria-label={SECTION_LABELS[section]}>
-                  <div className="flex items-center gap-2.5 border-b border-line px-5 pt-3.5 pb-2">
-                    <span className="flex-1 text-[11.5px] font-semibold text-main-300">
+                  <div className="flex items-center gap-2 pt-3.5 pb-2">
+                    <span className="text-sm font-semibold text-main-200">
                       {SECTION_LABELS[section]}
                     </span>
-                    <Chip>{items.length}</Chip>
+                    <Chip>{items.length.toLocaleString("ru-RU")}</Chip>
                   </div>
-                  {items.map((item) => (
-                    <CatalogueEntry key={item.ref} item={item} busy={busy} />
-                  ))}
+                  <div className="mosaic-catalogue">
+                    {items.map((item) => (
+                      <CatalogueEntry key={item.ref} item={item} busy={busy} />
+                    ))}
+                  </div>
                 </section>
               ))
             ) : (
-              store.visible.map((item) => <CatalogueEntry key={item.ref} item={item} busy={busy} />)
+              <div className="mosaic-catalogue">
+                {store.visible.map((item) => (
+                  <CatalogueEntry key={item.ref} item={item} busy={busy} />
+                ))}
+              </div>
             )}
           </ScrollArea>
         </div>

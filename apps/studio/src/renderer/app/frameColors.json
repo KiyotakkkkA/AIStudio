@@ -1,8 +1,8 @@
 {
   "dark": {
     "zvs-dark": {
-      "frame": "#0f0d0b",
-      "ink": "#f7f1e8"
+      "frame": "#0e1422",
+      "ink": "#f3f7ff"
     },
     "basic-grey": {
       "frame": "#111111",
@@ -39,8 +39,8 @@
   },
   "light": {
     "zvs-light": {
-      "frame": "#ece6dd",
-      "ink": "#1e1915"
+      "frame": "#f1f4fa",
+      "ink": "#14233d"
     },
     "basic-white": {
       "frame": "#f2f2f2",

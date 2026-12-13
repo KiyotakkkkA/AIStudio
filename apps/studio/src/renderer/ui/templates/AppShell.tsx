@@ -12,7 +12,7 @@ export default function AppShell({ header, rail, children }: AppShellProps) {
       {header}
       <div className="flex min-h-0 flex-1">
         {rail}
-        <main className="mr-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-frame bg-window-workspace shadow-frame">
+        <main className="studio-workspace mr-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-frame bg-window-workspace shadow-frame">
           {children}
         </main>
       </div>

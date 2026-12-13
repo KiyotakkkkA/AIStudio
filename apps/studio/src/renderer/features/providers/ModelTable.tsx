@@ -77,9 +77,7 @@ export default function ModelTable({
                 onClick={() => onToggle(row.externalId)}
                 className={`transition-colors ${"even:bg-main-800/25 hover:bg-main-800/60"}`}
               >
-                <td
-                  className={`px-3 py-3 ${checked ? "shadow-[inset_3px_0_0_var(--color-accent-dark)]" : ""}`}
-                >
+                <td className="px-3 py-3">
                   <InputCheckBox
                     aria-label={`Использовать модель: ${row.externalId}`}
                     checked={checked}

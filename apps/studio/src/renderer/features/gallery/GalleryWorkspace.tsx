@@ -98,13 +98,13 @@ function GalleryWorkspace() {
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5">
           {sections.map((section) => (
             <section key={section.kind} aria-label={section.label} className="flex flex-col gap-3">
-              <h2 className="m-0 flex items-baseline gap-2 text-[13.5px] font-semibold text-main-50">
+              <h2 className="m-0 flex items-baseline gap-2 text-[17px] font-semibold text-main-50">
                 {section.label}
                 <span className="text-[12px] font-normal text-main-500">
                   {section.items.length.toLocaleString("ru-RU")}
                 </span>
               </h2>
-              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(208px,1fr))] gap-3 p-0">
+              <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-5 p-0">
                 {section.items.map((item) => (
                   <GalleryCard key={item.id} store={store} item={item} />
                 ))}

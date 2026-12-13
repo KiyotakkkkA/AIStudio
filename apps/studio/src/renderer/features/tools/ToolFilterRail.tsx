@@ -12,13 +12,9 @@ const TIERS: readonly ToolTier[] = ["auto", "ask", "off"];
 
 function ToolFilterRail({ store }: { readonly store: ToolStore }) {
   const sourceCounts = store.sourceCounts;
-  const tierCounts = store.tierCounts;
 
   return (
-    <aside
-      aria-label="Фильтры инструментов"
-      className="flex min-h-0 w-56 flex-none flex-col border-r border-line bg-window-sidebar py-3.5 pr-2.5 pl-3"
-    >
+    <aside aria-label="Фильтры инструментов" className="mosaic-facets">
       <ScrollArea className="flex min-h-0 flex-1 flex-col gap-0.5">
         <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
           Источники
@@ -44,25 +40,32 @@ function ToolFilterRail({ store }: { readonly store: ToolStore }) {
             }}
           />
         ))}
-
-        <p className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-          Разрешение
-        </p>
-        {TIERS.map((tier) => (
-          <FilterRailButton
-            key={tier}
-            active={store.tier === tier}
-            label={TIER_FILTER_LABELS[tier]}
-            count={tierCounts[tier]}
-            tone={TIER_TONES[tier]}
-            onClick={() => {
-              store.setTierFilter(tier);
-            }}
-          />
-        ))}
       </ScrollArea>
     </aside>
   );
 }
 
 export default observer(ToolFilterRail);
+
+export const ToolFilters = observer(function ToolFilters({ store }: { readonly store: ToolStore }) {
+  const tierCounts = store.tierCounts;
+  return (
+    <div className="mosaic-filters">
+      <p className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+        Разрешение
+      </p>
+      {TIERS.map((tier) => (
+        <FilterRailButton
+          key={tier}
+          active={store.tier === tier}
+          label={TIER_FILTER_LABELS[tier]}
+          count={tierCounts[tier]}
+          tone={TIER_TONES[tier]}
+          onClick={() => {
+            store.setTierFilter(tier);
+          }}
+        />
+      ))}
+    </div>
+  );
+});

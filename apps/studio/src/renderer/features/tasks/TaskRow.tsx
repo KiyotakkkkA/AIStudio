@@ -58,8 +58,8 @@ export default function TaskRow({
   return (
     <div
       onClick={onSelect}
-      className={`flex items-center gap-3 border-b border-line py-3 pr-5 ${nested ? "pl-14" : "pl-5"} ${
-        selected ? "bg-main-750 shadow-[inset_2px_0_0_var(--color-accent-dark)]" : "hover:bg-main-800"
+      className={`flex items-center gap-3 mb-1 rounded-control py-3 pr-5 ${nested ? "pl-14" : "pl-5"} ${
+        selected ? "bg-accent-soft" : "bg-tile hover:bg-main-700"
       }`}
     >
       <button
@@ -81,9 +81,7 @@ export default function TaskRow({
             {run.retryOfId === undefined ? null : <Chip title={run.retryOfId}>повтор</Chip>}
           </span>
           <span className="flex min-w-0 items-center gap-2.25">
-            <span className="flex-none font-mono text-[11px] text-main-400">
-              {runSubline(run)}
-            </span>
+            <span className="flex-none font-mono text-[11px] text-main-400">{runSubline(run)}</span>
             {note ? (
               <span className={`truncate text-[11px] ${STATUS_TONE_TEXT[tone]}`} title={note}>
                 {note}

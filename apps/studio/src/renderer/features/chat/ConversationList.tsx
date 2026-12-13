@@ -15,7 +15,6 @@ import {
 import { ContextMenu, Dropdown, Modal, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { Fragment, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import ActivePill from "../../ui/motion/ActivePill";
 import { useFx, useTransition } from "../../ui/motion/fx";
 import Button from "../../ui/atoms/buttons/Button";
 import Icon from "../../ui/atoms/Icon";
@@ -119,7 +118,7 @@ export default observer(function ConversationList({ store }: { readonly store: C
         <span className="flex size-7 flex-none items-center justify-center rounded-control bg-accent-soft text-accent-medium">
           <Icon path={mdiChatOutline} size={15} />
         </span>
-        <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em] text-main-50">
+        <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold tracking-[-0.025em] text-main-50">
           Чат
         </h1>
         <IconButton
@@ -169,21 +168,15 @@ export default observer(function ConversationList({ store }: { readonly store: C
                     >
                       <ContextMenu>
                         <ContextMenu.Trigger
-                          className={`group relative mb-0.5 flex h-8.5 w-full cursor-pointer items-center rounded-control pr-1 pl-2.5 ${
+                          className={`group relative mb-0.5 flex h-8.5 w-full cursor-pointer items-center rounded-control pr-1 pl-2.5 anim-on:transition-colors anim-on:duration-150 ${
                             store.active?.id === conversation.id
-                              ? "text-main-50"
-                              : "text-main-300 hover:bg-main-700 hover:text-main-100"
+                              ? "bg-accent-soft text-main-50"
+                              : "text-main-300 hover:bg-main-850 hover:text-main-100"
                           }`}
                         >
-                          {store.active?.id === conversation.id ? (
-                            <ActivePill
-                              layoutId="conversation-active"
-                              className="rounded-control bg-main-900 fx-on:shadow-[0_1px_3px_rgb(40_25_10/0.08)]"
-                            />
-                          ) : null}
                           <div className="relative flex min-w-0 flex-1 items-center gap-2.5 text-left">
                             <span
-                              className={`size-1.5 shrink-0 rounded-full ${store.active?.id === conversation.id ? "bg-accent-dark" : "bg-main-600"}`}
+                              className={`size-1.5 shrink-0 rounded-full anim-on:transition-colors anim-on:duration-150 ${store.active?.id === conversation.id ? "bg-accent-dark" : "bg-main-600"}`}
                             />
                             <span className="truncate text-[13px]">{conversation.title}</span>
                           </div>

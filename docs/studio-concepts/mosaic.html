@@ -1,0 +1,1455 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Atlas · Mosaic</title>
+  <style>
+    @font-face {
+      font-family: Onest;
+      src: url(../../apps/studio/node_modules/@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2);
+      unicode-range: U+0400-045F;
+      font-weight: 100 900;
+    }
+    @font-face {
+      font-family: Onest;
+      src: url(../../apps/studio/node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2);
+      font-weight: 100 900;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      --bg: #fff;
+      --panel: #f3f5fa;
+      --ink: #172338;
+      --sub: #5d677c;
+      --accent: #234ff0;
+      --soft: #e3ebff;
+      --line: color-mix(in srgb, var(--ink) 13%, transparent);
+      --r: 15px;
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        14px Onest,
+        "Segoe UI",
+        sans-serif;
+    }
+    button,
+    input,
+    select,
+    a {
+      color: inherit;
+      font: inherit;
+      background: none;
+      border: none;
+      text-decoration: none;
+      padding: 0;
+      min-width: 0;
+    }
+    button,
+    select,
+    a {
+      cursor: pointer;
+    }
+    button,
+    a,
+    label,
+    .actions,
+    header,
+    footer,
+    .heading,
+    .filters,
+    .preference,
+    .arrows,
+    .web > div {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    button,
+    a {
+      transition:
+        background 0.16s,
+        color 0.16s;
+    }
+    button:hover,
+    a:hover,
+    select:hover {
+      background: var(--soft);
+      color: var(--accent);
+    }
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .icon {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: none;
+    }
+    .square,
+    .avatar,
+    .symbol {
+      width: 38px;
+      height: 38px;
+      justify-content: center;
+      flex: none;
+      display: flex;
+      align-items: center;
+      border-radius: calc(var(--r) * 0.7);
+    }
+    .avatar {
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--bg);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .active,
+    .symbol {
+      background: var(--soft);
+      color: var(--accent);
+    }
+    .brand {
+      font-size: 19px;
+      letter-spacing: -0.8px;
+      font-weight: 800;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .brand svg {
+      color: var(--accent);
+      margin-right: 5px;
+    }
+    .brand span {
+      font-weight: 450;
+    }
+    header,
+    section {
+      width: min(92%, 1440px);
+      margin: auto;
+    }
+    header {
+      height: 78px;
+      border-bottom: 1px solid var(--line);
+      gap: 18px;
+    }
+    .grow {
+      flex: 1;
+    }
+    .shortcuts,
+    aside,
+    footer {
+      display: none;
+    }
+    .shortcuts a,
+    nav a,
+    footer a {
+      padding: 9px 12px;
+      border-radius: calc(var(--r) * 0.65);
+      font-weight: 500;
+    }
+    nav hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 10px;
+    }
+    select,
+    .actions label,
+    .actions .square,
+    .web label {
+      background: var(--panel);
+      border-radius: 30px;
+      padding: 0 14px;
+      height: 38px;
+    }
+    select {
+      border: 1px solid var(--line);
+      padding-right: 8px;
+    }
+    input {
+      width: 145px;
+      outline: 0 !important;
+    }
+    label:focus-within {
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+    input::placeholder {
+      color: var(--sub);
+    }
+    .heading {
+      justify-content: space-between;
+      margin: 38px 0 25px;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(34px, 3.2vw, 56px);
+      letter-spacing: -0.055em;
+      line-height: 1.1;
+      font-weight: 650;
+      overflow-wrap: anywhere;
+    }
+    h2 {
+      font-size: 26px;
+      letter-spacing: -0.045em;
+    }
+    .filters {
+      gap: 7px;
+      overflow: auto;
+      margin-bottom: 27px;
+      padding: 3px;
+    }
+    .filters button {
+      flex: none;
+      font-weight: 500;
+      color: var(--sub);
+      padding: 9px 17px;
+      border-radius: 30px;
+      white-space: nowrap;
+    }
+    .filters button.active,
+    .actions button.active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    section {
+      padding-bottom: 60px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px 21px;
+    }
+    article {
+      position: relative;
+      min-width: 0;
+    }
+    .item {
+      width: 100%;
+      text-align: left;
+      gap: 14px;
+      border-radius: var(--r);
+      padding: 16px;
+    }
+    .grid .item,
+    .board .item,
+    .stage .item,
+    .strip .item {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0;
+    }
+    .art {
+      display: block;
+      width: 100%;
+      aspect-ratio: 5/3;
+      border-radius: var(--r);
+      overflow: hidden;
+    }
+    .meta {
+      display: grid;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+    strong {
+      font-weight: 620;
+      font-size: 16px;
+      letter-spacing: -0.025em;
+    }
+    small,
+    p {
+      color: var(--sub);
+      font-size: 13px;
+    }
+    b {
+      font-weight: 500;
+      font-size: 13px;
+    }
+    .grid .meta,
+    .board .meta {
+      padding: 0 6px 8px;
+    }
+    .grid .meta,
+    .stage .meta,
+    .board .item:has(.art) .meta {
+      padding-right: 47px;
+    }
+    article > .square {
+      position: absolute;
+      right: 3px;
+      bottom: 14px;
+      color: var(--sub);
+    }
+    article > .square.active .icon {
+      fill: #ffbd38;
+      stroke: #945021;
+    }
+    .rows article {
+      border-bottom: 1px solid var(--line);
+    }
+    .rows article:has(.art) .item {
+      padding-right: 55px;
+    }
+    .rows .art {
+      width: 80px;
+      flex: none;
+      border-radius: calc(var(--r) * 0.5);
+    }
+    .rows .selected .pick,
+    .rows .selected .item[data-action^="pick"],
+    .item:hover {
+      background: var(--panel);
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 4%;
+      align-items: start;
+    }
+    .preview {
+      display: block;
+      background: var(--panel);
+      padding: 28px;
+      border-radius: var(--r);
+      position: sticky;
+      top: 20px;
+      text-align: left;
+    }
+    .preview > .icon {
+      position: absolute;
+      bottom: 25px;
+      right: 25px;
+    }
+    .detail {
+      display: grid;
+      gap: 12px;
+      overflow-wrap: anywhere;
+    }
+    .detail > .icon {
+      width: 64px;
+      height: 64px;
+      color: var(--accent);
+      margin: 12px 0;
+    }
+    .detail .art {
+      margin-bottom: 12px;
+      max-height: 60vh;
+    }
+    progress {
+      accent-color: var(--accent);
+      width: 100%;
+    }
+    dialog {
+      padding: 45px 26px 26px;
+      background: var(--bg);
+      color: inherit;
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      width: min(92vw, 760px);
+      max-height: 92dvh;
+    }
+    dialog:has(nav) {
+      width: min(92vw, 340px);
+    }
+    dialog > .square {
+      position: absolute;
+      top: 3px;
+      right: 6px;
+    }
+    dialog::backdrop {
+      background: #0a12276b;
+      backdrop-filter: blur(8px);
+    }
+    .identity {
+      text-align: center;
+    }
+    .identity .avatar {
+      width: 70px;
+      height: 70px;
+      margin: 10px auto;
+      font-size: 24px;
+    }
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(36, 1fr);
+      gap: 3px;
+      max-width: 780px;
+      margin: 28px auto;
+    }
+    .calendar i {
+      aspect-ratio: 1;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+    .preference {
+      justify-content: space-between;
+      padding: 19px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .web {
+      background: var(--panel);
+      border-radius: var(--r);
+      padding: 25px;
+      min-height: 55vh;
+    }
+    .web h2 {
+      text-align: center;
+      margin: 12vh 0 30px;
+      font-size: 40px;
+    }
+    .web label {
+      margin: auto;
+      background: var(--bg);
+      max-width: 550px;
+      height: 50px;
+    }
+    .web input {
+      flex: 1;
+    }
+    .web > div:last-child {
+      justify-content: center;
+      margin-top: 32px;
+      flex-wrap: wrap;
+    }
+    .atlas aside {
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 245px;
+      padding: 24px 13px;
+      overflow: auto;
+      gap: 24px;
+    }
+    aside .brand {
+      padding-left: 13px;
+    }
+    aside select {
+      margin-top: auto;
+    }
+    .atlas main {
+      margin-left: 245px;
+    }
+    .atlas header {
+      display: none;
+    }
+    .atlas .heading {
+      margin-top: 52px;
+    }
+    .atlas .filters button.active {
+      background: var(--accent);
+    }
+    .atlas .grid article:first-child {
+      grid-column: span 2;
+      grid-row: span 2;
+    }
+    .atlas .grid article:first-child .art {
+      min-height: 220px;
+      aspect-ratio: auto;
+      height: 100%;
+    }
+    .atlas .grid article:first-child .item {
+      height: 100%;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .atlas .grid article:first-child strong {
+      font-size: 24px;
+    }
+    @media (max-width: 1100px) {
+      .atlas aside {
+        width: 68px;
+        padding: 15px 8px;
+      }
+      .atlas aside span,
+      .atlas aside select {
+        display: none;
+      }
+      .atlas aside .brand {
+        font-size: 0;
+      }
+      .atlas aside a {
+        justify-content: center;
+        padding: 10px;
+      }
+      .atlas main {
+        margin-left: 68px;
+      }
+      .atlas header {
+        display: flex;
+      }
+      .atlas .heading {
+        margin-top: 25px;
+      }
+      .grid {
+        gap: 20px 14px;
+      }
+    }
+    @media (max-width: 800px) {
+      .atlas .grid article:first-child {
+        grid-row: auto;
+      }
+      .atlas .grid article:first-child .art {
+        height: auto;
+        aspect-ratio: 5/3;
+      }
+      .split > * {
+        width: 100%;
+      }
+      .split .preview {
+        position: static;
+        order: -1;
+      }
+      .split .art:not(.rows .art) {
+        max-height: 32vh;
+      }
+      .strip {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    @media (max-width: 620px) {
+      .stage .art[data-file]:not([data-file="0"], [data-file="3"]) {
+        padding-bottom: 125px;
+      }
+      .stage .item:has(.art:not([data-file="0"], [data-file="3"])) .meta {
+        padding-bottom: 66px;
+      }
+      .atlas aside,
+      .brand span,
+      .avatar:is(header *) {
+        display: none;
+      }
+      .atlas main {
+        margin: 0;
+      }
+      header {
+        height: 60px;
+        gap: 8px;
+      }
+      .heading {
+        margin: 24px 0 14px;
+        gap: 18px;
+      }
+      .actions {
+        width: 100%;
+      }
+      .actions label,
+      .actions input {
+        flex: 1;
+        min-width: 0;
+      }
+      .filters {
+        margin-bottom: 15px;
+      }
+      .filters button {
+        padding: 8px 12px;
+      }
+      .grid article {
+        margin-bottom: 18px;
+      }
+      .stage .meta {
+        padding: 50px 12px 72px;
+      }
+      .stage strong {
+        font-size: 23px;
+      }
+      .arrows {
+        bottom: 15px;
+        right: 14px;
+      }
+      .item {
+        padding: 12px 6px;
+        gap: 9px;
+      }
+      .rows b {
+        max-width: 32%;
+      }
+      .rows .item > .icon,
+      .rows .symbol {
+        display: none;
+      }
+      .preference {
+        align-items: start;
+        flex-direction: column;
+      }
+      footer a {
+        padding: 10px;
+      }
+      footer a.active span {
+        display: none;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+    body {
+      --accent: #2154ce;
+      --soft: #e6eeff;
+      --ink: #14233d;
+      --sub: #586783;
+      --panel: #f3f6fb;
+      --r: 14px;
+    }
+    .atlas section {
+      width: min(91%, 1580px);
+    }
+    .atlas .heading {
+      margin: clamp(26px, 4.6vh, 75px) 0 28px;
+    }
+    h1 {
+      font-size: clamp(32px, 3vw, 50px);
+    }
+    .atlas nav a.active {
+      font-weight: 650;
+    }
+    .atlas .filters {
+      display: flex;
+      flex-wrap: wrap;
+      overflow: visible;
+      align-items: stretch;
+      margin-bottom: 32px;
+      padding: 0;
+    }
+    .atlas .filters button {
+      font: inherit;
+      font-weight: 500;
+      gap: 9px;
+    }
+    .atlas .filters button.active {
+      font-weight: 650;
+    }
+    em {
+      font-style: normal;
+      font-size: 12px;
+      opacity: 0.85;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+      gap: clamp(18px, 2.5vw, 52px);
+      align-items: start;
+    }
+    .inspector {
+      position: sticky;
+      top: 24px;
+      background: var(--panel);
+      padding: clamp(20px, 2vw, 38px);
+      border-radius: var(--r);
+      overflow-wrap: anywhere;
+    }
+    .identityLine,
+    .recordName,
+    .mark,
+    .more {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .mark {
+      flex: none;
+      justify-content: center;
+      background: white;
+      color: var(--accent);
+      border-radius: calc(var(--r) * 0.65);
+      width: 44px;
+      height: 44px;
+    }
+    .mark svg {
+      width: 60%;
+      height: 60%;
+    }
+    [data-page="providers"] .m0 {
+      color: #08795d;
+      background: #d8f6ec;
+    }
+    [data-page="providers"] .m1 {
+      color: #27364b;
+      background: #e7ecf6;
+    }
+    [data-page="providers"] .m2 {
+      color: #1656c1;
+      background: #deebff;
+    }
+    [data-page="providers"] .m3 {
+      color: #bd481a;
+      background: #ffead9;
+    }
+    [data-page="providers"] .m4 {
+      color: #6944ce;
+      background: #ece4ff;
+    }
+    .identityLine .mark {
+      width: 56px;
+      height: 56px;
+    }
+    dl {
+      margin: 26px 0;
+    }
+    dl > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 0;
+    }
+    dt,
+    h4 {
+      color: var(--sub);
+      font-weight: 450;
+    }
+    dd {
+      margin: 0;
+      text-align: right;
+      font-weight: 550;
+    }
+    h4 {
+      margin: 0 0 12px;
+    }
+    .models span {
+      display: inline-block;
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: var(--bg);
+      margin: 0 6px 6px 0;
+      font-size: 13px;
+    }
+    .more {
+      margin-top: 24px;
+      justify-content: center;
+      background: var(--accent);
+      color: white;
+      padding: 12px 20px;
+      border-radius: calc(var(--r) * 0.6);
+      font-weight: 550;
+    }
+    .more .icon {
+      width: 16px;
+    }
+    .record {
+      width: 100%;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      text-align: left;
+      padding: 18px;
+      gap: 16px;
+      overflow-wrap: anywhere;
+      border-radius: var(--r);
+    }
+    .record small {
+      display: block;
+      margin-top: 4px;
+    }
+    .record > .icon {
+      color: var(--sub);
+      width: 16px;
+    }
+    .record[aria-pressed="true"] {
+      background: var(--soft);
+      color: var(--accent);
+    }
+    .record .tick {
+      color: currentColor;
+      stroke-width: 2.5;
+    }
+    .status {
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .status:before {
+      content: "";
+      display: block;
+      width: 7px;
+      height: 7px;
+      background: currentColor;
+      border-radius: 50%;
+      opacity: 0.65;
+      flex: none;
+    }
+    .cluster + .cluster {
+      margin-top: 30px;
+    }
+    .cluster h3 {
+      margin: 0 0 12px;
+      font-size: 17px;
+      letter-spacing: -0.025em;
+    }
+    .metrics,
+    .deck,
+    [data-page="gallery"] .members {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+      gap: 20px;
+    }
+    .metrics > div {
+      padding: 23px;
+      background: var(--panel);
+      border-radius: var(--r);
+    }
+    .metrics h2 {
+      margin-top: 12px;
+    }
+    .deck .item,
+    .members .item {
+      display: grid;
+      padding: 0 0 14px;
+    }
+    .deck .meta,
+    .members .meta {
+      padding: 0 44px 0 10px;
+    }
+    [data-page="gallery"] .members {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    [data-layout="mosaic"] {
+      --r: 26px;
+      --panel: #f2f5fa;
+      --accent: #254fe8;
+    }
+    [data-layout="mosaic"] h1 {
+      font-weight: 780;
+      letter-spacing: -0.06em;
+    }
+    [data-layout="mosaic"] .filters button {
+      background: var(--panel);
+      padding: 14px 19px;
+      border-radius: 15px;
+      flex: 1 0 auto;
+      justify-content: center;
+    }
+    [data-layout="mosaic"] .filters em {
+      border-radius: 50%;
+      background: #ffffff36;
+      padding: 2px;
+    }
+    [data-layout="mosaic"] .records,
+    [data-layout="mosaic"] .members {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    [data-layout="mosaic"] .record {
+      grid-template-columns: 1fr auto;
+      gap: 5px;
+      background: var(--panel);
+      padding: 24px;
+    }
+    [data-layout="mosaic"] .record:hover {
+      background: var(--soft);
+    }
+    [data-layout="mosaic"] .record[aria-pressed="true"] {
+      background: #234fe6;
+      color: white;
+    }
+    [data-layout="mosaic"] .record[aria-pressed="true"] small {
+      color: #e4edff;
+    }
+    [data-layout="mosaic"] .record strong,
+    [data-layout="mosaic"] .record small,
+    [data-layout="mosaic"] .status {
+      grid-column: 1/-1;
+    }
+    [data-layout="mosaic"] .record strong {
+      font-weight: 700;
+      font-size: 21px;
+      margin-top: 14px;
+    }
+    [data-layout="mosaic"] .record .mark {
+      height: 52px;
+      width: 52px;
+    }
+    [data-layout="mosaic"] .status {
+      margin-top: 18px;
+    }
+    [data-layout="mosaic"] .preference {
+      flex-direction: column;
+      align-items: start;
+      padding: 23px;
+      background: var(--panel);
+      border: none;
+      border-radius: var(--r);
+    }
+    [data-layout="mosaic"] .preference select {
+      background: white;
+    }
+    [data-layout="mosaic"] .identityLine {
+      flex-direction: column;
+      align-items: start;
+    }
+    [data-layout="mosaic"] .models span {
+      display: block;
+      margin-bottom: 7px;
+      padding: 12px;
+    }
+    [data-layout="mosaic"] .more {
+      border-radius: 40px;
+    }
+    @media (max-width: 1240px) {
+      .record {
+        gap: 9px;
+        padding: 14px;
+      }
+    }
+    @media (max-width: 930px) {
+      .inspector {
+        position: static;
+      }
+      [data-page="gallery"] .members {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 650px) {
+      .atlas .filters {
+        gap: 5px;
+      }
+      .atlas .filters button {
+        font-size: 13px;
+        padding: 9px;
+        flex: 0 1 auto;
+        white-space: normal;
+        text-align: left;
+      }
+      .atlas .record {
+        gap: 8px;
+        padding: 12px;
+      }
+      .atlas .record strong {
+        font-size: 15px;
+      }
+      .atlas .record .mark {
+        width: 34px;
+        height: 34px;
+      }
+      .atlas .status {
+        font-size: 12px;
+      }
+      .atlas .status:before,
+      .columns {
+        display: none;
+      }
+      [data-layout="mosaic"] .records,
+      [data-layout="mosaic"] .members,
+      [data-page="gallery"] .members {
+        grid-template-columns: 1fr;
+      }
+      .expanded {
+        grid-column: 1/-1;
+        flex-wrap: wrap;
+      }
+      .atlas .inspector {
+        padding: 18px;
+      }
+    }
+  </style>
+  <body class="atlas" data-layout="mosaic">
+    <div id="app"></div>
+    <dialog></dialog>
+    <script>
+      let artworkId = 0;
+      function art(i) {
+        const repeat = (n, fn) => Array.from({ length: n }, (_, j) => fn(j)).join("");
+        const ink = "#172947",
+          mint = "#80f4d3";
+        const label = (x, y, s, t, c = ink, w = 550) =>
+          `<text x="${x}" y="${y}" font-family="Onest,Arial" font-size="${s}" font-weight="${w}" fill="${c}">${t}</text>`;
+        const box = (x, y, w, h, c, r = 0) =>
+          `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" rx="${r}"/>`;
+        const sky = `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#667ed7"/><stop offset=".46" stop-color="#ffb092"/><stop offset=".7" stop-color="#ffdb9d"/><stop offset="1" stop-color="#ec7465"/></linearGradient>
+<filter id="grain"><feTurbulence baseFrequency=".52" numOctaves="3" stitchTiles="stitch"/></filter></defs>`;
+        let body = "";
+        if (i === 0) {
+          body =
+            sky +
+            box(0, 0, 800, 480, "url(#sky)") +
+            '<circle cx="508" cy="205" r="96" fill="#fff5ce"/>';
+          const ridge = (j, x) =>
+            175 +
+            j * 38 +
+            Math.sin(x / 87 + j) * 36 +
+            Math.sin(x / 32 + j) * 10 +
+            Math.sin(x / 12) * 4 +
+            Math.sin(x * 3) * 2 +
+            Math.sin(x / 4) * 2 +
+            95 * Math.cos((x - 475) / 180);
+          body += repeat(
+            6,
+            (j) =>
+              `<path fill="${["#d78586", "#ac657f", "#735384", "#414882", "#25366b", "#101e48"][j]}" d="M0 480 ${repeat(401, (k) => "L" + k * 2 + " " + ridge(j, k * 2))}V480Z"/>`,
+          );
+          body += repeat(230, (k) => {
+            const x = (k * 79) % 800,
+              y = ridge(5, x),
+              h = (Math.sin(k * 7) + 1) * 22 + 8;
+            return `<path fill="#101e48" d="M${x} ${y - h}l-6 ${h + 9}h12Z"/>`;
+          });
+          body +=
+            '<rect width="800" height="480" filter="url(#grain)" opacity=".17" style="mix-blend-mode:overlay"/>';
+        } else if (i === 1) {
+          body =
+            box(0, 0, 800, 480, "#192442") +
+            label(46, 66, 24, "Обзор аудитории", "white") +
+            label(46, 155, 62, "48 260", "white") +
+            label(288, 145, 24, "+18,7 %", mint);
+          body += repeat(5, (j) => box(48, 196 + j * 50, 704, 1, "#35405b"));
+          body += repeat(52, (j) => {
+            const h = 40 + j * 2.6 + Math.sin(j * 0.39) * 32 + Math.sin(j * 8) * 20;
+            return box(48 + j * 13.6, 396 - h, 9, h, j > 41 ? mint : "#828aff", 4);
+          });
+          body +=
+            label(48, 437, 18, "Январь", "#aebddb") + label(669, 437, 18, "Декабрь", "#aebddb");
+        } else if (i === 2) {
+          body =
+            box(0, 0, 800, 480, "#f6f2eb") +
+            box(0, 0, 26, 480, "#ee542f") +
+            label(66, 86, 25, "Студия / Исследования") +
+            label(62, 222, 66, "Форма") +
+            label(62, 293, 66, "и цвет") +
+            label(66, 420, 21, "Сборник материалов");
+          body += repeat(
+            17,
+            (j) =>
+              `<ellipse cx="620" cy="240" rx="129" ry="209" transform="rotate(${j * 7} 620 240)" stroke="#fa5028" stroke-width="5" fill="none"/>`,
+          );
+        } else if (i === 3) {
+          body =
+            box(0, 0, 800, 480, "#211849") +
+            repeat(
+              115,
+              (j) =>
+                `<ellipse cx="${270 + j * 2.2}" cy="${246 + Math.cos(j / 23) * 69}" rx="283" ry="${80 + j * 0.68}" transform="rotate(${j * 1.37 - 45} 400 240)" stroke="hsl(${175 + j * 1.5} 98% 76%)" stroke-width="2" fill="none"/>`,
+            );
+        } else if (i === 4) {
+          body =
+            box(0, 0, 800, 480, "#def3eb") +
+            label(43, 74, 38, "Бюджет проекта") +
+            box(42, 114, 714, 58, "#146954", 6);
+          body += ["Направление", "План", "Расходы", "Остаток"]
+            .map((v, j) => label([62, 320, 484, 633][j], 151, 20, v, "white"))
+            .join("");
+          body += ["Разработка", "Дизайн", "Сервисы", "Аналитика", "Поддержка"]
+            .map(
+              (v, j) =>
+                box(42, 173 + j * 52, 714, 51, "#f8fffb") +
+                label(62, 205 + j * 52, 20, v) +
+                repeat(3, (k) =>
+                  label(
+                    320 + k * 156,
+                    205 + j * 52,
+                    20,
+                    ([86, 62, 24][k] * (6 - j) * 100).toLocaleString("ru-RU"),
+                  ),
+                ),
+            )
+            .join("");
+        } else {
+          body =
+            box(0, 0, 800, 480, "#ffb3ce") +
+            repeat(
+              9,
+              (j) =>
+                `<path d="M${j * 106 - 108} 480 Q${j * 106 + 167} 220 ${j * 106} 0" fill="none" stroke="#ad165c" stroke-width="49"/>`,
+            ) +
+            label(46, 280, 131, "Поток", "#fff497", 800);
+        }
+        const id = ++artworkId;
+        const fit = i === 0 || i === 3 ? "slice" : "meet";
+        return `<svg class="art" data-file="${i}" viewBox="0 0 800 480" aria-hidden="true" preserveAspectRatio="xMidYMid ${fit}">${body.replaceAll("sky", "sky" + id).replaceAll("grain", "grain" + id)}</svg>`;
+      }
+
+      const providerMarks = [
+        '<g fill="none" stroke="currentColor" stroke-width="1.65">' +
+          [0, 60, 120, 180, 240, 300]
+            .map(
+              (a) =>
+                `<path transform="rotate(${a} 16 16)" d="M16 9.3 22 13v7.1l-6 3.5a6.6 6.6 0 0 1-9.8-6.1"/>`,
+            )
+            .join("") +
+          "</g>",
+        '<path d="M8 14Q4 0 10 4l3 5h6l3-5q6-4 2 10c7 18-23 18-16 0Z M12 18h1m6 0h1m-6 5q2-3 4 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
+        '<path d="M16 2 30 10 16 18 2 10ZM2 15l14 8 14-8v5l-14 8-14-8Z" fill="currentColor"/>',
+        '<circle cx="21" cy="10" r="5" fill="currentColor"/><path d="m2 26 9-15 7 11 5-6 7 10Z" fill="currentColor"/>',
+        '<path d="M16 1 20 9 30 8 25 16 30 24 20 23 16 31 12 23 2 24 7 16 2 8 12 9Z" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+      ];
+      function mark({ id }) {
+        return `<span class="mark m${id}">${page === "providers" ? `<svg viewBox="0 0 32 32" aria-hidden="true">${providerMarks[id]}</svg>` : icon(page)}</span>`;
+      }
+      function prepareLayout() {
+        root.dataset.page = page;
+        root.querySelectorAll("[data-filter]").forEach((button, i) => {
+          const count = rows.filter((r) => !i || r.v[1] === button.dataset.filter).length;
+
+          button.insertAdjacentHTML(
+            "afterbegin",
+            icon(["gallery", "list", "stores", "window", "profile"][i] || page),
+          );
+
+          button.insertAdjacentHTML("beforeend", "<em>" + count.toLocaleString("ru-RU") + "</em>");
+        });
+      }
+      function groupBy(items, key, draw) {
+        const groups = Map.groupBy(items, key);
+        return Array.from(
+          groups,
+          ([title, group]) =>
+            `<div class="cluster"><h3>${title}</h3><div class="members">${group.map(draw).join("")}</div></div>`,
+        ).join("");
+      }
+      const columns = {
+        providers: ["Провайдер", "Назначение", "Состояние", "Модель или профиль"],
+        tasks: ["Задача", "Группа", "Выполнение", "Сведения"],
+        runs: ["Запуск", "Результат", "Время", "Подробности"],
+        stores: ["Хранилище", "Состояние", "Объём", "Модель"],
+        downloads: ["Название", "Раздел", "Состояние", "Размер"],
+        skills: ["Навык", "Источник", "Состояние", "Назначение"],
+        connections: ["Сервер", "Транспорт", "Состояние", "Ресурсы"],
+        plugins: ["Плагин", "Раздел", "Состояние", "Назначение"],
+        tools: ["Инструмент", "Раздел", "Доступ", "Действие"],
+        secrets: ["Секрет", "Тип", "Значение", "Последнее обращение"],
+        permissions: ["Объект", "Раздел", "Доступ", "Область"],
+      };
+      function summary(row) {
+        const [name, type, state, info] = row.v;
+        const labels = columns[page];
+        const props = [type, state, info];
+        const title = `<div class="identityLine">${mark(row)}<h2>${name}</h2></div>`;
+        const details = props
+          .map((p, i) => `<div><dt>${labels[i + 1]}</dt><dd>${p}</dd></div>`)
+          .join("");
+        const models =
+          page === "providers"
+            ? [
+                ["GPT-4o", "GPT-4o mini", "GPT-4.1"],
+                ["Qwen3", "Llama 3"],
+                ["BGE-M3"],
+                ["GPT Image"],
+                [],
+              ][row.id]
+            : [];
+        const extra = models.length
+          ? `<div class="models"><h4>Доступные модели</h4>${models.map((m) => `<span>${m}</span>`).join("")}</div>`
+          : "";
+        return `<div class="inspector">${title}<dl>${details}</dl>${state === "64 %" ? '<progress value="64" max="100"></progress>' : ""}${extra}<button class="more" data-action="show-${row.id}">Подробнее ${icon("open")}</button></div>`;
+      }
+      function record(row) {
+        const {
+          id,
+          v: [name, type, state, info],
+        } = row;
+        const chosen = selected === id;
+        const check = chosen
+          ? '<svg class="icon tick" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>'
+          : icon("next");
+        const status = `<span class="status">${state}</span>`;
+        const label = `<strong>${name}</strong>`;
+        const content = `${mark(row)}${check}${label}<small>${type}</small>${status}`;
+        return `<button class="record" data-action="pick-${id}" aria-pressed="${chosen}">${content}</button>`;
+      }
+      function layoutContent(items, current) {
+        const byType = (r) => r.v[1];
+        if (page === "gallery") {
+          const draw = (r) => tile(r);
+          return '<div class="deck">' + items.map(draw).join("") + "</div>";
+        }
+        if (page === "profile") {
+          return `<div class="identity"><div class="avatar">ZV</div><h2>Локальный профиль</h2><div class="calendar">${Array.from({ length: 252 }, (_, j) => `<i style="opacity:${0.08 + Math.pow(Math.sin(j * j), 4) * 0.92}"></i>`).join("")}</div></div><div class="metrics">${items.map(({ v }) => `<div><small>${v[0]}</small><h2>${v[2]}</h2></div>`).join("")}</div>`;
+        }
+        if (page === "settings") {
+          const draw = ({ v }) =>
+            `<div class="preference"><strong>${v[0]}</strong><select aria-label="${v[0]}">${v[3]
+              .split(",")
+              .map((val) => `<option ${val === v[2] ? "selected" : ""}>${val}</option>`)
+              .join("")}</select></div>`;
+          return groupBy(items, byType, draw);
+        }
+        const records = items.map(record).join("");
+        return `<div class="workspace"><div class="records">${records}</div>${summary(current)}</div>`;
+      }
+
+      const paths = {
+        gallery: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+        tasks: "M21 12a9 9 0 1 1-9-9m-5 8 5 5L22 4",
+        runs: "M3 5v5h5M3 10a9 9 0 1 1 2 8m7-11v6l4 2",
+        browser: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18",
+        window: "M3 4h18v16H3zM3 9h18",
+        providers: "m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5",
+        stores: "M4 6a8 3 0 1 1 16 0 8 3 0 1 1-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0",
+        downloads: "M12 3v13m-5-5 5 5 5-5M3 16v5h18v-5",
+        skills: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+        connections: "m6 12-2 2a4 4 0 0 0 6 6l5-5q3-4-1-6M18 12l2-2a4 4 0 0 0-6-6l-5 5q-3 4 1 6",
+        plugins: "M3 4h6a3 3 0 1 1 6 0h5v6a3 3 0 1 1 0 6v5H3z",
+        tools: "M5 3v9m0 5v4M12 3v3m0 5v10M19 3v10m0 5v3M2 14h6M9 8h6m1 8h6",
+        secrets: "M14 13a6 6 0 1 0-3-3L3 18v3h4l1-3h3z",
+        permissions: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 12l3 3 5-6",
+        settings: "M12 2 21 7v10l-9 5-9-5V7zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+        profile: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-7 8-7t8 7",
+        search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
+        menu: "M3 6h18M3 12h18M3 18h18",
+        close: "M5 5l14 14M19 5 5 19",
+        next: "M9 5l7 7-7 7",
+        prev: "M15 5l-7 7 7 7",
+        star: "m12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z",
+        list: "M3 5h18M3 12h18M3 19h18",
+        sort: "M8 4v16l-4-4M16 20V4l4 4",
+        open: "M5 19 19 5M7 5h12v12",
+      };
+      const icon = (k) =>
+        `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
+      const pages = {
+        gallery: [
+          "Галерея",
+          "Северный хребет|Изображения|Сегодня, 14:32|PNG · 3,8 МБ",
+          "Аудитория за год|Дашборды|Сегодня, 11:08|HTML · 428 КБ",
+          "Форма и цвет|Документы|Вчера, 18:24|PDF · 8,2 МБ",
+          "Спектр|Изображения|Вчера, 16:10|SVG · 142 КБ",
+          "Бюджет проекта|Таблицы|10 декабря|XLSX · 86 КБ",
+          "Поток|Изображения|8 декабря|PNG · 2,1 МБ",
+        ],
+        tasks: [
+          "Задачи",
+          "Обновление индекса|Активные|64 %|Материалы проекта",
+          "Сводка по проекту|Запланированные|Завтра, 09:00|Каждый будний день",
+          "Проверка отчёта|Завершённые|Сегодня, 14:08|Без ошибок",
+          "Анализ аудитории|Завершённые|Сегодня, 11:08|Дашборд сохранён",
+        ],
+        runs: [
+          "Запуски и логи",
+          "Проверка отчёта|Завершено|14:08|18 с",
+          "Анализ аудитории|Завершено|11:08|42 с",
+          "Сводка по проекту|Ошибка|09:00|Нет доступа к папке",
+          "Обновление индекса|Завершено|08:30|2 мин",
+        ],
+        browser: ["Браузер"],
+        window: ["Отдельное окно"],
+        providers: [
+          "AI-провайдеры",
+          "OpenAI|Генерация текста|Подключено|GPT-4o",
+          "Ollama|Генерация текста|Локально|Qwen3",
+          "BGE-M3|Эмбеддинги|Локально|Ollama",
+          "OpenAI Images|Генерация изображений|Подключено|GPT Image",
+          "Qwen|Аккаунты|Подключено|Личный профиль",
+        ],
+        stores: [
+          "Векторные хранилища",
+          "Материалы проекта|Готово|324 МБ|BGE-M3",
+          "Исследования|Индексация|64 %|BGE-M3",
+          "Техническая документация|Готово|128 МБ|BGE-M3",
+        ],
+        downloads: [
+          "Загрузки",
+          "Qwen3|Модели|64 %|4,8 ГБ",
+          "BGE-M3|Модели|Установлено|1,2 ГБ",
+          "llama.cpp|Движки|Установлено|280 МБ",
+          "Whisper|Компоненты|Доступно|462 МБ",
+        ],
+        skills: [
+          "Навыки",
+          "Анализ таблиц|Встроенные|Включено|Сводные таблицы и расчёты",
+          "Создание дашбордов|Встроенные|Включено|Визуализация данных",
+          "Обзор литературы|Личные|Включено|Сопоставление источников",
+          "Редактура|Личные|Отключено|Проверка стиля и терминов",
+        ],
+        connections: [
+          "Коннекторы",
+          "GitHub MCP|http|Подключено|Репозитории проекта",
+          "Файловая система|stdio|Подключено|Материалы проекта",
+          "PostgreSQL|stdio|Отключено|База аналитики",
+        ],
+        plugins: [
+          "Плагины",
+          "GitHub|Разработка|Подключено|Репозитории и задачи",
+          "GitLab|Разработка|Отключено|Проекты и сборки",
+          "Telegram|Сообщения|Подключено|Уведомления",
+          "Почта|Сообщения|Отключено|Входящие письма",
+        ],
+        tools: [
+          "Инструменты",
+          "Чтение файла|Файлы|Разрешено|Чтение содержимого файла",
+          "Запись в файл|Файлы|По запросу|Сохранение изменений",
+          "Поиск в интернете|Браузер|По запросу|Поиск по открытым источникам",
+          "Запуск команды|Система|Отключено|Выполнение команды",
+        ],
+        secrets: [
+          "Секреты",
+          "OpenAI|Ключи|•••• 8A32|Сегодня, 11:08",
+          "GitHub|Токены|•••• 95DE|Вчера, 16:10",
+          "Почта|Пароли|••••••••|8 декабря",
+        ],
+        permissions: [
+          "Доступ",
+          "Материалы проекта|Папки|Чтение и запись|D:/Projects",
+          "Исследования|Папки|Чтение|D:/Research",
+          "github.com|Сайты|По запросу|Уведомления",
+          "Блокнот|Приложения|Разрешено|Запуск",
+          "Запись в файл|Правила|По запросу|Все диалоги",
+        ],
+        settings: [
+          "Параметры",
+          "Цветовая схема|Оформление|Системная|Системная,Светлая,Тёмная",
+          "Размер текста|Оформление|Средний|Средний,Крупный,Мелкий",
+          "Эффекты интерфейса|Оформление|Включено|Включено,Отключено",
+          "Запуск при входе|Приложение|Отключено|Включено,Отключено",
+          "Голосовой ввод|Приложение|Включено|Включено,Отключено",
+          "Модель для сводок|Ассистент|Qwen3|Qwen3,GPT-4o",
+        ],
+        profile: [
+          "Профиль",
+          "Токены за всё время|Активность|1 284 560",
+          "Пик за день|Активность|46 208",
+          "Самый долгий ответ|Активность|2 мин 18 с",
+          "Текущая серия|Активность|14 дн.",
+        ],
+      };
+      const root = document.querySelector("#app"),
+        modal = document.querySelector("dialog");
+      let page, rows, filter, selected, query, reverse, list;
+      const stars = new Set();
+      const btn = (act, k, title, active = false) =>
+        `<button data-action="${act}" class="square ${active ? "active" : ""}" title="${title}" aria-label="${title}">${icon(k)}</button>`;
+      const link = (k) =>
+        `<a href="#${k}" title="${pages[k][0]}" class="${k === page ? "active" : ""}">${icon(k)}<span>${pages[k][0]}</span></a>`;
+      const navigation = () =>
+        Object.keys(pages)
+          .map((k) => (["providers", "skills", "secrets"].includes(k) ? "<hr>" : "") + link(k))
+          .join("");
+      const brand =
+        '<a href="#gallery" class="brand"><svg width="30" height="30" viewBox="0 0 30 30"><path fill="currentColor" d="M6 3h24L16 17H7l8-8H0zm18 24H0l14-14h9l-8 8h15z"/></svg>ZVS<span>Studio</span></a>';
+      function render() {
+        modal.close();
+        page = Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : "providers";
+        rows = pages[page].slice(1).map((v, id) => ({ id, v: v.split("|") }));
+        filter = "Все";
+        query = "";
+        reverse = list = false;
+        selected = 0;
+        const groups = ["Все", ...new Set(rows.map((r) => r.v[1]))];
+        const browser = ["browser", "window"].includes(page);
+        root.innerHTML = `<aside>${brand}<nav>${navigation()}</nav></aside>
+<main><header>${btn("menu", "menu", "Все разделы")}${brand}<div class="shortcuts">${["gallery", "tasks", "providers", "stores"].map(link).join("")}</div>
+<div class="grow"></div><a class="avatar" href="#profile" title="Профиль">ZV</a></header>
+<section><div class="heading"><h1>${pages[page][0]}</h1>${browser ? link(page === "window" ? "browser" : "window") : `<div class="actions"><label>${icon("search")}<input placeholder="Поиск" aria-label="Поиск"></label>${btn("sort", "sort", "Изменить порядок")}${btn("list", "list", "Изменить вид")}</div>`}</div>
+${groups.length > 2 ? `<div class="filters">${groups.map((v) => `<button data-filter="${v}">${v}</button>`).join("")}</div>` : ""}
+<div id="results"></div></section></main>
+<footer>${["gallery", "tasks", "stores", "providers", "browser", "settings"].map(link).join("")}${btn("menu", "menu", "Все разделы")}</footer>`;
+        prepareLayout();
+        root.querySelector("input")?.addEventListener("input", (e) => {
+          query = e.target.value.trim().toLowerCase();
+          results();
+        });
+        results();
+      }
+      function visible() {
+        const items = rows.filter(
+          ({ v }) =>
+            (filter === "Все" || filter === v[1]) && v.join(" ").toLowerCase().includes(query),
+        );
+        return reverse ? items.reverse() : items;
+      }
+      const star = (id) =>
+        btn(
+          "star-" + id,
+          "star",
+          stars.has(id) ? "Убрать из избранного" : "В избранное",
+          stars.has(id),
+        );
+      function tile({ id, v: [name, type, date, info] }, mode = "") {
+        const gallery = page === "gallery";
+        return `<article class="${mode} ${id === selected ? "selected" : ""}">
+<button class="item" data-action="${mode === "pick" ? "pick" : "show"}-${id}">
+${gallery ? art(id) : `<span class="symbol">${icon(page)}</span>`}
+<span class="meta"><strong>${name}</strong><small>${gallery ? info.split(" · ")[0] + " · " + date : type}</small></span>
+${gallery ? "" : `<b>${date}</b>${icon("next")}`}</button>
+${gallery && mode !== "pick" ? star(id) : ""}</article>`;
+      }
+      function detail({ id, v: [name, type, date, info] }) {
+        return `<div class="detail">${page === "gallery" ? art(id) : icon(page)}<h2>${name}</h2><p>${type} · ${date}</p><strong>${info || ""}</strong>${date === "64 %" ? '<progress value="64" max="100"></progress>' : ""}</div>`;
+      }
+      function results() {
+        const out = root.querySelector("#results"),
+          items = visible(),
+          gallery = page === "gallery";
+        root
+          .querySelectorAll("[data-filter]")
+          .forEach((el) => el.classList.toggle("active", el.dataset.filter === filter));
+        if (!rows.length) {
+          out.innerHTML = `<div class="web"><div>${icon("browser")} Новая вкладка</div><h2>ZVS Studio</h2><label>${icon("search")}<input placeholder="Поиск или адрес сайта" aria-label="Поиск или адрес сайта"></label><div>${link("gallery")}${link("downloads")}</div></div>`;
+          return;
+        }
+        if (!items.length) {
+          out.innerHTML = "<p>Ничего не найдено.</p>";
+          return;
+        }
+        const current = items.find((r) => r.id === selected) || items[0];
+        selected = current.id;
+        const tiles = (mode = "", data = items) => data.map((r) => tile(r, mode)).join("");
+        if (list) {
+          out.innerHTML = '<div class="rows">' + tiles() + "</div>";
+          return;
+        }
+        out.innerHTML = layoutContent(items, current);
+      }
+      document.addEventListener("click", (e) => {
+        const el = e.target.closest("button,a");
+        if (e.target === modal || e.target.closest("a")) modal.close();
+        if (!el) return;
+        if (el.dataset.filter) {
+          filter = el.dataset.filter;
+          results();
+          return;
+        }
+        if (!el.dataset.action) return;
+        const [act, n] = el.dataset.action.split("-"),
+          id = Number(n);
+        if (act === "close") {
+          modal.close();
+          return;
+        }
+        if (act === "menu" || act === "show") {
+          modal.innerHTML =
+            btn("close", "close", "Закрыть") +
+            (act === "menu" ? "<nav>" + navigation() + "</nav>" : detail(rows[id]));
+          modal.showModal();
+          return;
+        }
+        if (act === "star") {
+          stars.has(id) ? stars.delete(id) : stars.add(id);
+        }
+        if (act === "sort" || act === "list") {
+          el.classList.toggle("active");
+          if (act === "sort") reverse = !reverse;
+          else list = !list;
+        }
+        if (act === "pick") selected = id;
+        if (["prev", "next"].includes(act)) {
+          const a = visible();
+          selected =
+            a[
+              (a.findIndex((r) => r.id === selected) + (act === "next" ? 1 : -1) + a.length) %
+                a.length
+            ].id;
+        }
+        results();
+        root
+          .querySelector('[data-action="' + el.dataset.action + '"]')
+          ?.focus({ preventScroll: true });
+      });
+      window.onhashchange = render;
+      render();
+    </script>
+  </body>
+</html>

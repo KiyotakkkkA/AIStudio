@@ -1,9 +1,7 @@
-import { mdiPlus, mdiPowerPlugOutline } from "@mdi/js";
+import { mdiPowerPlugOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import EntityListPanel from "../../ui/molecules/EntityListPanel";
 import Chip from "../../ui/atoms/Chip";
-import Icon from "../../ui/atoms/Icon";
-import Button from "../../ui/atoms/buttons/Button";
 import StatusDot from "../../ui/atoms/StatusDot";
 import { STATUS_TONE_TEXT } from "../../ui/atoms/statusTone";
 import EmptyState from "../../ui/molecules/EmptyState";
@@ -23,12 +21,6 @@ function ServerList({ store }: { readonly store: ConnectionStore }) {
         placeholder: "Поиск серверов…",
         onChange: store.setQuery,
       }}
-      footer={
-        <Button tone="primary" onClick={() => store.requestCreate(null)}>
-          <Icon path={mdiPlus} size={15} />
-          Добавить сервер
-        </Button>
-      }
     >
       {awaitingData(store) ? <ListSkeleton /> : null}
 
@@ -46,7 +38,7 @@ function ServerList({ store }: { readonly store: ConnectionStore }) {
         const state = store.stateOf(server);
         const tone = STATE_TONES[state];
         return (
-          <div key={server.id} className={state === "disabled" ? "opacity-55" : undefined}>
+          <div key={server.id}>
             <ListRow
               selected={store.selectedId === server.id}
               onClick={() => {
@@ -55,13 +47,13 @@ function ServerList({ store }: { readonly store: ConnectionStore }) {
             >
               <span className="flex min-w-0 items-center gap-2">
                 <StatusDot tone={tone} title={STATE_LABELS[state]} />
-                <span className="flex-1 truncate font-mono text-[12.5px] font-medium text-main-50">
+                <span className="flex-1 text-sm [overflow-wrap:anywhere] font-semibold text-main-50">
                   {server.name}
                 </span>
                 <Chip>{server.transport}</Chip>
               </span>
               <span
-                className={`truncate text-[11px] ${
+                className={`pl-4 truncate text-xs ${
                   state === "connected" || tone === "idle"
                     ? "text-main-400"
                     : STATUS_TONE_TEXT[tone]
@@ -78,12 +70,12 @@ function ServerList({ store }: { readonly store: ConnectionStore }) {
         <ListRow selected>
           <span className="flex min-w-0 items-center gap-2">
             <StatusDot tone="idle" />
-            <span className="flex-1 truncate font-mono text-[12.5px] font-medium text-main-50">
+            <span className="flex-1 text-sm [overflow-wrap:anywhere] font-semibold text-main-50">
               {store.form.name.trim().length > 0 ? store.form.name : "новый сервер"}
             </span>
             <Chip>{store.form.transport}</Chip>
           </span>
-          <span className="truncate text-[11px] text-main-400">Не сохранён</span>
+          <span className="truncate text-xs text-main-400">Не сохранён</span>
         </ListRow>
       ) : null}
     </EntityListPanel>

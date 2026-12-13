@@ -3,13 +3,13 @@ import { Dropdown } from "@kiyotakkkka/zvs-uikit-lib";
 import Icon from "../atoms/Icon";
 
 export const MENU_WIDTH = 192;
-const MENU_SURFACE = "zvs-blur-surface rounded-card border-line bg-main-900 p-1";
+const MENU_SURFACE = "zvs-blur-surface rounded-[14px] border-line bg-main-900 p-1.5";
 export const MENU_PANEL = `${MENU_SURFACE} shadow-pop`;
 export const MENU_ITEM = "text-[13px] text-main-100";
 export const MENU_DANGER = "text-[13px] text-err hover:bg-err-soft hover:text-err";
 
 const SUBMENU_CLOSE_DELAY_MS = 140;
-const GEOMETRY = "min-h-7 px-2 py-1 leading-5 disabled:pointer-events-none disabled:opacity-40";
+const GEOMETRY = "min-h-8 px-2.5 py-1 leading-5 disabled:pointer-events-none disabled:opacity-40";
 
 export function ActionMenu({
   label,
@@ -48,7 +48,7 @@ export function ActionMenuItem({
   return (
     <Dropdown.Item
       role="menuitem"
-      rounded="rounded-md"
+      rounded="rounded-lg"
       className={`${danger ? MENU_DANGER : MENU_ITEM} ${GEOMETRY}`}
       disabled={disabled}
       title={title}
@@ -103,7 +103,7 @@ function Submenu({
         role="menuitem"
         aria-haspopup="menu"
         aria-expanded={expanded}
-        rounded="rounded-md"
+        rounded="rounded-lg"
         className={`${MENU_ITEM} ${GEOMETRY} ${expanded ? "bg-main-700/70 text-main-50" : ""}`}
         disabled={disabled}
         closeOnClick={false}

@@ -1,4 +1,12 @@
-import { mdiLayersOutline, mdiPlus, mdiRefresh } from "@mdi/js";
+import {
+  mdiAccountOutline,
+  mdiImageOutline,
+  mdiDatabaseOutline,
+  mdiTextBoxOutline,
+  mdiLayersOutline,
+  mdiPlus,
+  mdiRefresh,
+} from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import Button from "../ui/atoms/buttons/Button";
@@ -63,6 +71,12 @@ function ProvidersPage() {
             const source = tab === ACCOUNTS_TAB ? accounts : providers;
             return {
               value: tab,
+              icon: {
+                text: mdiTextBoxOutline,
+                image: mdiImageOutline,
+                embedding: mdiDatabaseOutline,
+                accounts: mdiAccountOutline,
+              }[tab],
               label: TAB_LABELS[tab],
               count: awaitingData(source)
                 ? null

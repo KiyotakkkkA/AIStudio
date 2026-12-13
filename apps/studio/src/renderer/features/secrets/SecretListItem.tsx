@@ -15,11 +15,11 @@ export default function SecretListItem({ secret, selected, now, onSelect }: Secr
     <ListRow selected={selected} onClick={onSelect}>
       <span className="flex min-w-0 items-center gap-2">
         <StatusDot tone={statusTone(secret)} />
-        <span className="flex-1 truncate text-[12.5px] font-medium text-main-50">
+        <span className="flex-1 text-sm font-semibold [overflow-wrap:anywhere] text-main-50">
           {secret.name}
         </span>
       </span>
-      <span className="truncate text-[11px] text-main-400" title={metaLabel(secret, now)}>
+      <span className="truncate text-xs text-main-400" title={metaLabel(secret, now)}>
         <span className="font-mono text-main-500">{maskedHint(secret.hint)}</span> ·{" "}
         {usageLabel(secret.usageCount)}
       </span>

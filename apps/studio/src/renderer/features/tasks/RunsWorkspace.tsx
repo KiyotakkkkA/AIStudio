@@ -64,24 +64,23 @@ export default observer(function RunsWorkspace() {
         }
       />
 
-      <div className="flex min-h-0 flex-1">
-        <aside
-          aria-label="Фильтры истории"
-          className="flex w-56 flex-none flex-col gap-0.5 border-r border-line bg-window-sidebar py-3.5 pr-2.5 pl-3"
-        >
+      <div className="mosaic-filters">
+        <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+          Период
+        </p>
+        {RANGES.map((range) => (
+          <FilterRailButton
+            key={range.key}
+            active={store.range === range.key}
+            label={range.label}
+            count={range.key === "all" ? store.counts.total : store.runs.length}
+            onClick={() => store.setRange(range.key)}
+          />
+        ))}
+      </div>
+      <div className="flex min-h-0 flex-1 overflow-x-auto">
+        <aside aria-label="Фильтры истории" className="mosaic-facets">
           <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-            Период
-          </p>
-          {RANGES.map((range) => (
-            <FilterRailButton
-              key={range.key}
-              active={store.range === range.key}
-              label={range.label}
-              count={range.key === "all" ? store.counts.total : store.runs.length}
-              onClick={() => store.setRange(range.key)}
-            />
-          ))}
-          <p className="mt-3.5 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
             Статус
           </p>
           {RunStatus.options.map((status) => (
@@ -118,21 +117,21 @@ export default observer(function RunsWorkspace() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {store.error === null ? null : (
             <Alert
-  bar
-  action={
-    <Button
-      size="sm"
-      tone="ghost"
-      onClick={() => {
-        void store.load();
-      }}
-    >
-      Повторить
-    </Button>
-  }
->
-  {store.error}
-</Alert>
+              bar
+              action={
+                <Button
+                  size="sm"
+                  tone="ghost"
+                  onClick={() => {
+                    void store.load();
+                  }}
+                >
+                  Повторить
+                </Button>
+              }
+            >
+              {store.error}
+            </Alert>
           )}
           <ScrollArea className="flex min-h-0 flex-1 flex-col">
             {awaitingData(store) ? <TableSkeleton rows={10} /> : null}

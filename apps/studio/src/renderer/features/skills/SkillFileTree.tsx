@@ -32,7 +32,7 @@ function SkillFileTree({ store, vm }: { readonly store: SkillStore; readonly vm:
   };
 
   return (
-    <div className="flex w-60 flex-none flex-col border-r border-line">
+    <div className="flex w-[clamp(11rem,15vw,15rem)] flex-none flex-col rounded-card bg-window-section">
       <input
         ref={input}
         type="file"
@@ -49,7 +49,7 @@ function SkillFileTree({ store, vm }: { readonly store: SkillStore; readonly vm:
           event.target.value = "";
         }}
       />
-      <div className="flex h-9 flex-none items-center px-3 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+      <div className="flex h-9 flex-none items-center px-3 text-xs font-semibold text-main-300">
         Файлы навыка
       </div>
       <ScrollArea className="flex min-h-0 flex-1 flex-col">

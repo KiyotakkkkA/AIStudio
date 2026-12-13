@@ -28,7 +28,7 @@ export default function TierPicker({ tier, disabled = false, onChange }: TierPic
         role="menu"
         aria-label="Уровень разрешения"
         rounded=""
-        className="rounded-card border-line"
+        className="zvs-blur-surface rounded-[14px] border-line bg-main-900 p-1.5 shadow-pop"
       >
         {TIERS.map((entry) => (
           <Dropdown.Item

@@ -20,7 +20,7 @@ export default function PreferenceContainer({
     <section aria-labelledby={titleId} className="flex h-fit flex-col gap-3">
       <div className="flex items-end gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 id={titleId} className="m-0 text-[13px] font-medium text-main-100">
+          <h3 id={titleId} className="m-0 text-base font-semibold tracking-tight text-main-100">
             {title}
           </h3>
           {hint === undefined ? null : <p className="m-0 text-[12px] text-main-500">{hint}</p>}
@@ -30,7 +30,7 @@ export default function PreferenceContainer({
       {bare ? (
         children
       ) : (
-        <div className="rounded-card border border-line bg-main-850 px-4">{children}</div>
+        <div className="rounded-card border border-line-strong bg-tile px-5">{children}</div>
       )}
     </section>
   );

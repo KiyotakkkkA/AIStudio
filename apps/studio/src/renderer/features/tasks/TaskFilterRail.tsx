@@ -18,23 +18,7 @@ const ACTIVE_KINDS = RunKind.options.filter((kind) => kind !== "scenario" && kin
 
 export default observer(function TaskFilterRail({ store }: { readonly store: TaskStore }) {
   return (
-    <aside
-      aria-label="Фильтры задач"
-      className="flex w-56 flex-none flex-col gap-0.5 border-r border-line bg-window-sidebar py-3.5 pr-2.5 pl-3"
-    >
-      <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-        Статус
-      </p>
-      {STATUS_FILTERS.map((filter) => (
-        <FilterRailButton
-          key={filter.key}
-          active={store.status === filter.key}
-          label={filter.label}
-          count={store.statusCounts[filter.key]}
-          tone={filter.tone}
-          onClick={() => store.setStatus(filter.key)}
-        />
-      ))}
+    <aside aria-label="Фильтры задач" className="mosaic-facets">
       <p className="mt-3.5 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         Вид
       </p>
@@ -59,5 +43,25 @@ export default observer(function TaskFilterRail({ store }: { readonly store: Tas
         «Запуски и логи».
       </p>
     </aside>
+  );
+});
+
+export const TaskFilters = observer(function TaskFilters({ store }: { readonly store: TaskStore }) {
+  return (
+    <div className="mosaic-filters">
+      <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+        Статус
+      </p>
+      {STATUS_FILTERS.map((filter) => (
+        <FilterRailButton
+          key={filter.key}
+          active={store.status === filter.key}
+          label={filter.label}
+          count={store.statusCounts[filter.key]}
+          tone={filter.tone}
+          onClick={() => store.setStatus(filter.key)}
+        />
+      ))}
+    </div>
   );
 });

@@ -59,7 +59,7 @@ export default function NavRail({
           collapsed ? "justify-center px-0" : "pr-2 pl-4.5"
         }`}
       >
-        <AppLogo size={32} className="drop-shadow-[0_2px_6px_rgb(180_80_20/0.25)]" />
+        <AppLogo size={32} />
         {collapsed ? null : (
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold tracking-[-0.01em] text-main-50">
             AI Studio Desktop
@@ -77,8 +77,8 @@ export default function NavRail({
                 )
               ) : (
                 <div
-                  className={`px-2.5 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase ${
-                    index === 0 ? "pt-1" : "pt-5"
+                  className={`px-2.5 pb-1 text-xs font-semibold tracking-tight text-main-400 ${
+                    index === 0 ? "pt-1" : "pt-2.5"
                   }`}
                 >
                   {group.label}

@@ -88,13 +88,13 @@ test("every palette is complete hex and reads in its own mode", () => {
   }
 });
 
-test("every custom palette defines the whole token set with readable accent text", () => {
+test("every palette defines the whole token set with readable accent text", () => {
   for (const palette of PALETTES) {
     const tokens = paletteTokens(palette);
     assert.deepEqual(Object.keys(tokens).sort(), [...PALETTE_TOKEN_NAMES].sort(), palette.id);
     assert.equal(tokens["--zvs-main-900"], palette.surface);
     assert.equal(tokens["--zvs-main-100"], palette.text);
     const onAccent = tokens["--zvs-on-accent"] ?? "";
-    assert.ok(contrast(onAccent, palette.accent) >= 3, `${palette.id} on-accent`);
+    assert.ok(contrast(onAccent, palette.accent) >= 4.5, `${palette.id} on-accent`);
   }
 });

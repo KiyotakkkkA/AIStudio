@@ -129,7 +129,9 @@ function SkillsWorkspace() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <SkillList store={store} />
+        {store.isEmpty && store.form === null && !awaitingData(store) ? null : (
+          <SkillList store={store} />
+        )}
 
         {form === null && awaitingData(store) ? (
           <PaneSkeleton />

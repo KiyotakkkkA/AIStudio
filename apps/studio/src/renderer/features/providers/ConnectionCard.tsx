@@ -1,4 +1,5 @@
 import { mdiAccountCircleOutline, mdiKeyOutline } from "@mdi/js";
+import type { ReactNode } from "react";
 import { observer } from "mobx-react-lite";
 import {
   PROVIDER_CAPABILITIES,
@@ -26,18 +27,19 @@ import { useStore } from "../../stores/useStore";
 import Alert from "../../ui/molecules/Alert";
 
 interface ConnectionCardProps {
+  readonly actions: ReactNode;
   readonly vm: ProviderFormVm;
   readonly onManageSecrets: () => void;
 }
 
-function ConnectionCard({ vm, onManageSecrets }: ConnectionCardProps) {
+function ConnectionCard({ vm, onManageSecrets, actions }: ConnectionCardProps) {
   const { providers } = useStore();
   const summary = providers.selectedSummary;
   const pickable = providers.secrets;
   const account = vm.account;
 
   return (
-    <section className="flex min-w-0 flex-col gap-3.5 rounded-card border border-line bg-main-850 p-5">
+    <section className="flex min-w-0 flex-col gap-3 rounded-card bg-tile p-4">
       <div className="flex items-center gap-2">
         <h2 className="flex-1 text-[15px] font-semibold tracking-[-0.01em] text-main-100">
           Настройка подключения
@@ -50,10 +52,11 @@ function ConnectionCard({ vm, onManageSecrets }: ConnectionCardProps) {
             {STATUS_LABELS[summary.status]}
           </span>
         )}
+        {actions}
       </div>
 
       <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
           <Field
             label={PROVIDER_TYPE_LABEL}
             help={

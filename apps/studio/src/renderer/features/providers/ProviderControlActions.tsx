@@ -16,7 +16,7 @@ function ProviderControlActions() {
     <div
       role="group"
       aria-label={PROVIDER_CONTROL_ACTIONS_LABEL}
-      className="mx-auto flex w-full max-w-360 flex-wrap items-center justify-between gap-3 rounded-xl bg-main-800 px-4 py-3 shadow-[0_6px_24px_rgb(0_0_0/0.12)]"
+      className="mx-auto flex w-full max-w-360 flex-wrap items-center justify-between gap-3 rounded-xl bg-tile px-4 py-2.5"
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
         <Button

@@ -1,8 +1,6 @@
-import { mdiKeyPlus, mdiPlus } from "@mdi/js";
+import { mdiKeyPlus } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import type { SecretId } from "@zvs/shared";
-import Icon from "../../ui/atoms/Icon";
-import Button from "../../ui/atoms/buttons/Button";
 import EmptyState from "../../ui/molecules/EmptyState";
 import EntityListPanel from "../../ui/molecules/EntityListPanel";
 import { useStore } from "../../stores/useStore";
@@ -12,10 +10,9 @@ import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
 
 interface SecretListProps {
   readonly onSelect: (id: SecretId) => void;
-  readonly onCreate: () => void;
 }
 
-function SecretList({ onSelect, onCreate }: SecretListProps) {
+function SecretList({ onSelect }: SecretListProps) {
   const { secrets } = useStore();
   const now = Date.now();
 
@@ -28,12 +25,6 @@ function SecretList({ onSelect, onCreate }: SecretListProps) {
         placeholder: "Поиск секретов…",
         onChange: secrets.setQuery,
       }}
-      footer={
-        <Button tone="primary" onClick={onCreate}>
-          <Icon path={mdiPlus} size={15} />
-          Создать секрет
-        </Button>
-      }
     >
       {awaitingData(secrets) ? <ListSkeleton /> : null}
 

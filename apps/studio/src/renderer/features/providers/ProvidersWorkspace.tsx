@@ -47,7 +47,9 @@ function ProvidersWorkspace() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <ProviderList onSelect={providers.requestSelect} onCreate={providers.requestCreate} />
+        {providers.isEmpty && form === null && !awaitingData(providers) ? null : (
+          <ProviderList onSelect={providers.requestSelect} />
+        )}
 
         {form === null && awaitingData(providers) ? (
           <PaneSkeleton cards={3} />
@@ -55,18 +57,20 @@ function ProvidersWorkspace() {
           <div className="flex min-w-0 flex-1 items-center justify-center p-4.5">
             <EmptyState
               icon={mdiLayersOutline}
-              title="Подключение не выбрано"
-              description="Выберите подключение слева или добавьте новое"
+              title={providers.isEmpty ? "Подключений нет" : "Подключение не выбрано"}
+              description={
+                providers.isEmpty
+                  ? "Добавьте подключение к провайдеру."
+                  : "Выберите подключение слева или добавьте новое"
+              }
             />
           </div>
         ) : (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <ScrollArea className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-5 py-4 lg:px-6">
-              <div className="mx-auto flex w-full max-w-360 flex-none justify-end">
-                <ProviderActionsMenu />
-              </div>
+          <div className="flex min-h-0 min-w-0 max-w-372 flex-1 flex-col">
+            <ScrollArea className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-5 py-2 lg:px-6">
               <div className="mx-auto flex w-full max-w-360 flex-none flex-col gap-4">
                 <ConnectionCard
+                  actions={<ProviderActionsMenu />}
                   vm={form}
                   onManageSecrets={() => {
                     navigation.go(ROUTES.secrets);

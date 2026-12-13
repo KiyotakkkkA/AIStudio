@@ -283,7 +283,7 @@ function GalleryCard({
     else void store.actions.open(item.id);
   };
   return (
-    <li className="group relative flex aspect-square min-w-0 flex-col overflow-hidden rounded-card border border-line bg-main-850 shadow-card hover:border-line-strong">
+    <li className="group relative flex aspect-[6/5] min-w-0 flex-col overflow-hidden rounded-card bg-tile hover:bg-main-700">
       <button
         type="button"
         aria-label={`${GALLERY_OPEN}: ${item.name}`}
@@ -292,7 +292,7 @@ function GalleryCard({
       >
         <Preview store={store} item={item} />
       </button>
-      <div className="flex flex-none flex-col gap-0.5 border-t border-line px-3 py-2.5">
+      <div className="flex flex-none flex-col gap-1 px-4 py-3">
         <span className="truncate text-[13px] font-semibold text-main-50" title={item.name}>
           {item.name}
         </span>

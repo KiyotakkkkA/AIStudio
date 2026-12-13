@@ -1,9 +1,8 @@
-import { mdiBookOpenOutline, mdiPlus, mdiUpdate } from "@mdi/js";
+import { mdiBookOpenOutline, mdiUpdate } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import EntityListPanel from "../../ui/molecules/EntityListPanel";
 import Chip from "../../ui/atoms/Chip";
 import Icon from "../../ui/atoms/Icon";
-import Button from "../../ui/atoms/buttons/Button";
 import StatusDot from "../../ui/atoms/StatusDot";
 import EmptyState from "../../ui/molecules/EmptyState";
 import ListRow from "../../ui/molecules/ListRow";
@@ -24,12 +23,6 @@ function SkillList({ store }: { readonly store: SkillStore }) {
         placeholder: "Поиск навыков…",
         onChange: store.setQuery,
       }}
-      footer={
-        <Button tone="primary" onClick={store.requestCreate}>
-          <Icon path={mdiPlus} size={15} />
-          Создать навык
-        </Button>
-      }
     >
       {awaitingData(store) ? <ListSkeleton /> : null}
 
@@ -46,7 +39,7 @@ function SkillList({ store }: { readonly store: SkillStore }) {
       {store.visibleSkills.map((skill) => {
         const invalid = skill.status === "invalid";
         return (
-          <div key={skill.id} className={skill.enabled ? undefined : "opacity-55"}>
+          <div key={skill.id}>
             <ListRow
               selected={store.selectedId === skill.id && draft === null}
               onClick={() => {
@@ -55,19 +48,22 @@ function SkillList({ store }: { readonly store: SkillStore }) {
             >
               <span className="flex min-w-0 items-center gap-2">
                 <StatusDot tone={skillTone(skill)} />
-                <span className="flex-1 truncate text-[12.5px] font-medium text-main-50">
+                <span
+                  title={skill.key}
+                  className="flex-1 text-sm font-semibold text-main-50 [overflow-wrap:anywhere]"
+                >
                   {skill.name}
                 </span>
+              </span>
+              <span className="flex flex-wrap items-center gap-1.5 text-xs text-main-400">
+                <span className={invalid ? "text-err" : ""}>{skillLine(skill)}</span>
                 {skill.update === null ? null : (
                   <Chip tone="accent" title={updateLabel(skill.update)}>
                     <Icon path={mdiUpdate} size={11} />
                     {skill.update.version}
                   </Chip>
                 )}
-                <Chip>{SOURCE_LABELS[skill.source]}</Chip>
-              </span>
-              <span className={`truncate text-[11px] ${invalid ? "text-err" : "text-main-400"}`}>
-                <span className="font-mono">{skill.key}</span> · {skillLine(skill)}
+                <span className="ml-auto text-[11px]">{SOURCE_LABELS[skill.source]}</span>
               </span>
             </ListRow>
           </div>
@@ -78,11 +74,11 @@ function SkillList({ store }: { readonly store: SkillStore }) {
         <ListRow selected>
           <span className="flex min-w-0 items-center gap-2">
             <StatusDot tone="idle" />
-            <span className="flex-1 truncate text-[12.5px] font-medium text-main-50">
+            <span className="flex-1 truncate text-[15px] font-semibold text-main-50">
               {draft.name.trim().length > 0 ? draft.name : "Создать навык"}
             </span>
           </span>
-          <span className="truncate text-[11px] text-main-400">Не сохранён</span>
+          <span className="truncate text-xs text-main-400">Не сохранён</span>
         </ListRow>
       )}
     </EntityListPanel>

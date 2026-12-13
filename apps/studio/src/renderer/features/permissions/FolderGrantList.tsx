@@ -1,6 +1,7 @@
 import { mdiShieldOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import type { FolderGrantDto } from "@zvs/shared";
+import { folderName } from "../chat/workingFolderCopy";
 import StatusDot from "../../ui/atoms/StatusDot";
 import EmptyState from "../../ui/molecules/EmptyState";
 import EntityListPanel from "../../ui/molecules/EntityListPanel";
@@ -25,9 +26,7 @@ function FolderGrantList() {
   const section = (title: string, grants: readonly FolderGrantDto[]) =>
     grants.length === 0 ? null : (
       <section aria-label={title} className="flex flex-col gap-1">
-        <h3 className="px-1 pt-1 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-          {title}
-        </h3>
+        <h3 className="px-1 py-1 text-xs font-semibold text-main-300">{title}</h3>
         {grants.map((grant) => (
           <ListRow
             key={grant.id}
@@ -42,13 +41,13 @@ function FolderGrantList() {
                 title={grant.scope === "always" ? ALWAYS_SECTION : DIALOG_SECTION}
               />
               <span
-                className="flex-1 truncate font-mono text-[12px] font-medium text-main-50"
+                className="flex-1 text-sm font-semibold [overflow-wrap:anywhere] text-main-50"
                 title={grant.path}
               >
-                {grant.path}
+                {folderName(grant.path)}
               </span>
             </span>
-            <span className="truncate text-[11px] text-main-400">
+            <span className="truncate text-xs text-main-400">
               {grant.conversation === null ? null : `«${grant.conversation.title}» · `}
               {boundLabel(grant)} · {lastUsedLabel(grant, permissions.now)}
             </span>

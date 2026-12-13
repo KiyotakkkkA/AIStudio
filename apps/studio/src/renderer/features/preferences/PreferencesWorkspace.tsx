@@ -284,7 +284,7 @@ const InfoTableRows = observer(function InfoTableRows({
 const AppearanceSection = observer(function AppearanceSection() {
   const { ui } = useStore();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid grid-cols-1 gap-6">
       <PreferenceContainer title="Цветовая схема">
         <SettingRow
           id={SETTING_IDS.theme}
@@ -891,7 +891,7 @@ const CliSection = observer(function CliSection() {
       <div
         data-setting={CLI_SETTING_ID}
         data-setting-highlighted={ui.preferenceTarget === CLI_SETTING_ID || undefined}
-        className="flex flex-col gap-2 rounded-card border border-line bg-main-850 px-4 py-3.5"
+        className="flex flex-col gap-2 rounded-card border border-line bg-tile px-4 py-3.5"
       >
         <div className="flex items-center gap-3.5">
           <span className="flex size-10 flex-none items-center justify-center rounded-control bg-main-800 text-main-200">
@@ -974,7 +974,7 @@ const CliConnectionsRow = observer(function CliConnectionsRow() {
           {cliAccess.connections.map((connection) => (
             <li
               key={connection.id}
-              className="flex items-center justify-between gap-3 rounded-card bg-main-850 px-3.5 py-2.5"
+              className="flex items-center justify-between gap-3 rounded-card border border-line bg-tile px-3.5 py-2.5"
             >
               <div className="min-w-0">
                 <p
@@ -1012,7 +1012,7 @@ const VoiceModelAdvice = observer(function VoiceModelAdvice() {
     model.state === "queued" ||
     (model.state === "installed" && voice.installPending);
   return (
-    <div className="flex items-center gap-4 rounded-card bg-main-850 px-3.5 py-3">
+    <div className="flex items-center gap-4 rounded-card border border-line bg-tile px-3.5 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[12px] text-main-500">{VOICE_RECOMMENDED}</span>
         <span className="text-[13px] font-medium text-main-100">
@@ -1148,7 +1148,7 @@ const DataSection = observer(function DataSection() {
   }));
   return (
     <div className="flex flex-col gap-4">
-      <section className="space-y-3.5 rounded-card bg-main-850 p-3.5 text-[12px] text-main-300">
+      <section className="space-y-3.5 rounded-card border border-line bg-tile p-3.5 text-[12px] text-main-300">
         <div className="space-y-2">
           <div className="flex items-baseline gap-2">
             <p className="m-0 flex-1 text-[13px] font-semibold text-main-50">{STORAGE_TITLE}</p>
@@ -1300,7 +1300,7 @@ const AboutSection = observer(function AboutSection() {
     <div className="flex flex-col gap-7">
       <div
         data-setting={aboutSettingId("app", APP_ROW_LABELS.name)}
-        className="flex items-center gap-5 rounded-card border border-line bg-main-850 p-6"
+        className="flex items-center gap-5 rounded-card border border-line bg-tile p-6"
       >
         <AppLogo size={64} />
         <div className="flex min-w-0 flex-col gap-2">
@@ -1363,7 +1363,7 @@ function PreferencesWorkspace() {
     <div className="flex min-h-0 flex-1 flex-row">
       <nav
         aria-label={PREFERENCES_TITLE}
-        className="relative z-30 flex min-h-0 w-60 flex-none flex-col gap-0.5 border-r border-line px-3 py-4"
+        className="relative z-30 flex min-h-0 w-60 flex-none flex-col gap-3 px-4 py-3"
       >
         <PreferencesSearch />
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -1380,7 +1380,7 @@ function PreferencesWorkspace() {
                   type="button"
                   aria-current={section === item ? "page" : undefined}
                   onClick={() => ui.selectPreference(item)}
-                  className={`relative flex h-8.5 items-center gap-2.5 rounded-control px-2.5 text-left text-[13px] ${
+                  className={`relative flex h-10 items-center gap-2.5 rounded-control px-2.5 text-left text-[13px] ${
                     section === item
                       ? "font-medium text-main-50"
                       : "text-main-300 hover:bg-main-850 hover:text-main-100"
@@ -1389,7 +1389,7 @@ function PreferencesWorkspace() {
                   {section === item ? (
                     <ActivePill
                       layoutId="preferences-section"
-                      className="rounded-control bg-main-800"
+                      className="rounded-control bg-accent-soft"
                     />
                   ) : null}
                   <Icon path={SECTION_ICONS[item]} size={16} className="relative flex-none" />
@@ -1401,7 +1401,7 @@ function PreferencesWorkspace() {
         </div>
       </nav>
       <div ref={content} className="flex min-w-0 flex-1 flex-col">
-        <ScrollArea className="min-h-0 flex-1 p-7">
+        <ScrollArea className="min-h-0 flex-1 px-6 py-3">
           <div className={`mx-auto w-full ${section === "about" ? "max-w-200" : "max-w-240"}`}>
             <header className="mb-8 flex flex-col gap-2">
               <h2 className="m-0 text-[28px] leading-tight font-semibold tracking-[-0.02em] text-main-50">
@@ -1419,7 +1419,7 @@ function PreferencesWorkspace() {
                 {section === "data" ? <DataSection /> : null}
                 {section === "about" ? <AboutSection /> : null}
                 {section === "diagnostics" ? (
-                  <div className="rounded-card border border-line bg-main-850 px-4">
+                  <div className="rounded-card border border-line bg-tile px-4">
                     <ToggleSettingRow row={DIAGNOSTICS_ROW} />
                   </div>
                 ) : null}

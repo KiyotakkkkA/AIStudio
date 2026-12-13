@@ -26,7 +26,7 @@ function ToolDetailRail({ store }: { readonly store: ToolStore }) {
   return (
     <aside
       aria-label="Инструмент"
-      className="flex min-h-0 w-85 flex-none flex-col border-l border-line bg-window-sidebar"
+      className="flex min-h-0 w-[clamp(16rem,22vw,21rem)] flex-none flex-col mx-3 mb-4 overflow-hidden rounded-card bg-window-sidebar"
     >
       {(tool === null || tier === null) && awaitingData(store) ? (
         <RailSkeleton />

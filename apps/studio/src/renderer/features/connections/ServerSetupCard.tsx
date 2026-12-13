@@ -1,5 +1,6 @@
 import { observer } from "mobx-react-lite";
 import type { McpStartup, McpTransport } from "@zvs/shared";
+import ServerActionsMenu from "./ServerActionsMenu";
 import Chip from "../../ui/atoms/Chip";
 import SegmentedControl from "../../ui/atoms/SegmentedControl";
 import SelectInput from "../../ui/atoms/SelectInput";
@@ -32,7 +33,7 @@ function ServerSetupCard({ store, vm }: ServerSetupCardProps) {
   const server = store.selectedServer;
 
   return (
-    <section className="mx-auto flex w-full max-w-360 flex-none flex-col gap-4 rounded-card border border-line bg-main-850 p-5">
+    <section className="mx-auto flex w-full max-w-360 flex-none flex-col gap-4 rounded-card border border-line bg-window-section p-4">
       <div className="flex flex-wrap items-center gap-2.25">
         <h2 className="flex-1 text-[15px] font-semibold tracking-[-0.01em] text-main-100">
           Настройка сервера
@@ -53,9 +54,10 @@ function ServerSetupCard({ store, vm }: ServerSetupCardProps) {
             void store.setServerEnabled(checked);
           }}
         />
+        <ServerActionsMenu store={store} />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
         <Field label="Имя" htmlFor="mcp-name" required error={vm.errorOf("name")}>
           <TextInput
             id="mcp-name"

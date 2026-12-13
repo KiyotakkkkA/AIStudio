@@ -26,7 +26,7 @@ function ModelGrid() {
   const curated = outcome?.kind === "ok" && !outcome.live;
 
   return (
-    <section className="mx-auto flex min-h-0 w-full max-w-360 flex-none flex-col gap-4 rounded-card border border-line bg-main-850 p-5">
+    <section className="mx-auto flex min-h-0 w-full max-w-360 flex-none flex-col gap-4 rounded-card bg-tile p-4">
       <div className="flex flex-none flex-wrap items-center gap-3">
         <h2 className="flex min-w-48 flex-1 flex-col gap-1 text-[15px] font-semibold tracking-[-0.01em] text-main-100">
           Доступные модели
@@ -47,7 +47,7 @@ function ModelGrid() {
       </div>
 
       {providers.rows.length > 0 ? (
-        <div className="flex min-w-0 flex-none items-center gap-3 overflow-x-auto pb-1 text-[12px] whitespace-nowrap text-main-300">
+        <div className="flex min-w-0 flex-none flex-wrap items-center gap-3 pb-1 text-[12px] [&>label]:shrink-0 text-main-300">
           <span className="w-52 flex-none">
             <TextInput
               preset="search"
@@ -92,20 +92,24 @@ function ModelGrid() {
             />
           </span>
           {providers.supportsFreeFilter ? (
-            <InputCheckBox
-              checked={providers.freeModelsOnly}
-              onChange={providers.setFreeModelsOnly}
-            >
-              Бесплатные модели
-            </InputCheckBox>
+            <span className="flex max-w-full flex-none">
+              <InputCheckBox
+                checked={providers.freeModelsOnly}
+                onChange={providers.setFreeModelsOnly}
+              >
+                Бесплатные модели
+              </InputCheckBox>
+            </span>
           ) : null}
           {providers.modelProviderKind === "openrouter" ? (
-            <InputCheckBox
-              checked={providers.noTrainingOnly}
-              onChange={providers.setNoTrainingOnly}
-            >
-              Не используют данные для обучения
-            </InputCheckBox>
+            <span className="flex max-w-full flex-none">
+              <InputCheckBox
+                checked={providers.noTrainingOnly}
+                onChange={providers.setNoTrainingOnly}
+              >
+                Не используют данные для обучения
+              </InputCheckBox>
+            </span>
           ) : null}
         </div>
       ) : null}

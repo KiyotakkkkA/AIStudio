@@ -35,11 +35,9 @@ export default function RunHistoryRow({
       type="button"
       onClick={onSelect}
       aria-current={selected ? "true" : undefined}
-      className={`flex w-full items-center gap-3 border-b border-line py-2.5 pr-4 text-left ${
+      className={`flex w-full items-center gap-3 rounded-control mb-1 py-2 pr-4 text-left ${
         nested ? "pl-11" : "pl-4"
-      } ${
-        selected ? "bg-main-750" : "hover:bg-main-800"
-      }`}
+      } ${selected ? "bg-accent-soft" : "bg-tile hover:bg-main-700"}`}
     >
       <span
         className={`flex size-7 flex-none items-center justify-center rounded-control bg-main-700 ${STATUS_TONE_TEXT[tone]}`}

@@ -41,21 +41,21 @@ export default observer(function ProfileActivity({
 
   return (
     <ScrollArea className="min-h-0 flex-1">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-9 px-5 py-10 sm:px-8 sm:py-14">
-        <header className="flex flex-col items-center gap-3">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-9 px-5 py-10 sm:px-8 sm:py-14">
+        <header className="flex items-center gap-5">
           <ProfileAvatar
             initials={identity.initials}
             url={avatarUrl}
             className="size-20 text-3xl"
           />
-          <h1 className="text-xl font-semibold text-main-50">{identity.name}</h1>
+          <h1 className="text-3xl tracking-tight font-bold text-main-50">{identity.name}</h1>
         </header>
         {stats && (
-          <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-px overflow-hidden rounded-card border border-main-750 bg-main-750">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
             {stats.map(([label, value]) => (
-              <div key={label} className="flex flex-col gap-1 bg-main-850 px-3 py-4">
+              <div key={label} className="flex flex-col gap-3 rounded-card bg-tile p-4">
                 <dt className="text-xs text-main-400">{label}</dt>
-                <dd className="font-semibold text-main-50 tabular-nums">{value}</dd>
+                <dd className="text-lg font-semibold text-main-50 tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>

@@ -27,7 +27,9 @@ function SecretsWorkspace() {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <SecretList onSelect={secrets.requestSelect} onCreate={secrets.requestCreate} />
+        {secrets.isEmpty && secrets.form === null && !awaitingData(secrets) ? null : (
+          <SecretList onSelect={secrets.requestSelect} />
+        )}
 
         {secrets.form === null && awaitingData(secrets) ? (
           <PaneSkeleton />
@@ -35,8 +37,12 @@ function SecretsWorkspace() {
           <div className="flex min-w-0 flex-1 items-center justify-center p-4.5">
             <EmptyState
               icon={mdiKeyOutline}
-              title="Секрет не выбран"
-              description="Выберите секрет в списке или создайте новый."
+              title={secrets.isEmpty ? "Секретов пока нет" : "Секрет не выбран"}
+              description={
+                secrets.isEmpty
+                  ? "Добавьте ключ или учётные данные."
+                  : "Выберите секрет в списке или создайте новый."
+              }
             />
           </div>
         ) : (

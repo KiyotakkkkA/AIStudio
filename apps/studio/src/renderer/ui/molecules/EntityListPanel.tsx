@@ -14,7 +14,6 @@ export interface EntityListPanelProps {
   readonly search?: EntityListSearch;
   readonly filters?: ReactNode;
   readonly children: ReactNode;
-  readonly footer?: ReactNode;
 }
 
 export default function EntityListPanel({
@@ -22,11 +21,10 @@ export default function EntityListPanel({
   search,
   filters,
   children,
-  footer,
 }: EntityListPanelProps) {
   return (
-    <div className="flex min-h-0 w-65.5 flex-none flex-col gap-2 border-r border-line py-3.5 pr-2.5 pl-3">
-      <div className="flex-none px-0.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+    <div className="flex min-h-0 w-[clamp(15rem,22vw,21rem)] flex-none flex-col gap-2.5 py-2 pr-2 pl-5">
+      <div className="flex-none px-1 text-sm font-semibold tracking-tight text-main-200">
         {heading}
       </div>
       {search === undefined ? null : (
@@ -43,8 +41,9 @@ export default function EntityListPanel({
       {filters === undefined ? null : (
         <div className="flex flex-none flex-wrap gap-1.5">{filters}</div>
       )}
-      <ScrollArea className="flex min-h-0 flex-1 flex-col gap-2 pr-0.5">{children}</ScrollArea>
-      {footer}
+      <ScrollArea className="min-h-0 flex-1 pr-1">
+        <div className="flex flex-col gap-1">{children}</div>
+      </ScrollArea>
     </div>
   );
 }

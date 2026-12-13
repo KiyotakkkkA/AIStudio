@@ -51,7 +51,11 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
         </div>
       ) : (
         <ScrollArea className="flex min-h-0 flex-1 flex-col">
-          <ul role="listbox" aria-label="Инструменты" className="m-0 flex list-none flex-col p-0">
+          <ul
+            role="listbox"
+            aria-label="Инструменты"
+            className="m-0 flex list-none flex-col gap-2 px-2 py-2"
+          >
             {rows.map((tool) => {
               const tier = effectiveTier(tool);
               const selected = store.selectedId === tool.id;
@@ -71,10 +75,8 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
                       void store.select(tool.id);
                     }
                   }}
-                  className={`flex cursor-pointer items-center gap-3 border-b border-line px-3.75 py-2.5 outline-none focus-visible:bg-main-700 ${
-                    selected
-                      ? "bg-accent-soft shadow-[inset_2px_0_0_var(--color-accent-dark)]"
-                      : "hover:bg-main-850"
+                  className={`flex cursor-pointer items-center gap-3 rounded-card px-3.75 py-2.5 outline-none focus-visible:bg-main-700 ${
+                    selected ? "bg-accent-soft" : "bg-tile hover:bg-main-700"
                   }`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">

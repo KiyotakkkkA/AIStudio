@@ -42,7 +42,7 @@ const PluginRow = observer(function PluginRow({
   const navigate = useNavigate();
   const label = PLUGIN_LABELS[kind];
   return (
-    <li className="group relative flex items-center gap-3.5 rounded-card px-2.5 py-2.5 hover:bg-main-800">
+    <li className="group relative flex items-center gap-4 rounded-card bg-tile p-5 hover:bg-main-700">
       <button
         type="button"
         aria-label={label}
@@ -54,7 +54,9 @@ const PluginRow = observer(function PluginRow({
       <PluginMark kind={kind} size="md" className="pointer-events-none" />
       <span className="pointer-events-none flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[14px] font-semibold text-main-50">{label}</span>
-        <span className="truncate text-[12.5px] text-main-400">{PLUGIN_DESCRIPTIONS[kind]}</span>
+        <span className="line-clamp-2 text-[12.5px] text-main-400">
+          {PLUGIN_DESCRIPTIONS[kind]}
+        </span>
       </span>
       {count === 0 ? (
         <span className="relative">
@@ -85,7 +87,7 @@ function PluginCatalogue({ store }: { readonly store: PluginStore }) {
       <PageHeader icon={mdiToyBrickOutline} title={CATALOGUE_TITLE} subtitle={CATALOGUE_SUBTITLE} />
 
       <ScrollArea className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="mx-auto flex w-full max-w-230 flex-col gap-5 px-4 pt-5 pb-12 sm:px-8">
+        <div className="mx-auto flex w-full max-w-340 flex-col gap-5 px-4 pt-5 pb-12 sm:px-8">
           <TextInput
             preset="search"
             aria-label={SEARCH_PLACEHOLDER}
@@ -144,7 +146,7 @@ function PluginCatalogue({ store }: { readonly store: PluginStore }) {
                     </button>
                   </h2>
                   {collapsed ? null : (
-                    <ul className="m-0 grid list-none grid-cols-1 gap-x-8 gap-y-1 p-0 md:grid-cols-2">
+                    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] gap-4 p-0">
                       {section.entries.map((entry) => (
                         <PluginRow
                           key={entry.kind}

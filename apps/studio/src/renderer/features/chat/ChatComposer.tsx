@@ -88,7 +88,7 @@ export default observer(function ChatComposer({
             if (insidePopup(target, event.currentTarget)) return;
             event.currentTarget.querySelector<HTMLTextAreaElement>("textarea")?.focus();
           }}
-          className="relative space-y-2 rounded-[18px] border border-line-strong bg-main-900 p-2.5 shadow-pop"
+          className="relative space-y-2 rounded-[18px] border border-line bg-tile p-2.5 shadow-card focus-within:border-line-strong"
         >
           {store.generating ? (
             <span

@@ -9,7 +9,6 @@ import { STATUS_TONE_TEXT } from "../../ui/atoms/statusTone";
 import {
   formatBytes,
   KIND_ICONS,
-  KIND_LABELS,
   removalPrompt,
   STATE_LABELS,
   STATE_TONES,
@@ -52,10 +51,8 @@ export default function CatalogueRow({
   return (
     <div
       onClick={onSelect}
-      className={`flex items-center gap-3 border-b border-line px-5 py-3 ${
-        selected
-          ? "bg-main-750 shadow-[inset_2px_0_0_var(--color-accent-dark)]"
-          : "hover:bg-main-800"
+      className={`flex min-w-0 items-center gap-3 rounded-card border border-line px-3.5 py-3 ${
+        selected ? "bg-accent-soft" : "bg-window-section hover:bg-tile"
       }`}
     >
       <button
@@ -63,25 +60,22 @@ export default function CatalogueRow({
         aria-current={selected ? "true" : undefined}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <span className="flex size-9 flex-none items-center justify-center rounded-control bg-main-700 text-main-300">
+        <span className="flex size-8 flex-none items-center justify-center rounded-control bg-main-700 text-main-300">
           <Icon path={KIND_ICONS[item.kind]} size={16} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.75">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-mono text-[13px] font-medium text-main-100">
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-[13px] font-semibold [overflow-wrap:anywhere] text-main-100">
               {item.displayName}
             </span>
-            <Chip>{KIND_LABELS[item.kind]}</Chip>
-            {item.version === undefined ? null : (
-              <Chip>
-                <span className="font-mono">{item.version}</span>
-              </Chip>
-            )}
           </span>
-          <span
-            className={`truncate font-mono text-[11px] ${updatable ? "text-warn" : "text-main-500"}`}
-          >
-            {subline}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-main-400">
+            <span className={updatable ? "text-warn" : ""}>{subline}</span>
+            {item.version === undefined ? null : <Chip>{item.version}</Chip>}
+            <span className={`inline-flex items-center gap-1.5 ${STATUS_TONE_TEXT[tone]}`}>
+              <StatusDot tone={tone} />
+              {STATE_LABELS[item.state]}
+            </span>
           </span>
           {blocked === undefined ? null : (
             <span className="truncate text-[11px] text-err" title={blocked}>
@@ -90,10 +84,7 @@ export default function CatalogueRow({
           )}
         </span>
       </button>
-      <Chip title={STATE_LABELS[item.state]}>
-        <StatusDot tone={tone} />
-        <span className={STATUS_TONE_TEXT[tone]}>{STATE_LABELS[item.state]}</span>
-      </Chip>
+
       {inFlight ? null : installed ? (
         <IconButton
           tone="danger"

@@ -1,9 +1,7 @@
-import { mdiLayersOutline, mdiPlus } from "@mdi/js";
+import { mdiLayersOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import EntityListPanel from "../../ui/molecules/EntityListPanel";
 import type { ProviderId } from "@zvs/shared";
-import Icon from "../../ui/atoms/Icon";
-import Button from "../../ui/atoms/buttons/Button";
 import StatusDot from "../../ui/atoms/StatusDot";
 import EmptyState from "../../ui/molecules/EmptyState";
 import ListRow from "../../ui/molecules/ListRow";
@@ -19,10 +17,9 @@ import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
 
 interface ProviderListProps {
   readonly onSelect: (id: ProviderId) => void;
-  readonly onCreate: () => void;
 }
 
-function ProviderList({ onSelect, onCreate }: ProviderListProps) {
+function ProviderList({ onSelect }: ProviderListProps) {
   const { providers } = useStore();
 
   return (
@@ -34,12 +31,6 @@ function ProviderList({ onSelect, onCreate }: ProviderListProps) {
         placeholder: "Поиск подключений…",
         onChange: providers.setListQuery,
       }}
-      footer={
-        <Button tone="primary" onClick={onCreate}>
-          <Icon path={mdiPlus} size={15} />
-          Добавить подключение
-        </Button>
-      }
     >
       {awaitingData(providers) ? <ListSkeleton /> : null}
 
@@ -63,12 +54,12 @@ function ProviderList({ onSelect, onCreate }: ProviderListProps) {
         >
           <span className="flex min-w-0 items-center gap-2">
             <StatusDot tone={statusTone(summary.status)} title={summaryLine(summary)} />
-            <span className="flex-1 truncate text-[12.5px] font-medium text-main-50">
+            <span className="flex-1 text-sm font-semibold [overflow-wrap:anywhere] text-main-50">
               {summary.name}
             </span>
           </span>
           <span
-            className={`truncate text-[11px] ${
+            className={`truncate text-xs ${
               summary.status === "failed"
                 ? "text-err"
                 : summary.status === "degraded" || summary.status === "needs-relink"
@@ -77,7 +68,6 @@ function ProviderList({ onSelect, onCreate }: ProviderListProps) {
             }`}
             title={`${ADAPTER_LABELS[summary.adapter]} · ${summaryLine(summary)}`}
           >
-            <span className="text-main-500">{ADAPTER_LABELS[summary.adapter]}</span> ·{" "}
             {summaryLine(summary)}
           </span>
         </ListRow>

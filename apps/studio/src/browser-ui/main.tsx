@@ -204,7 +204,7 @@ function BrowserApp() {
               }}
             >
               <span className={`tab-glyph ${tab.loading ? "loading" : ""}`} aria-hidden="true">
-                {tab.loading ? <span className="spinner" /> : <Icon path={mdiWeb} size={13} />}
+                {tab.loading ? <span className="spinner" /> : <Icon path={mdiWeb} size={16} />}
               </span>
               <button
                 type="button"

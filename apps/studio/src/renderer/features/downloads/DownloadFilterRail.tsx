@@ -9,10 +9,34 @@ const STATUS_FILTERS = CatalogueItemState.options.filter((state) => state !== "a
 
 export default observer(function DownloadFilterRail({ store }: { readonly store: DownloadStore }) {
   return (
-    <aside
-      aria-label="Фильтры загрузок"
-      className="flex w-56 flex-none flex-col gap-0.5 border-r border-line bg-window-sidebar py-3.5 pr-2.5 pl-3"
-    >
+    <aside aria-label="Фильтры загрузок" className="mosaic-facets">
+      <p className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+        Состояние
+      </p>
+      {STATUS_FILTERS.map((state) => (
+        <FilterRailButton
+          key={state}
+          active={store.state === state}
+          label={STATE_FILTER_LABELS[state]}
+          count={store.stateCounts[state]}
+          tone={STATE_TONES[state]}
+          onClick={() => store.setState(state)}
+        />
+      ))}
+
+      <div className="flex-1" />
+      <DiskBreakdown disk={store.disk} />
+    </aside>
+  );
+});
+
+export const DownloadFilters = observer(function DownloadFilters({
+  store,
+}: {
+  readonly store: DownloadStore;
+}) {
+  return (
+    <div className="mosaic-filters">
       <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         Каталог
       </p>
@@ -31,23 +55,6 @@ export default observer(function DownloadFilterRail({ store }: { readonly store:
           onClick={() => store.setKind(kind)}
         />
       ))}
-
-      <p className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-        Состояние
-      </p>
-      {STATUS_FILTERS.map((state) => (
-        <FilterRailButton
-          key={state}
-          active={store.state === state}
-          label={STATE_FILTER_LABELS[state]}
-          count={store.stateCounts[state]}
-          tone={STATE_TONES[state]}
-          onClick={() => store.setState(state)}
-        />
-      ))}
-
-      <div className="flex-1" />
-      <DiskBreakdown disk={store.disk} />
-    </aside>
+    </div>
   );
 });

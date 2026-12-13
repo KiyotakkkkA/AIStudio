@@ -76,12 +76,6 @@ function VectorStoresWorkspace() {
               store.set("filter", value);
             },
           }}
-          footer={
-            <Button tone="primary" disabled={store.busy || !!store.form} onClick={store.create}>
-              <Icon path={mdiPlus} size={15} />
-              Создать хранилище
-            </Button>
-          }
         >
           {awaitingData(store) ? <ListSkeleton /> : null}
           {store.visibleStores.map((item) => (
@@ -95,12 +89,12 @@ function VectorStoresWorkspace() {
             >
               <span className="flex min-w-0 items-center gap-2">
                 <StatusDot tone={healthTones[item.status]} title={healthLabels[item.status]} />
-                <span className="flex-1 truncate text-[12.5px] font-medium text-main-50">
+                <span className="flex-1 text-sm font-semibold [overflow-wrap:anywhere] text-main-50">
                   {item.name}
                 </span>
                 <Chip>{item.backend}</Chip>
               </span>
-              <span className="truncate text-[11px] text-main-400" title={item.description}>
+              <span className="truncate text-xs text-main-400" title={item.description}>
                 {vectorsLine(item.vectors, item.dimension)}
               </span>
             </ListRow>

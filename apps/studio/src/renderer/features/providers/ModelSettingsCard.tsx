@@ -12,7 +12,7 @@ interface ModelSettingsCardProps {
 
 function ModelSettingsCard({ vm }: ModelSettingsCardProps) {
   return (
-    <section className="min-w-0 rounded-card border border-line bg-main-850 px-5 py-3">
+    <section className="min-w-0 rounded-card bg-tile px-4 py-2.5">
       <Disclosure label="Расширенные настройки провайдера">
         <div className="flex flex-col gap-4 pt-3 pb-2">
           {vm.honours("temperature") ? (
