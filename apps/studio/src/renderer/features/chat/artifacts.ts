@@ -16,6 +16,7 @@ export const DOWNLOAD_ARTIFACT = "Скачать";
 export const REVEAL_ARTIFACT = "Перейти";
 export const OPEN_ARTIFACT = "Открыть";
 export const OPEN_IN_VIEWER = "Открыть в просмотрщике";
+export const OPEN_IN_PDF_EDITOR = "Открыть в редакторе PDF";
 export const OPEN_IN_DEFAULT_APP = "Открыть в приложении по умолчанию";
 export const VIEWER_UNAVAILABLE = "Формат не поддерживается просмотрщиком";
 export const OPEN_IN_BUILT_IN_BROWSER = "Открыть во встроенном браузере";
@@ -26,6 +27,10 @@ export const SHOW_IN_CHAT = "Показать в диалоге";
 
 const PAGE_FORMATS = new Set(["html", "htm", "svg", "pdf", "png", "jpg", "jpeg"]);
 const DASHBOARDS_PREFIX = "dashboards/";
+
+export function isPdfArtifact(format: string): boolean {
+  return format.toLowerCase() === "pdf";
+}
 
 export function opensAsPage(format: string): boolean {
   return PAGE_FORMATS.has(format.toLowerCase());

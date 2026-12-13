@@ -8,6 +8,7 @@ import {
   mdiDeleteOutline,
   mdiDotsHorizontal,
   mdiEyeOutline,
+  mdiFileEditOutline,
   mdiFolderOpenOutline,
   mdiOpenInNew,
   mdiRefresh,
@@ -28,10 +29,13 @@ import ConfirmDialog from "../../ui/molecules/ConfirmDialog";
 import { useStore } from "../../stores/useStore";
 import { viewerCanShow } from "../../viewer/viewerModel";
 import { TILE_BACKGROUNDS, formatIcon } from "../chat/ArtifactTile";
+import useOpenPdfArtifact from "../workshop/pdf-editor/useOpenPdfArtifact";
 import {
   OPEN_IN_BUILT_IN_BROWSER,
+  OPEN_IN_PDF_EDITOR,
   OPEN_IN_VIEWER,
   artifactKind,
+  isPdfArtifact,
   openInApplication,
   opensAsPage,
 } from "../chat/artifacts";
@@ -158,7 +162,8 @@ const CardMenu = observer(function CardMenu({
   readonly onRemove: () => void;
   readonly onApprove: () => void;
 }) {
-  const { viewer, browserSettings } = useStore();
+  const { viewer, browserSettings, workshop } = useStore();
+  const openPdf = useOpenPdfArtifact();
   const actions = store.actions;
   const page = opensAsPage(item.format);
   const viewable = viewerCanShow(item.format);
@@ -183,7 +188,7 @@ const CardMenu = observer(function CardMenu({
         toneClassName="bg-main-900/92 text-main-300 shadow-card hover:bg-main-700 hover:text-main-50"
       />
       <ActionMenu label={GALLERY_ACTIONS}>
-        <ActionSubmenu icon={mdiOpenInNew} label={GALLERY_OPEN}>
+        <ActionSubmenu icon={mdiOpenInNew} label={GALLERY_OPEN} menuWidth={288}>
           {page && browserSettings.enabled ? (
             <ActionMenuItem
               icon={mdiApplicationOutline}
@@ -206,7 +211,15 @@ const CardMenu = observer(function CardMenu({
           <ActionMenuItem icon={mdiOpenInNew} onClick={() => void actions.open(item.id)}>
             {openInApplication(actions.applicationOf(item.format))}
           </ActionMenuItem>
-          {viewable ? (
+          {isPdfArtifact(item.format) ? (
+            <ActionMenuItem
+              icon={mdiFileEditOutline}
+              disabled={workshop.busy}
+              onClick={() => openPdf(item.id)}
+            >
+              {OPEN_IN_PDF_EDITOR}
+            </ActionMenuItem>
+          ) : viewable ? (
             <ActionMenuItem
               icon={mdiEyeOutline}
               onClick={() => void viewer.openArtifact(asArtifact(item))}

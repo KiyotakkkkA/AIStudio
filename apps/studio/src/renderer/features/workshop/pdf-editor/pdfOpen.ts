@@ -1,11 +1,31 @@
 import type { IpcClient } from "@zvs/ipc";
-import type { Contract } from "@zvs/shared";
+import type { ArtifactId, Contract, DocumentRef } from "@zvs/shared";
 import { decodeBase64 } from "../../../viewer/viewerModel";
 import type WorkshopStore from "../WorkshopStore";
 import type { Sheet, Source } from "../WorkshopStore";
 
-export async function openFiles(store: WorkshopStore, ipc: IpcClient<Contract>) {
-  const refs = await ipc.call("documents.pickPdf", undefined);
+const PDF_OPEN_FAILED =
+  "Не удалось открыть PDF. Проверьте доступ к файлу, его целостность и защиту паролем.";
+
+export function openFiles(store: WorkshopStore, ipc: IpcClient<Contract>) {
+  return store.perform(async () => {
+    const refs = await ipc.call("documents.pickPdf", undefined);
+    return importPdfs(store, ipc, refs);
+  }, PDF_OPEN_FAILED);
+}
+
+export function openPdfArtifact(store: WorkshopStore, ipc: IpcClient<Contract>, artifactId: ArtifactId) {
+  return store.perform(
+    () => importPdfs(store, ipc, [{ source: "artifact", artifactId }]),
+    PDF_OPEN_FAILED,
+  );
+}
+
+async function importPdfs(
+  store: WorkshopStore,
+  ipc: IpcClient<Contract>,
+  refs: readonly DocumentRef[],
+) {
   if (!refs.length) return "";
   const sources: Source[] = [],
     sheets: Sheet[] = [];

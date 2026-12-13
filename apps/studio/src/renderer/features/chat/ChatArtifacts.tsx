@@ -3,6 +3,7 @@ import type { ArtifactDto } from "@zvs/shared";
 import { Dropdown } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   mdiEyeOutline,
+  mdiFileEditOutline,
   mdiOpenInNew,
   mdiFolderOpenOutline,
   mdiTrayArrowDown,
@@ -14,6 +15,7 @@ import IconDropdownButton from "../../ui/atoms/buttons/IconDropdownButton";
 import { ActionMenu, ActionMenuItem } from "../../ui/molecules/ActionMenu";
 import { useStore } from "../../stores/useStore";
 import { viewerCanShow } from "../../viewer/viewerModel";
+import useOpenPdfArtifact from "../workshop/pdf-editor/useOpenPdfArtifact";
 import type ArtifactActions from "./ArtifactActions";
 import ArtifactTile from "./ArtifactTile";
 import {
@@ -21,10 +23,12 @@ import {
   DOWNLOAD_ARTIFACT,
   OPEN_ARTIFACT,
   OPEN_IN_BUILT_IN_BROWSER,
+  OPEN_IN_PDF_EDITOR,
   OPEN_IN_VIEWER,
   REVEAL_ARTIFACT,
   VIEWER_UNAVAILABLE,
   artifactSubtitle,
+  isPdfArtifact,
   openInApplication,
   opensAsPage,
 } from "./artifacts";
@@ -38,7 +42,8 @@ const OpenMenu = observer(function OpenMenu({
   readonly actions: ArtifactActions;
   readonly disabled: boolean;
 }) {
-  const { viewer, browserSettings } = useStore();
+  const { viewer, browserSettings, workshop } = useStore();
+  const openPdf = useOpenPdfArtifact();
   const viewable = viewerCanShow(artifact.format);
   const page = opensAsPage(artifact.format);
   return (
@@ -91,6 +96,15 @@ const OpenMenu = observer(function OpenMenu({
         >
           {OPEN_IN_VIEWER}
         </ActionMenuItem>
+        {isPdfArtifact(artifact.format) ? (
+          <ActionMenuItem
+            icon={mdiFileEditOutline}
+            disabled={workshop.busy}
+            onClick={() => openPdf(artifact.id)}
+          >
+            {OPEN_IN_PDF_EDITOR}
+          </ActionMenuItem>
+        ) : null}
       </ActionMenu>
     </Dropdown>
   );

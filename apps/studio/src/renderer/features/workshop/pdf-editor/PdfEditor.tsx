@@ -43,11 +43,7 @@ function PdfEditor() {
       await printPages(w.state.pages);
       return "";
     }, "Не удалось подготовить документ к печати.");
-  const open = () =>
-    void w.perform(
-      () => openFiles(w, ipc),
-      "Не удалось открыть PDF. Проверьте доступ к файлу, его целостность и защиту паролем.",
-    );
+  const open = () => void openFiles(w, ipc);
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if (
