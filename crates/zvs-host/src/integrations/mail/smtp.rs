@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{fmt::Write as _, time::Duration};
 
 use lettre::message::header::ContentType;
 use lettre::message::{Mailbox, Message};
@@ -75,6 +75,20 @@ pub fn mailbox(value: &str) -> Result<Mailbox, AppError> {
         AppError::new(AppErrorCode::ValidationFailed, copy::BAD_ADDRESS)
             .with_detail("address", value)
     })
+}
+
+pub fn sender(address: &str, display_name: Option<&str>) -> Result<String, AppError> {
+    let Some(name) = display_name else {
+        return Ok(address.to_owned());
+    };
+    let mut sender = mailbox(address)?;
+    sender.name = Some(name.to_owned());
+    let mut header = String::new();
+    write!(header, "{sender}").map_err(|_| {
+        AppError::new(AppErrorCode::ValidationFailed, copy::BAD_ADDRESS)
+            .with_detail("field", "config.displayName")
+    })?;
+    Ok(header)
 }
 
 pub fn compose(draft: &MailDraftDto, message_id: &str) -> Result<Message, AppError> {

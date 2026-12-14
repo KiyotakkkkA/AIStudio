@@ -376,7 +376,7 @@ impl MailProvider {
             None => (subject.unwrap_or_default(), None, Vec::new()),
         };
         let draft = MailDraftDto {
-            from: settings.sender(),
+            from: smtp::sender(&settings.address, settings.display_name.as_deref())?,
             to,
             cc,
             subject: clip(&subject, zvs_contract::mail::MAIL_SUBJECT_MAX).0,

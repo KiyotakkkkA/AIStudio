@@ -72,15 +72,6 @@ pub fn can_send(config: &zvs_contract::IntegrationConfig) -> bool {
     )
 }
 
-impl MailSettings {
-    pub fn sender(&self) -> String {
-        match &self.display_name {
-            Some(name) => format!("{name} <{}>", self.address),
-            None => self.address.clone(),
-        }
-    }
-}
-
 pub fn required_text(config: &IntegrationConfigView, key: &str) -> Result<String, AppError> {
     optional_text(config, key).ok_or_else(|| {
         let label = describe()

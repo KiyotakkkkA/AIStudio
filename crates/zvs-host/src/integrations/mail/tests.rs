@@ -27,6 +27,20 @@ use crate::workers::WorkerSupervisor;
 
 const NOW: i64 = 1_793_000_000_000;
 
+#[test]
+fn sender_names_with_address_punctuation_round_trip() {
+    let name = r#"Support "Mail" <support@example.com>"#;
+    let address = "outgoing@example.com";
+    let formatted = smtp::sender(address, Some(name)).expect("formats the sender");
+    let parsed = smtp::mailbox(&formatted).expect("parses the sender shown for approval");
+    assert_eq!(parsed.name.as_deref(), Some(name));
+    assert_eq!(parsed.email.as_ref(), address);
+
+    let invalid = smtp::sender(address, Some("Support\r\nBcc: other@example.com"))
+        .expect_err("refuses a line break in the sender name");
+    assert_eq!(invalid.message, copy::BAD_ADDRESS);
+}
+
 fn letter(id: &str, from: &str, subject: &str, body: &str) -> String {
     format!(
         "Message-ID: <{id}>\nFrom: {from}\nTo: {USER}\nSubject: {subject}\nDate: Mon, 02 Nov 2026 10:00:00 +0000\nContent-Type: text/plain; charset=utf-8\n\n{body}\n"
