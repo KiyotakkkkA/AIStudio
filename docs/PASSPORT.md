@@ -188,7 +188,6 @@ zvs-ai-studio/
 │  │     ├─ indexing/ downloads/ runtimes/ tools/ documents/
 │  │     ├─ browser/             # pure browser policy, lifecycle, automation policy
 │  │     └─ platform/            # paths, logger, ids, clock, events, archive, metrics
-│  ├─ zvs-pipe/                  # the CLI pipe: per-user named pipe, owner checks
 │  └─ zvs-jobd/                  # sidecar binary, thin wrapper over zvs-core
 ├─ design/                       # the maket (source of truth for UI)
 ├─ docs/                         # this file, ADRs
@@ -345,151 +344,17 @@ shell, no HTTP. Every command re-checks the caller's webview label. Tauri's isol
 filters messages before they reach the core. Adding a third command is a security decision,
 not a convenience.
 
-### The CLI pipe
+### IPC caller policy
 
-The `aistudio` console client is the only caller that is not a webview. It reaches the host
-over a named pipe, `\\.\pipe\zvs-ai-studio-cli-<user SID>`, served by the running app
-(`crates/zvs-pipe`, `zvs-studio/src/cli.rs`). Any process of the same user can open that pipe,
-so the rules below treat the console as a less trusted caller than the studio window:
+The studio webview dispatches through the contract as `Caller::Studio`. The browser
+chrome and computer panel use dedicated commands and cannot dispatch through the
+studio contract. The IPC policy table has one entry per contract channel in
+contract order. Each entry records its effect (`read`, `act`, or `loosen`).
 
-- **Owner only.** The pipe is created as the first instance with a protected DACL that grants
-  access to the current user's SID alone, and it rejects remote clients. The client reads the
-  server's process token through `GetNamedPipeServerProcessId` and refuses a pipe served by
-  another user, so a squatted name is never trusted.
-- **Greeting first.** Nothing is sent before the client says `hello` with the protocol
-  version; only then is it subscribed to the event channel. A line over 8 MiB or a malformed
-  message drops the connection.
-- **Every call names its caller; a policy table decides (TASK_081, 2026-11-13).**
-  `IpcServer::dispatch(caller, channel, payload)` takes a `Caller`: `Studio` from `ipc_call`,
-  `Cli { connection }` from the pipe. `BrowserUi` and `Panel` name the browser chrome and the
-  computer panel, which have their own commands and are admitted to no channel. Every handler
-  receives the caller (`handle_as`; `handle` ignores it). `zvs_host::ipc::POLICY`
-  (`ipc/policy.rs`) has exactly one row per contract channel, in contract order, and a test
-  fails when a channel has none. A row names the callers allowed, an `effect` — `read`, `act`
-  or `loosen` — and a dialog `scope`: `Dialog(field)`, `Run(field)`, `Shell(field)`,
-  `Owner(field)` or `Any`. The studio is admitted to every row. The console is admitted only to
-  the rows marked for it: chat, folder and run answers, the execution policy, provider and
-  model listings, skills and MCP servers. Secrets, settings, accounts, provider editing,
-  `cli.install`/`cli.uninstall` and the `cli.connections.*`/`cli.consents.*` channels stay
-  studio-only. A caller outside a row's callers gets `PermissionDenied`. Admitting the console
-  to another row, or marking a row `loosen`, is a security decision, as above.
-  Policy rules (TASK_080, 2026-11-12): `execPolicy.allowRule` takes only
-  `{ runId, approvalId, scope }` for an approval still pending on that run, and the host builds
-  the rule from the action it reviewed for that approval; nothing the client sends becomes part
-  of the rule. The console may list rules (`execPolicy.rules`); `execPolicy.removeRule` and
-  `execPolicy.confirmPack` stay studio-only.
-  Account exception (2026-11-01, widened from the Copilot-only login of 2026-10-31):
-  `cli.accounts.link` and `cli.accounts.cancelLink` are allowed. They take only an account
-  family (`openai`, `copilot`, `qwen-web`, `zai-web`); the sign-in runs in the app's own
-  account flow, then the host creates or re-enables that account's account-mode text provider
-  and discovers models through the existing services. No caller supplied URL, credential,
-  account id or provider patch is honoured. `/desktop` needs no channel: the client launches
-  the app with a `zvs-studio://conversation/<id>` link, the same entry point a toast uses.
-  MCP exception (2026-11-01): `cli.mcp.create`, `mcp.signIn` and `mcp.cancelSignIn` are
-  allowed, so `/mcp add` can connect a server. `cli.mcp.create` takes the studio's
-  `CreateMcpServerInput` but refuses any env or header value that refers to a stored secret
-  (`PermissionDenied`), so a console caller cannot aim a saved credential at an address of
-  its choosing; literal values only. Sign-in is the studio's own OAuth flow — the host opens
-  the system browser and keeps the grant — and takes only a server id. `mcp.create`,
-  `mcp.update`, `mcp.remove` and `mcp.signOut` stay studio-only. `mcp.get` is allowed for
-  `/mcp inspect`: it is read-only and returns the same server record `mcp.list` already gives
-  the console, plus the discovered tools, resources and prompts; the console shows env and
-  header names only, never their values.
-  Chat activity (2026-11-18): `chat.activity` is allowed for `/status`. It takes no input
-  and returns workspace-wide token totals, reply durations, streaks and UTC daily counts
-  from saved, completed chat replies. It returns no dialog identifiers, prompts or messages.
-  Limits (2026-10-31): `providers.usage` is allowed for the `/context` panel. It is read-only,
-  takes only a provider id and returns the same `ProviderUsageDto` the studio meter shows;
-  no credential, account detail or provider setting leaves the host.
-  Background processes (2026-11-01, TASK_048_EXTRA_2): `shells.list`, `shells.output` and
-  `shells.kill` are allowed, so the console can see and stop what an agent left running.
-  They reach only processes the background service started (never an arbitrary pid), list by
-  dialog id, and `shells.kill` stops a process tree that the person already approved starting.
-  Goals (2026-11-01, TASK_048_EXTRA_3): `chat.goal.stop` and `chat.goal.continue` are allowed,
-  so `/goal stop`, `/goal continue` and Ctrl+C work from the console. Both take only a dialog
-  id; stop cancels the dialog's own turn, and continue starts a turn that is approved and
-  policed exactly like one sent with `chat.send`.
-  Saved dialog changes from the console (`chat.conversations.rename`, `pin`, and `branch`)
-  require the source dialog to be opened by that connection. The existing chat service
-  performs the edits and reserves the source when branching. `skills.get` lets the
-  console read details for a skill from the existing catalog.
-  Subagents (2026-11-01, TASK_048_EXTRA_4): `cli.subagents.cancel { runId }` is allowed, so
-  the console can stop one subagent without cancelling its turn. It is a narrow CLI-only
-  channel in the `cli.mcp.create` pattern: it accepts only a run of kind `subagent` whose
-  parent is a `chat` run of the same dialog, and only when that dialog exists; anything else is
-  refused with `PermissionDenied`. `runs.cancel`, `subagents.get` and `subagents.set` stay
-  studio-only.
-  Message queue (2026-11-02): `chat.queue.list`, `chat.queue.add`, `chat.queue.edit`,
-  `chat.queue.remove` and `chat.queue.flush` are allowed. They take only a dialog id and the
-  person's own text; a queued message is sent exactly like one from `chat.send` (same graph,
-  approvals and policy), and nothing in the queue reaches the model before that.
-  Compaction and settings (2026-11-13): `chat.compact` and `chat.compactions.undo` are allowed
-  for `/compact`; both take only a dialog the console opened and change nothing but that
-  dialog's summary rows. `chat.cancel` also stops that dialog's compaction job. `assistant.get`
-  and `assistant.set` are allowed for `/config`: they switch automatic compaction and recaps
-  and keep the summarizer list the studio set, which `set` validates like the studio's call.
-  `cli.preferences.get` and `.set` stay studio-only; the console reads its own file.
-  Attachments (2026-11-03): `vectorStores.list` and `chat.conversations.updateStores` are
-  allowed for user-selected store attachments, together with the narrow
-  `cli.images.import { id, paths }` channel. Image paths come from an explicit selection
-  in the CLI composer or a pasted absolute path, never a model tool. The host checks the
-  conversation, validates the path DTO, and imports through `ImageLoader` with the same
-  format, size, count, integrity and conversation quota checks as the native image picker.
-  Bytes and manifests stay in the conversation's `attachments` folder. The CLI checks image
-  support before composing a turn; the chat service also checks it before sending.
-- **Loosening from the console needs the studio window (TASK_081, 2026-11-13).** For a console
-  caller the host holds every call that would loosen access: `execPolicy.set` to a less strict
-  mode or a different judge, `execPolicy.allowRule`, `runs.approve` with `always`,
-  `folders.answer` with `always`, or `cli.open` with `grantAlways` for a folder without a
-  permanent grant. The studio window is brought forward and shows a confirmation
-  naming the change and its source (`cli.consents.list`, `cli.consents.answer`, and a `step`
-  event with domain `cli` on every change). The change applies only on confirmation. A decline,
-  a closed connection or 60 s without an answer fail the call with `PermissionDenied`.
-  Tightening applies at once. With no studio window attached to the event bus the call fails
-  at once with `CLI_STUDIO_REQUIRED`. While a change is held the connection gets a pipe-only
-  `consent` notice and the console shows «Ожидает подтверждения в приложении». The setting
-  `cli.confirmLoosening` («Параметры → Командная строка», studio-only, on by default) can let
-  mode and judge changes through without a confirmation. `no-restrictions`, allow rules,
-  `always` answers are confirmed either way. A confirmed startup grant is saved immediately
-  for the canonical working folder, including when the session ends before creating a dialog.
-- **A connection reaches its own dialogs only.** A connection owns the dialogs it created
-  (`chat.conversations.create`) or successfully opened (`chat.conversations.get`). Opening an
-  existing dialog is always allowed without studio confirmation, regardless of the execution
-  policy or `cli.confirmLoosening` setting (2026-11-14); failed opens do not grant ownership.
-  A call that names another dialog, or a run or background process of another dialog, is
-  refused with `CLI_DIALOG_REFUSED`. A connection receives events only for runs whose subject
-  is one of its dialogs, so approvals and questions raised in the studio's other dialogs never
-  reach it. When the studio and a connection both have a dialog open, its approvals and
-  questions reach both; the first answer wins and the other side sees `Conflict`.
-- **The client image is logged, not trusted.** On connect the shell reads the client's process
-  id (`GetNamedPipeClientProcessId`) and image path, logs both, and marks the connection
-  `recognised` when the path is the installed `aistudio.exe`. An unrecognised client is held to
-  the same rules, and the confirmation names its image. A same-user process can run the real
-  `aistudio.exe` or open the pipe itself, so the check raises the bar but is not a boundary,
-  and the client is not authenticated with a secret: anything the client could read, such a
-  process could read too. «Параметры → Командная строка» lists the active connections with
-  «Отключить».
-- **Account checks are announced.** When the account gateway shows a vendor's browser check
-  (§12), every CLI connection gets a pipe-only `notice`, also on connect while the check is
-  still shown. The client lets the app take the foreground (`AllowSetForegroundWindow`) and
-  sends `focusVerification`, which reveals the check window again. Nothing is solved for the
-  person; the check is still passed in the vendor's own page.
-
-`cli.install` puts the folder holding `aistudio.exe` on the **user** `Path` (HKCU, no
-elevation) and turns the tray on, so the app keeps serving the pipe with its window closed.
-Starting the CLI initializes its own database, services and event bus. OpenAI and Copilot
-turns and local MCP use the CLI host. Desktop registers its absolute executable path as
-`desktop_executable` in shared `AI Studio/layout.json`. The CLI can start Desktop for an
-explicit browser or retrieval action or `/desktop dialog`. Browser turns use the Desktop
-pipe and its existing consent gate. The scoped `cli.vectors.search` channel requires an
-owned dialog and verifies that the requested store is attached to that dialog.
-
-Each app projects the two dialog roots into its own SQLite index and refreshes from JSONL
-checkpoints. New work is stored in the creator’s root. The shared metadata directory holds
-one writer lock per dialog and a lock covering history publication and projection refresh.
-Both apps read portable chat overrides from the dialog’s `.settings` and portable tool
-restrictions from shared `metadata/dialog-access.toml`. Portable restrictions deny tools
-before tool admission. Approvals and signed allow rules belong to their granting host.
+Desktop projects its dialog history into SQLite from local JSONL checkpoints.
+It reads portable chat overrides from the dialog's `.settings` and tool
+restrictions from `metadata/dialog-access.toml`. The restrictions deny tools
+before admission.
 
 ---
 
@@ -534,9 +399,8 @@ repositories.
 - `rusqlite` (bundled SQLite) opened in **WAL** mode, `foreign_keys = ON`,
   `busy_timeout = 5000`, `synchronous = NORMAL`. One connection, one writer.
 - Windows resolves the vendor base through the Local App Data known folder. Under `ZVS`,
-  `AI Studio Desktop` owns the desktop state, `AI Studio` holds shared skills, package caches,
-  provider credentials and link metadata, and `AI Studio CLI` is reserved for the standalone
-  CLI. Development roots use the `-Dev` suffix. `ZVS_DATA_DIR` keeps E2E state isolated.
+  `AI Studio Desktop` owns the desktop state. `AI Studio` holds skills, package caches, and
+  provider credentials. Development roots use the `-Dev` suffix. `ZVS_DATA_DIR` keeps E2E state isolated.
   The Desktop root is split by lifecycle —
   `data`, `assets`, `indexes`, `profiles`, `cache`, `temp`, `logs`, `backups` — and
   `StudioPaths` is the only place that names a folder in it. The tree, the lifecycle rules and
@@ -551,9 +415,8 @@ repositories.
   progress window, and refuses a root written by a newer build with the recovery window.
   Expected versions are constants of the build, never environment variables. The layout
   2 → 3 step relocates the Desktop root, moves installed skills into the shared root and
-  adopts eligible encrypted provider credentials. Either executable can initialize the
-  versioned shared root through `zvs-host::boot::shared`. Regular dialogs stay in their
-  owning app's root, and shared link metadata records their locations.
+  adopts eligible encrypted provider credentials. Desktop initializes the versioned shared
+  root through `zvs-host::boot::shared` and keeps dialogs in its state root.
 - Paths that record where an installed resource lives (`download.target_path`, `skill.path`)
   are stored relative to their root (`assets:models/x.gguf`, `skills:example`), so moving
   a root rewrites no rows that already use its prefix.
@@ -823,13 +686,13 @@ Core concepts:
   **Management.** `notes.list`, `notes.read` (by name or id; `NOT_FOUND` renders «Заметка
   удалена»), `notes.save` (with the content hash the editor loaded; a changed file is a
   `CONFLICT`), `notes.rename` and `notes.remove` go through `Services.notes`; list, read and
-  remove are console channels scoped to the dialog. Deletion is final; branching copies
+  remove operate on the selected dialog. Deletion is final. Branching copies
   `work/`, so a branch gets its own copies.
 - **Message queue** (`services/chat/queue.rs`, 2026-11-02). While a dialog has a running turn
   (or an active goal), a message from the person goes to a per-dialog queue held in host
   memory (`chat.queue.*`, at most `CHAT_QUEUE_MAX` = 10, lost on restart); every change is
   broadcast as a `step` with `domain: "queue"` (`ChatQueueStepDto`) on its own stream, so the
-  desktop app and the CLI show the same queue. When the turn ends `ok`, everything queued
+  desktop app shows the queue. When the turn ends `ok`, everything queued
   starts one turn: the messages are stored as separate `user` messages in order and the turn
   answers the last. A cancelled or failed turn keeps the queue unsent. `chat.queue.flush`
   («Отправить все сейчас») sends at once when the dialog is idle; during a turn it marks the
@@ -1143,7 +1006,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
     multiply `JUDGE_CALLS_PER_RUN`. Audit is per call, as for any admitted call.
   - *Approvals.* A child's approval is created on the child run and re-emitted on the
     parent's stream with the dialog's `conversationId` and `subagent: { runId, label }`. It
-    reaches the same desktop surfaces (titled «Субагент: …») and the same console prompts;
+    reaches the same desktop surfaces (titled «Субагент: …»);
     answers go to the child run id, and the first answer wins.
   - *Folders.* The child uses the dialog's working folder and its stored `always` and
     `conversation` grants; a once-grant lives in the parent's own `FolderCall` and is never
@@ -1173,7 +1036,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   messages can be replaced, for the model only, by one summary.
   - *Preferences.* `AssistantPreferencesDto { autoCompact, recaps, summarizerModels }` lives
     under the reserved setting key `assistant` (refused by `settings.set`) and is reached
-    through `assistant.get` and `assistant.set`, from the studio and the console. Both
+    through `assistant.get` and `assistant.set`, from the studio. Both
     switches default to on. The summarizer is the first usable model of the list (no tool
     support needed), then the dialog's model; a model that fails is skipped for the next one.
   - *Storage.* `chat_compaction` rows (migration 0044) name a boundary message; the messages
@@ -1198,8 +1061,6 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   - *Recaps.* After a turn ends `ok`, a turn with tool calls (or a goal turn) starts a
     `chat.recap` `job` run that writes `MessageDto.recap` (Russian, at most `RECAP_MAX`) and
     emits `ChatRecapStepDto`. Recaps are display only and never sent to the model.
-  - *Console.* The console keeps its own `preferences.json` (`CliPreferencesDto { autoCopy }`)
-    beside `theme.json`; the studio edits it through `cli.preferences.get` and `.set`.
 - Sidecar runs with the app's privileges but no elevated rights; workspace roots are an
   explicit allow-list checked host-side, not in Rust.
 - **Folder access** (`zvs-host/src/workspace/`, TASK_036_EXTRA_1). A chat may bind one
@@ -1228,9 +1089,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   grants of a run (`hold`, `held`, `release`); the gatekeeper drops a folder or app resource
   that it covers before asking (`uncovered`). The folder, app, site and tier repositories are
   views over the table, so `folders.*`, `browserSites.*`, `computer.grants` and
-  `computer.revoke` keep their DTOs. A `cli-confirmed` grant is one answered `always` or
-  `conversation` from the console (`folders.answer`, `runs.approve`) after the studio confirmed
-  it. Every approval uses one scope vocabulary, «Один раз», «В этом диалоге», «Всегда»
+  `computer.revoke` keep their DTOs. Every approval uses one scope vocabulary, «Один раз», «В этом диалоге», «Всегда»
   (`features/access/accessCopy.ts`).
 - **«Доступ» page** (System group, replaces «Разрешения»). `access.list` returns the mode and
   the judge, folder, site and app grants, tool tier rows and user rules in one `AccessListDto`.
@@ -1328,7 +1187,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   note; wake-ups happen in every execution policy mode (DECISION: option a); nothing wakes
   after a restart because no process survives one. The wake-up turn emits a `step` with
   `domain: "wake"` (`ChatWakeStepDto`, carrying the event message) so that the desktop app
-  and the CLI attach to it while their prompt is idle.
+  attaches to it while the composer is idle.
 - **Created files** (`zvs-host/src/artifacts.rs`, TASK_043). After a skill script runs, the
   documents it created or changed in its scratch folder (and paths named in its arguments) are
   recorded by reference in `<app data>/conversations/<id>/outputs/manifest.json` and reported in
@@ -1560,8 +1419,8 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   PowerShell, `cmd`, `wsl`, Python, JavaScript runtimes, script hosts), a plan that carries a
   script source, an action the vendor pack asks about or denies, and, for `folder`, anything
   outside the working folder or a conversation without one. A vendor rule keyed on
-  `scriptString` is never outranked by a user `allow`. «Always» is offered, in the console and
-  in the chat approval card, for processes in `safety-ask` and `auto-bypass` and for file
+  `scriptString` is never outranked by a user `allow`. The chat approval card offers «Always»
+  for processes in `safety-ask` and `auto-bypass` and for file
   changes in `auto-bypass`, never for a script file or script string. **Integrity**: every pack
   the host writes gets a keyed BLAKE3 MAC beside it (`<pack>.mac`); the key is generated once
   and kept sealed by the OS keychain in the `exec.policy.packKey` setting. A pack whose MAC is
@@ -1763,10 +1622,8 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   per-user NSIS installer; the sidecar ships as a bundle resource that lands next to the
   executable. Release builds on Windows link the C runtime statically (`crt-static`, set by
   `scripts/tauri.mjs`), so the installer needs no Visual C++ Redistributable.
-- One executable holds the shell, the host, `zvs-core` and SQLite. The other artefacts are
-  the `zvs-jobd` sidecar, placed next to the executable, and the `aistudio` console client in
-  its own `cli\` folder, so that putting it on the user `Path` exposes nothing else (§7). No
-  native module is rebuilt and no Node runtime ships.
+- One executable holds the shell, the host, `zvs-core` and SQLite. The `zvs-jobd` sidecar
+  sits next to it. No Node runtime ships.
 - WebView2 is a runtime dependency. The installer's `webviewInstallMode` is decided in
   TASK_056.
 - **Windows first** (the development target); macOS and Linux are structurally supported but

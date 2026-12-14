@@ -18,7 +18,6 @@ import {
   mdiBrain,
   mdiChevronDown,
   mdiCogOutline,
-  mdiConsole,
   mdiDevices,
   mdiFileExportOutline,
   mdiFileImportOutline,
@@ -48,30 +47,6 @@ import { MeterBar, StackedBar, percent } from "../../ui/molecules/StackedBar";
 import ActivePill from "../../ui/motion/ActivePill";
 import FadeIn from "../../ui/motion/FadeIn";
 import { useStore } from "../../stores/useStore";
-import {
-  CLI_CHECKING,
-  CLI_TITLE,
-  CLI_COMMAND,
-  CLI_APPEARANCE_TITLE,
-  CLI_ACCESS_TITLE,
-  CLI_AUTO_COPY_ROW,
-  CLI_GENERAL_TITLE,
-  CLI_CONFIRM_ROW,
-  CLI_CONNECTIONS_EMPTY,
-  CLI_CONNECTIONS_HINT,
-  CLI_CONNECTIONS_LABEL,
-  CLI_CONNECTIONS_SETTING_ID,
-  CLI_DISCONNECT,
-  CLI_INSTALLED,
-  CLI_NOT_BUNDLED,
-  CLI_NOT_INSTALLED,
-  CLI_SETTING_ID,
-  CLI_THEME_HINT,
-  CLI_THEME_LABEL,
-  CLI_THEME_SETTING_ID,
-  cliClientLine,
-} from "./cliCopy";
-import CliThemes from "./CliThemes";
 import {
   FONT_FAMILIES,
   FONT_SIZES,
@@ -119,7 +94,6 @@ import {
   TOGGLE_OFF,
   TOGGLE_ON,
   appRows,
-  cliRows,
   fontSizeLabel,
   type InfoRow,
   type ToggleRowCopy,
@@ -238,7 +212,6 @@ const SECTION_ICONS: Record<PreferenceSection, string> = {
   about: mdiInformationOutline,
   diagnostics: mdiPulse,
   components: mdiPackageVariantClosed,
-  cli: mdiConsole,
   voice: mdiMicrophoneOutline,
   browser: mdiWeb,
   device: mdiDevices,
@@ -872,137 +845,6 @@ const MemorySection = observer(function MemorySection() {
   );
 });
 
-const CliSection = observer(function CliSection() {
-  const { cli, ui } = useStore();
-  useEffect(() => {
-    void cli.load();
-  }, [cli]);
-  const status = cli.status;
-  const state =
-    status === null
-      ? CLI_CHECKING
-      : !status.available
-        ? CLI_NOT_BUNDLED
-        : status.installed
-          ? CLI_INSTALLED
-          : CLI_NOT_INSTALLED;
-  return (
-    <div className="flex flex-col gap-6">
-      <div
-        data-setting={CLI_SETTING_ID}
-        data-setting-highlighted={ui.preferenceTarget === CLI_SETTING_ID || undefined}
-        className="flex flex-col gap-2 rounded-card border border-line bg-tile px-4 py-3.5"
-      >
-        <div className="flex items-center gap-3.5">
-          <span className="flex size-10 flex-none items-center justify-center rounded-control bg-main-800 text-main-200">
-            <Icon path={mdiConsole} size={20} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-[13px] font-medium text-main-100">{CLI_TITLE}</span>
-            <span className="text-[12px] text-main-500">
-              {status?.command ?? CLI_COMMAND} · {state}
-            </span>
-          </div>
-          <Toggle
-            label={cli.installed ? TOGGLE_ON : TOGGLE_OFF}
-            checked={cli.installed}
-            disabled={cli.busy || status === null || (!cli.installed && !cli.available)}
-            onChange={(enabled) => void (enabled ? cli.install() : cli.uninstall())}
-          />
-        </div>
-        {cli.error === null ? null : (
-          <p role="alert" className="m-0 text-[12px] text-err">
-            {cli.error}
-          </p>
-        )}
-        {cli.notice === null ? null : (
-          <p role="status" className="m-0 text-[12px] text-main-500">
-            {cli.notice}
-          </p>
-        )}
-      </div>
-      <PreferenceContainer title={CLI_APPEARANCE_TITLE}>
-        <SettingRow
-          id={CLI_THEME_SETTING_ID}
-          label={CLI_THEME_LABEL}
-          hint={CLI_THEME_HINT}
-          error={cli.themeError ?? undefined}
-          stacked
-        >
-          <CliThemes />
-        </SettingRow>
-      </PreferenceContainer>
-      <PreferenceContainer title={CLI_GENERAL_TITLE}>
-        <SettingRow
-          id={CLI_AUTO_COPY_ROW.key}
-          label={CLI_AUTO_COPY_ROW.label}
-          hint={CLI_AUTO_COPY_ROW.hint}
-          error={cli.preferencesError ?? undefined}
-        >
-          <Toggle
-            label={cli.autoCopy === true ? TOGGLE_ON : TOGGLE_OFF}
-            checked={cli.autoCopy === true}
-            disabled={cli.autoCopy === null}
-            onChange={(value) => void cli.setAutoCopy(value)}
-          />
-        </SettingRow>
-      </PreferenceContainer>
-      <PreferenceContainer title={CLI_ACCESS_TITLE}>
-        <ToggleSettingRow row={CLI_CONFIRM_ROW} />
-        <CliConnectionsRow />
-      </PreferenceContainer>
-    </div>
-  );
-});
-
-const CliConnectionsRow = observer(function CliConnectionsRow() {
-  const { cliAccess } = useStore();
-  useEffect(() => {
-    cliAccess.start();
-    void cliAccess.refresh();
-  }, [cliAccess]);
-  return (
-    <SettingRow
-      id={CLI_CONNECTIONS_SETTING_ID}
-      label={CLI_CONNECTIONS_LABEL}
-      hint={cliAccess.connections.length === 0 ? CLI_CONNECTIONS_EMPTY : CLI_CONNECTIONS_HINT}
-      error={cliAccess.error ?? undefined}
-      stacked={cliAccess.connections.length > 0}
-    >
-      {cliAccess.connections.length === 0 ? null : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {cliAccess.connections.map((connection) => (
-            <li
-              key={connection.id}
-              className="flex items-center justify-between gap-3 rounded-card border border-line bg-tile px-3.5 py-2.5"
-            >
-              <div className="min-w-0">
-                <p
-                  className={`m-0 text-[13px] ${connection.recognised ? "text-main-100" : "text-err"}`}
-                >
-                  {cliClientLine(connection)}
-                </p>
-                {connection.image === null ? null : (
-                  <p className="m-0 truncate text-[12px] text-main-500" title={connection.image}>
-                    {connection.image}
-                  </p>
-                )}
-              </div>
-              <Button
-                tone="secondary"
-                size="sm"
-                onClick={() => void cliAccess.disconnect(connection.id)}
-              >
-                {CLI_DISCONNECT}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </SettingRow>
-  );
-});
-
 const VoiceModelAdvice = observer(function VoiceModelAdvice() {
   const { voice } = useStore();
   const model = voice.recommended;
@@ -1312,9 +1154,6 @@ const AboutSection = observer(function AboutSection() {
       </div>
       <PreferenceContainer title={INSTALLATION_TITLE}>
         <InfoTableRows group="app" rows={appRows()} />
-        <div className="border-t border-line">
-          <InfoTableRows group="cli" rows={cliRows()} />
-        </div>
       </PreferenceContainer>
       <section className="flex flex-col gap-3">
         <h3 className="m-0 text-[13px] font-medium text-main-100">{DIAGNOSTICS_TITLE}</h3>
@@ -1423,7 +1262,6 @@ function PreferencesWorkspace() {
                     <ToggleSettingRow row={DIAGNOSTICS_ROW} />
                   </div>
                 ) : null}
-                {section === "cli" ? <CliSection /> : null}
                 {section === "voice" ? <VoiceSection /> : null}
                 {section === "browser" ? <BrowserPreferences /> : null}
                 {section === "device" ? <DevicePreferences /> : null}

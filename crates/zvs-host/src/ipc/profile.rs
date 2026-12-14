@@ -39,11 +39,7 @@ mod tests {
             .dispatch(Caller::Studio, "profile.avatar", Value::Null)
             .await;
         assert_eq!(response["ok"], true, "{response}");
-        for caller in [
-            Caller::Cli { connection: 1 },
-            Caller::BrowserUi,
-            Caller::Panel,
-        ] {
+        for caller in [Caller::Panel, Caller::BrowserUi, Caller::Panel] {
             let response = server.dispatch(caller, "profile.avatar", Value::Null).await;
             assert_eq!(response["error"]["code"], "PERMISSION_DENIED");
         }

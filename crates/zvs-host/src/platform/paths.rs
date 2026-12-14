@@ -1,14 +1,13 @@
 use std::path::{Path, PathBuf};
 
 use zvs_contract::Timestamp;
-use zvs_contract::layout::{self, CLI_STATE_FOLDER, SHARED_STATE_FOLDER};
+use zvs_contract::layout::{self, SHARED_STATE_FOLDER};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudioLayout {
     pub desktop: PathBuf,
     pub previous_desktop: Option<PathBuf>,
     pub shared: SharedPaths,
-    pub cli: PathBuf,
 }
 
 impl StudioLayout {
@@ -21,14 +20,12 @@ impl StudioLayout {
                 SHARED_STATE_FOLDER,
                 development,
             )),
-            cli: layout::app_root(local_data, CLI_STATE_FOLDER, development),
         }
     }
 
     pub fn isolated(root: PathBuf) -> Self {
         Self {
             shared: SharedPaths::new(root.join(SHARED_STATE_FOLDER)),
-            cli: root.join(CLI_STATE_FOLDER),
             desktop: root,
             previous_desktop: None,
         }
@@ -84,7 +81,6 @@ pub struct StudioPaths {
     pub skills_dir: PathBuf,
     pub dashboards_dir: PathBuf,
     pub policy_dir: PathBuf,
-    pub cli_settings_dir: PathBuf,
     pub assets_dir: PathBuf,
     pub toolchain_dir: PathBuf,
     pub computer_dir: PathBuf,
@@ -111,21 +107,10 @@ pub struct StudioPaths {
     pub resources_dir: PathBuf,
     pub notification_icon: PathBuf,
     pub sidecar_path: PathBuf,
-    pub cli_path: PathBuf,
     pub packaged: bool,
 }
 
 pub const SIDECAR_NAME: &str = "zvs-jobd";
-pub const CLI_FOLDER: &str = "cli";
-
-pub fn cli_path(executable_dir: &Path, packaged: bool) -> PathBuf {
-    let name = format!("{}.exe", zvs_contract::CLI_COMMAND);
-    if packaged {
-        executable_dir.join(CLI_FOLDER).join(name)
-    } else {
-        executable_dir.join(name)
-    }
-}
 
 pub fn sidecar_file_name(windows: bool) -> String {
     if windows {
@@ -169,7 +154,6 @@ impl StudioPaths {
             skills_dir: nested(&data, &["library", "skills"]),
             dashboards_dir: nested(&data, &["library", "dashboards"]),
             policy_dir: nested(&data, &["library", "policy"]),
-            cli_settings_dir: zvs_contract::layout::cli_settings_dir(root),
             data_dir: data,
             toolchain_dir: assets.join("toolchain"),
             computer_dir: nested(&assets, &["environments", "computer"]),
@@ -197,7 +181,6 @@ impl StudioPaths {
             resources_dir: env.resource_dir.clone(),
             notification_icon: nested(&env.resource_dir, &NOTIFICATION_ICON),
             sidecar_path: sidecar_path(&env.executable_dir, cfg!(windows)),
-            cli_path: cli_path(&env.executable_dir, env.packaged),
             packaged: env.packaged,
         }
     }
@@ -493,10 +476,6 @@ mod tests {
             paths.policy_dir,
             root.join("data").join("library").join("policy")
         );
-        assert_eq!(
-            paths.cli_settings_dir,
-            root.join("data").join("settings").join("cli")
-        );
         assert_eq!(paths.toolchain_dir, root.join("assets").join("toolchain"));
         assert_eq!(
             paths.computer_dir,
@@ -581,16 +560,6 @@ mod tests {
             StoredPaths::default().decode("assets:x"),
             PathBuf::from("assets:x")
         );
-    }
-
-    #[test]
-    fn the_cli_has_its_own_folder_once_installed() {
-        let installed = std::env::temp_dir().join("ZVS AI Studio");
-        assert_eq!(
-            cli_path(&installed, true),
-            installed.join("cli").join("aistudio.exe")
-        );
-        assert_eq!(cli_path(&installed, false), installed.join("aistudio.exe"));
     }
 
     #[test]

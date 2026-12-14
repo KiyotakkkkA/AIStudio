@@ -816,10 +816,6 @@ const TABLE: &[(&str, Check)] = &[
         round_trip::<zvs_contract::ImageAttachmentDto>,
     ),
     (
-        "images/CliImageImportInput",
-        round_trip::<zvs_contract::CliImageImportInput>,
-    ),
-    (
         "images/ImageReadInput",
         round_trip::<zvs_contract::ImageReadInput>,
     ),
@@ -1385,32 +1381,6 @@ const TABLE: &[(&str, Check)] = &[
         round_trip::<zvs_contract::SubagentPreferencesDto>,
     ),
     (
-        "subagents/CliSubagentCancelInput",
-        round_trip::<zvs_contract::CliSubagentCancelInput>,
-    ),
-    ("cli/CliOpenInput", round_trip::<zvs_contract::CliOpenInput>),
-    (
-        "cli/CliVectorReadInput",
-        round_trip::<zvs_contract::CliVectorReadInput>,
-    ),
-    (
-        "cli/CliVectorSearchInput",
-        round_trip::<zvs_contract::CliVectorSearchInput>,
-    ),
-    (
-        "cli/CliSessionDto",
-        round_trip::<zvs_contract::CliSessionDto>,
-    ),
-    (
-        "cli/CliInstallDto",
-        round_trip::<zvs_contract::CliInstallDto>,
-    ),
-    ("cli/CliThemeDto", round_trip::<zvs_contract::CliThemeDto>),
-    (
-        "cli/CliPreferencesDto",
-        round_trip::<zvs_contract::CliPreferencesDto>,
-    ),
-    (
         "assistant/AssistantPreferencesDto",
         round_trip::<zvs_contract::AssistantPreferencesDto>,
     ),
@@ -1433,22 +1403,6 @@ const TABLE: &[(&str, Check)] = &[
     (
         "chat/ChatRecapStepDto",
         round_trip::<zvs_contract::ChatRecapStepDto>,
-    ),
-    (
-        "cli/CliConnectionDto",
-        round_trip::<zvs_contract::CliConnectionDto>,
-    ),
-    (
-        "cli/CliConnectionRef",
-        round_trip::<zvs_contract::CliConnectionRef>,
-    ),
-    (
-        "cli/CliConsentDto",
-        round_trip::<zvs_contract::CliConsentDto>,
-    ),
-    (
-        "cli/CliConsentAnswerInput",
-        round_trip::<zvs_contract::CliConsentAnswerInput>,
     ),
     (
         "voice/RecordingDeviceDto",

@@ -15,11 +15,11 @@ use zvs_contract::{
 
 use crate::drivers::mcp::{default_spawn, kill_tree};
 use crate::platform::clock::SharedClock;
+use crate::platform::console_text::ConsoleText;
 use crate::platform::events::{EventBus, StreamHandle};
 use crate::platform::ids::new_id;
 use crate::terminal::service::trim_scrollback;
 use crate::toolchain::LaunchSpec;
-use zvs_pipe::ConsoleText;
 
 pub const SHELL_MISSING: &str = "Фоновый процесс не найден";
 pub const OWNER_LIMIT: &str = "Запущено максимальное число фоновых процессов для этого диалога";

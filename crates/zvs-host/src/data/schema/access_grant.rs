@@ -104,7 +104,6 @@ text_column!(GrantDecision);
 text_column!(GrantScope);
 
 pub const GRANTED_BY_USER: &str = "user";
-pub const GRANTED_BY_CLI: &str = "cli-confirmed";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccessGrantRow {

@@ -27,15 +27,6 @@ import {
 import { ENABLED_ROW, MEMORY_RECORDS_ROW, MODEL_ROW } from "../memory/memoryCopy";
 import { ABOUT_ROW, STYLE_ROW, TOOL_CALLS_ROW } from "./profileCopy";
 import {
-  CLI_CONFIRM_ROW,
-  CLI_CONNECTIONS_LABEL,
-  CLI_CONNECTIONS_SETTING_ID,
-  CLI_SETTING_ID,
-  CLI_THEME_LABEL,
-  CLI_THEME_SETTING_ID,
-  CLI_TITLE,
-} from "./cliCopy";
-import {
   STORAGE_RESET_LABEL,
   STORAGE_RESET_ID,
   STORAGE_CLEAR_CACHE,
@@ -77,7 +68,6 @@ import { EXTENSIONS_ID, EXTENSIONS_LABEL } from "../browser/browserExtensionsCop
 import {
   APP_ROW_LABELS,
   BACKGROUND_BLUR_LABEL,
-  CLI_ROW_LABELS,
   DIAGNOSTICS_ROW,
   FONT_FAMILY_LABEL,
   FONT_SIZE_LABEL,
@@ -121,7 +111,7 @@ export const SETTING_IDS = {
 
 const SEARCH_LIMIT = 8;
 
-export type AboutGroup = "app" | "cli";
+export type AboutGroup = "app";
 
 export function aboutSettingId(group: AboutGroup, label: string): string {
   return `about.${group}.${label}`;
@@ -201,10 +191,6 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { id: STORAGE_RESET_ID, section: "data", label: STORAGE_RESET_LABEL },
   { id: DIAGNOSTICS_ROW.key, section: "diagnostics", label: DIAGNOSTICS_ROW.label },
   { id: SETTING_IDS.components, section: "components", label: SECTION_LABELS.components },
-  { id: CLI_SETTING_ID, section: "cli", label: CLI_TITLE },
-  { id: CLI_THEME_SETTING_ID, section: "cli", label: CLI_THEME_LABEL },
-  { id: CLI_CONFIRM_ROW.key, section: "cli", label: CLI_CONFIRM_ROW.label },
-  { id: CLI_CONNECTIONS_SETTING_ID, section: "cli", label: CLI_CONNECTIONS_LABEL },
   { id: VOICE_DEVICE_ROW.key, section: "voice", label: VOICE_DEVICE_ROW.label },
   { id: VOICE_MODEL_ROW.key, section: "voice", label: VOICE_MODEL_ROW.label },
   { id: DEVICE_ENABLED_ID, section: "device", label: DEVICE_ENABLED_LABEL },
@@ -225,11 +211,6 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { id: SITES_ID, section: "browser", label: SITES_TITLE },
   ...Object.values(APP_ROW_LABELS).map((label) => ({
     id: aboutSettingId("app", label),
-    section: "about" as const,
-    label,
-  })),
-  ...Object.values(CLI_ROW_LABELS).map((label) => ({
-    id: aboutSettingId("cli", label),
     section: "about" as const,
     label,
   })),

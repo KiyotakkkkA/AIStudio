@@ -48,21 +48,13 @@ struct Commit<T> {
 
 pub struct DialogHistory {
     folders: ConversationFolders,
-    shared_locks: Option<PathBuf>,
 }
 
 impl DialogHistory {
     pub fn new(root: PathBuf) -> Self {
         Self {
             folders: ConversationFolders::new(root),
-            shared_locks: None,
         }
-    }
-
-    pub(crate) fn with_peer(mut self, peer: PathBuf, locks: PathBuf) -> Self {
-        self.folders = self.folders.with_peer(peer);
-        self.shared_locks = Some(locks);
-        self
     }
 
     pub fn replay(
@@ -90,9 +82,6 @@ impl DialogHistory {
 
     pub fn dialogs(&self) -> io::Result<Vec<String>> {
         let mut ids = Self::dialogs_at(self.folders.root())?;
-        if let Some(peer) = self.folders.peer() {
-            ids.extend(Self::dialogs_at(peer)?);
-        }
         ids.sort_unstable();
         ids.dedup();
         Ok(ids)
@@ -119,10 +108,7 @@ impl DialogHistory {
     }
 
     pub fn writer(&self, id: &str) -> io::Result<DialogWriter> {
-        let locks = self
-            .shared_locks
-            .clone()
-            .unwrap_or_else(|| self.folders.root().join(".locks"));
+        let locks = self.folders.root().join(".locks");
         std::fs::create_dir_all(extended(&locks))?;
         let lock = open(&locks.join(id))?;
         lock.try_lock().map_err(|error| match error {

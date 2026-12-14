@@ -54,11 +54,6 @@ fn routes() -> Vec<Route> {
             Some(Mode::Copy),
         ),
         route(
-            &["cli"],
-            |paths| paths.cli_settings_dir.clone(),
-            Some(Mode::Copy),
-        ),
-        route(
             &["downloads", "models"],
             |paths| paths.assets_dir.join("models"),
             Some(Mode::Link),
@@ -304,7 +299,6 @@ mod tests {
             &roaming.join("browser/extensions/ublock/manifest.json"),
             "{}",
         );
-        write(&roaming.join("cli/theme.json"), "{}");
         write(&roaming.join("cache/code-runs/r1/out.txt"), "out");
         write(&roaming.join("shell/notification.png"), "png");
         write(&roaming.join("backups/db-1.sqlite"), "backup");
@@ -384,7 +378,6 @@ mod tests {
                 .join("enabled/ublock/manifest.json")
                 .is_file()
         );
-        assert!(paths.cli_settings_dir.join("theme.json").is_file());
         assert!(paths.backups_dir.join("db-1.sqlite").is_file());
         assert!(
             paths

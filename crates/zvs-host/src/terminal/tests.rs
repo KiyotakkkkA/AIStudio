@@ -141,7 +141,7 @@ fn process(host: &Host) -> FakeProcess {
 #[test]
 fn a_split_utf8_sequence_waits_for_its_tail() {
     let bytes = "привет".as_bytes();
-    let mut decoder = zvs_pipe::ConsoleText::new();
+    let mut decoder = crate::platform::console_text::ConsoleText::new();
     assert_eq!(decoder.push(&bytes[..3]), "п");
     assert_eq!(decoder.push(&bytes[3..]), "ривет");
     assert!(decoder.finish().is_empty());

@@ -11,11 +11,10 @@ import AppShell from "../ui/templates/AppShell";
 import { ConversationId, HostEvent, NAVIGATION_STEP_DOMAIN } from "@zvs/shared";
 import { ROUTES } from "./routes";
 import { FxContext } from "../ui/motion/fx";
-import CliConsentModal from "../features/preferences/CliConsentModal";
 import StudioTitleBar from "./StudioTitleBar";
 
 function AppFrame() {
-  const { ui, chat, appSettings, browserSettings, cliAccess, profile } = useStore();
+  const { ui, chat, appSettings, browserSettings, profile } = useStore();
   const navigation = useAppNavigation();
   const restoredOnce = useRef(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -65,12 +64,11 @@ function AppFrame() {
     navigation.replace(ui.activeRoute);
     void appSettings.load();
     void browserSettings.load();
-    cliAccess.start();
     void appSettings.takePendingTarget().then((target) => {
       if (target?.kind === "conversation") follow(ROUTES.chat, target.conversationId);
       if (target?.kind === "downloads") follow(ROUTES.downloads);
     });
-  }, [ui.restored, ui.activeRoute, navigation, appSettings, browserSettings, cliAccess, follow]);
+  }, [ui.restored, ui.activeRoute, navigation, appSettings, browserSettings, follow]);
 
   const fx = useMemo(() => ({ motion: ui.motion, effects: ui.effects }), [ui.motion, ui.effects]);
 
@@ -128,7 +126,6 @@ function AppFrame() {
         >
           <Outlet context={avatarUrl} />
         </AppShell>
-        <CliConsentModal />
       </MotionConfig>
     </FxContext>
   );

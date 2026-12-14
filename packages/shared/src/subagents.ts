@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { RunId } from "./primitives/branded.js";
 
 export const SUBAGENT_DOMAIN = "subagent";
 export const SUBAGENT_MODELS_MAX = 5;
@@ -32,6 +31,3 @@ export const SubagentPreferencesDto = z.object({
   concurrency: z.number().int().min(SUBAGENT_CONCURRENCY_MIN).max(SUBAGENT_CONCURRENCY_MAX),
 });
 export type SubagentPreferencesDto = z.infer<typeof SubagentPreferencesDto>;
-
-export const CliSubagentCancelInput = z.object({ runId: RunId });
-export type CliSubagentCancelInput = z.infer<typeof CliSubagentCancelInput>;

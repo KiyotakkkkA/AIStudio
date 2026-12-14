@@ -8,9 +8,8 @@ import {
   TransferExportDto,
   TransferImportDto,
 } from "../dataTransfer.js";
-import { CLI_CONFIRM_SETTING_KEY } from "../cli.js";
 import { z } from "zod";
-import { CliImageImportInput, ImageAttachments, ImageDataDto, ImageReadInput } from "../images.js";
+import { ImageDataDto, ImageReadInput } from "../images.js";
 import { ChatAttachmentInput, ChatAttachmentsDto } from "../attachments.js";
 import { ProviderUsageDto } from "../providers/ProviderDto.js";
 import {
@@ -136,22 +135,9 @@ import {
   RemoveRuleInput,
   UserRulesDto,
 } from "../execPolicy.js";
-import { CliSubagentCancelInput, SubagentPreferencesDto } from "../subagents.js";
+import { SubagentPreferencesDto } from "../subagents.js";
 import { AssistantPreferencesDto } from "../assistant.js";
 import { ChatCompactInput, ChatCompactionRef } from "../compaction.js";
-import {
-  CliConnectionDto,
-  CliConnectionRef,
-  CliConsentAnswerInput,
-  CliConsentDto,
-  CliInstallDto,
-  CliOpenInput,
-  CliVectorReadInput,
-  CliVectorSearchInput,
-  CliSessionDto,
-  CliPreferencesDto,
-  CliThemeDto,
-} from "../cli.js";
 import {
   VoiceDevicesDto,
   VoiceModelInput,
@@ -325,7 +311,7 @@ export const SettingKey = z
   .string()
   .min(1)
   .max(128)
-  .refine((key) => key === CLI_CONFIRM_SETTING_KEY || /^[a-z][a-z0-9]*(\.[a-z0-9]+)*$/.test(key));
+  .refine((key) => /^[a-z][a-z0-9]*(\.[a-z0-9]+)*$/.test(key));
 export type SettingKey = z.infer<typeof SettingKey>;
 
 export const contract = defineContract({
@@ -684,29 +670,6 @@ export const contract = defineContract({
   "subagents.set": { input: SubagentPreferencesDto, output: SubagentPreferencesDto },
   "assistant.get": { input: z.void(), output: AssistantPreferencesDto },
   "assistant.set": { input: AssistantPreferencesDto, output: AssistantPreferencesDto },
-  "cli.open": { input: CliOpenInput, output: CliSessionDto },
-  "cli.accounts.link": { input: AccountLinkInput, output: AccountLinkResult },
-  "cli.accounts.cancelLink": {
-    input: AccountLinkInput,
-    output: z.object({ cancelled: z.boolean() }),
-  },
-  "cli.mcp.create": { input: CreateMcpServerInput, output: McpServerDto },
-  "cli.images.import": { input: CliImageImportInput, output: ImageAttachments },
-  "cli.subagents.cancel": { input: CliSubagentCancelInput, output: z.void() },
-  "cli.status": { input: z.void(), output: CliInstallDto },
-  "cli.install": { input: z.void(), output: CliInstallDto },
-  "cli.vectors.chunks": { input: CliVectorReadInput, output: z.array(VectorChunkDto) },
-  "cli.vectors.document": { input: CliVectorReadInput, output: VectorDocumentDto.nullable() },
-  "cli.vectors.search": { input: CliVectorSearchInput, output: z.array(VectorSearchHitDto) },
-  "cli.uninstall": { input: z.void(), output: CliInstallDto },
-  "cli.theme.get": { input: z.void(), output: CliThemeDto },
-  "cli.theme.set": { input: CliThemeDto, output: CliThemeDto },
-  "cli.preferences.get": { input: z.void(), output: CliPreferencesDto },
-  "cli.preferences.set": { input: CliPreferencesDto, output: CliPreferencesDto },
-  "cli.connections.list": { input: z.void(), output: z.array(CliConnectionDto) },
-  "cli.connections.disconnect": { input: CliConnectionRef, output: z.void() },
-  "cli.consents.list": { input: z.void(), output: z.array(CliConsentDto) },
-  "cli.consents.answer": { input: CliConsentAnswerInput, output: z.void() },
   "voice.devices": { input: z.void(), output: VoiceDevicesDto },
   "voice.select": { input: VoiceSelectInput, output: VoiceDevicesDto },
   "voice.models": { input: z.void(), output: VoiceModelsDto },

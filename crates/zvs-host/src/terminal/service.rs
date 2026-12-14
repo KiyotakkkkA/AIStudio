@@ -1,9 +1,9 @@
+use crate::platform::console_text::ConsoleText;
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
-use zvs_pipe::ConsoleText;
 
 use serde_json::Value;
 use zvs_contract::validate::invalid;

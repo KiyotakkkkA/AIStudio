@@ -13,7 +13,6 @@ pub mod browser_settings;
 pub mod browser_sites;
 pub mod channels;
 pub mod chat;
-pub mod cli;
 pub mod compaction;
 pub mod computer;
 pub mod data_transfer;
@@ -128,13 +127,6 @@ pub use chat::{
     TruncateConversationInput, UpdateConversationRelationsInput, UpdateConversationRetrievalInput,
     UpdateConversationStoresInput, VendorTurnOptions, WAKE_STEP_DOMAIN, WEB_SOURCES_MAX,
     WebSourceDto, note_sources, replace_sources, vector_sources, web_sources,
-};
-pub use cli::{
-    CLI_COMMAND, CLI_CONFIRM_SETTING_KEY, CLI_IMAGE_MAX, CLI_LAUNCH_ARG, CLI_LINE_MAX,
-    CLI_PIPE_PREFIX, CLI_PREFERENCES_FILE, CLI_PROTOCOL_VERSION, CLI_STEP_DOMAIN, CLI_THEME_FILE,
-    CliChangeDto, CliClientMessage, CliConnectionDto, CliConnectionRef, CliConsentAnswerInput,
-    CliConsentDto, CliInstallDto, CliNotice, CliOpenInput, CliPreferencesDto, CliServerMessage,
-    CliSessionDto, CliTheme, CliThemeDto, CliVectorReadInput, CliVectorSearchInput, cli_pipe_name,
 };
 pub use compaction::{
     COMPACT_INSTRUCTIONS_MAX, COMPACT_MODEL_ID_MAX, COMPACT_SUMMARY_MAX, COMPACTION_STEP_DOMAIN,
@@ -302,9 +294,9 @@ pub use storage::{
     StorageResetConfirmation, StorageUsageDto, StorageUsageInput,
 };
 pub use subagents::{
-    CliSubagentCancelInput, SUBAGENT_CONCURRENCY_DEFAULT, SUBAGENT_CONCURRENCY_MAX,
-    SUBAGENT_CONCURRENCY_MIN, SUBAGENT_DOMAIN, SUBAGENT_MODEL_ID_MAX, SUBAGENT_MODELS_MAX,
-    SubagentModelDto, SubagentPreferencesDto,
+    SUBAGENT_CONCURRENCY_DEFAULT, SUBAGENT_CONCURRENCY_MAX, SUBAGENT_CONCURRENCY_MIN,
+    SUBAGENT_DOMAIN, SUBAGENT_MODEL_ID_MAX, SUBAGENT_MODELS_MAX, SubagentModelDto,
+    SubagentPreferencesDto,
 };
 pub use system::{
     DeviceGpuDto, DeviceProfileDto, DeviceTier, ResourceSampleDto, SystemDemoJobInput,
@@ -348,8 +340,7 @@ pub use voice::{
 };
 
 pub use images::{
-    CliImageImportInput, IMAGE_DATA_URL_MAX, IMAGES_MAX, ImageAttachmentDto, ImageDataDto,
-    ImageReadInput,
+    IMAGE_DATA_URL_MAX, IMAGES_MAX, ImageAttachmentDto, ImageDataDto, ImageReadInput,
 };
 
 pub use data_transfer::*;

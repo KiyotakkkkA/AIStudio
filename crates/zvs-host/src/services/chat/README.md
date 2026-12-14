@@ -36,7 +36,7 @@ send ─► store user message + run row (one transaction)
 ```
 
 1. **Admission.** One turn per conversation at a time: `send` on a busy conversation fails
-   with `CONFLICT` (`ACTIVE_TURN`); the renderer and CLI put such messages in the
+   with `CONFLICT` (`ACTIVE_TURN`); the renderer puts such messages in the
    conversation's queue instead (see "Queue" below). The system prompt plus the current message must fit the
    model's context minus its output budget, or the send is refused up front.
 2. **Retrieval.** The query is `retrieval_query(text, previous user message)` (follow-ups

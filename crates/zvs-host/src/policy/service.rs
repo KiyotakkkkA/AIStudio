@@ -46,7 +46,7 @@ pub struct ExecPolicyOptions {
     pub timeout: Duration,
     pub judge_calls: u32,
     pub keys: Option<SharedPackKeys>,
-    pub cli_scopes: Option<crate::cli::scopes::CliScopes>,
+    pub dialog_settings: Option<crate::dialog_settings::DialogSettingsFiles>,
 }
 
 impl ExecPolicyOptions {
@@ -56,7 +56,7 @@ impl ExecPolicyOptions {
             clock,
             logger: silent_logger(),
             keys: None,
-            cli_scopes: None,
+            dialog_settings: None,
             packs: None,
             vendor: VENDOR_PACK.to_owned(),
             timeout: JUDGE_TIMEOUT,
@@ -68,7 +68,7 @@ impl ExecPolicyOptions {
 struct Inner {
     database: Arc<Database>,
     settings: SettingService,
-    cli_scopes: Option<crate::cli::scopes::CliScopes>,
+    dialog_settings: Option<crate::dialog_settings::DialogSettingsFiles>,
     clock: SharedClock,
     keys: Option<SharedPackKeys>,
     migrated: AtomicBool,
@@ -94,7 +94,7 @@ impl ExecPolicyService {
                 settings: SettingService::new(Arc::clone(&options.database), options.clock.clone()),
                 clock: options.clock,
                 keys: options.keys,
-                cli_scopes: options.cli_scopes,
+                dialog_settings: options.dialog_settings,
                 migrated: AtomicBool::new(false),
                 database: options.database,
                 logger: options.logger,
@@ -460,7 +460,7 @@ impl ExecPolicyService {
 #[async_trait]
 impl ExecReview for ExecPolicyService {
     fn check_tool(&self, context: &StepContext, tool: &str) -> Result<(), AppError> {
-        let Some(scopes) = &self.inner.cli_scopes else {
+        let Some(scopes) = &self.inner.dialog_settings else {
             return Ok(());
         };
         let id = context.run_id.to_string();
@@ -475,15 +475,11 @@ impl ExecReview for ExecPolicyService {
             Ok(repositories.chat.get(&subject)?)
         })?;
         if let Some(dialog) = dialog
-            && scopes.blocks(
-                &dialog.id,
-                dialog.working_folder.as_deref().map(Path::new),
-                tool,
-            )?
+            && scopes.blocks(&dialog.id, tool)?
         {
             return Err(AppError::new(
                 AppErrorCode::PermissionDenied,
-                crate::cli::scopes::BLOCKED_TOOL,
+                crate::dialog_settings::BLOCKED_TOOL,
             )
             .with_detail("tool", tool));
         }

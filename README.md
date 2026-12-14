@@ -3,8 +3,7 @@
 Local-first desktop AI studio for Windows: chat with API, local and account-based models,
 knowledge stores with hybrid search, tools and MCP servers, file and process tools under an
 execution policy, a built-in browser and computer use for the model,
-plugins (Telegram, mail, GitHub/GitLab), skills, dashboards, voice input, and an `aistudio`
-terminal client.
+plugins (Telegram, mail, GitHub/GitLab), skills, dashboards, voice input.
 
 The binding architecture is [docs/PASSPORT.md](docs/PASSPORT.md). Decisions are recorded in
 [docs/adr](docs/adr). Testing policy and gates: [CONTRIBUTING.md](CONTRIBUTING.md). Copy and
@@ -20,15 +19,13 @@ locale rules: [CONVENTIONS.md](CONVENTIONS.md).
 │  zvs-host: IPC server → services → kernel → repositories  │──► SQLite, LanceDB (zvs-core)
 │                              │                            │──► model vendors, MCP, plugins
 │                              └──► drivers ────────────────│──► zvs-jobd sidecar (downloads, PDF)
-└──────────────────────────────▲───────────────────────────┘
-                               │ named pipe (per-user)
-                         aistudio CLI (apps/cli)
+└──────────────────────────────────────────────────────────┘
 ```
 
 The whole host is Rust (PASSPORT D10). The renderer only renders: it reaches the host through
 `ipc_call` (request/response over the contract in `packages/shared`) and `events_subscribe`
 (streams). All I/O, state and policy live in `zvs-host`. Data lives in
-`%LOCALAPPDATA%\ZVS\AIStudio` (`AIStudio-Dev` for development builds); the layout is in
+`%LOCALAPPDATA%\ZVS\AI Studio Desktop` (`AI Studio Desktop-Dev` for development builds); the layout is in
 [docs/FILES_STRUCTURE.md](docs/FILES_STRUCTURE.md).
 
 ## Workspace
@@ -41,8 +38,6 @@ The whole host is Rust (PASSPORT D10). The renderer only renders: it reaches the
 | [crates/zvs-contract](crates/zvs-contract/README.md)     | DTOs, `AppError`, channel list; serde mirror of `packages/shared`                                            |
 | [crates/zvs-core](crates/zvs-core/README.md)             | Pure compute: chunking, hashing, embeddings, LanceDB index, graph, PDF, OCR glue                             |
 | [crates/zvs-jobd](crates/zvs-jobd/README.md)             | Sidecar for long or crash-prone jobs (downloads, document extraction)                                        |
-| [apps/cli](apps/cli/README.md)                           | `aistudio` terminal client                                                                                   |
-| [crates/zvs-pipe](crates/zvs-pipe/README.md)             | Per-user named pipe, console text decoding, clipboard (Windows plumbing)                                     |
 | [crates/zvs-qwen-web](crates/zvs-qwen-web/README.md)     | chat.qwen.ai web protocol                                                                                    |
 | [crates/zvs-zai-web](crates/zvs-zai-web/README.md)       | chat.z.ai web protocol                                                                                       |
 | [crates/zvs-openai](crates/zvs-openai/README.md)         | ChatGPT (Codex) account protocol                                                                             |
@@ -65,9 +60,6 @@ Markdown.
 [browser/gateway](apps/studio/src-tauri/src/browser/gateway/README.md) ·
 [platform](apps/studio/src-tauri/src/platform/README.md)
 
-**CLI** (`apps/cli/src`):
-[state](apps/cli/src/state/README.md) · [ui](apps/cli/src/ui/README.md)
-
 **Host** (`crates/zvs-host/src`):
 
 | Area                   | Modules                                                                                                                                                                                                                                                                                                                                                                  |
@@ -79,7 +71,7 @@ Markdown.
 | Tools and safety       | [tools](crates/zvs-host/src/tools/README.md) · [policy](crates/zvs-host/src/policy/README.md) · [workspace](crates/zvs-host/src/workspace/README.md) · [files](crates/zvs-host/src/files/README.md) · [commands](crates/zvs-host/src/commands/README.md) · [background](crates/zvs-host/src/background/README.md) · [toolchain](crates/zvs-host/src/toolchain/README.md) |
 | Agents and automation  | [integrations](crates/zvs-host/src/integrations/README.md) · [skills](crates/zvs-host/src/skills/README.md) · [computer](crates/zvs-host/src/computer/README.md)                                                                                                                                                                                                         |
 | Outputs                | [artifacts](crates/zvs-host/src/artifacts/README.md) · [dashboards](crates/zvs-host/src/dashboards/README.md) · [chat_files](crates/zvs-host/src/chat_files/README.md)                                                                                                                                                                                                   |
-| User surfaces          | [cli](crates/zvs-host/src/cli/README.md) · [terminal](crates/zvs-host/src/terminal/README.md) · [voice](crates/zvs-host/src/voice/README.md) · [notifications](crates/zvs-host/src/notifications/README.md) · [sites](crates/zvs-host/src/sites/README.md)                                                                                                               |
+| User surfaces          | [terminal](crates/zvs-host/src/terminal/README.md) · [voice](crates/zvs-host/src/voice/README.md) · [notifications](crates/zvs-host/src/notifications/README.md) · [sites](crates/zvs-host/src/sites/README.md)                                                                                                                                                          |
 
 ## Requirements
 

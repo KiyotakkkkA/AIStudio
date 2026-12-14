@@ -22,8 +22,6 @@ import SkillStore from "../features/skills/SkillStore";
 import DevicePermissionsStore from "../features/device/DevicePermissionsStore";
 import PermissionsStore from "../features/permissions/PermissionsStore";
 import StorageStore from "../features/preferences/StorageStore";
-import CliStore from "../features/preferences/CliStore";
-import CliAccessStore from "../features/preferences/CliAccessStore";
 import AppSettingsStore from "../features/preferences/AppSettingsStore";
 import MemoryStore from "../features/memory/MemoryStore";
 import ActivityStore from "../features/profile/ActivityStore";
@@ -65,8 +63,6 @@ export class RootStore {
   readonly permissions: PermissionsStore;
   readonly devicePermissions: DevicePermissionsStore;
   readonly storage: StorageStore;
-  readonly cli: CliStore;
-  readonly cliAccess: CliAccessStore;
   readonly appSettings: AppSettingsStore;
   readonly memory: MemoryStore;
   readonly activity: ActivityStore;
@@ -104,8 +100,6 @@ export class RootStore {
     this.devicePermissions = new DevicePermissionsStore(environment.ipc);
     this.storage = new StorageStore(environment.ipc);
     this.appSettings = new AppSettingsStore(environment.ipc);
-    this.cli = new CliStore(environment.ipc, () => this.appSettings.load());
-    this.cliAccess = new CliAccessStore(environment.ipc, environment.events);
     this.chat.useMemorySwitch(
       () => this.appSettings.values["memory.enabled"] && this.appSettings.values["memory.model"],
     );
@@ -168,8 +162,6 @@ export class RootStore {
         permissions: false,
         devicePermissions: false,
         appSettings: false,
-        cli: false,
-        cliAccess: false,
         memory: false,
         profile: false,
         execPolicy: false,
@@ -195,7 +187,6 @@ export class RootStore {
 
   dispose(): void {
     this.disposeFeatureSwitch();
-    this.cliAccess.dispose();
     this.workshop.close();
     this.viewer.dispose();
     this.accounts.dispose();

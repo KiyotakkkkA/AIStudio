@@ -46,11 +46,7 @@ mod tests {
         let mut server =
             IpcServer::new(host.shared(), silent_logger()).with_output_validation(true);
         register(&mut server);
-        for caller in [
-            Caller::Cli { connection: 1 },
-            Caller::BrowserUi,
-            Caller::Panel,
-        ] {
+        for caller in [Caller::Panel, Caller::BrowserUi, Caller::Panel] {
             for channel in server.channels() {
                 let result = server
                     .dispatch(caller, channel, serde_json::Value::Null)

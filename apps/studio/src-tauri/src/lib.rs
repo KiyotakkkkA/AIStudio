@@ -1,5 +1,4 @@
 pub mod browser;
-mod cli;
 mod commands;
 mod computer;
 mod dev_app;
@@ -389,7 +388,6 @@ fn migrate_then_launch(
 }
 
 fn launch(app: &AppHandle, paths: StudioPaths, shared: &SharedPaths) -> Result<(), Box<dyn Error>> {
-    zvs_host::boot::shared::register_desktop(shared, &std::env::current_exe()?)?;
     match compose(app, paths, shared)? {
         Launch::Studio {
             host,
@@ -563,9 +561,6 @@ fn warm_account_pages(
 }
 
 fn open_launch_link(app: &AppHandle, args: &[String]) {
-    if cli::is_cli_launch(args) {
-        return;
-    }
     let Some(url) = toast::launch_url(args) else {
         window::focus_studio(app);
         return;
@@ -688,16 +683,9 @@ fn compose(
         Ok(prepared) => prepared,
         Err(failure) => return Ok(Launch::Recovery(failure)),
     };
-    let shared_layout = zvs_host::boot::shared::read(shared)?.ok_or("Shared layout is missing")?;
     let dialog_recovery = zvs_host::services::data_transfer::recover(&paths, &database)
         .map_err(zvs_host::data::DataError::from)
-        .and_then(|()| {
-            database.enable_shared_dialog_history(
-                paths.conversations_dir.clone(),
-                shared_layout.cli_dialogs.clone(),
-                shared.metadata.join("dialog-locks"),
-            )
-        });
+        .and_then(|()| database.enable_dialog_history(paths.conversations_dir.clone()));
     if let Err(error) = dialog_recovery {
         logger.log(
             LogLevel::Error,
@@ -835,18 +823,6 @@ fn compose(
         logger.clone(),
     ));
     let sessions = gateway_sessions(Arc::clone(&gateway));
-    let notices = zvs_host::cli::CliNotices::default();
-    {
-        let notices = notices.clone();
-        gateway.watch_verification(Arc::new(move |origin, shown| {
-            notices.verification(origin, shown);
-        }));
-    }
-    {
-        let gateway = Arc::clone(&gateway);
-        notices.on_focus(move || gateway.focus_verification());
-    }
-
     let http = HttpClient::new()?;
     let mcp_http = http.client().clone();
     let mut registry = ProviderRegistryOptions::new(
@@ -1092,7 +1068,6 @@ fn compose(
         ..SkillLibraryOptions::new(Arc::clone(&database), paths.skills_dir.clone())
     });
     let artifacts = ArtifactStore::new(paths.conversations_dir.clone())
-        .with_peer_dialogs(shared_layout.cli_dialogs)
         .with_library(DASHBOARDS, paths.dashboards_dir.clone())
         .with_dashboards(Arc::new(ProcessDashboardRunner::new(
             Arc::new(toolchain.clone()),
@@ -1145,13 +1120,12 @@ fn compose(
             mcp_http,
         )
     });
-    let scopes = zvs_host::cli::scopes::CliScopes::new(
+    let scopes = zvs_host::dialog_settings::DialogSettingsFiles::new(
         artifacts.folders().clone(),
-        None,
         shared.metadata.join("dialog-access.toml"),
     );
     let exec_policy = ExecPolicyService::new(ExecPolicyOptions {
-        cli_scopes: Some(scopes.clone()),
+        dialog_settings: Some(scopes.clone()),
         logger: logger.clone(),
         packs: Some(paths.policy_dir.clone()),
         keys: Some(Arc::new(SealedPackKeys::new(
@@ -1336,7 +1310,7 @@ fn compose(
         zvs_host::platform::ids::system_ids(),
     );
     let chat = ChatService::new(ChatServiceOptions {
-        cli_scopes: Some(scopes),
+        dialog_settings: Some(scopes),
         notes: Some(notes.clone()),
         browser: Some(browser_settings.clone()),
         images: Some(zvs_host::images::ImageLoader::new(artifacts.clone())),
@@ -1517,17 +1491,13 @@ fn compose(
     if let Some(target) = launched {
         notifications.activated(target);
     }
-    let hidden = launched.is_none()
-        && (shell::launched_by_autostart() || cli::launched_by_cli())
-        && shell_state.tray();
+    let hidden = launched.is_none() && shell::launched_by_autostart() && shell_state.tray();
 
     let storage = StorageService::new(
         StorageRoots::resolve(&paths),
         Arc::clone(&database),
         Arc::clone(&clock),
     );
-    let cli_connections =
-        zvs_host::cli::CliConnections::new(Arc::clone(&clock), events.clone(), Arc::clone(&shell));
     let services = Arc::new(Services {
         system,
         storage,
@@ -1580,10 +1550,6 @@ fn compose(
         computer: computer_agent.clone(),
         folders,
         picker: Some(picker),
-        cli: platform::cli_installer(paths.cli_path.clone()),
-        cli_theme: zvs_host::cli::CliThemeFile::new(&paths.cli_settings_dir),
-        cli_preferences: zvs_host::cli::CliPreferencesFile::new(&paths.cli_settings_dir),
-        cli_connections,
         voice,
     });
     {
@@ -1598,15 +1564,6 @@ fn compose(
     ipc::register(&mut server);
     server.finish();
     let server = Arc::new(server);
-    if e2e::data_dir().is_none() {
-        cli::listen(
-            Arc::clone(&server),
-            events.clone(),
-            notices.clone(),
-            paths.cli_path.clone(),
-            logger.clone(),
-        );
-    }
     services.accounts.start_auto_refresh()?;
     warm_account_pages(&services.accounts, Arc::clone(&gateway), logger.clone());
     services.health.start();
@@ -1659,7 +1616,7 @@ fn compose(
                     app.clone(),
                     computer_agent,
                     Arc::new(move || appearance.appearance()),
-                    notices,
+                    Arc::clone(&gateway),
                 )
             },
             workspace,

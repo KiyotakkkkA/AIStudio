@@ -44,7 +44,7 @@ MCP stdio servers additionally get the isolated npm/uv cache env
 - spawns with `CREATE_NO_WINDOW`, writes `stdin` if given and closes it (interactive input is
   not supported);
 - captures stdout and stderr concurrently, each up to `output_bytes` (default 64 KiB), then
-  decodes them with `zvs_pipe::console_text`; a cut stream ends with an
+  decodes them with `platform::console_text::console_text`; a cut stream ends with an
   `[output truncated …]` note;
 - ends on exit, on `timeout` (default 120 s, `TimedOut`) or on cancellation, killing the whole
   process tree;

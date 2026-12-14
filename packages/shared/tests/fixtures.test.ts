@@ -32,7 +32,6 @@ import * as browserSites from "../src/browserSites.js";
 import * as subagents from "../src/subagents.js";
 import * as assistant from "../src/assistant.js";
 import * as compaction from "../src/compaction.js";
-import * as cli from "../src/cli.js";
 import * as voice from "../src/voice.js";
 import * as storage from "../src/storage.js";
 import * as integrations from "../src/integrations.js";
@@ -355,24 +354,12 @@ const schemas: Record<string, z.ZodType> = {
   "execPolicy/ConfirmRulePackInput": execPolicy.ConfirmRulePackInput,
   "subagents/SubagentModelDto": subagents.SubagentModelDto,
   "subagents/SubagentPreferencesDto": subagents.SubagentPreferencesDto,
-  "subagents/CliSubagentCancelInput": subagents.CliSubagentCancelInput,
-  "cli/CliOpenInput": cli.CliOpenInput,
-  "cli/CliVectorReadInput": cli.CliVectorReadInput,
-  "cli/CliVectorSearchInput": cli.CliVectorSearchInput,
-  "cli/CliSessionDto": cli.CliSessionDto,
-  "cli/CliInstallDto": cli.CliInstallDto,
-  "cli/CliThemeDto": cli.CliThemeDto,
-  "cli/CliPreferencesDto": cli.CliPreferencesDto,
   "assistant/AssistantPreferencesDto": assistant.AssistantPreferencesDto,
   "chat/ChatCompactionDto": compaction.ChatCompactionDto,
   "chat/ChatCompactInput": compaction.ChatCompactInput,
   "chat/ChatCompactionRef": compaction.ChatCompactionRef,
   "chat/ChatCompactionStepDto": compaction.ChatCompactionStepDto,
   "chat/ChatRecapStepDto": compaction.ChatRecapStepDto,
-  "cli/CliConnectionDto": cli.CliConnectionDto,
-  "cli/CliConnectionRef": cli.CliConnectionRef,
-  "cli/CliConsentDto": cli.CliConsentDto,
-  "cli/CliConsentAnswerInput": cli.CliConsentAnswerInput,
   "voice/RecordingDeviceDto": voice.RecordingDeviceDto,
   "voice/VoiceDevicesDto": voice.VoiceDevicesDto,
   "voice/VoiceSelectInput": voice.VoiceSelectInput,
@@ -613,7 +600,6 @@ const schemas: Record<string, z.ZodType> = {
   "chat/ConversationExportDto": contract["chat.conversations.export"].output,
   "chat/ConversationDto": ConversationDto,
   "images/ImageAttachmentDto": ImageAttachmentDto,
-  "images/CliImageImportInput": contract["cli.images.import"].input,
   "images/ImageReadInput": contract["chat.images.read"].input,
   "images/ImageDataDto": contract["chat.images.read"].output,
   "chat/MessageDto": MessageDto,

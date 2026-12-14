@@ -10,11 +10,5 @@
     "value": {
       "key": "a1.b2.3c"
     }
-  },
-  {
-    "name": "CLI policy confirmation",
-    "value": {
-      "key": "cli.confirmLoosening"
-    }
   }
 ]

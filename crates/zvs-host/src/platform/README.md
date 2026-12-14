@@ -36,7 +36,7 @@ similar. Nested JSON is redacted to a fixed depth.
 `EventBus::open_stream()` returns a `StreamHandle`; `seq` starts at 0 per stream, timestamps
 come from the injected clock, and `end(outcome)` closes it. Emitting after the end is logged
 and dropped, never a panic. There is one primary sink (`attach`: the renderer's Tauri
-channel) plus any number of subscribers (`subscribe`: each CLI connection). The recorder, when
+channel). The recorder, when
 enabled, sees every event first.
 
 ## Device tier and GPU (`device.rs`, `gpu.rs`)

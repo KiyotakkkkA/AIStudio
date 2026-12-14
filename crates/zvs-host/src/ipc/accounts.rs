@@ -79,7 +79,7 @@ mod tests {
     use crate::testing::test_services;
 
     #[tokio::test]
-    async fn browser_sign_in_is_refused_before_linking_for_studio_and_cli() {
+    async fn browser_sign_in_is_refused_before_linking() {
         let host = test_services(SystemService::new(
             Arc::new(FakeClock::default()),
             EventBus::default(),
@@ -94,29 +94,23 @@ mod tests {
             .unwrap();
         let mut server = IpcServer::new(host.shared(), silent_logger());
         register(&mut server);
-        crate::ipc::cli::register(&mut server);
-        let (connection, _) = host
-            .shared()
-            .cli_connections
-            .open(Default::default(), Arc::new(|_| {}));
-        for (caller, channel) in [
-            (crate::ipc::Caller::Studio, "accounts.link"),
-            (crate::ipc::Caller::Cli { connection }, "cli.accounts.link"),
-        ] {
-            for adapter in ["qwen-web", "zai-web"] {
-                let result = server
-                    .dispatch(caller, channel, json!({ "adapter": adapter }))
-                    .await;
-                assert_eq!(result["error"]["code"], json!("CONFLICT"));
-                assert_eq!(
-                    result["error"]["message"],
-                    json!(crate::browser::ACCOUNT_NEEDS_BROWSER)
-                );
-                assert_eq!(
-                    result["error"]["details"]["reason"],
-                    json!("browser_disabled")
-                );
-            }
+        for adapter in ["qwen-web", "zai-web"] {
+            let result = server
+                .dispatch(
+                    crate::ipc::Caller::Studio,
+                    "accounts.link",
+                    json!({ "adapter": adapter }),
+                )
+                .await;
+            assert_eq!(result["error"]["code"], json!("CONFLICT"));
+            assert_eq!(
+                result["error"]["message"],
+                json!(crate::browser::ACCOUNT_NEEDS_BROWSER)
+            );
+            assert_eq!(
+                result["error"]["details"]["reason"],
+                json!("browser_disabled")
+            );
         }
         assert!(host.browser.opened().is_empty());
         assert!(host.shared().accounts.list().unwrap().is_empty());

@@ -27,7 +27,7 @@ panel and the CLI's `/processes`.
 
 1. `start` checks the limits, spawns the process, and opens an event stream for it
    (`StreamHandle`), so the renderer can follow output live.
-2. A reader task decodes stdout and stderr with `zvs_pipe::ConsoleText` (UTF-8, OEM or ANSI
+2. A reader task decodes stdout and stderr with `platform::console_text::ConsoleText` (UTF-8, OEM or ANSI
    per line) in `READ_CHUNK` (8 KiB) reads and calls `append`.
 3. The supervisor waits for the first of: exit, `kill`, the lifetime timeout, or owner close.
    After the process ends, the reader gets `DRAIN_GRACE` (2 s) to flush remaining output; a

@@ -66,7 +66,7 @@ mod tests {
             .await;
         assert_eq!(challenge["ok"], json!(true), "{challenge}");
         for caller in [
-            crate::ipc::Caller::Cli { connection: 1 },
+            crate::ipc::Caller::Panel,
             crate::ipc::Caller::BrowserUi,
             crate::ipc::Caller::Panel,
         ] {

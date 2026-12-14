@@ -456,6 +456,16 @@ impl AccountGateway {
         *lock(&self.watch) = Some(watch);
     }
 
+    pub fn has_verifications(&self) -> bool {
+        !lock(&self.shown).is_empty()
+    }
+
+    pub fn verification_origins(&self) -> Vec<String> {
+        let mut origins: Vec<_> = lock(&self.shown).keys().cloned().collect();
+        origins.sort();
+        origins
+    }
+
     pub fn focus_verification(&self) {
         let pages: Vec<SharedPage> = lock(&self.shown).values().cloned().collect();
         for page in pages {

@@ -8,12 +8,10 @@ pub const STATE_FILE: &str = "aistudio.toml";
 pub const STATE_VENDOR: &str = "ZVS";
 pub const STATE_FOLDER: &str = "AI Studio Desktop";
 pub const SHARED_STATE_FOLDER: &str = "AI Studio";
-pub const CLI_STATE_FOLDER: &str = "AI Studio CLI";
 pub const LEGACY_FOLDER: &str = "com.zvs.aistudio";
 pub const PROJECT_STRUCT: &str = "project_struct";
 pub const DIALOG_HISTORY: &str = "dialog_history";
 pub const SCHEMAS: [(&str, u32); 2] = [(PROJECT_STRUCT, 3), (DIALOG_HISTORY, 1)];
-pub const CLI_SETTINGS_DIR: [&str; 3] = ["data", "settings", "cli"];
 
 pub fn state_root(local_data: &Path, development: bool) -> PathBuf {
     app_root(local_data, STATE_FOLDER, development)
@@ -36,12 +34,6 @@ pub fn local_data_dir() -> std::io::Result<PathBuf> {
             "Local application data is unavailable",
         )
     })
-}
-
-pub fn cli_settings_dir(root: &Path) -> PathBuf {
-    CLI_SETTINGS_DIR
-        .iter()
-        .fold(root.to_path_buf(), |path, part| path.join(part))
 }
 
 pub fn expected_version(schema: &str) -> Option<u32> {
@@ -156,10 +148,6 @@ mod tests {
         assert_eq!(
             state_root(&local, true),
             local.join("ZVS").join("AI Studio Desktop-Dev")
-        );
-        assert_eq!(
-            cli_settings_dir(&local),
-            local.join("data").join("settings").join("cli")
         );
     }
 

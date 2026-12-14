@@ -28,9 +28,7 @@ pub mod vector_eval_case;
 pub mod vector_source;
 pub mod vector_store;
 
-pub use access_grant::{
-    AccessGrantRow, GRANTED_BY_CLI, GRANTED_BY_USER, GrantDecision, GrantKind, GrantScope,
-};
+pub use access_grant::{AccessGrantRow, GRANTED_BY_USER, GrantDecision, GrantKind, GrantScope};
 pub use account::{AccountRow, SESSION_EXPIRED_DETAIL};
 pub use app_grant::AppGrantRow;
 pub use browser_download::BrowserDownloadRow;

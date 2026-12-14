@@ -6,7 +6,6 @@ pub mod browser_settings;
 pub mod browser_sites;
 mod caller;
 pub mod chat;
-pub mod cli;
 pub mod computer;
 pub mod data_transfer;
 pub mod documents;
@@ -40,9 +39,8 @@ pub mod voice;
 pub mod workspace;
 
 pub use caller::Caller;
-pub(crate) use caller::granted_by;
-pub use policy::{Callers, ChannelPolicy, Effect, POLICY, Scope, console_channels, policy};
-pub use server::{CALLER_REFUSED, CLI_CHANNEL_REFUSED, Coverage, INTERNAL_MESSAGE, IpcServer};
+pub use policy::{Callers, ChannelPolicy, Effect, POLICY, policy};
+pub use server::{CALLER_REFUSED, Coverage, INTERNAL_MESSAGE, IpcServer};
 
 pub fn register(server: &mut IpcServer) {
     access::register(server);
@@ -66,7 +64,6 @@ pub fn register(server: &mut IpcServer) {
     exec_policy::register(server);
     toolchain::register(server);
     chat::register(server);
-    cli::register(server);
     folders::register(server);
     memory::register(server);
     notes::register(server);
@@ -192,26 +189,6 @@ mod tests {
                 "chat.skip",
                 "chat.stats",
                 "chat.unbindFolder",
-                "cli.accounts.cancelLink",
-                "cli.accounts.link",
-                "cli.connections.disconnect",
-                "cli.connections.list",
-                "cli.consents.answer",
-                "cli.consents.list",
-                "cli.images.import",
-                "cli.install",
-                "cli.mcp.create",
-                "cli.open",
-                "cli.preferences.get",
-                "cli.preferences.set",
-                "cli.status",
-                "cli.subagents.cancel",
-                "cli.theme.get",
-                "cli.theme.set",
-                "cli.uninstall",
-                "cli.vectors.chunks",
-                "cli.vectors.document",
-                "cli.vectors.search",
                 "computer.addGrant",
                 "computer.answer",
                 "computer.grants",

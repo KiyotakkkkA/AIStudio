@@ -2,7 +2,7 @@
 
 The desktop executable. It owns windows, webviews, the tray, OS integrations and the Tauri
 command surface; all business logic is in `zvs-host`. The shell implements the host's ports
-(theme, picker, crypto, GPU, audio, toasts, browser automation, CLI installer) and wires
+(theme, picker, crypto, GPU, audio, toasts, browser automation) and wires
 everything together in one composition root, `lib.rs::compose`.
 
 `zvs-studio` builds and is verified on Windows only (PASSPORT §18.3). On other platforms the
@@ -16,7 +16,6 @@ everything together in one composition root, `lib.rs::compose`.
 | `commands.rs`   | The Tauri commands and the per-window guard                                                    |
 | `window.rs`     | The studio and recovery windows, geometry persistence, same-origin navigation checks           |
 | `shell.rs`      | `TauriShell`: tray, autostart, hide-to-tray, the shell state shared with the host              |
-| `cli.rs`        | The named-pipe listener for the `aistudio` CLI                                                 |
 | `computer.rs`   | `ComputerShell`: the computer-use overlay windows (panel and glow) and their channels          |
 | `picker.rs`     | `DialogPicker`: the host `PickerPort` over `tauri-plugin-dialog`                               |
 | `theme.rs`      | `TauriTheme`: applies the host theme source to windows and the browser                         |
@@ -40,8 +39,7 @@ everything together in one composition root, `lib.rs::compose`.
    (`Boot::Recovery`, `window::create_recovery`) with the failure in the URL.
 3. With a database, `compose` builds the host: crypto backend (DPAPI), `Services`, the IPC
    server, the event bus, the kernel registry and node definitions, the sidecar driver
-   (`zvs-jobd`), the browser workspace, the account gateway, the computer shell and the CLI
-   listener. Once the registry is complete it recovers what the previous exit interrupted:
+   (`zvs-jobd`), the browser workspace, the account gateway, and the computer shell. Once the registry is complete it recovers what the previous exit interrupted:
    runs (`services.runs.recover`, see `crates/zvs-host/src/kernel/README.md`), active
    `/goal` loops and downloads.
 4. `setup` stores the managed state, creates the studio window with its saved geometry, and

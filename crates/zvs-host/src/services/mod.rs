@@ -140,9 +140,5 @@ pub struct Services {
     pub browser_profile: Option<crate::browser::SharedBrowserProfile>,
     pub computer: crate::computer::ComputerAgent,
     pub picker: Option<SharedPicker>,
-    pub cli: crate::cli::SharedCliInstaller,
-    pub cli_theme: crate::cli::CliThemeFile,
-    pub cli_preferences: crate::cli::CliPreferencesFile,
-    pub cli_connections: crate::cli::CliConnections,
     pub voice: crate::voice::VoiceService,
 }

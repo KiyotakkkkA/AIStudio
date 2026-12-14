@@ -213,7 +213,6 @@ pub struct TestServices {
     pub jobs: Arc<FakeJobs>,
     pub download_jobs: Arc<FakeDownloadJobs>,
     pub disk_probe: Arc<FixedDiskProbe>,
-    pub cli: Arc<FakeCliInstaller>,
     pub audio: Arc<FakeAudioInput>,
     pub recognizer: Arc<FakeRecognizer>,
     pub workspace: TemporaryDirectory,
@@ -248,7 +247,6 @@ pub(crate) fn test_services_with_history(system: SystemService) -> TestServices 
 }
 
 fn test_services_for(system: SystemService, stored_history: bool) -> TestServices {
-    let cli = FakeCliInstaller::shared();
     let audio = Arc::new(FakeAudioInput::default());
     let recognizer = Arc::new(FakeRecognizer::default());
     let workspace = temporary_directory("studio-host-");
@@ -705,18 +703,6 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
             ),
             folders,
             picker: Some(picker.clone()),
-            cli: cli.clone(),
-            cli_theme: crate::cli::CliThemeFile::new(
-                &workspace.join(crate::platform::paths::CLI_FOLDER),
-            ),
-            cli_preferences: crate::cli::CliPreferencesFile::new(
-                &workspace.join(crate::platform::paths::CLI_FOLDER),
-            ),
-            cli_connections: crate::cli::CliConnections::new(
-                clock.clone(),
-                run_bus.clone(),
-                shell.clone(),
-            ),
             voice,
         }),
         nodes,
@@ -725,7 +711,6 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
         jobs,
         download_jobs,
         disk_probe,
-        cli,
         audio,
         recognizer,
         workspace,
@@ -1252,43 +1237,6 @@ mod tests {
         assert_eq!(tables, 1);
         drop(database);
         assert!(!directory.exists());
-    }
-}
-
-#[derive(Default)]
-pub struct FakeCliInstaller {
-    pub available: AtomicBool,
-    pub installed: AtomicBool,
-    pub failing: AtomicBool,
-}
-
-impl FakeCliInstaller {
-    pub fn shared() -> Arc<Self> {
-        let installer = Self::default();
-        installer.available.store(true, Ordering::SeqCst);
-        Arc::new(installer)
-    }
-}
-
-impl crate::cli::CliInstaller for FakeCliInstaller {
-    fn state(&self) -> crate::cli::CliInstallState {
-        crate::cli::CliInstallState {
-            available: self.available.load(Ordering::SeqCst),
-            installed: self.installed.load(Ordering::SeqCst),
-        }
-    }
-
-    fn install(&self) -> Result<(), String> {
-        if self.failing.load(Ordering::SeqCst) {
-            return Err("access denied".to_owned());
-        }
-        self.installed.store(true, Ordering::SeqCst);
-        Ok(())
-    }
-
-    fn uninstall(&self) -> Result<(), String> {
-        self.installed.store(false, Ordering::SeqCst);
-        Ok(())
     }
 }
 

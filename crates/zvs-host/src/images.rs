@@ -359,7 +359,7 @@ impl ImageLoader {
         Ok(folder)
     }
 
-    /// Accepts paths selected by the person through the host picker or the same-user CLI.
+    /// Accepts paths selected by the person through the host picker.
     /// Never expose this loader as a model tool or to an untrusted webview.
     pub fn import(
         &self,

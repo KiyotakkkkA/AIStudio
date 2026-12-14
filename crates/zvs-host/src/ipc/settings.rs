@@ -39,8 +39,7 @@ pub fn register(server: &mut IpcServer) {
                     return Err(invalid("key", "reserved"));
                 }
                 if (input.key == crate::computer::settings::COMPUTER_ENABLED_KEY
-                    || input.key == BACKGROUND_BLUR_SETTING_KEY
-                    || input.key == zvs_contract::CLI_CONFIRM_SETTING_KEY)
+                    || input.key == BACKGROUND_BLUR_SETTING_KEY)
                     && !input.value.is_boolean()
                 {
                     return Err(invalid("value", "type"));
@@ -98,45 +97,6 @@ mod tests {
             IpcServer::new(host.shared(), silent_logger()).with_output_validation(true);
         register(&mut server);
         (host, server)
-    }
-
-    #[tokio::test]
-    async fn cli_confirmation_setting_round_trips_and_rejects_non_boolean_values() {
-        let (host, server) = server();
-        for enabled in [false, true] {
-            let saved = server
-                .dispatch(
-                    crate::ipc::Caller::Studio,
-                    "settings.set",
-                    json!({"key": zvs_contract::CLI_CONFIRM_SETTING_KEY, "value": enabled}),
-                )
-                .await;
-            assert_eq!(saved["ok"], json!(true), "{saved}");
-            let loaded = server
-                .dispatch(
-                    crate::ipc::Caller::Studio,
-                    "settings.get",
-                    json!({"key": zvs_contract::CLI_CONFIRM_SETTING_KEY}),
-                )
-                .await;
-            assert_eq!(loaded["data"]["value"], json!(enabled));
-        }
-        let rejected = server
-            .dispatch(
-                crate::ipc::Caller::Studio,
-                "settings.set",
-                json!({"key": zvs_contract::CLI_CONFIRM_SETTING_KEY, "value": "false"}),
-            )
-            .await;
-        assert_eq!(rejected["error"]["code"], json!("VALIDATION_FAILED"));
-        assert_eq!(
-            host.settings
-                .get(zvs_contract::CLI_CONFIRM_SETTING_KEY)
-                .expect("reads")
-                .expect("saved")
-                .value,
-            json!(true)
-        );
     }
 
     #[tokio::test]

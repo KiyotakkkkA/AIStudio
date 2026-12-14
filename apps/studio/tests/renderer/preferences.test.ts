@@ -15,21 +15,14 @@ import {
   PREFERENCE_GROUPS,
   SECTION_LABELS,
   SETTING_SAVE_FAILED,
-  CLI_ROW_LABELS,
   APP_ROW_LABELS,
   appRows,
-  cliRows,
   releaseChannelLabel,
   fontSizeLabel,
   fontStack,
   interfaceZoom,
 } from "../../src/renderer/features/preferences/preferencesPresentation.ts";
-import {
-  APP_CHANNEL,
-  APP_VERSION,
-  CLI_CHANNEL,
-  CLI_VERSION,
-} from "../../src/renderer/app/appEnv.ts";
+import { APP_CHANNEL, APP_VERSION } from "../../src/renderer/app/appEnv.ts";
 
 function settings(seed: Record<string, Json> = {}) {
   const stored = new Map<string, Json>(Object.entries(seed));
@@ -91,12 +84,6 @@ test("fonts and sizes map to a font stack and an interface zoom", () => {
   expect(fontSizeLabel(16)).toBe("16 px");
 });
 
-test("the about section describes the CLI from the app environment", () => {
-  const rows = cliRows();
-  expect(rows.map((row) => row.label)).toEqual([CLI_ROW_LABELS.version]);
-  expect(rows[0]?.value).toBe(`v${CLI_VERSION} · ${releaseChannelLabel(CLI_CHANNEL)}`);
-});
-
 test("installation details show the app version and release channel from the app environment", () => {
   expect(appRows()).toEqual([
     {
@@ -124,7 +111,7 @@ function appSettings(seed: Record<string, Json> = {}) {
   return { bridge, stored, store: new AppSettingsStore(createIpcClient(contract, bridge)) };
 }
 
-test("the application group lists its sections in order and the extensions group holds components and the CLI", () => {
+test("the application group lists its sections in order and the extensions group holds components", () => {
   expect(
     PREFERENCE_GROUPS.map((group) => [
       group.label,
@@ -146,13 +133,7 @@ test("the application group lists its sections in order and the extensions group
     ],
     [
       "Расширения",
-      [
-        SECTION_LABELS.browser,
-        SECTION_LABELS.device,
-        SECTION_LABELS.components,
-        VOICE_INPUT,
-        SECTION_LABELS.cli,
-      ],
+      [SECTION_LABELS.browser, SECTION_LABELS.device, SECTION_LABELS.components, VOICE_INPUT],
     ],
   ]);
   expect(PREFERENCE_GROUPS.flatMap((group) => group.sections).sort()).toEqual(
@@ -180,7 +161,6 @@ test("application settings load with their defaults and persist each toggle", as
     "computer.enabled": true,
     "memory.enabled": true,
     "memory.model": true,
-    "cli.confirmLoosening": true,
     "diagnostics.extended": false,
   });
   await store.set("notifications.enabled", false);
@@ -214,18 +194,4 @@ test("a refused change rolls the toggle back and says why", async () => {
   expect(store.values["app.tray"]).toBe(false);
   expect(store.errors["app.tray"]).toBe(SETTING_SAVE_FAILED);
   expect(store.pending).toEqual({});
-});
-
-test("CLI policy confirmation persists and restores through validated IPC", async () => {
-  const { stored, store } = appSettings();
-  await store.load();
-  await store.set("cli.confirmLoosening", false);
-  expect(stored.get("cli.confirmLoosening")).toBe(false);
-  expect(store.errors["cli.confirmLoosening"]).toBeUndefined();
-  const restored = appSettings(Object.fromEntries(stored)).store;
-  await restored.load();
-  expect(restored.values["cli.confirmLoosening"]).toBe(false);
-  await restored.set("cli.confirmLoosening", true);
-  expect(restored.errors["cli.confirmLoosening"]).toBeUndefined();
-  expect(restored.values["cli.confirmLoosening"]).toBe(true);
 });

@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::errors::AppError;
-use crate::ids::RunId;
 use crate::validate::{Validate, check, invalid, nested};
 
 pub const SUBAGENT_DOMAIN: &str = "subagent";
@@ -64,19 +63,6 @@ impl Validate for SubagentPreferencesDto {
             SUBAGENT_CONCURRENCY_MIN,
             SUBAGENT_CONCURRENCY_MAX,
         )
-    }
-}
-
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CliSubagentCancelInput {
-    pub run_id: RunId,
-}
-
-impl Validate for CliSubagentCancelInput {
-    fn validate(&self) -> Result<(), AppError> {
-        Ok(())
     }
 }
 

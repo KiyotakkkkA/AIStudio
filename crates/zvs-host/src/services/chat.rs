@@ -186,7 +186,7 @@ pub struct ChatServiceOptions {
     pub images: Option<crate::images::ImageLoader>,
     pub browser: Option<crate::browser::BrowserSettings>,
     pub notes: Option<crate::notes::Notes>,
-    pub cli_scopes: Option<crate::cli::scopes::CliScopes>,
+    pub dialog_settings: Option<crate::dialog_settings::DialogSettingsFiles>,
 }
 
 impl ChatServiceOptions {
@@ -209,7 +209,7 @@ impl ChatServiceOptions {
             images: None,
             browser: None,
             notes: None,
-            cli_scopes: None,
+            dialog_settings: None,
         }
     }
 }
@@ -244,7 +244,7 @@ struct Inner {
     images: Option<crate::images::ImageLoader>,
     browser: Option<crate::browser::BrowserSettings>,
     notes: Option<crate::notes::Notes>,
-    cli_scopes: Option<crate::cli::scopes::CliScopes>,
+    dialog_settings: Option<crate::dialog_settings::DialogSettingsFiles>,
 }
 
 #[derive(Clone)]
@@ -3065,7 +3065,7 @@ impl ChatService {
             images: options.images,
             browser: options.browser,
             notes: options.notes,
-            cli_scopes: options.cli_scopes,
+            dialog_settings: options.dialog_settings,
             database: options.database,
             tools: options.tools,
             skills: options.skills,
@@ -3684,15 +3684,10 @@ impl ChatService {
         let saved_settings = input.settings.unwrap_or(details.settings);
         let settings = self
             .inner
-            .cli_scopes
+            .dialog_settings
             .as_ref()
             .map_or(Ok(saved_settings), |scopes| {
-                scopes.chat(
-                    &conversation_id,
-                    details.working_folder.as_deref().map(std::path::Path::new),
-                    details.settings,
-                    input.settings,
-                )
+                scopes.chat(&conversation_id, details.settings, input.settings)
             })?;
         let model = self
             .inner
@@ -3938,13 +3933,9 @@ impl ChatService {
             .settings
             .or_else(|| details.map(|details| details.settings))
             .unwrap_or_default();
-        let settings = if let (Some(scopes), Some(details)) = (&self.inner.cli_scopes, details) {
-            scopes.chat(
-                &details.id.to_string(),
-                details.working_folder.as_deref().map(std::path::Path::new),
-                details.settings,
-                input.settings,
-            )?
+        let settings = if let (Some(scopes), Some(details)) = (&self.inner.dialog_settings, details)
+        {
+            scopes.chat(&details.id.to_string(), details.settings, input.settings)?
         } else {
             settings
         };

@@ -6,15 +6,12 @@ maintained, and how the application moves data from one layout version to the ne
 
 ## Location policy
 
-The Windows Local App Data known folder contains three sibling roots under `ZVS`.
-`AI Studio Desktop` owns Desktop state, `AI Studio` owns shared resources, and
-`AI Studio CLI` is reserved for the standalone CLI.
+Desktop uses two sibling folders under `ZVS` in Windows Local App Data.
 
 ```text
 %LOCALAPPDATA%/ZVS/
 ├── AI Studio Desktop/    Desktop settings, dialogs, profiles and indexes
-├── AI Studio/            Shared skills, caches, credentials and discovery metadata
-└── AI Studio CLI/        Standalone CLI settings and dialogs (TASK_088)
+└── AI Studio/            Shared skills, caches, credentials and metadata
 ```
 
 Program files and bundled resources stay in the installation directory. Tauri resolves
@@ -42,8 +39,6 @@ from ZVS AI Studio reuses its registered installation directory.
 AI Studio Desktop/
 ├── zvs-studio.exe
 ├── zvs-jobd.exe
-├── cli/
-│   └── aistudio.exe
 └── resources/
     └── notification.png
 ```
@@ -65,17 +60,18 @@ Downloaded runtimes and models belong in the state root.
 │       ├── uv/
 │       └── pip/
 └── metadata/
+    ├── dialog-access.toml (optional)
     └── credentials/
         ├── <credential-id>.json
         └── <credential-id>.json.lock
 ```
 
-The sibling `AI Studio.lock` serializes shared initialization and metadata registration.
+The sibling `AI Studio.lock` serializes shared initialization.
 
 | Path in `AI Studio`     | Owner and cleanup                                                                                                                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `layout.json`           | The shared initializer records its schema version and the app-owned dialog roots. Desktop records its executable for CLI link discovery.                                                                   |
-| `skills/`               | Both apps use the same installed skill files. Explicit skill removal deletes them.                                                                                                                         |
+| `layout.json`           | The shared initializer records its schema version and the Desktop dialog root.                                                                                                                             |
+| `skills/`               | Explicit removal deletes the installed skill files.                                                                                                                                                        |
 | `cache/packages/`       | Package managers share their download caches. These caches can be rebuilt. Desktop cache clearing leaves them available to other processes.                                                                |
 | `metadata/credentials/` | The shared credential store owns provider references and DPAPI-sealed values. Unlinking an OpenAI account removes its credential. The OS locks are kept so peers continue to coordinate on the same files. |
 
@@ -106,7 +102,6 @@ The top level classifies files by lifecycle. `StudioPaths` in
 │   │   ├── dashboards/
 │   │   └── policy/
 │   └── settings/
-│       └── cli/
 ├── assets/
 │   ├── models/
 │   ├── embeddings/
@@ -176,7 +171,6 @@ Desktop uninstall preserves the Desktop state tree by default. The app-data opti
 | `data/conversations`           | Attachments, working files, retained outputs with their `manifest.json`, and pre-run snapshots owned by a conversation.         |
 | `data/scenarios`               | Persistent files written by scenarios.                                                                                          |
 | `data/library`                 | User-authored or adopted dashboards and policy packs.                                                                           |
-| `data/settings/cli`            | `theme.json` and `shortcuts.json`, read by `aistudio.exe`, which has no database access.                                        |
 | `assets/models`, `embeddings`  | Downloaded model files. Discovery reads the folder, so the purpose is part of the location.                                     |
 | `assets/runtimes`              | Engines such as llama.cpp and whisper.cpp, one folder per runtime id.                                                           |
 | `assets/toolchain`             | The managed Node and uv with their Python installs, `npm-global`, uv tools.                                                     |
@@ -195,34 +189,6 @@ Desktop uninstall preserves the Desktop state tree by default. The app-data opti
 
 Secrets use the host's existing protected storage. Nothing here introduces plaintext
 credential files or changes the permission model.
-
-## Standalone CLI state tree (TASK_088)
-
-```text
-%LOCALAPPDATA%/ZVS/AI Studio CLI/
-├── config.toml
-├── desktop-models.json
-└── data/
-    ├── studio.db
-    └── conversations/
-        └── <conversation-id>/
-            ├── history.jsonl
-            ├── attachments/
-            ├── work/
-            ├── outputs/
-            └── snapshots/<run-id>/
-```
-
-`config.toml` will hold CLI-wide settings, workspace configuration, dialog aliases, access
-rules and MCP configuration. Per-dialog settings will live with their
-dialog history. Sensitive provider and MCP values use protected storage. Desktop reset and
-uninstall preserve this root. The shared layout records its dialog path for discovery and
-registers the Desktop executable for handoff. The shared metadata directory contains the
-active writer locks and `dialog-access.toml` for portable dialog tool restrictions. An optional
-`.settings` TOML file in each dialog directory contains its portable chat overrides.
-
-TASK_087 reserves the path. TASK_088 creates the CLI state and defines its boot and cleanup
-rules. The CLI reads its settings from its private root.
 
 ## Downloads and installation
 
@@ -265,8 +231,8 @@ part of this layout version.
 ## Development and test isolation
 
 Unpackaged builds use the `-Dev` variants of the app and shared directories. A debug
-`aistudio.exe` reads its settings from `AI Studio Desktop-Dev`. E2E runs set `ZVS_DATA_DIR` to a
-temporary Desktop root, with the shared and CLI paths beneath it. Unit tests use temporary
+E2E runs set `ZVS_DATA_DIR` to a
+temporary Desktop root, with the shared path beneath it. Unit tests use temporary
 folders.
 
 ## Boot and schema migrations
@@ -320,9 +286,7 @@ Steps run on a background thread behind a small progress window («Обновл�
 данных») that shows the amount moved. The new version is recorded after each completed step,
 so an interrupted migration resumes from the last completed one, and every step is safe to
 repeat. A failed step opens the recovery window with the error and the location of the
-untouched data. Only the studio application migrates: `aistudio.exe` reads its settings only
-from a root whose recorded versions match its build, and `zvs-jobd` never reads the root, it
-receives concrete paths from the host.
+untouched data. The Desktop app migrates the state root and passes concrete paths to `zvs-jobd`.
 
 `project_struct` 1 → 2 converts supported regular dialogs to the `dialog_history = 1`
 format. The boot step applies the pre-cutover migrations to a private SQLite snapshot,
@@ -359,7 +323,6 @@ modifies the source, so the old root is the backup of the step.
 | `skills/`                                      | `data/library/skills/`                      | Copy       |
 | `dashboards/`                                  | `data/library/dashboards/`                  | Copy       |
 | `policy/`                                      | `data/library/policy/`                      | Copy       |
-| `cli/`                                         | `data/settings/cli/`                        | Copy       |
 | `downloads/models/`, `downloads/embeddings/`   | `assets/models/`, `assets/embeddings/`      | Hard link  |
 | `downloads/runtimes/`                          | `assets/runtimes/`                          | Hard link  |
 | `downloads/mcp/`, `downloads/skills/`          | `assets/packages/mcp/`, `.../skills/`       | Hard link  |

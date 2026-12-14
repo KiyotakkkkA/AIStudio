@@ -15,12 +15,10 @@ use zvs_contract::{
 
 use super::caller::Caller;
 use super::policy::policy;
-use crate::cli::gate;
 use crate::platform::logger::{LogLevel, SharedLogger};
 use crate::services::Services;
 
 pub const INTERNAL_MESSAGE: &str = "Внутренняя ошибка";
-pub const CLI_CHANNEL_REFUSED: &str = "Канал недоступен консольной версии";
 pub const CALLER_REFUSED: &str = "Канал недоступен этому источнику";
 
 enum Failure {
@@ -30,7 +28,7 @@ enum Failure {
 }
 
 type HandlerFuture = Pin<Box<dyn Future<Output = Result<Value, Failure>> + Send>>;
-type Handler = Box<dyn Fn(Arc<Services>, Caller, Value, bool) -> HandlerFuture + Send + Sync>;
+type Handler = Box<dyn Fn(Arc<Services>, Value, bool) -> HandlerFuture + Send + Sync>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Coverage {
@@ -60,10 +58,6 @@ impl IpcServer {
         }
     }
 
-    pub const fn services(&self) -> &Arc<Services> {
-        &self.services
-    }
-
     #[must_use]
     pub const fn with_output_validation(mut self, enabled: bool) -> Self {
         self.validate_output = enabled;
@@ -75,18 +69,6 @@ impl IpcServer {
         I: DeserializeOwned + Validate + Send + 'static,
         O: Serialize + Validate + Send + 'static,
         F: Fn(Arc<Services>, I) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = Result<O, AppError>> + Send + 'static,
-    {
-        self.handle_as(channel, move |services, _caller: Caller, input| {
-            handler(services, input)
-        })
-    }
-
-    pub fn handle_as<I, O, F, Fut>(&mut self, channel: &str, handler: F) -> &mut Self
-    where
-        I: DeserializeOwned + Validate + Send + 'static,
-        O: Serialize + Validate + Send + 'static,
-        F: Fn(Arc<Services>, Caller, I) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<O, AppError>> + Send + 'static,
     {
         let channel = CHANNELS
@@ -101,7 +83,7 @@ impl IpcServer {
         let handler = Arc::new(handler);
         self.handlers.insert(
             channel,
-            Box::new(move |services, caller, payload, validate_output| {
+            Box::new(move |services, payload, validate_output| {
                 let handler = Arc::clone(&handler);
                 Box::pin(async move {
                     let input: I = serde_json::from_value(payload)
@@ -109,9 +91,7 @@ impl IpcServer {
                     input
                         .validate()
                         .map_err(|error| Failure::Input(describe_validation(&error)))?;
-                    let output = handler(services, caller, input)
-                        .await
-                        .map_err(Failure::Handler)?;
+                    let output = handler(services, input).await.map_err(Failure::Handler)?;
                     if validate_output {
                         output
                             .validate()
@@ -178,37 +158,12 @@ impl IpcServer {
                 format!("Канал «{channel}» ещё не перенесён в Tauri-хост"),
             ));
         };
-        let Some(row) = policy(channel).filter(|row| row.callers.admits(caller)) else {
+        if !policy(channel).is_some_and(|row| row.callers.admits(caller)) {
             return self.refuse(caller, channel);
-        };
-        if let Some(connection) = caller.connection()
-            && let Err(error) = gate::admit(&self.services, connection, row, &payload).await
-        {
-            self.logger.log(
-                LogLevel::Warn,
-                "ipc",
-                "Held back a console call",
-                &[
-                    ("channel", json!(channel)),
-                    ("connection", json!(connection)),
-                    ("code", json!(error.code)),
-                ],
-            );
-            return failure(error);
         }
-        let call = handler(
-            Arc::clone(&self.services),
-            caller,
-            payload,
-            self.validate_output,
-        );
+        let call = handler(Arc::clone(&self.services), payload, self.validate_output);
         match AssertUnwindSafe(call).catch_unwind().await {
-            Ok(Ok(envelope)) => {
-                if let Some(connection) = caller.connection() {
-                    gate::settle(&self.services, connection, channel, &envelope);
-                }
-                envelope
-            }
+            Ok(Ok(envelope)) => envelope,
             Ok(Err(Failure::Input(reason))) => {
                 self.logger.log(
                     LogLevel::Warn,
@@ -273,13 +228,9 @@ impl IpcServer {
                 ("caller", json!(caller.label())),
             ],
         );
-        let message = if caller.connection().is_some() {
-            CLI_CHANNEL_REFUSED
-        } else {
-            CALLER_REFUSED
-        };
         failure(
-            AppError::new(AppErrorCode::PermissionDenied, message).with_detail("channel", channel),
+            AppError::new(AppErrorCode::PermissionDenied, CALLER_REFUSED)
+                .with_detail("channel", channel),
         )
     }
 }

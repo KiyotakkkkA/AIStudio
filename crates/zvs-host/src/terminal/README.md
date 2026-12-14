@@ -28,7 +28,7 @@ Every session gets `TERM=xterm-256color` and `COLORTERM=truecolor`.
 
 1. `create` checks the per-conversation limit (`TERMINAL_SESSIONS_MAX`, 8), resolves the
    shell and the folder, spawns the PTY with the requested size, and opens an event stream.
-2. A reader thread reads 8 KiB chunks, decodes them with `zvs_pipe::ConsoleText`, appends to
+2. A reader thread reads 8 KiB chunks, decodes them with `platform::console_text::ConsoleText`, appends to
    the scrollback and emits each piece on the stream.
 3. **Cursor query.** ConPTY asks the terminal for the cursor position (`ESC [6n`) at start-up
    and blocks until it gets an answer. The service answers the first query itself

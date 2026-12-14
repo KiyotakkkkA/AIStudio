@@ -1,6 +1,7 @@
 pub mod archive;
 pub mod audio;
 pub mod clock;
+pub mod console_text;
 pub mod device;
 pub mod disk;
 #[cfg(windows)]

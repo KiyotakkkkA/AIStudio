@@ -49,7 +49,6 @@ zeroize.workspace = true
 zvs-contract = { path = "../zvs-contract", features = ["schema"] }
 zvs-core = { path = "../zvs-core" }
 zvs-openai = { path = "../zvs-openai" }
-zvs-pipe = { path = "../zvs-pipe" }
 zvs-copilot = { path = "../zvs-copilot" }
 zvs-qwen-web = { path = "../zvs-qwen-web" }
 zvs-zai-web = { path = "../zvs-zai-web" }
@@ -60,7 +59,7 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "time", "macros", "test-util", "net", "sync", "process", "io-util"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security_Cryptography"] }
 
 [lints.rust]
 warnings = "deny"

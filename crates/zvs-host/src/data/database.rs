@@ -60,18 +60,8 @@ impl Database {
         self.enable_dialog_journal(DialogJournal::new(root))
     }
 
-    pub fn enable_shared_dialog_history(
-        &mut self,
-        root: PathBuf,
-        peer: PathBuf,
-        locks: PathBuf,
-    ) -> Result<(), DataError> {
-        self.enable_dialog_journal(DialogJournal::new(root).with_peer(peer, locks))
-    }
-
     fn enable_dialog_journal(&mut self, dialogs: DialogJournal) -> Result<(), DataError> {
         {
-            let _projection = dialogs.lock_projection()?;
             let mut connection = self.lock();
             let transaction =
                 connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -118,19 +108,10 @@ impl Database {
         work: impl FnOnce(&Transaction<'_>) -> Result<T, DataError>,
     ) -> Result<T, AppError> {
         let mut connection = self.lock();
-        let projection = self
-            .dialogs
-            .as_ref()
-            .map(DialogJournal::lock_projection)
-            .transpose()
-            .map_err(|error| self.fail(error.into()))?;
         let outcome = connection
             .transaction()
             .map_err(DataError::from)
             .and_then(|transaction| {
-                if let Some(dialogs) = &self.dialogs {
-                    dialogs.refresh(&transaction)?;
-                }
                 let value = work(&transaction)?;
                 if let Some(dialogs) = &self.dialogs {
                     let published = dialogs.publish(&transaction)?;
@@ -143,7 +124,6 @@ impl Database {
                 }
                 Ok(value)
             });
-        drop(projection);
         outcome.map_err(|error| self.fail(error))
     }
 

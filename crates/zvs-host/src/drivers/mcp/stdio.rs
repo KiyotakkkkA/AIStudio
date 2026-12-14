@@ -197,7 +197,7 @@ impl StdioTransport {
                         Ok(0) | Err(_) => break,
                         Ok(_) => {}
                     }
-                    let line = zvs_pipe::console_text(&buffer);
+                    let line = crate::platform::console_text::console_text(&buffer);
                     let line = line.trim();
                     if !line.is_empty() {
                         stderr_hooks.log(McpLogLevel::Debug, js_slice(line, 1000));

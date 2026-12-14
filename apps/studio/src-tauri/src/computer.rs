@@ -9,12 +9,12 @@ use tauri::{
     WebviewWindowBuilder,
 };
 use zvs_contract::{
-    BrowserAppearance, CliNotice, ComputerCommand, ComputerDisplay, ComputerPointer, ComputerState,
+    BrowserAppearance, ComputerCommand, ComputerDisplay, ComputerPointer, ComputerState,
 };
-use zvs_host::cli::CliNotices;
 use zvs_host::computer::{ComputerAgent, ComputerChange, ComputerChat};
 use zvs_host::services::ChatService;
 
+use crate::browser::AccountGateway;
 use crate::platform::overlay;
 use crate::window::STUDIO;
 
@@ -45,7 +45,7 @@ struct Inner {
     app: AppHandle,
     agent: ComputerAgent,
     appearance: Appearance,
-    notices: CliNotices,
+    gateway: Arc<AccountGateway>,
     work: Mutex<Sender<Work>>,
     subscribers: Mutex<Vec<Channel<ComputerState>>>,
     minimized: AtomicBool,
@@ -82,15 +82,14 @@ impl ComputerShell {
         app: AppHandle,
         agent: ComputerAgent,
         appearance: Appearance,
-        notices: CliNotices,
+        gateway: Arc<AccountGateway>,
     ) -> Self {
         let (sender, receiver) = mpsc::channel();
-        let mut verifications = notices.subscribe();
         let shell = Self(Arc::new(Inner {
             app,
             agent,
             appearance,
-            notices,
+            gateway,
             work: Mutex::new(sender),
             subscribers: Mutex::new(Vec::new()),
             minimized: AtomicBool::new(false),
@@ -103,20 +102,9 @@ impl ComputerShell {
             let _ = changes.send(Work::Change(change));
         });
         let verified = lock(&shell.0.work).clone();
-        tauri::async_runtime::spawn(async move {
-            loop {
-                match verifications.recv().await {
-                    Ok(CliNotice::AccountVerification { .. })
-                    | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
-                        if verified.send(Work::Verification).is_err() {
-                            return;
-                        }
-                    }
-                    Ok(CliNotice::Consent { .. }) => {}
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-                }
-            }
-        });
+        shell.0.gateway.watch_verification(Arc::new(move |_, _| {
+            let _ = verified.send(Work::Verification);
+        }));
         let worker = shell.clone();
         std::thread::Builder::new()
             .name("computer-overlay".to_owned())
@@ -166,19 +154,7 @@ impl ComputerShell {
     pub fn state(&self) -> ComputerState {
         let mut state = self.0.agent.state();
         state.appearance = (self.0.appearance)();
-        state.verifications = self
-            .0
-            .notices
-            .current()
-            .into_iter()
-            .filter_map(|notice| match notice {
-                CliNotice::AccountVerification {
-                    origin,
-                    shown: true,
-                } => Some(origin),
-                _ => None,
-            })
-            .collect();
+        state.verifications = self.0.gateway.verification_origins();
         state
     }
 
@@ -286,7 +262,7 @@ impl ComputerShell {
         let Some(display) = state.display.or_else(|| self.primary()) else {
             return;
         };
-        let verifying = !self.0.notices.current().is_empty();
+        let verifying = self.0.gateway.has_verifications();
         let placed = Some((display, state.collapsed, verifying));
         if *lock(&self.0.placed) == placed {
             return;
@@ -386,7 +362,7 @@ impl ComputerShell {
                 Ok(())
             }
             ComputerCommand::Verify => {
-                self.0.notices.focus();
+                self.0.gateway.focus_verification();
                 Ok(())
             }
         };

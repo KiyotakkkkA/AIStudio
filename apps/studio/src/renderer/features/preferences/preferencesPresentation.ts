@@ -1,4 +1,4 @@
-import { APP_CHANNEL, APP_VERSION, CLI_CHANNEL, CLI_VERSION } from "../../app/appEnv";
+import { APP_CHANNEL, APP_VERSION } from "../../app/appEnv";
 import type { PaletteMode } from "../../app/palettes";
 import {
   DEFAULT_FONT_SIZE,
@@ -33,7 +33,6 @@ export function releaseChannelLabel(channel: string): string {
 }
 
 export const APP_VERSION_LABEL = `v${APP_VERSION} · ${releaseChannelLabel(APP_CHANNEL)}`;
-const CLI_VERSION_LABEL = `v${CLI_VERSION} · ${releaseChannelLabel(CLI_CHANNEL)}`;
 
 export const SETTINGS_MANAGE = "Управление";
 export const PREFERENCES_TITLE = "Параметры";
@@ -58,7 +57,6 @@ export const SECTION_LABELS: Record<PreferenceSection, string> = {
   device: DEVICE_TITLE,
   components: "Компоненты",
   voice: VOICE_INPUT,
-  cli: "Терминал",
 };
 
 const EXTENSIONS_GROUP = "Расширения";
@@ -80,7 +78,7 @@ export const PREFERENCE_GROUPS: readonly {
       "diagnostics",
     ],
   },
-  { label: EXTENSIONS_GROUP, sections: ["browser", "device", "components", "voice", "cli"] },
+  { label: EXTENSIONS_GROUP, sections: ["browser", "device", "components", "voice"] },
 ];
 
 export const SECTION_HINTS: Record<PreferenceSection, string> = {
@@ -93,7 +91,6 @@ export const SECTION_HINTS: Record<PreferenceSection, string> = {
   about: "Справка об установленном приложении",
   diagnostics: "Параметры журналирования работы приложения.",
   components: "Среды выполнения для MCP-серверов.",
-  cli: "Настройка утилиты командной строки.",
   voice: "Настройка распознавания голоса и управление голосовым вводом.",
   browser: BROWSER_SECTION_HINT,
   device: DEVICE_HINT,
@@ -246,12 +243,4 @@ export const APP_ROW_LABELS = {
 
 export function appRows(): InfoRow[] {
   return [{ label: APP_ROW_LABELS.version, value: APP_VERSION_LABEL }];
-}
-
-export const CLI_ROW_LABELS = {
-  version: "Версия терминала",
-} as const;
-
-export function cliRows(): InfoRow[] {
-  return [{ label: CLI_ROW_LABELS.version, value: CLI_VERSION_LABEL }];
 }

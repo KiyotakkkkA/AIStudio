@@ -489,51 +489,6 @@ impl McpService {
     }
 
     pub fn create(&self, input: &CreateMcpServerInput) -> Result<McpServerDto, AppError> {
-        self.create_with_parameters(input, false)
-    }
-
-    pub(crate) fn create_with_protected_parameters(
-        &self,
-        input: &CreateMcpServerInput,
-    ) -> Result<McpServerDto, AppError> {
-        self.create_with_parameters(input, true)
-    }
-
-    fn protect_parameters(
-        &self,
-        repositories: &Repositories<'_>,
-        values: zvs_contract::McpEnv,
-    ) -> Result<zvs_contract::McpEnv, crate::data::DataError> {
-        use crate::services::crypto::Plaintext;
-        use crate::services::secrets::SecretCreateInput;
-        values
-            .into_iter()
-            .map(|(key, value)| {
-                let value = match value {
-                    zvs_contract::McpValue::Literal { value } if !value.is_empty() => {
-                        let mut input = SecretCreateInput::new(
-                            "mcp",
-                            format!("MCP · {}", crate::platform::ids::new_id()),
-                        );
-                        input.value = Some(Plaintext::new(value));
-                        let saved = self.inner.options.secrets.create_in(repositories, input)?;
-                        let id = zvs_contract::SecretId::parse(&saved.id).ok_or_else(|| {
-                            AppError::new(AppErrorCode::Unknown, crate::ipc::INTERNAL_MESSAGE)
-                        })?;
-                        zvs_contract::McpValue::secret(id)
-                    }
-                    secret => secret,
-                };
-                Ok((key, value))
-            })
-            .collect()
-    }
-
-    fn create_with_parameters(
-        &self,
-        input: &CreateMcpServerInput,
-        protect: bool,
-    ) -> Result<McpServerDto, AppError> {
         zvs_contract::Validate::validate(input)?;
         let command = input.command();
         let url = input.url();
@@ -548,14 +503,6 @@ impl McpService {
         let enabled = input.enabled();
         let row = self.database().transaction(|connection| {
             let repositories = Repositories::new(connection);
-            let (env, headers) = if protect {
-                (
-                    self.protect_parameters(&repositories, input.env())?,
-                    self.protect_parameters(&repositories, input.headers())?,
-                )
-            } else {
-                (input.env(), input.headers())
-            };
             let row = repositories.mcp_servers.insert(&McpServerRow {
                 id: id_text(),
                 name: input.name().to_owned(),
@@ -563,9 +510,9 @@ impl McpService {
                 transport: input.transport,
                 command,
                 args: input.args(),
-                env,
+                env: input.env(),
                 url,
-                headers,
+                headers: input.headers(),
                 enabled,
                 startup: input.startup(),
                 status: if enabled {
