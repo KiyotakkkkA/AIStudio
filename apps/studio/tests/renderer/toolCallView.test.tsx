@@ -12,7 +12,11 @@ import {
   toolTitle,
 } from "../../src/renderer/features/chat/toolCallCopy.ts";
 import { resultLines, toolCallView } from "../../src/renderer/features/chat/toolCallView.ts";
-import { toolCallSummary } from "../../src/renderer/features/chat/toolCallSummary.ts";
+import {
+  TOOL_ACTIVITY_FALLBACK,
+  TOOL_ACTIVITY_LABELS,
+  toolCallSummary,
+} from "../../src/renderer/features/chat/toolCallSummary.ts";
 import { EXEC_MODE_COPY } from "../../src/renderer/features/execPolicy/execPolicyCopy.ts";
 
 const call = (key: string, args: Json, extra: Partial<ChatToolCallDto> = {}) =>
@@ -25,6 +29,14 @@ const call = (key: string, args: Json, extra: Partial<ChatToolCallDto> = {}) =>
     status: "succeeded",
     ...extra,
   });
+
+function expectVisibleArguments(args: Json): void {
+  const text = JSON.stringify(args, null, 2);
+  const block = screen.getByText(
+    (_, element) => element?.tagName === "PRE" && element.textContent === text,
+  );
+  expect(block.closest('[aria-hidden="true"]')).toBeNull();
+}
 
 const citation = {
   storeId: "0199bb11-7777-7111-8111-000000000001",
@@ -117,7 +129,8 @@ test("process, skill and job calls get their own views and unknown calls fall ba
     toolCallView(call("shell.run", { argv: ["npm", "test"], reason: "Проверить тесты" })),
   ).toMatchObject({ kind: "command", reason: "Проверить тесты" });
   expect(
-    toolCallSummary(call("shell.run", { argv: ["npm", "test"], reason: "Проверить тесты" })),
+    toolCallSummary(call("shell.run", { argv: ["npm", "test"], reason: "Проверить тесты" }))
+      .activity,
   ).toBe("Проверить тесты");
   expect(
     toolCallView(call("skill.script", { key: "docx", path: "scripts/a.py", args: ["-v"] })),
@@ -153,27 +166,43 @@ test("a card shows the Russian title, opens itself for an approval and collapses
   );
   const header = screen.getByRole("button", { name: new RegExp(toolTitle("fs.read")) });
   expect(header.getAttribute("aria-expanded")).toBe("true");
-  expect(header.textContent).toContain(JSON.stringify(pending.arguments));
+  expect(header.textContent).toContain(TOOL_ACTIVITY_LABELS["fs.read"]);
+  expectVisibleArguments(pending.arguments);
   expect(screen.getByText("src/a.ts")).toBeDefined();
   fireEvent.click(header);
   expect(header.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("a tool purpose is shown only while the call is collapsed", () => {
+test("a tool purpose stays visible when raw arguments are expanded", () => {
   const purpose = "Проверка файлов в рабочей папке";
   const args = { path: "src", glob: "*.ts" };
   const withPurpose = call("fs.list", args, { purpose });
-  expect(toolCallSummary(withPurpose)).toBe(purpose);
-  expect(toolCallSummary(withPurpose, true)).toBe(JSON.stringify(args));
-  expect(toolCallSummary(call("fs.list", args))).toBe(JSON.stringify(args));
-  expect(toolCallSummary(call("mail.account.search", { limit: 20 }, { purpose }))).toBe(purpose);
+  expect(toolCallSummary(withPurpose)).toEqual({ activity: purpose, argumentsPreview: null });
 
   render(<ChatToolCalls calls={[withPurpose]} approvalFor={() => undefined} />);
   const header = screen.getByRole("button", { name: new RegExp(toolTitle("fs.list")) });
   expect(header.textContent).toContain(purpose);
   fireEvent.click(header);
+  expect(header.textContent).toContain(purpose);
+  expectVisibleArguments(args);
+});
+
+test("calls without a model purpose show an activity and raw arguments", () => {
+  const args = { subject: "Test" };
+  const mail = call("mail.account.send", args, { status: "failed" });
+  expect(toolCallSummary(mail)).toEqual({
+    activity: TOOL_ACTIVITY_LABELS["mail.send"],
+    argumentsPreview: JSON.stringify(args),
+  });
+  expect(toolCallSummary(call("mcp.demo.fetch", {})).activity).toBe(TOOL_ACTIVITY_FALLBACK);
+
+  render(<ChatToolCalls calls={[mail]} approvalFor={() => undefined} />);
+  const header = screen.getByRole("button", { name: /mail\.account\.send/ });
+  expect(header.textContent).toContain(TOOL_ACTIVITY_LABELS["mail.send"]);
   expect(header.textContent).toContain(JSON.stringify(args));
-  expect(header.textContent).not.toContain(purpose);
+  fireEvent.click(header);
+  expect(header.textContent).toContain(TOOL_ACTIVITY_LABELS["mail.send"]);
+  expectVisibleArguments(args);
 });
 
 test("an authorisation names the mode, or keeps the judge source and its reason", () => {

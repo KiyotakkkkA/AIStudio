@@ -50,17 +50,20 @@ test("knowledge calls without a purpose show their original arguments", () => {
           ],
         },
       ),
-    ),
+    ).argumentsPreview,
   ).toBe('{"query":"leave policy"}');
   expect(
-    toolCallSummary(knowledgeCall("knowledge.search", { documentId: "d", section: "Отпуск" })),
+    toolCallSummary(knowledgeCall("knowledge.search", { documentId: "d", section: "Отпуск" }))
+      .argumentsPreview,
   ).toBe('{"documentId":"d","section":"Отпуск"}');
   expect(
     toolCallSummary(
       knowledgeCall("knowledge.search", { documentId: "d", fromChunk: 0, toChunk: 3 }),
-    ),
+    ).argumentsPreview,
   ).toBe('{"documentId":"d","fromChunk":0,"toChunk":3}');
-  expect(toolCallSummary(knowledgeCall("demo.lookup", { q: "x" }))).toBe('{"q":"x"}');
+  expect(toolCallSummary(knowledgeCall("demo.lookup", { q: "x" })).argumentsPreview).toBe(
+    '{"q":"x"}',
+  );
 });
 
 test("a tool-less model falls back to searching before the answer", () => {

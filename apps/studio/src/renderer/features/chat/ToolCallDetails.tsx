@@ -394,7 +394,7 @@ export function ToolCallViewBody({ view }: { readonly view: ToolCallView }) {
 }
 
 export function RawArguments({ text }: { readonly text: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const id = useId();
   return (
     <div>

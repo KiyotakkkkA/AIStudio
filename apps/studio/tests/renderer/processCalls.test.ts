@@ -93,13 +93,13 @@ test("the call summary falls back to arguments before and after the run", () => 
     arguments: { argv: ["cargo", "check"] },
     meta: null,
   } as unknown as ChatToolCallDto;
-  expect(toolCallSummary(running)).toBe(JSON.stringify(running.arguments));
+  expect(toolCallSummary(running).argumentsPreview).toBe(JSON.stringify(running.arguments));
   const done = {
     key: "shell.run",
     arguments: { argv: ["npm"] },
     meta: result({}),
   } as unknown as ChatToolCallDto;
-  expect(toolCallSummary(done)).toBe(JSON.stringify(done.arguments));
+  expect(toolCallSummary(done).argumentsPreview).toBe(JSON.stringify(done.arguments));
 });
 
 test("a process approval keeps its plan for the tool card", async () => {

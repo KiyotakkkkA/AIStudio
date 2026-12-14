@@ -202,6 +202,7 @@ function ToolCallCard({
   const open = manual ?? (blocking || completion);
 
   const status = TOOL_CALL_STATUS[call.status];
+  const { activity, argumentsPreview } = toolCallSummary(call);
   const presentation = toolPresentation(call.key);
   const pluginKind = pluginToolKind(call.key);
   const builtin = isBuiltinTool(call.key);
@@ -247,8 +248,13 @@ function ToolCallCard({
         >
           {presentation.title}
         </span>
-        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-main-500">
-          {toolCallSummary(call, open)}
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span className="min-w-0 truncate text-[11.5px] text-main-400">{activity}</span>
+          {!open && argumentsPreview !== null && (
+            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-main-500">
+              {argumentsPreview}
+            </span>
+          )}
         </span>
         <span
           className={`inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium ${STATUS_TONE_TEXT[status.tone]} ${
