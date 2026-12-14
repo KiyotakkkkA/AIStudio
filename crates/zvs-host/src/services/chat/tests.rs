@@ -1502,6 +1502,7 @@ async fn branching_copies_the_dialog_up_to_the_message_into_a_new_conversation()
         name: "skill_run".to_owned(),
         round: 0,
         arguments: json!({}),
+        purpose: None,
         status: ChatToolCallStatus::Succeeded,
         result: None,
         truncated: false,

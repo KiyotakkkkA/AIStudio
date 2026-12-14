@@ -1085,6 +1085,10 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   dialog, appended after the core tools so the cached prompt prefix holds. Folder grants,
   tiers, approvals and browser grants are unchanged; deciding *what is offered* is the only
   part this replaced.
+- **Tool-call purpose**. Compatible chat tool schemas advertise an optional
+  `_zvsPurpose` string for a short user-facing description. The chat loop removes it
+  before argument repair and admission and persists it as the call's optional `purpose`.
+  The chat displays it on collapsed calls. Shell calls use their existing `reason`.
 - **Argument repair** (`services/tool_arguments.rs::repair`, 2026-11-05). Before admission, the
   chat and subagent loops decode a
   string argument as JSON only where the tool's schema does not accept a string but does accept

@@ -153,24 +153,27 @@ test("a card shows the Russian title, opens itself for an approval and collapses
   );
   const header = screen.getByRole("button", { name: new RegExp(toolTitle("fs.read")) });
   expect(header.getAttribute("aria-expanded")).toBe("true");
-  expect(screen.getAllByText("src/a.ts")).toHaveLength(2);
+  expect(header.textContent).toContain(JSON.stringify(pending.arguments));
+  expect(screen.getByText("src/a.ts")).toBeDefined();
   fireEvent.click(header);
   expect(header.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("collapsed summaries describe file, skill and search calls instead of raw JSON", () => {
-  expect(toolCallSummary(call("fs.list", { recursive: false }))).toBe("рабочая папка");
-  expect(toolCallSummary(call("fs.list", { path: "src", glob: "*.ts" }))).toBe("src · *.ts");
-  expect(
-    toolCallSummary(
-      call("fs.read", { paths: [{ path: "a.ts" }, { path: "b.ts" }, { path: "c.ts" }] }),
-    ),
-  ).toBe("a.ts, b.ts и ещё 1");
-  expect(toolCallSummary(call("fs.search", { query: "TODO" }))).toBe("«TODO»");
-  expect(toolCallSummary(call("skill.read", { key: "pdf", path: "SKILL.md" }))).toBe(
-    "pdf · SKILL.md",
-  );
-  expect(toolCallSummary(call("vector.search", { query: "q", storeId: "s" }))).toBe("«q»");
+test("a tool purpose is shown only while the call is collapsed", () => {
+  const purpose = "Проверка файлов в рабочей папке";
+  const args = { path: "src", glob: "*.ts" };
+  const withPurpose = call("fs.list", args, { purpose });
+  expect(toolCallSummary(withPurpose)).toBe(purpose);
+  expect(toolCallSummary(withPurpose, true)).toBe(JSON.stringify(args));
+  expect(toolCallSummary(call("fs.list", args))).toBe(JSON.stringify(args));
+  expect(toolCallSummary(call("mail.account.search", { limit: 20 }, { purpose }))).toBe(purpose);
+
+  render(<ChatToolCalls calls={[withPurpose]} approvalFor={() => undefined} />);
+  const header = screen.getByRole("button", { name: new RegExp(toolTitle("fs.list")) });
+  expect(header.textContent).toContain(purpose);
+  fireEvent.click(header);
+  expect(header.textContent).toContain(JSON.stringify(args));
+  expect(header.textContent).not.toContain(purpose);
 });
 
 test("an authorisation names the mode, or keeps the judge source and its reason", () => {

@@ -32,7 +32,7 @@ test("citation markers become links only outside code and within the citation co
   expect(citationNumber(undefined)).toBeNull();
 });
 
-test("knowledge calls are summarised by their query and what was found", () => {
+test("knowledge calls without a purpose show their original arguments", () => {
   expect(
     toolCallSummary(
       knowledgeCall(
@@ -51,15 +51,15 @@ test("knowledge calls are summarised by their query and what was found", () => {
         },
       ),
     ),
-  ).toBe("«leave policy» · найдено фрагментов: 1");
+  ).toBe('{"query":"leave policy"}');
   expect(
     toolCallSummary(knowledgeCall("knowledge.search", { documentId: "d", section: "Отпуск" })),
-  ).toBe("раздел «Отпуск»");
+  ).toBe('{"documentId":"d","section":"Отпуск"}');
   expect(
     toolCallSummary(
       knowledgeCall("knowledge.search", { documentId: "d", fromChunk: 0, toChunk: 3 }),
     ),
-  ).toBe("фрагменты 1–4");
+  ).toBe('{"documentId":"d","fromChunk":0,"toChunk":3}');
   expect(toolCallSummary(knowledgeCall("demo.lookup", { q: "x" }))).toBe('{"q":"x"}');
 });
 

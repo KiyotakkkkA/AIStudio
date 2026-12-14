@@ -87,19 +87,19 @@ test("labels quote arguments and name the exit and the duration", () => {
   expect(processSummary(script)).toBe("Python · # /// script");
 });
 
-test("the call summary shows the command before and after the run", () => {
+test("the call summary falls back to arguments before and after the run", () => {
   const running = {
     key: "shell.run",
     arguments: { argv: ["cargo", "check"] },
     meta: null,
   } as unknown as ChatToolCallDto;
-  expect(toolCallSummary(running)).toBe("cargo check");
+  expect(toolCallSummary(running)).toBe(JSON.stringify(running.arguments));
   const done = {
     key: "shell.run",
     arguments: { argv: ["npm"] },
     meta: result({}),
   } as unknown as ChatToolCallDto;
-  expect(toolCallSummary(done)).toBe('npm run "test unit"');
+  expect(toolCallSummary(done)).toBe(JSON.stringify(done.arguments));
 });
 
 test("a process approval keeps its plan for the tool card", async () => {

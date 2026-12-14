@@ -397,6 +397,8 @@ pub struct ChatRoundDto {
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub const CHAT_TOOL_PURPOSE_MAX: usize = 160;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatToolCallDto {
@@ -405,6 +407,12 @@ pub struct ChatToolCallDto {
     pub name: String,
     pub round: u64,
     pub arguments: Json,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::present"
+    )]
+    pub purpose: Option<String>,
     pub status: ChatToolCallStatus,
     #[serde(default)]
     pub result: Option<String>,
@@ -437,6 +445,10 @@ impl Validate for ChatToolCallDto {
         check::non_empty("name", &self.name)?;
         check::max_len("name", &self.name, 200)?;
         check::safe_integer("round", self.round)?;
+        if let Some(purpose) = &self.purpose {
+            check::non_empty("purpose", purpose)?;
+            check::max_len("purpose", purpose, CHAT_TOOL_PURPOSE_MAX)?;
+        }
         check::safe_integer("durationMs", self.duration_ms)?;
         self.authorisation
             .as_ref()

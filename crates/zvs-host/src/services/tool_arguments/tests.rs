@@ -333,7 +333,7 @@ fn computer_actions_sent_as_a_string_are_repaired() {
 
 #[test]
 fn arguments_sent_as_one_json_string_are_unwrapped() {
-    use crate::services::chat_tools::{parse_tool_arguments, parse_tool_call};
+    use crate::services::chat_tools::parse_tool_arguments;
 
     let schema = input_schema::<ShellRunInput>();
     let raw = json!(json!({ "argv": "[\"npm\"]", "reason": "Тесты" }).to_string()).to_string();
@@ -343,8 +343,11 @@ fn arguments_sent_as_one_json_string_are_unwrapped() {
         Some(json!({ "argv": "[\"npm\"]", "reason": "Тесты" }))
     );
     assert_eq!(
-        parse_tool_call(&raw, &schema).map(Value::Object),
-        Some(json!({ "argv": ["npm"], "reason": "Тесты" }))
+        repair(
+            &schema,
+            Value::Object(parse_tool_arguments(&raw).expect("unwrapped arguments")),
+        ),
+        json!({ "argv": ["npm"], "reason": "Тесты" })
     );
     assert_eq!(parse_tool_arguments("\"npm test\""), None);
 }

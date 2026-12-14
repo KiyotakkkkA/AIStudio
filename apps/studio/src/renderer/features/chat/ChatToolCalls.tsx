@@ -248,7 +248,7 @@ function ToolCallCard({
           {presentation.title}
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-main-500">
-          {toolCallSummary(call)}
+          {toolCallSummary(call, open)}
         </span>
         <span
           className={`inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium ${STATUS_TONE_TEXT[status.tone]} ${
@@ -292,7 +292,10 @@ function ToolCallCard({
             />
           )}
           {view !== null && <ToolCallViewBody view={view} />}
-          {view !== null && view.kind !== "goal" && (
+          {(view !== null ||
+            record !== null ||
+            finished !== null ||
+            proposedProcess !== undefined) && (
             <RawArguments text={toolArgumentsText(call.arguments)} />
           )}
           {record === null &&

@@ -971,6 +971,7 @@ mod tests {
                     name: "fs__read".to_owned(),
                     round: 0,
                     arguments: serde_json::json!({}),
+                    purpose: None,
                     status,
                     result: None,
                     truncated: false,
