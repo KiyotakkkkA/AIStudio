@@ -19,7 +19,7 @@ export interface SignInType {
   readonly id: SignInTypeId;
   readonly kind: IntegrationKind;
   readonly label: string;
-  readonly chip: string;
+  readonly chip: string | null;
   readonly mark: VendorMarkStyle;
   readonly fixed: Readonly<Record<string, string>>;
   readonly hidden: readonly string[];
@@ -102,13 +102,16 @@ export const SIGN_IN_TYPES: Record<IntegrationKind, readonly SignInType[]> = {
       id: "imap",
       kind: "mail",
       label: "Другой сервер (IMAP / SMTP)",
-      chip: "IMAP",
+      chip: null,
       mark: MAIL_PRESET_MARKS.imap,
       fixed: { protocol: "imap" },
-      hidden: [...OAUTH_CLIENT, ...MAIL_OUTGOING],
-      required: ["imapHost", "imapUser", "imapPassword"],
+      hidden: OAUTH_CLIENT,
+      required: ["imapHost", "imapUser", "imapPassword", "smtpUser", "smtpPassword"],
       browser: false,
-      hiddenWhen: (values) => (values.access === "readWrite" ? [] : ["displayName"]),
+      hiddenWhen: (values) => [
+        ...(values.access === "readWrite" ? [] : ["displayName"]),
+        ...(values.smtpReuseLogin === false ? [] : ["smtpUser", "smtpPassword"]),
+      ],
     },
   ],
   github: forgeTypes("github", "GitHub"),

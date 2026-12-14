@@ -25,10 +25,11 @@ import Alert from "../../ui/molecules/Alert";
 import ConfirmDialog from "../../ui/molecules/ConfirmDialog";
 import EmptyState from "../../ui/molecules/EmptyState";
 import Field from "../../ui/molecules/Field";
+import PageTabs from "../../ui/molecules/PageTabs";
 import { formatLatency } from "../connections/connectionPresentation";
 import PluginField from "./PluginField";
 import RepositoryPicker from "./RepositoryPicker";
-import type { PluginFormVm, SecretOption } from "./PluginFormVm";
+import { configKey, type PluginFormVm, type SecretOption } from "./PluginFormVm";
 import PluginMark from "./PluginMark";
 import { PLUGIN_LABELS, SIGNED_IN } from "./pluginPresentation";
 import type PluginStore from "./PluginStore";
@@ -55,17 +56,23 @@ const CHOOSE_TYPE_TITLE = "Выберите способ подключения"
 const CHOOSE_TYPE_HINT = "Поля формы зависят от выбранного способа.";
 
 const MAIL_CONNECTION_HEADING = "Подключение";
+const MAIL_TABS = [
+  { value: "imap", label: "IMAP" },
+  { value: "smtp", label: "SMTP" },
+] as const;
 
-function isMailServerField(field: FieldDescriptor): boolean {
-  return field.key.startsWith("imap");
-}
+type MailTab = (typeof MAIL_TABS)[number]["value"];
 
 function MailServerFields({
   fields,
+  tab,
+  setTab,
   vm,
   secrets,
 }: {
   readonly fields: readonly FieldDescriptor[];
+  readonly tab: MailTab;
+  readonly setTab: (tab: MailTab) => void;
   readonly vm: PluginFormVm;
   readonly secrets: readonly SecretOption[];
 }) {
@@ -74,12 +81,35 @@ function MailServerFields({
       <legend className="pr-2.5 text-[12px] font-semibold text-main-300">
         {MAIL_CONNECTION_HEADING}
       </legend>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 @lg:grid-cols-2">
-        {fields.map((field) => (
-          <div key={field.key} className={field.key === "imapHost" ? "col-span-full" : "min-w-0"}>
-            <PluginField field={field} vm={vm} secrets={secrets} compact />
-          </div>
-        ))}
+      <PageTabs
+        label={MAIL_CONNECTION_HEADING}
+        tabs={MAIL_TABS}
+        value={tab}
+        onChange={setTab}
+        compact
+      />
+      <div className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2.5 @lg:grid-cols-2">
+        {fields
+          .filter((field) => field.key.startsWith(tab))
+          .map((field) => (
+            <div
+              key={field.key}
+              className={
+                field.key === `${tab}Host` || field.kind === "boolean" ? "col-span-full" : "min-w-0"
+              }
+            >
+              <PluginField
+                field={
+                  field.kind === "boolean"
+                    ? field
+                    : { ...field, label: field.label.replace(/ (IMAP|SMTP)$/, "") }
+                }
+                vm={vm}
+                secrets={secrets}
+                compact
+              />
+            </div>
+          ))}
       </div>
     </fieldset>
   );
@@ -168,18 +198,32 @@ const AccountForm = observer(function AccountForm({
     account !== null && (state === "failed" || state === "retrying") ? account.statusDetail : null;
   const test = store.selectedTest;
   const [confirming, setConfirming] = useState(false);
+  const [mailTab, setMailTab] = useState<MailTab>("imap");
   const showCancel = vm.isNew ? store.accountsOf(kind).length > 0 : true;
   const showSave = !(vm.isNew && vm.type.browser);
   const manualMail = vm.type.id === "imap";
   const fields = vm.visibleFields;
-  const accountFields = manualMail ? fields.filter((field) => !isMailServerField(field)) : fields;
+  const accountFields = manualMail
+    ? fields.filter((field) => !MAIL_TABS.some(({ value }) => field.key.startsWith(value)))
+    : fields;
+
+  async function saveAccount(): Promise<void> {
+    const id = await store.save();
+    if (!manualMail || id !== null) return;
+    const hasErrors = (tab: MailTab) =>
+      vm.visibleFields.some(
+        (field) => field.key.startsWith(tab) && vm.errorOf(configKey(field.key)) !== undefined,
+      );
+    const otherTab = mailTab === "imap" ? "smtp" : "imap";
+    if (!hasErrors(mailTab) && hasErrors(otherTab)) setMailTab(otherTab);
+  }
 
   return (
     <>
       <section className="@container flex flex-none flex-col gap-3.5">
         <div className="flex items-center gap-2.5">
           <PluginMark kind={kind} mark={vm.type.mark} size="sm" />
-          <Chip>{vm.type.chip}</Chip>
+          {vm.type.chip === null ? null : <Chip>{vm.type.chip}</Chip>}
           {account === null || state === null || tone === null ? (
             <Chip tone="accent">{NEW_ACCOUNT}</Chip>
           ) : (
@@ -225,7 +269,7 @@ const AccountForm = observer(function AccountForm({
               tone="primary"
               disabled={store.saving || (!vm.isNew && !vm.dirty)}
               onClick={() => {
-                void store.save();
+                void saveAccount();
               }}
             >
               {store.saving ? SAVING : vm.isNew ? CONNECT : SAVE}
@@ -293,7 +337,9 @@ const AccountForm = observer(function AccountForm({
 
         {manualMail ? (
           <MailServerFields
-            fields={fields.filter(isMailServerField)}
+            fields={fields}
+            tab={mailTab}
+            setTab={setMailTab}
             vm={vm}
             secrets={store.secretChoices}
           />

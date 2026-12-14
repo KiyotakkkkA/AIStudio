@@ -498,6 +498,8 @@ test("each sign-in type hides the fields that belong to the others", () => {
     "imapPort",
     "imapUser",
     "imapPassword",
+    "smtpHost",
+    "smtpReuseLogin",
   ]);
   assert.deepEqual(visible("githubToken", GIT_FIELDS), ["token", "baseUrl", "repositories"]);
   assert.deepEqual(visible("githubOauth", GIT_FIELDS), [
@@ -533,7 +535,7 @@ test("the form sends the fixed choice, secret references and keeps hidden stored
   vm.setValue("imapHost", "imap.example.com");
   vm.setValue("imapUser", "support");
   vm.setValue("imapPassword", SECRET_A);
-  assert.ok(vm.visibleFields.every((entry) => !entry.key.startsWith("smtp")));
+  assert.ok(vm.visibleFields.some((entry) => entry.key === "smtpPassword"));
   assert.ok(!vm.visibleFields.some((entry) => entry.key === "displayName"));
   assert.equal(vm.validate(), true);
   assert.deepEqual(vm.config(), {
@@ -552,6 +554,13 @@ test("the form sends the fixed choice, secret references and keeps hidden stored
   vm.setValue("access", "readWrite");
   assert.ok(vm.visibleFields.some((entry) => entry.key === "displayName"));
   assert.equal(vm.values.displayName, "Отправитель");
+  vm.setValue("smtpPassword", "");
+  assert.equal(vm.validate(), false);
+  assert.equal(vm.errorOf("config.smtpPassword"), FIELD_REQUIRED);
+  vm.setValue("smtpReuseLogin", true);
+  assert.ok(vm.visibleFields.every((entry) => entry.key !== "smtpPassword"));
+  assert.equal(vm.validate(), true);
+  assert.deepEqual(vm.config().smtpPassword, { secretId: SECRET_B });
 });
 
 test("mail browser sign-in requires a client ID secret for every preset", () => {

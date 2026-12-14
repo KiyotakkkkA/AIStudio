@@ -45,7 +45,7 @@ function PluginAccountList({ store }: { readonly store: PluginStore }) {
                 <span className="flex-1 truncate text-[12.5px] font-medium text-main-50">
                   {account.name}
                 </span>
-                <Chip>{type.chip}</Chip>
+                {type.chip === null ? null : <Chip>{type.chip}</Chip>}
               </span>
               <span
                 className={`truncate text-[11px] ${tone === "ok" || tone === "idle" ? "text-main-400" : STATUS_TONE_TEXT[tone]}`}
@@ -64,7 +64,7 @@ function PluginAccountList({ store }: { readonly store: PluginStore }) {
             <span className="flex-1 truncate text-[12.5px] font-medium text-main-50">
               {draft.name.trim().length > 0 ? draft.name : NEW_ACCOUNT_NAME}
             </span>
-            <Chip>{draft.type.chip}</Chip>
+            {draft.type.chip === null ? null : <Chip>{draft.type.chip}</Chip>}
           </span>
           <span className="truncate text-[11px] text-main-400">{NOT_SAVED}</span>
         </ListRow>
