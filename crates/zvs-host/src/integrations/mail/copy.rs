@@ -4,6 +4,8 @@ pub const PROTOCOL_HELP: &str =
     "Google, Яндекс и Mail.ru — вход через браузер. Microsoft 365 и другие серверы — IMAP / SMTP.";
 pub const PROTOCOL_UNAVAILABLE: &str = "Протокол не поддерживается";
 pub const BAD_PORT: &str = "Порт должен быть целым числом от 1 до 65 535";
+pub const PORT_HELP: &str =
+    "Порт для получения писем. Если поле пустое, используется стандартный порт.";
 
 pub const SEND_LABEL: &str = "Отправить письмо";
 pub const SEND_DESCRIPTION: &str = "Отправляет письмо с этого ящика. Каждое письмо отправляется только после подтверждения пользователем, который видит письмо целиком. Для ответа передайте replyTo — поле ref письма из mail.search или mail.read: заголовки цепочки и тема «Re: …» заполняются автоматически.";
@@ -48,6 +50,5 @@ pub const OAUTH_NOT_USED: &str = "Вход через браузер досту�
 pub const CLIENT_ID_HELP: &str =
     "Учётные данные приложения, зарегистрированного у почтового провайдера.";
 pub const OAUTH_TOKEN_HELP: &str = "Значение сохраняется после входа через браузер.";
-pub const MANUAL_ONLY_HELP: &str = "Применяется только для IMAP / SMTP.";
 pub const ACCESS_HELP: &str = "«Только чтение» — без отправки писем. «Чтение и отправка» — отправка с подтверждением каждого письма.";
 pub const SEND_DISABLED: &str = "Отправка недоступна: для почтового ящика разрешено только чтение";

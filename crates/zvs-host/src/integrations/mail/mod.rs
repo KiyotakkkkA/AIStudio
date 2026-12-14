@@ -518,6 +518,9 @@ impl IntegrationProvider for MailProvider {
             imap.logout().await;
             Ok(copy::folders_found(count?))
         };
+        if !settings.can_send {
+            return Ok(vec![check(copy::IMAP_CHECK, imap.await)]);
+        }
         let smtp = async {
             smtp::probe(&settings.smtp, &self.trust)
                 .await

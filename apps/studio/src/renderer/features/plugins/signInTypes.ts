@@ -32,12 +32,7 @@ const SIGNED_IN_FIELD = "oauthToken";
 
 const ALWAYS_HIDDEN = [SIGNED_IN_FIELD];
 
-const MAIL_MANUAL = [
-  "imapHost",
-  "imapPort",
-  "imapSecurity",
-  "imapUser",
-  "imapPassword",
+const MAIL_OUTGOING = [
   "smtpHost",
   "smtpPort",
   "smtpSecurity",
@@ -46,9 +41,16 @@ const MAIL_MANUAL = [
   "smtpPassword",
 ];
 
-const OAUTH_CLIENT = ["oauthClientId", "oauthClientSecret"];
+const MAIL_MANUAL = [
+  "imapHost",
+  "imapPort",
+  "imapSecurity",
+  "imapUser",
+  "imapPassword",
+  ...MAIL_OUTGOING,
+];
 
-const SMTP_LOGIN = ["smtpUser", "smtpPassword"];
+const OAUTH_CLIENT = ["oauthClientId", "oauthClientSecret"];
 
 function mailPreset(id: "google" | "yandex" | "mailru", label: string): SignInType {
   return {
@@ -103,10 +105,10 @@ export const SIGN_IN_TYPES: Record<IntegrationKind, readonly SignInType[]> = {
       chip: "IMAP",
       mark: MAIL_PRESET_MARKS.imap,
       fixed: { protocol: "imap" },
-      hidden: OAUTH_CLIENT,
+      hidden: [...OAUTH_CLIENT, ...MAIL_OUTGOING],
       required: ["imapHost", "imapUser", "imapPassword"],
       browser: false,
-      hiddenWhen: (values) => (values.smtpReuseLogin === false ? [] : SMTP_LOGIN),
+      hiddenWhen: (values) => (values.access === "readWrite" ? [] : ["displayName"]),
     },
   ],
   github: forgeTypes("github", "GitHub"),

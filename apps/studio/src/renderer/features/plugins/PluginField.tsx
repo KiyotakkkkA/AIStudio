@@ -15,9 +15,10 @@ interface PluginFieldProps {
   readonly field: FieldDescriptor;
   readonly vm: PluginFormVm;
   readonly secrets: readonly SecretOption[];
+  readonly compact?: boolean;
 }
 
-function PluginField({ field, vm, secrets }: PluginFieldProps) {
+function PluginField({ field, vm, secrets, compact = false }: PluginFieldProps) {
   const navigate = useNavigate();
   const id = `plugin-field-${field.key}`;
   const error = vm.errorOf(configKey(field.key));
@@ -27,7 +28,7 @@ function PluginField({ field, vm, secrets }: PluginFieldProps) {
 
   if (field.kind === "boolean") {
     return (
-      <div className="min-w-0 sm:col-span-2">
+      <div className="col-span-full min-w-0">
         <Toggle
           id={id}
           checked={raw === true}
@@ -48,7 +49,7 @@ function PluginField({ field, vm, secrets }: PluginFieldProps) {
       label={field.label}
       htmlFor={id}
       required={required}
-      optionalHint={!required}
+      optionalHint={!required && !compact}
       help={field.help}
       error={error}
       labelAction={

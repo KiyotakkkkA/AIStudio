@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { createIpcClient } from "@zvs/ipc";
 import {
   AppError,
@@ -9,6 +9,7 @@ import {
   type FieldDescriptor,
   type IntegrationAccountDetailDto,
   type IntegrationAccountDto,
+  type IntegrationActivityDto,
   type IntegrationConfig,
   type IntegrationId,
   type IntegrationKind,
@@ -60,10 +61,12 @@ const MAIL_FIELDS: FieldDescriptor[] = [
   }),
   field("access", "select", { options: [{ value: "read", label: "Только чтение" }] }),
   field("address", "text", { required: true }),
+  field("displayName", "text"),
   field("imapHost", "text"),
-  field("imapPort", "number", { default: 993 }),
+  field("imapPort", "number"),
   field("imapUser", "text"),
   field("imapPassword", "secret"),
+  field("smtpHost", "text"),
   field("smtpReuseLogin", "boolean", { default: true }),
   field("smtpUser", "text"),
   field("smtpPassword", "secret"),
@@ -435,6 +438,43 @@ test("enable, disable and remove round-trip through the host", async () => {
   );
 });
 
+test.each(["mail", "telegram", "github", "gitlab"] as const)(
+  "%s status and journal refresh from host events without resetting edits",
+  async (kindValue) => {
+    const entry = account(1, kindValue);
+    const { bridge, events, clock, store } = storeWith([entry]);
+    await store.mount();
+    store.select(kindValue, entry.id);
+    await vi.waitFor(() => assert.equal(store.detail?.id, entry.id));
+    const form = store.form;
+    form?.setName("Черновик");
+
+    const journal: IntegrationActivityDto[] = [
+      { at: clock(), level: "warn", message: "Проверка подключения" },
+    ];
+    bridge.handle("integrations.activity", () => journal);
+    bridge.handle("integrations.get", () =>
+      detail({ ...entry, status: "retrying", counters: { toolCalls: 2, errors: 1 } }),
+    );
+    events.dispatch({
+      streamId: STREAM,
+      seq: 0,
+      ts: clock(),
+      type: "step",
+      step: { domain: "integrations", phase: "changed", accountId: entry.id },
+    });
+
+    await vi.waitFor(() => {
+      assert.equal(store.selectedAccount?.status, "retrying");
+      assert.equal(store.selectedAccount?.counters.errors, 1);
+      assert.deepEqual(store.activity, journal);
+    });
+    assert.equal(store.form, form);
+    assert.equal(store.form?.name, "Черновик");
+    store.dispose();
+  },
+);
+
 test("each sign-in type hides the fields that belong to the others", () => {
   const visible = (typeId: string, fields: FieldDescriptor[]) => {
     const type = Object.values(SIGN_IN_TYPES)
@@ -447,6 +487,7 @@ test("each sign-in type hides the fields that belong to the others", () => {
   assert.deepEqual(visible("google", MAIL_FIELDS), [
     "access",
     "address",
+    "displayName",
     "oauthClientId",
     "oauthClientSecret",
   ]);
@@ -457,7 +498,6 @@ test("each sign-in type hides the fields that belong to the others", () => {
     "imapPort",
     "imapUser",
     "imapPassword",
-    "smtpReuseLogin",
   ]);
   assert.deepEqual(visible("githubToken", GIT_FIELDS), ["token", "baseUrl", "repositories"]);
   assert.deepEqual(visible("githubOauth", GIT_FIELDS), [
@@ -473,7 +513,15 @@ test("the form sends the fixed choice, secret references and keeps hidden stored
   const vm = new PluginFormVm(
     MAIL_FIELDS,
     type,
-    account(1, "mail", { protocol: "imap", oauthToken: { secretId: SECRET_B } }),
+    account(1, "mail", {
+      protocol: "imap",
+      oauthToken: { secretId: SECRET_B },
+      displayName: "Отправитель",
+      smtpHost: "smtp.example.com",
+      smtpReuseLogin: false,
+      smtpUser: "outgoing",
+      smtpPassword: { secretId: SECRET_B },
+    }),
     "mail 1",
   );
 
@@ -485,19 +533,25 @@ test("the form sends the fixed choice, secret references and keeps hidden stored
   vm.setValue("imapHost", "imap.example.com");
   vm.setValue("imapUser", "support");
   vm.setValue("imapPassword", SECRET_A);
-  vm.setValue("smtpReuseLogin", false);
-  assert.ok(vm.visibleFields.some((entry) => entry.key === "smtpPassword"));
+  assert.ok(vm.visibleFields.every((entry) => !entry.key.startsWith("smtp")));
+  assert.ok(!vm.visibleFields.some((entry) => entry.key === "displayName"));
   assert.equal(vm.validate(), true);
   assert.deepEqual(vm.config(), {
     oauthToken: { secretId: SECRET_B },
+    displayName: "Отправитель",
     address: "support@example.com",
     imapHost: "imap.example.com",
-    imapPort: 993,
     imapUser: "support",
     imapPassword: { secretId: SECRET_A },
     smtpReuseLogin: false,
+    smtpHost: "smtp.example.com",
+    smtpUser: "outgoing",
+    smtpPassword: { secretId: SECRET_B },
     protocol: "imap",
   });
+  vm.setValue("access", "readWrite");
+  assert.ok(vm.visibleFields.some((entry) => entry.key === "displayName"));
+  assert.equal(vm.values.displayName, "Отправитель");
 });
 
 test("mail browser sign-in requires a client ID secret for every preset", () => {

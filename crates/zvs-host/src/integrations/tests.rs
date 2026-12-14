@@ -6,9 +6,9 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use zvs_contract::{
     AppError, AppErrorCode, CreateIntegrationInput, FieldDescriptor, FieldKind, FieldOption,
-    IntegrationAccountDto, IntegrationCheckDto, IntegrationConfig, IntegrationKind,
-    IntegrationStatus, IntegrationToolDto, IntegrationValue, SecretId, ToolSource, ToolTier,
-    UpdateIntegrationInput,
+    HostEventDraft, IntegrationAccountDto, IntegrationActivityInput, IntegrationActivityLevel,
+    IntegrationCheckDto, IntegrationConfig, IntegrationKind, IntegrationStatus, IntegrationToolDto,
+    IntegrationValue, SecretId, ToolSource, ToolTier, UpdateIntegrationInput,
 };
 
 use super::*;
@@ -17,7 +17,7 @@ use crate::platform::clock::FakeClock;
 use crate::platform::events::EventBus;
 use crate::platform::logger::silent_logger;
 use crate::services::{SecretCreateInput, SystemService};
-use crate::testing::{TestServices, test_services};
+use crate::testing::{MemorySink, TestServices, test_services};
 use crate::workers::{Backoff, WorkerFault, WorkerSupervisor};
 
 const READ: &str = "fake.read";
@@ -148,6 +148,10 @@ struct Rig {
 }
 
 fn rig() -> Rig {
+    rig_with_events(None)
+}
+
+fn rig_with_events(events: Option<EventBus>) -> Rig {
     let host = test_services(SystemService::new(
         Arc::new(FakeClock::default()),
         EventBus::default(),
@@ -158,6 +162,7 @@ fn rig() -> Rig {
     let workers = WorkerSupervisor::new(host.clock.clone(), silent_logger());
     let service = IntegrationService::new(IntegrationServiceOptions {
         providers: vec![provider.clone()],
+        events,
         clock: host.clock.clone(),
         backoff: Backoff {
             initial: Duration::from_millis(50),
@@ -230,6 +235,45 @@ async fn settle() {
     for _ in 0..16 {
         tokio::task::yield_now().await;
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn worker_health_and_persisted_activity_invalidate_the_account() {
+    let events = EventBus::default();
+    let sink = MemorySink::shared();
+    events.attach(sink.clone());
+    let rig = rig_with_events(Some(events));
+    let account = rig.account("Рабочий", "steady").await;
+    settle().await;
+    let changed_count = || {
+        sink.events()
+            .iter()
+            .filter(|event| {
+                matches!(&event.body, HostEventDraft::Step { step }
+                    if step.get("domain") == Some(&json!("integrations"))
+                    && step.get("phase") == Some(&json!("changed"))
+                    && step.get("accountId") == Some(&json!(account.id)))
+            })
+            .count()
+    };
+    assert!(changed_count() >= 2);
+    assert_eq!(rig.reload(&account).status, IntegrationStatus::Running);
+
+    let initial_count = changed_count();
+    rig.service.note(
+        &account.id.to_string(),
+        IntegrationActivityLevel::Info,
+        OFFLINE,
+    );
+    assert_eq!(changed_count(), initial_count + 1);
+    let journal = rig
+        .service
+        .activity(&IntegrationActivityInput {
+            id: account.id,
+            limit: None,
+        })
+        .expect("account journal");
+    assert!(journal.iter().any(|line| line.message == OFFLINE));
 }
 
 #[test]

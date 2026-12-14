@@ -40,6 +40,7 @@ import type { StatusTone } from "../../ui/atoms/statusTone";
 
 const INTEGRATIONS_DOMAIN = "integrations";
 const DEVICE_CODE_PHASE = "device-code";
+const CHANGED_PHASE = "changed";
 const ACTIVITY_LIMIT = 50;
 const WORKER_PREFIX = "integration:";
 
@@ -53,6 +54,11 @@ export interface SignInState {
 interface CatalogueEntry {
   readonly kind: IntegrationKind;
   readonly count: number;
+}
+
+interface AccountRefresh {
+  again: boolean;
+  readonly done: Promise<void>;
 }
 
 export interface CatalogueSection extends PluginSection {
@@ -101,6 +107,8 @@ export default class PluginStore {
   private stopObserving: (() => void) | null = null;
   private cancelling = false;
   private enableAfterSignIn = new Set<string>();
+  private readonly refreshes = new Map<IntegrationId, AccountRefresh>();
+  private readonly deferredChanges = new Set<string>();
 
   constructor(ipc: IpcClient<Contract>, events: EventRouter, options: PluginStoreOptions = {}) {
     this.ipc = ipc;
@@ -108,7 +116,13 @@ export default class PluginStore {
     this.now = options.clock ?? Date.now;
     makeAutoObservable<
       PluginStore,
-      "ipc" | "events" | "stopObserving" | "cancelling" | "enableAfterSignIn"
+      | "ipc"
+      | "events"
+      | "stopObserving"
+      | "cancelling"
+      | "enableAfterSignIn"
+      | "refreshes"
+      | "deferredChanges"
     >(
       this,
       {
@@ -117,6 +131,8 @@ export default class PluginStore {
         stopObserving: false,
         cancelling: false,
         enableAfterSignIn: false,
+        refreshes: false,
+        deferredChanges: false,
         now: false,
       },
       { autoBind: true },
@@ -215,6 +231,7 @@ export default class PluginStore {
   dispose(): void {
     this.stopObserving?.();
     this.stopObserving = null;
+    this.deferredChanges.clear();
   }
 
   async load(): Promise<void> {
@@ -231,6 +248,7 @@ export default class PluginStore {
         this.ipc.call("workers.list", undefined).catch((): WorkerDto[] => []),
       ]);
       runInAction(() => {
+        const previousAccountId = this.form?.accountId;
         this.kinds = [...kinds];
         this.accounts = [...accounts];
         this.secrets = [...secrets];
@@ -238,6 +256,9 @@ export default class PluginStore {
         this.loaded = true;
         this.loading = false;
         this.refreshSelection();
+        if (this.accountId !== null && this.accountId === previousAccountId) {
+          this.deferredChanges.add(this.accountId);
+        }
       });
     } catch (error: unknown) {
       runInAction(() => {
@@ -245,6 +266,9 @@ export default class PluginStore {
         this.loaded = true;
         this.loading = false;
       });
+    } finally {
+      for (const id of this.deferredChanges) this.refreshKnownAccount(id);
+      this.deferredChanges.clear();
     }
   }
 
@@ -572,33 +596,70 @@ export default class PluginStore {
         : this.accounts.map((entry, at) => (at === index ? plain : entry));
   }
 
-  private async reloadAccount(id: IntegrationId): Promise<void> {
-    try {
-      const [detail, activity, workers] = await Promise.all([
-        this.ipc.call("integrations.get", { id }),
-        this.ipc
-          .call("integrations.activity", { id, limit: ACTIVITY_LIMIT })
-          .catch((): IntegrationActivityDto[] => []),
-        this.ipc.call("workers.list", undefined).catch((): WorkerDto[] => this.workers),
-      ]);
-      runInAction(() => {
-        this.merge(detail);
-        this.workers = [...workers];
-        if (this.accountId !== id) return;
-        this.detail = detail;
-        this.activity = [...activity];
-      });
-    } catch {
-      runInAction(() => {
-        if (this.accountId === id) this.detail = null;
-      });
+  private refreshKnownAccount(id: string): void {
+    const account = this.accounts.find((entry) => entry.id === id);
+    if (account !== undefined) void this.reloadAccount(account.id);
+  }
+
+  private reloadAccount(id: IntegrationId): Promise<void> {
+    const running = this.refreshes.get(id);
+    if (running !== undefined) {
+      running.again = true;
+      return running.done;
     }
+
+    const refresh: AccountRefresh = {
+      again: false,
+      done: Promise.resolve().then(async () => {
+        try {
+          do {
+            refresh.again = false;
+            await this.fetchAccount(id);
+          } while (refresh.again);
+        } finally {
+          this.refreshes.delete(id);
+        }
+      }),
+    };
+    this.refreshes.set(id, refresh);
+    return refresh.done;
+  }
+
+  private async fetchAccount(id: IntegrationId): Promise<void> {
+    const selected = this.accountId === id;
+    const [detail, activity, workers] = await Promise.all([
+      this.ipc.call("integrations.get", { id }).catch(() => null),
+      selected
+        ? this.ipc.call("integrations.activity", { id, limit: ACTIVITY_LIMIT }).catch(() => null)
+        : null,
+      this.ipc.call("workers.list", undefined).catch(() => null),
+    ]);
+    runInAction(() => {
+      if (!this.accounts.some((account) => account.id === id)) return;
+      if (detail !== null) this.merge(detail);
+      if (workers !== null) {
+        const key = `${WORKER_PREFIX}${id}`;
+        this.workers = [
+          ...this.workers.filter((worker) => worker.key !== key),
+          ...workers.filter((worker) => worker.key === key),
+        ];
+      }
+      if (!selected || this.accountId !== id) return;
+      if (detail !== null) this.detail = detail;
+      if (activity !== null) this.activity = [...activity];
+    });
   }
 
   private onEvent(event: RoutedEvent): void {
     if (event.type !== "step") return;
     const step = event.step;
-    if (step.domain !== INTEGRATIONS_DOMAIN || step.phase !== DEVICE_CODE_PHASE) return;
+    if (step.domain !== INTEGRATIONS_DOMAIN) return;
+    if (step.phase === CHANGED_PHASE && typeof step.accountId === "string") {
+      if (this.loading) this.deferredChanges.add(step.accountId);
+      else this.refreshKnownAccount(step.accountId);
+      return;
+    }
+    if (step.phase !== DEVICE_CODE_PHASE) return;
     const signIn = this.signIn;
     if (signIn === null || step.accountId !== signIn.accountId) return;
     this.signIn = {

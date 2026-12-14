@@ -40,6 +40,8 @@ pub const ACCOUNT_NOT_FOUND: &str = "Интеграция не найдена";
 pub const KIND_UNAVAILABLE: &str = "Интеграции этого типа недоступны";
 
 const WORKER_PREFIX: &str = "integration:";
+const EVENT_DOMAIN: &str = "integrations";
+const CHANGED_PHASE: &str = "changed";
 const ACTIVITY_KEEP: usize = 200;
 const ACTIVITY_MESSAGE_MAX: usize = 1000;
 const CONNECTED: &str = "Подключение установлено";
@@ -90,8 +92,17 @@ impl IntegrationServiceOptions {
 struct Inner {
     options: IntegrationServiceOptions,
     providers: BTreeMap<IntegrationKind, Arc<dyn IntegrationProvider>>,
-    observed: Mutex<HashMap<String, (WorkerStatus, u64)>>,
+    observed: Mutex<HashMap<String, WorkerHealth>>,
     signing: Mutex<HashMap<String, CancellationToken>>,
+}
+
+#[derive(PartialEq, Eq)]
+struct WorkerHealth {
+    status: WorkerStatus,
+    restarts: u64,
+    detail: Option<String>,
+    last_error: Option<String>,
+    retry_at: Option<Timestamp>,
 }
 
 #[derive(Clone)]
@@ -175,6 +186,29 @@ impl IntegrationService {
             .options
             .logger
             .log(level, "integrations", message, fields);
+    }
+
+    fn changed(&self, account_id: &str) {
+        let Some(stream) = self
+            .inner
+            .options
+            .events
+            .as_ref()
+            .and_then(|events| events.open_stream().ok())
+        else {
+            return;
+        };
+        let step = Map::from_iter([
+            ("domain".to_owned(), json!(EVENT_DOMAIN)),
+            ("phase".to_owned(), json!(CHANGED_PHASE)),
+            ("accountId".to_owned(), json!(account_id)),
+        ]);
+        stream.emit(HostEventDraft::Step { step });
+        stream.end(RunOutcomeDto {
+            status: RunOutcomeStatus::Ok,
+            code: None,
+            message: None,
+        });
     }
 
     fn provider(&self, kind: IntegrationKind) -> Result<Arc<dyn IntegrationProvider>, AppError> {
@@ -496,7 +530,7 @@ impl IntegrationService {
             if let Some(stream) = &stream {
                 stream.emit(HostEventDraft::Step {
                     step: Map::from_iter([
-                        ("domain".to_owned(), json!("integrations")),
+                        ("domain".to_owned(), json!(EVENT_DOMAIN)),
                         ("accountId".to_owned(), json!(account_id)),
                         ("phase".to_owned(), json!("device-code")),
                         ("userCode".to_owned(), json!(prompt.user_code)),
@@ -846,19 +880,20 @@ impl IntegrationService {
             level,
             message: bounded(message),
         };
-        if let Err(error) = self.database().with_connection(|connection| {
+        match self.database().with_connection(|connection| {
             Ok(Repositories::new(connection)
                 .integrations
                 .add_activity(&row, ACTIVITY_KEEP)?)
         }) {
-            self.log(
+            Ok(()) => self.changed(account_id),
+            Err(error) => self.log(
                 LogLevel::Warn,
                 "Could not record integration activity",
                 &[
                     ("accountId", json!(account_id)),
                     ("error", json!(error.message)),
                 ],
-            );
+            ),
         }
     }
 
@@ -882,7 +917,6 @@ impl IntegrationService {
 
     fn record_failure(&self, account_id: &str, message: &str) {
         self.bump(account_id, IntegrationCounter::Errors, 1);
-        self.note(account_id, IntegrationActivityLevel::Error, message);
         if let Err(error) = self.patch(
             account_id,
             &IntegrationPatch {
@@ -899,27 +933,42 @@ impl IntegrationService {
                 ],
             );
         }
+        self.note(account_id, IntegrationActivityLevel::Error, message);
     }
 
     fn observe(&self, worker: &WorkerDto) {
         let Some(id) = worker.key.strip_prefix(WORKER_PREFIX) else {
             return;
         };
-        let changed = {
+        let current = WorkerHealth {
+            status: worker.status,
+            restarts: worker.restarts,
+            detail: worker.detail.clone(),
+            last_error: worker.last_error.clone(),
+            retry_at: worker.retry_at,
+        };
+        let transitioned = {
             let mut observed = self
                 .inner
                 .observed
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            let current = (worker.status, worker.restarts);
-            observed.insert(worker.key.clone(), current) != Some(current)
+            let previous = observed.get(&worker.key);
+            if previous == Some(&current) {
+                return;
+            }
+            let transitioned = previous.is_none_or(|previous| {
+                previous.status != current.status || previous.restarts != current.restarts
+            });
+            observed.insert(worker.key.clone(), current);
+            transitioned
         };
-        if !changed {
+        if !transitioned {
+            self.changed(id);
             return;
         }
         match worker.status {
             WorkerStatus::Running => {
-                self.note(id, IntegrationActivityLevel::Info, CONNECTED);
                 if let Err(error) = self.patch(
                     id,
                     &IntegrationPatch {
@@ -934,13 +983,16 @@ impl IntegrationService {
                         &[("accountId", json!(id)), ("error", json!(error.message))],
                     );
                 }
+                self.note(id, IntegrationActivityLevel::Info, CONNECTED);
             }
             WorkerStatus::Retrying | WorkerStatus::Failed => {
                 if let Some(message) = &worker.last_error {
                     self.record_failure(id, message);
+                } else {
+                    self.changed(id);
                 }
             }
-            WorkerStatus::Starting | WorkerStatus::Stopped => {}
+            WorkerStatus::Starting | WorkerStatus::Stopped => self.changed(id),
         }
     }
 }

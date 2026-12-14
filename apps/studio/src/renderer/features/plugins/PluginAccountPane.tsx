@@ -11,7 +11,7 @@ import {
 import { observer } from "mobx-react-lite";
 import { Dropdown, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useState } from "react";
-import type { IntegrationTestResultDto } from "@zvs/shared";
+import type { FieldDescriptor, IntegrationTestResultDto } from "@zvs/shared";
 import Button from "../../ui/atoms/buttons/Button";
 import IconDropdownButton from "../../ui/atoms/buttons/IconDropdownButton";
 import Chip from "../../ui/atoms/Chip";
@@ -28,7 +28,7 @@ import Field from "../../ui/molecules/Field";
 import { formatLatency } from "../connections/connectionPresentation";
 import PluginField from "./PluginField";
 import RepositoryPicker from "./RepositoryPicker";
-import type { PluginFormVm } from "./PluginFormVm";
+import type { PluginFormVm, SecretOption } from "./PluginFormVm";
 import PluginMark from "./PluginMark";
 import { PLUGIN_LABELS, SIGNED_IN } from "./pluginPresentation";
 import type PluginStore from "./PluginStore";
@@ -53,6 +53,37 @@ const ACCOUNT_ACTIONS = "Действия с аккаунтом";
 const NEW_ACCOUNT = "Новый";
 const CHOOSE_TYPE_TITLE = "Выберите способ подключения";
 const CHOOSE_TYPE_HINT = "Поля формы зависят от выбранного способа.";
+
+const MAIL_CONNECTION_HEADING = "Подключение";
+
+function isMailServerField(field: FieldDescriptor): boolean {
+  return field.key.startsWith("imap");
+}
+
+function MailServerFields({
+  fields,
+  vm,
+  secrets,
+}: {
+  readonly fields: readonly FieldDescriptor[];
+  readonly vm: PluginFormVm;
+  readonly secrets: readonly SecretOption[];
+}) {
+  return (
+    <fieldset className="min-w-0 border-t border-line pt-2">
+      <legend className="pr-2.5 text-[12px] font-semibold text-main-300">
+        {MAIL_CONNECTION_HEADING}
+      </legend>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 @lg:grid-cols-2">
+        {fields.map((field) => (
+          <div key={field.key} className={field.key === "imapHost" ? "col-span-full" : "min-w-0"}>
+            <PluginField field={field} vm={vm} secrets={secrets} compact />
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 function TestResult({ result }: { readonly result: IntegrationTestResultDto }) {
   return (
@@ -139,10 +170,13 @@ const AccountForm = observer(function AccountForm({
   const [confirming, setConfirming] = useState(false);
   const showCancel = vm.isNew ? store.accountsOf(kind).length > 0 : true;
   const showSave = !(vm.isNew && vm.type.browser);
+  const manualMail = vm.type.id === "imap";
+  const fields = vm.visibleFields;
+  const accountFields = manualMail ? fields.filter((field) => !isMailServerField(field)) : fields;
 
   return (
     <>
-      <section className="flex flex-none flex-col gap-3.5">
+      <section className="@container flex flex-none flex-col gap-3.5">
         <div className="flex items-center gap-2.5">
           <PluginMark kind={kind} mark={vm.type.mark} size="sm" />
           <Chip>{vm.type.chip}</Chip>
@@ -231,7 +265,7 @@ const AccountForm = observer(function AccountForm({
         {reason === null ? null : <Alert tone="error">{reason}</Alert>}
 
         <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
-          <div className="sm:col-span-2">
+          <div className={manualMail ? undefined : "sm:col-span-2"}>
             <Field
               label={ACCOUNT_NAME}
               htmlFor="plugin-account-name"
@@ -249,7 +283,7 @@ const AccountForm = observer(function AccountForm({
               />
             </Field>
           </div>
-          {vm.visibleFields.map((field) =>
+          {accountFields.map((field) =>
             field.key === "repositories" &&
             (vm.type.kind === "github" || vm.type.kind === "gitlab") ? null : (
               <PluginField key={field.key} field={field} vm={vm} secrets={store.secretChoices} />
@@ -257,6 +291,13 @@ const AccountForm = observer(function AccountForm({
           )}
         </div>
 
+        {manualMail ? (
+          <MailServerFields
+            fields={fields.filter(isMailServerField)}
+            vm={vm}
+            secrets={store.secretChoices}
+          />
+        ) : null}
         {vm.type.browser ? <SignInBlock store={store} vm={vm} /> : null}
         {vm.type.kind === "github" || vm.type.kind === "gitlab" ? (
           <RepositoryPicker store={store} vm={vm} />

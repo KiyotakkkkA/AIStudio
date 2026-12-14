@@ -143,7 +143,11 @@ pub fn oauth_preset(config: &IntegrationConfigView) -> Result<Option<MailPreset>
 
 fn manual(config: &IntegrationConfigView) -> Result<(Endpoint, Endpoint), AppError> {
     let imap_security = Security::parse(config.text(IMAP_SECURITY));
-    let smtp_security = Security::parse(config.text(SMTP_SECURITY));
+    let smtp_host = optional_text(config, SMTP_HOST);
+    let smtp_security = match config.text(SMTP_SECURITY) {
+        None if smtp_host.is_none() => imap_security,
+        value => Security::parse(value),
+    };
     let imap = Endpoint {
         host: required_text(config, IMAP_HOST)?,
         port: port(config, IMAP_PORT)?.unwrap_or(match imap_security {
@@ -163,7 +167,7 @@ fn manual(config: &IntegrationConfigView) -> Result<(Endpoint, Endpoint), AppErr
         )
     };
     let smtp = Endpoint {
-        host: required_text(config, SMTP_HOST)?,
+        host: smtp_host.unwrap_or_else(|| imap.host.clone()),
         port: port(config, SMTP_PORT)?.unwrap_or(match smtp_security {
             Security::Tls => 465,
             Security::StartTls => 587,
@@ -235,7 +239,6 @@ fn security(key: &str, label: &str) -> FieldDescriptor {
             option("starttls", "STARTTLS"),
         ]),
         default: Some(FieldDefault::Text("tls".to_owned())),
-        help: Some(copy::MANUAL_ONLY_HELP.to_owned()),
         ..field(key, label, FieldKind::Select, false)
     }
 }
@@ -259,10 +262,6 @@ fn with_placeholder(field: FieldDescriptor, placeholder: &str) -> FieldDescripto
         placeholder: Some(placeholder.to_owned()),
         ..field
     }
-}
-
-fn manual_only(field: FieldDescriptor) -> FieldDescriptor {
-    with_help(field, copy::MANUAL_ONLY_HELP)
 }
 
 pub fn describe() -> Vec<FieldDescriptor> {
@@ -298,25 +297,23 @@ pub fn describe() -> Vec<FieldDescriptor> {
         ),
         field(DISPLAY_NAME, "Имя отправителя", FieldKind::Text, false),
         with_placeholder(
-            manual_only(field(IMAP_HOST, "Сервер IMAP", FieldKind::Text, false)),
-            "imap.example.com",
+            field(IMAP_HOST, "Сервер", FieldKind::Text, false),
+            "mail.example.com",
         ),
-        manual_only(number(IMAP_PORT, "Порт IMAP", Some(993))),
-        security(IMAP_SECURITY, "Шифрование IMAP"),
-        manual_only(field(IMAP_USER, "Логин IMAP", FieldKind::Text, false)),
-        manual_only(field(
-            IMAP_PASSWORD,
-            "Пароль IMAP",
-            FieldKind::Secret,
-            false,
-        )),
+        with_help(
+            field(IMAP_PORT, "Порт", FieldKind::Number, false),
+            copy::PORT_HELP,
+        ),
+        security(IMAP_SECURITY, "Шифрование"),
+        field(IMAP_USER, "Логин", FieldKind::Text, false),
+        field(IMAP_PASSWORD, "Пароль", FieldKind::Secret, false),
         with_placeholder(
-            manual_only(field(SMTP_HOST, "Сервер SMTP", FieldKind::Text, false)),
+            field(SMTP_HOST, "Сервер SMTP", FieldKind::Text, false),
             "smtp.example.com",
         ),
-        manual_only(number(SMTP_PORT, "Порт SMTP", Some(465))),
+        number(SMTP_PORT, "Порт SMTP", Some(465)),
         security(SMTP_SECURITY, "Шифрование SMTP"),
-        manual_only(FieldDescriptor {
+        FieldDescriptor {
             default: Some(FieldDefault::Boolean(true)),
             ..field(
                 SMTP_REUSE_LOGIN,
@@ -324,14 +321,9 @@ pub fn describe() -> Vec<FieldDescriptor> {
                 FieldKind::Boolean,
                 false,
             )
-        }),
-        manual_only(field(SMTP_USER, "Логин SMTP", FieldKind::Text, false)),
-        manual_only(field(
-            SMTP_PASSWORD,
-            "Пароль SMTP",
-            FieldKind::Secret,
-            false,
-        )),
+        },
+        field(SMTP_USER, "Логин SMTP", FieldKind::Text, false),
+        field(SMTP_PASSWORD, "Пароль SMTP", FieldKind::Secret, false),
         with_help(
             field(
                 OAUTH_CLIENT_ID,

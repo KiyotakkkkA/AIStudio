@@ -1680,6 +1680,9 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   stays under the tool ceiling (§14). Disable or remove withdraws them. Counters, `last_error`
   and the last 200 activity lines per account feed the plugin status rail. Channels:
   `integrations.kinds|list|get|create|update|remove|test|enable|disable|activity|signIn|cancelSignIn|repositories`.
+  Worker health changes and journal writes emit a step
+  `{ domain: "integrations", phase: "changed", accountId }` so the plugin page can refresh
+  the affected account and its visible journal through the existing channels.
   GitHub and GitLab account settings load accessible repositories
   through the host-owned `integrations.repositories` channel and select repositories
   from a searchable list. Branch and permission discovery are outside this contract.
@@ -1701,7 +1704,9 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
 - **Mail** (`zvs-host/src/integrations/mail/`, TASK_049, DECISION: every send needs approval,
   with the letter shown). IMAP via `async-imap`, SMTP via `lettre`, parsing via `mail-parser`;
   rustls with the system root store and no way to disable verification (tests swap only the
-  roots). Protocols: manual `imap` (password secrets, TLS or STARTTLS) and the OAuth presets
+  roots). Manual `imap` uses a shared server, password secret and encryption mode (TLS or
+  STARTTLS). The entered port applies to IMAP, and SMTP uses its default port for the selected
+  mode. Stored SMTP overrides still apply. The OAuth presets are
   `google`, `yandex`, `mailru` (one file each in `mail/oauth/`, fixed hosts, XOAUTH2 for both
   IMAP and SMTP, the user's own OAuth client id and secret, the grant refreshed and written back
   to its secret). `access`: `read` (default; `mail.send` is not registered and a send is refused

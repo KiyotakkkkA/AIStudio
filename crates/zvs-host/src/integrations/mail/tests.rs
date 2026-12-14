@@ -301,7 +301,7 @@ async fn a_read_only_account_offers_no_send_tool_and_refuses_sending() {
 #[tokio::test]
 async fn test_connection_reports_imap_and_smtp_separately() {
     let rig = rig().await;
-    let account = rig.account(rig.config(READ_ONLY), false).await;
+    let account = rig.account(rig.config(READ_WRITE), false).await;
     let result = rig
         .service
         .test(&account.id.to_string())
@@ -314,8 +314,49 @@ async fn test_connection_reports_imap_and_smtp_separately() {
             .iter()
             .map(|check| check.label.as_str())
             .collect::<Vec<_>>(),
-        ["IMAP", "SMTP"]
+        [copy::IMAP_CHECK, copy::SMTP_CHECK]
     );
+}
+
+#[tokio::test]
+async fn a_read_only_connection_needs_only_the_shared_mail_settings() {
+    let rig = rig().await;
+    let mut config = rig.config(READ_ONLY);
+    config.remove(SMTP_HOST);
+    config.remove(SMTP_PORT);
+    let account = rig.account(config, false).await;
+    let result = rig
+        .service
+        .test(&account.id.to_string())
+        .await
+        .expect("checks the incoming connection");
+    assert!(result.ok, "{result:?}");
+    assert_eq!(result.checks.len(), 1);
+    assert_eq!(result.checks[0].label, copy::IMAP_CHECK);
+}
+
+#[tokio::test]
+async fn shared_mail_settings_use_the_smtp_port_for_the_encryption_mode() {
+    let rig = rig().await;
+    let mut config = rig.config(READ_WRITE);
+    config.remove(SMTP_HOST);
+    config.remove(SMTP_PORT);
+    for (mode, security, port) in [
+        ("tls", Security::Tls, 465),
+        ("starttls", Security::StartTls, 587),
+    ] {
+        config.insert(IMAP_SECURITY.to_owned(), IntegrationValue::text(mode));
+        let view = crate::integrations::IntegrationConfigView::new(
+            config.clone(),
+            Arc::clone(&rig.host.shared().secrets),
+        );
+        let loaded = settings::load(&view, None).expect("shared settings");
+        assert_eq!(loaded.imap.port, rig.server.imap.port());
+        assert_eq!(loaded.smtp.host, loaded.imap.host);
+        assert_eq!(loaded.smtp.user, loaded.imap.user);
+        assert_eq!(loaded.smtp.security, security);
+        assert_eq!(loaded.smtp.port, port);
+    }
 }
 
 #[tokio::test]
