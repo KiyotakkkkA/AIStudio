@@ -34,7 +34,7 @@ fn sender_names_with_address_punctuation_round_trip() {
     let formatted = smtp::sender(address, Some(name)).expect("formats the sender");
     let parsed = smtp::mailbox(&formatted).expect("parses the sender shown for approval");
     assert_eq!(parsed.name.as_deref(), Some(name));
-    assert_eq!(parsed.email.as_ref(), address);
+    assert_eq!(parsed.email.to_string(), address);
 
     let invalid = smtp::sender(address, Some("Support\r\nBcc: other@example.com"))
         .expect_err("refuses a line break in the sender name");

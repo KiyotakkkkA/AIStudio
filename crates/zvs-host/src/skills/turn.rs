@@ -178,6 +178,7 @@ mod tests {
             key: "fs.read".to_owned(),
             name: name.to_owned(),
             description: String::new(),
+            fallback_purpose: "Чтение файла".to_owned(),
             parameters: json!({}),
             destructive: false,
             read_only: true,

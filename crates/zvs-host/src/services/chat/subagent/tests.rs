@@ -10,6 +10,7 @@ fn tool(key: &str, read_only: bool) -> OfferedTool {
         key: key.to_owned(),
         name: key.replace('.', "__"),
         description: String::new(),
+        fallback_purpose: key.to_owned(),
         parameters: json!({ "type": "object" }),
         destructive: false,
         read_only,

@@ -423,7 +423,13 @@ async fn a_native_call_is_admitted_run_as_its_own_step_and_fed_back_fenced_befor
             ToolSpec {
                 name: "demo__lookup".to_owned(),
                 description: "Look a fact up".to_owned(),
-                parameters: json!({ "type": "object", "properties": { "query": { "type": "string" } } }),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string" },
+                        "purpose": { "type": "string" }
+                    }
+                }),
             },
             super::ask_spec()
         ]

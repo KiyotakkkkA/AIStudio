@@ -286,6 +286,7 @@ pub fn delegate_tool(offered: &[OfferedTool]) -> OfferedTool {
         key: AGENT_DELEGATE.to_owned(),
         name,
         description: DELEGATE_DESCRIPTION.to_owned(),
+        fallback_purpose: "Передача задачи субагенту".to_owned(),
         parameters: delegate_parameters(),
         destructive: false,
         read_only: false,

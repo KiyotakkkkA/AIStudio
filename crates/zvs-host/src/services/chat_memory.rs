@@ -121,6 +121,7 @@ pub fn memory_tool(offered: &[OfferedTool]) -> OfferedTool {
         key: MEMORY_TOOL.to_owned(),
         name,
         description: MEMORY_DESCRIPTION.to_owned(),
+        fallback_purpose: "Память".to_owned(),
         parameters: memory_parameters(),
         destructive: false,
         read_only: false,

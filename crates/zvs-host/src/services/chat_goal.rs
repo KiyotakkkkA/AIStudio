@@ -58,6 +58,7 @@ fn bridge_tool(
     key: &str,
     preferred: &str,
     description: &str,
+    fallback_purpose: &str,
     parameters: Value,
 ) -> OfferedTool {
     let name = if taken.contains(preferred) {
@@ -70,6 +71,7 @@ fn bridge_tool(
         key: key.to_owned(),
         name,
         description: description.to_owned(),
+        fallback_purpose: fallback_purpose.to_owned(),
         parameters,
         destructive: false,
         read_only: false,
@@ -87,6 +89,7 @@ pub fn goal_tools(offered: &[OfferedTool]) -> Vec<OfferedTool> {
             GOAL_PLAN_TOOL,
             GOAL_PLAN_NAME,
             PLAN_DESCRIPTION,
+            "Планирование шагов",
             json!({
                 "type": "object",
                 "properties": {
@@ -105,6 +108,7 @@ pub fn goal_tools(offered: &[OfferedTool]) -> Vec<OfferedTool> {
             GOAL_STEP_TOOL,
             GOAL_STEP_NAME,
             COMPLETE_DESCRIPTION,
+            "Отметка шага",
             json!({
                 "type": "object",
                 "properties": { "summary": { "type": "string" } },
@@ -116,6 +120,7 @@ pub fn goal_tools(offered: &[OfferedTool]) -> Vec<OfferedTool> {
             GOAL_TOOL,
             GOAL_TOOL_NAME,
             GOAL_TOOL_DESCRIPTION,
+            "Завершение цели",
             json!({
                 "type": "object",
                 "properties": {

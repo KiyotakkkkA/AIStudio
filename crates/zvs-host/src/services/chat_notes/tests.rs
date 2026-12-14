@@ -9,6 +9,7 @@ fn tool(key: &str, name: &str) -> OfferedTool {
         key: key.to_owned(),
         name: name.to_owned(),
         description: String::new(),
+        fallback_purpose: name.to_owned(),
         parameters: json!({ "type": "object" }),
         destructive: false,
         read_only: false,

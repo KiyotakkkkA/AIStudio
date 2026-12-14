@@ -3,7 +3,7 @@ use zvs_contract::validate::invalid;
 
 use super::*;
 use crate::commands::nodes::ShellRunInput;
-use crate::files::nodes::FsApplyInput;
+use crate::files::nodes::{FsApplyInput, FsListInput};
 use crate::kernel::input_schema;
 
 fn validation() -> AppError {
@@ -282,6 +282,57 @@ fn a_string_field_holding_json_stays_a_string() {
     ] });
 
     assert_eq!(repair(&schema, arguments.clone()), arguments);
+}
+
+#[test]
+fn file_list_arguments_accept_stringified_booleans_and_integers() {
+    let schema = input_schema::<FsListInput>();
+    let repaired = repair(
+        &schema,
+        json!({ "path": ".", "recursive": " true ", "limit": "20" }),
+    );
+    assert_eq!(
+        repaired,
+        json!({ "path": ".", "recursive": true, "limit": 20 })
+    );
+    assert!(check(&schema, &repaired).is_empty());
+    let input = zvs_contract::parse::<FsListInput>(repaired).expect("valid fs.list input");
+    assert!(input.recursive);
+    assert_eq!(input.limit, Some(20));
+}
+
+#[test]
+fn scalar_repair_preserves_strings_and_rejects_ambiguous_casts() {
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "boolean": { "type": "boolean" },
+            "integer": { "type": ["integer", "null"] },
+            "number": { "type": "number" },
+            "literal": { "type": ["string", "boolean"] },
+            "name": { "type": "string" }
+        }
+    });
+
+    for raw in ["1", "False", "yes"] {
+        assert_eq!(
+            repair(&schema, json!({ "boolean": raw })),
+            json!({ "boolean": raw })
+        );
+    }
+    for raw in ["20.5", "20.0", "null", "18446744073709551616"] {
+        assert_eq!(
+            repair(&schema, json!({ "integer": raw })),
+            json!({ "integer": raw })
+        );
+    }
+    assert_eq!(
+        repair(
+            &schema,
+            json!({ "boolean": "false", "number": "2.5", "literal": "true", "name": "20" })
+        ),
+        json!({ "boolean": false, "number": 2.5, "literal": "true", "name": "20" }),
+    );
 }
 
 #[test]

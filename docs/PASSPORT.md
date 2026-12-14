@@ -1085,16 +1085,18 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   dialog, appended after the core tools so the cached prompt prefix holds. Folder grants,
   tiers, approvals and browser grants are unchanged; deciding *what is offered* is the only
   part this replaced.
-- **Tool-call purpose**. Compatible chat tool schemas advertise an optional
-  `_zvsPurpose` string for a short user-facing description. The chat loop removes it
-  before argument repair and admission and persists it as the call's optional `purpose`.
-  The chat displays the description on collapsed calls. Expanded calls and calls without
-  a description show the tool key and arguments. Shell calls use their existing `reason`.
+- **Tool-call purpose**. Every offered chat tool exposes an optional `purpose` string for a
+  short user-facing description. The chat loop stores the model-provided value as the call's
+  `purpose`, or uses that tool's own fallback when it is omitted. For tools without a native
+  `purpose` argument, the metadata is removed before argument repair and admission. Shell calls
+  retain their required `reason`, which is their fallback when `purpose` is omitted. Collapsed
+  calls show the purpose; expanded calls show the tool key and full arguments.
 - **Argument repair** (`services/tool_arguments.rs::repair`, 2026-11-05). Before admission, the
   chat and subagent loops decode a
-  string argument as JSON only where the tool's schema does not accept a string but does accept
-  an array or object, the trimmed text starts with `[` or `{`, and the parsed value has an
-  accepted type; it walks `properties`, `items`, `prefixItems`, `allOf` and the one fitting
+  string argument as JSON only where the tool's schema does not accept a string and the
+  decoded boolean, number, array or object has an accepted type. Integer fields accept only
+  JSON integer literals that fit in the numeric representation. It walks `properties`,
+  `items`, `prefixItems`, `allOf` and the one fitting
   `anyOf`/`oneOf` branch (by type, then by tag). Arguments sent as one JSON string holding an
   object are unwrapped. The repaired value is what the call record stores and the node
   validates; anything else is left as is and fails validation with the usual feedback.

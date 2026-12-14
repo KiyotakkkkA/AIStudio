@@ -470,15 +470,21 @@ fn decoded(root: &Value, schema: &Value, raw: String) -> Value {
     let Some(types) = accepted(root, schema) else {
         return Value::String(raw);
     };
-    if types.contains(&"string") || !types.iter().any(|name| matches!(*name, "array" | "object")) {
+    if types.contains(&"string") {
         return Value::String(raw);
     }
-    let trimmed = raw.trim();
-    if !trimmed.starts_with('[') && !trimmed.starts_with('{') {
-        return Value::String(raw);
-    }
-    match serde_json::from_str::<Value>(trimmed) {
-        Ok(inner) if types.iter().any(|name| matches_type(name, &inner)) => inner,
+    match serde_json::from_str::<Value>(raw.trim()) {
+        Ok(Value::Number(number))
+            if types.contains(&"number")
+                || (types.contains(&"integer") && (number.is_i64() || number.is_u64())) =>
+        {
+            Value::Number(number)
+        }
+        Ok(inner @ (Value::Bool(_) | Value::Array(_) | Value::Object(_)))
+            if types.iter().any(|name| matches_type(name, &inner)) =>
+        {
+            inner
+        }
         _ => Value::String(raw),
     }
 }

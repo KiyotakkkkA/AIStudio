@@ -96,7 +96,7 @@ export default observer(function TasksWorkspace() {
             {awaitingData(store) ? <TableSkeleton grouped rows={7} /> : null}
             {sections.map((group) => (
               <section key={group}>
-                <div className="flex items-center gap-2.5 border-b border-line bg-main-850 px-5 py-2">
+                <div className="flex items-center gap-2.5 border-b border-line px-5 py-2 mb-2">
                   <span className="flex-1 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
                     {GROUP_TITLES[group]}
                   </span>
