@@ -270,10 +270,15 @@ fn the_dialect_request_names_the_tools_and_fences_results() {
     assert!(encoded.tools.is_empty());
     let system = encoded.system.clone().expect("a system prompt");
     assert!(system.starts_with("Be brief.\n\nYou can call external tools"));
-    assert!(system.contains("Name: docs__search"));
-    assert!(system.contains("Use only these tool names, spelled exactly: docs__search."));
+    assert!(system.contains("docs__search(query:string)"));
+    assert!(system.contains("Call only listed tools by exact name"));
     assert!(system.contains(r#""text": "He said \"yes\".\nNext line""#));
-    assert!(system.contains(r#"Parameters (JSON Schema): {"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}"#));
+    assert!(
+        super::signature(
+            &serde_json::json!({"type":"object","properties":{"q":{"type":"string","enum":["a"]}}})
+        )
+        .is_none()
+    );
     assert!(system.contains("may go in one reply, each object on its own line"));
     assert!(!system.contains("at most one tool"));
     assert_eq!(

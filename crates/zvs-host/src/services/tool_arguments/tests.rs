@@ -402,3 +402,26 @@ fn arguments_sent_as_one_json_string_are_unwrapped() {
     );
     assert_eq!(parse_tool_arguments("\"npm test\""), None);
 }
+#[test]
+fn unknown_keys_only_fail_for_closed_objects() {
+    let mut schema = serde_json::json!({"type":"object","properties":{"path":{"type":"string"}}});
+    let args = serde_json::json!({"pth":"x"});
+    assert!(super::check(&schema, &args).is_empty());
+    schema["additionalProperties"] = false.into();
+    assert!(
+        super::check(&schema, &args)[0]
+            .text
+            .contains(super::UNKNOWN_FIELD)
+    );
+}
+
+#[test]
+fn numeric_boundaries_are_inclusive() {
+    let schema = json!({"type":"integer","minimum":1,"maximum":50});
+    for n in [1, 50] {
+        assert!(check(&schema, &json!(n)).is_empty());
+    }
+    for n in [0, 51] {
+        assert_eq!(check(&schema, &json!(n)).len(), 1);
+    }
+}

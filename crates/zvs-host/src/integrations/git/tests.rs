@@ -10,6 +10,21 @@ use zvs_contract::{
 };
 
 use super::*;
+
+#[test]
+fn list_accepts_both_label_formats_and_advertises_arrays() {
+    for labels in [json!("bug,ui"), json!(["bug", "ui"])] {
+        let input: ListIssuesInput =
+            serde_json::from_value(json!({"repository":"o/r","labels":labels})).unwrap();
+        assert_eq!(input.labels.as_deref(), Some("bug,ui"));
+    }
+    let schema = input_schema::<ListIssuesInput>();
+    assert_eq!(schema["properties"]["labels"]["type"], "array");
+    assert_eq!(
+        schema["properties"]["state"]["enum"],
+        json!(["open", "closed", "all"])
+    );
+}
 use crate::integrations::common::{READ_ONLY, READ_WRITE};
 use crate::integrations::stub::{Reply, StubServer};
 use crate::integrations::{

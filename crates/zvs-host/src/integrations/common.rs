@@ -106,7 +106,7 @@ pub fn parse_input<T: for<'de> Deserialize<'de>>(
     input: &Map<String, Value>,
 ) -> Result<T, AppError> {
     serde_json::from_value(Value::Object(input.clone()))
-        .map_err(|error| AppError::new(AppErrorCode::ValidationFailed, error.to_string()))
+        .map_err(|_| zvs_contract::validate::invalid("arguments", "schema"))
 }
 
 pub fn tool(name: &str, label: &str, description: &str, side_effect: bool) -> IntegrationToolDto {

@@ -978,6 +978,31 @@ async fn a_vendor_side_tool_call_is_left_to_the_vendor_instead_of_refused() {
 }
 
 #[tokio::test]
+async fn third_identical_failed_call_is_refused() {
+    let test = Loop::new();
+    for _ in 0..3 {
+        test.driver.round(|_| {
+            vec![TextDelta::ToolCall(ToolCall::new(
+                "bad",
+                "demo__lookup",
+                "{oops",
+            ))]
+        });
+    }
+    test.driver.fallback(|_| vec![text("Stopped.")]);
+    let created = test.conversation(&["demo.lookup"]);
+    test.turn(created, "Question").await;
+    let last = test.harness.last(created);
+    assert_eq!(last.tool_calls.len(), 3);
+    assert_eq!(last.tool_calls[2].status, ChatToolCallStatus::Refused);
+    assert_eq!(
+        last.tool_calls[2].error.as_deref(),
+        Some(crate::services::tool_loop::REPEATED_FAILURE)
+    );
+    assert!(test.calls.lookups().is_empty());
+}
+
+#[tokio::test]
 async fn malformed_arguments_fail_the_call_without_running_the_tool() {
     let test = Loop::new();
     test.driver.round(|_| {
@@ -2263,7 +2288,7 @@ async fn a_large_catalogue_is_deferred_and_a_searched_tool_is_callable_from_the_
         search
             .result
             .as_deref()
-            .is_some_and(|result| result.contains("\"name\":\"demo__lookup\""))
+            .is_some_and(|result| result.contains("demo__lookup") && !result.contains("parameters"))
     );
     assert_eq!(
         assistant.tool_calls[1].status,

@@ -98,6 +98,21 @@ drop tool calls, drop sources — only as far as needed.
 
 ## Tool loop (`tool_loop.rs`)
 
+The native tool catalogue retains schema constraints and removes redundant titles and
+comments. The default injected dialect uses signatures for simple primitive arguments
+and keeps JSON Schema for nested or constrained inputs. Discovery replies contain names
+and fresh server guidance. The next request carries the loaded schemas.
+
+The host refuses a third identical failed call within a turn. Identity uses the wire
+name and raw arguments. Successful calls clear the corresponding counter.
+
+Set `ZVS_TOOL_METRICS=1` in a development host to emit tool round and outcome events
+in the run log. Compare the same task, model and attached accounts across runs. Sum
+round token usage for task cost and inspect schema estimates, result estimates,
+discovery calls, failures and durations separately. Schema estimates describe the
+shared catalogue before provider-specific serialization. These events omit argument
+values, tool results and account identifiers. Unset the variable to disable them.
+
 - Offered tools: the conversation's picked tools that are enabled, available and not `off`,
   under wire-safe names (`chat_tools.rs`).
 - Each round: generate; if the reply has tool calls, run them as kernel steps through

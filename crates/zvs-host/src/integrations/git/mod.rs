@@ -82,13 +82,17 @@ pub struct ListIssuesInput {
     #[schemars(description = "Репозиторий: owner/repo или group/project")]
     pub repository: String,
     #[serde(default)]
-    #[schemars(description = "open, closed или all; по умолчанию open")]
-    pub state: Option<String>,
+    #[schemars(description = "По умолчанию open")]
+    pub state: Option<IssueState>,
     #[serde(default)]
-    #[schemars(description = "Метки через запятую")]
+    #[serde(deserialize_with = "issue_labels")]
+    #[schemars(with = "Vec<String>", description = "Метки")]
     pub labels: Option<String>,
     #[serde(default)]
-    #[schemars(description = "Сколько задач вернуть, от 1 до 50; по умолчанию 20")]
+    #[schemars(
+        range(min = 1, max = 50),
+        description = "Сколько задач вернуть, по умолчанию 20"
+    )]
     pub limit: Option<u64>,
 }
 
@@ -105,6 +109,31 @@ pub struct CreateIssueInput {
     #[serde(default)]
     #[schemars(description = "Метки")]
     pub labels: Vec<String>,
+}
+
+#[derive(Debug, JsonSchema, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IssueState {
+    Open,
+    Closed,
+    All,
+}
+
+fn issue_labels<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Labels {
+        Legacy(String),
+        List(Vec<String>),
+    }
+    Ok(
+        Option::<Labels>::deserialize(deserializer)?.map(|labels| match labels {
+            Labels::Legacy(text) => text,
+            Labels::List(list) => list.join(","),
+        }),
+    )
 }
 
 #[derive(Debug, Deserialize, JsonSchema, PartialEq, Eq, Clone, Copy, Default)]
@@ -498,10 +527,9 @@ impl GitHostingProvider {
             .limit
             .unwrap_or(LIST_LIMIT_DEFAULT)
             .clamp(1, LIST_LIMIT_MAX);
-        let state = match (self.forge, input.state.as_deref().map(str::trim)) {
-            (_, Some("all")) => "all",
-            (Forge::GitHub, Some("closed")) => "closed",
-            (Forge::GitLab, Some("closed")) => "closed",
+        let state = match (self.forge, input.state) {
+            (_, Some(IssueState::All)) => "all",
+            (_, Some(IssueState::Closed)) => "closed",
             (Forge::GitHub, _) => "open",
             (Forge::GitLab, _) => "opened",
         };

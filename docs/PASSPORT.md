@@ -1077,7 +1077,9 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   `/github`, `/gitlab`, `/telegram`), and a kind with several accounts opens a sub-list of them.
   The chips clear after each message. Pages can carry prompt injection, so the browser is never reachable by
   search. Core tools (`fs.*`, `shell.run`, `skill.load`) always go out with their
-  schemas. When the other tools' schemas exceed `DEFERRED_TOKENS_MAX` (2000 tokens), those
+  schemas. Attached plugin schemas count toward the discovery allowance but stay fixed.
+  The allowance is one eighth of the model input window after reserving output, clamped
+  to 256–2000 estimated tokens. When the remaining schemas exceed the unused allowance, those
   tools are **deferred**: the system prompt lists each by name and first line, and
   `tool.search` (`names` or `query`, at most five matches, refunded against the call budget)
   loads them from the next round. A deferred tool called by name runs and loads too. Loaded

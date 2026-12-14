@@ -25,6 +25,7 @@ use crate::drivers::ai::{ChatMessage, ChatRole, GenerateRequest, ToolCall, TurnU
 use crate::kernel::StepContext;
 
 pub const RESULTS_SHED: &str = "Older tool results dropped to fit the context";
+pub const REPEATED_FAILURE: &str = "Два вызова с этими аргументами завершились ошибкой. Измените аргументы или сообщите о причине ошибки.";
 pub const SHED_RESULT: &str = "[This older tool result was dropped to fit the context window. Call the tool again if you still need it.]";
 
 pub(crate) struct PendingCall<'a> {
@@ -353,6 +354,9 @@ impl ToolLoop<'_> {
             }
         }
         let mut specs = tool_specs(&offered);
+        let mut schema_tokens = tokens(&tool_specs_json(&offered));
+        let metrics = std::env::var_os("ZVS_TOOL_METRICS").is_some();
+        let mut failures = HashMap::<String, HashMap<String, usize>>::new();
         let mut messages = template.messages.clone();
         let mut head = messages.len();
         let mut compactable: Vec<Compactable> = Vec::new();
@@ -382,8 +386,7 @@ impl ToolLoop<'_> {
             if last && !specs.is_empty() {
                 messages.push(ChatMessage::user(TOOL_BUDGET_NOTE));
             }
-            let overhead = tokens(template.system.as_deref().unwrap_or_default())
-                + tokens(&tool_specs_json(&offered));
+            let overhead = tokens(template.system.as_deref().unwrap_or_default()) + schema_tokens;
             let room = context_budget.saturating_sub(overhead);
             if round > 0
                 && let Some(compactor) = compactor.filter(|compactor| compactor.enabled())
@@ -443,6 +446,18 @@ impl ToolLoop<'_> {
             let output =
                 GenerateChatNode::generate_round(context, &driver, &request, &out.text).await?;
             let spent = spent_tokens(&request, &output);
+            if metrics {
+                context.emit(HostEventDraft::Log {
+                    line: log_line(&[
+                        ("message", json!("Tool round")),
+                        ("round", json!(round)),
+                        ("schemaTokensEstimate", json!(schema_tokens)),
+                        ("systemTokensEstimate", json!(overhead - schema_tokens)),
+                        ("spentTokens", json!(spent)),
+                        ("calls", json!(output.tool_calls.len())),
+                    ]),
+                })?;
+            }
             out.text.push_str(&output.text);
             out.reasoning.push_str(&output.reasoning);
             out.web_sources.extend(output.web_sources.iter().cloned());
@@ -490,6 +505,12 @@ impl ToolLoop<'_> {
                     let asking = tool.is_some_and(|tool| tool.key == ASK_TOOL);
                     let refuse = if last || budget.refuses(executed) {
                         Some(BUDGET_EXHAUSTED)
+                    } else if failures
+                        .get(&call.name)
+                        .and_then(|entries| entries.get(&call.arguments))
+                        .is_some_and(|n| *n >= 2)
+                    {
+                        Some(REPEATED_FAILURE)
                     } else if asking && asked {
                         Some(ASK_ONCE)
                     } else {
@@ -546,9 +567,76 @@ impl ToolLoop<'_> {
                         if let Some(usage) = outcome.usage {
                             out.usage.merge(usage);
                         }
-                        let status = calls.lock().unwrap_or_else(PoisonError::into_inner)
-                            [entry.index]
-                            .status;
+                        let (status, duration, invalid, repaired) = {
+                            let records = calls.lock().unwrap_or_else(PoisonError::into_inner);
+                            let record = &records[entry.index];
+                            let invalid = record.error.as_deref()
+                                == Some(super::tool_arguments::INVALID_ARGUMENTS);
+                            let repaired = metrics
+                                && super::chat_tools::parse_tool_arguments(&entry.call.arguments)
+                                    .is_some_and(|mut raw| {
+                                        if record.arguments.get("purpose").is_none() {
+                                            raw.remove("purpose");
+                                        }
+                                        entry.call.arguments.trim_start().starts_with('"')
+                                            || Value::Object(raw) != record.arguments
+                                    });
+                            (record.status, record.duration_ms, invalid, repaired)
+                        };
+                        let repeats = match status {
+                            ChatToolCallStatus::Failed
+                            | ChatToolCallStatus::Denied
+                            | ChatToolCallStatus::Refused => {
+                                let count = failures
+                                    .entry(entry.call.name.clone())
+                                    .or_default()
+                                    .entry(entry.call.arguments.clone())
+                                    .or_default();
+                                *count += 1;
+                                *count
+                            }
+                            _ => {
+                                if let Some(entries) = failures.get_mut(&entry.call.name) {
+                                    entries.remove(&entry.call.arguments);
+                                }
+                                0
+                            }
+                        };
+                        if metrics {
+                            context.emit(HostEventDraft::Log {
+                                line: log_line(&[
+                                    ("message", json!("Tool outcome")),
+                                    ("round", json!(round)),
+                                    ("status", json!(status.as_str())),
+                                    ("durationMs", json!(duration)),
+                                    ("resultTokensEstimate", json!(tokens(&outcome.content))),
+                                    ("failures", json!(repeats)),
+                                    ("invalidArguments", json!(invalid)),
+                                    ("repaired", json!(repaired)),
+                                    (
+                                        "toolGroup",
+                                        json!(entry.tool.map(|tool| {
+                                            if tool.server.is_some() {
+                                                "mcp"
+                                            } else {
+                                                tool.key.split('.').next().unwrap_or("other")
+                                            }
+                                        })),
+                                    ),
+                                    ("unknown", json!(entry.tool.is_none())),
+                                    (
+                                        "plugin",
+                                        json!(entry.tool.is_some_and(|tool| tool.plugin.is_some())),
+                                    ),
+                                    (
+                                        "discovery",
+                                        json!(entry.tool.is_some_and(
+                                            |tool| tool.key == super::chat_tools::TOOL_SEARCH
+                                        )),
+                                    ),
+                                ]),
+                            })?;
+                        }
                         let shape = |content: String| {
                             fence_tool_result(&entry.call.name, status.as_str(), &content)
                         };
@@ -599,6 +687,7 @@ impl ToolLoop<'_> {
                     }
                 }
                 if grew {
+                    schema_tokens = tokens(&tool_specs_json(&offered));
                     specs = tool_specs(&offered);
                     template.tools = specs.clone();
                     host.offered_saved(context, &offered);

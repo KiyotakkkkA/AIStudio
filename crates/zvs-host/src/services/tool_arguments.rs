@@ -5,6 +5,7 @@ pub const INVALID_ARGUMENTS: &str = "Некорректные аргументы
 pub const ARGUMENTS_LEAD: &str = "Аргументы вызова не прошли проверку.";
 pub const ARGUMENTS_ROOT: &str = "аргументы";
 pub const MISSING_FIELD: &str = "обязательное поле отсутствует";
+pub const UNKNOWN_FIELD: &str = "неизвестное поле, допустимые поля";
 pub const JSON_IN_STRING: &str = "JSON был ошибочно передан в виде строки";
 pub const NO_VARIANT: &str = "не подходит ни один из вариантов схемы";
 pub const SHAPE_LEAD: &str = "Ожидаемая форма аргументов:";
@@ -235,6 +236,21 @@ fn visit(
     match value {
         Value::Object(fields) => object(root, rules, fields, path, depth, problems),
         Value::Array(items) => array(root, rules, items, path, depth, problems),
+        Value::Number(n) => {
+            if let Some(number) = n.as_f64() {
+                for (key, too_small) in [("minimum", true), ("maximum", false)] {
+                    if let Some(bound) = rules.get(key).and_then(Value::as_f64)
+                        && (if too_small {
+                            number < bound
+                        } else {
+                            number > bound
+                        })
+                    {
+                        push(problems, format!("{RULE_LEAD} {key} = {bound}"));
+                    }
+                }
+            }
+        }
         _ => {}
     }
 }
@@ -329,6 +345,25 @@ fn object(
         }
     }
     if let Some(Value::Object(properties)) = rules.get("properties") {
+        if rules.get("additionalProperties") == Some(&Value::Bool(false))
+            && !rules.contains_key("patternProperties")
+        {
+            for name in fields
+                .keys()
+                .filter(|key| !properties.contains_key(*key))
+                .take(PROBLEMS_MAX)
+            {
+                let allowed = properties
+                    .keys()
+                    .take(VALUES_SHOWN)
+                    .map(String::as_str)
+                    .collect::<Vec<_>>();
+                problems.push(Problem {
+                    path: field_path(path, name),
+                    text: format!("{UNKNOWN_FIELD}: {}", allowed.join(", ")),
+                });
+            }
+        }
         for (name, property) in properties {
             if let Some(field) = fields.get(name) {
                 visit(

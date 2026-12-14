@@ -50,7 +50,7 @@ pub const SEARCH_LIMIT_MAX: u64 = 50;
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SendInput {
-    #[schemars(description = "Адреса получателей")]
+    #[schemars(description = "Список адресов получателей, например [\"user@example.org\"]")]
     pub to: Vec<String>,
     #[serde(default)]
     #[schemars(description = "Адреса получателей копии")]
@@ -72,10 +72,16 @@ pub struct SearchInput {
     #[schemars(description = "Папка; по умолчанию INBOX")]
     pub folder: Option<String>,
     #[serde(default)]
-    #[schemars(description = "Письма начиная с этой даты, ГГГГ-ММ-ДД")]
+    #[schemars(
+        regex(pattern = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+        description = "Письма начиная с этой даты, ГГГГ-ММ-ДД"
+    )]
     pub since: Option<String>,
     #[serde(default)]
-    #[schemars(description = "Письма до этой даты, ГГГГ-ММ-ДД, не включая её")]
+    #[schemars(
+        regex(pattern = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+        description = "Письма до этой даты, ГГГГ-ММ-ДД, не включая её"
+    )]
     pub before: Option<String>,
     #[serde(default)]
     #[schemars(description = "Адрес или имя отправителя")]
@@ -84,7 +90,10 @@ pub struct SearchInput {
     #[schemars(description = "Текст в заголовках или теле письма")]
     pub text: Option<String>,
     #[serde(default)]
-    #[schemars(description = "Сколько писем вернуть, от 1 до 50; по умолчанию 20")]
+    #[schemars(
+        range(min = 1, max = 50),
+        description = "Сколько писем вернуть, по умолчанию 20"
+    )]
     pub limit: Option<u64>,
 }
 
@@ -100,8 +109,7 @@ pub struct ReadInput {
 }
 
 fn parse_input<T: for<'de> Deserialize<'de>>(input: &Map<String, Value>) -> Result<T, AppError> {
-    serde_json::from_value(Value::Object(input.clone()))
-        .map_err(|error| AppError::new(AppErrorCode::ValidationFailed, error.to_string()))
+    super::common::parse_input(input)
 }
 
 fn check(label: &str, outcome: Result<String, AppError>) -> IntegrationCheckDto {

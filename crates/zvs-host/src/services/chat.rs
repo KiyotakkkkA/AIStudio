@@ -922,6 +922,7 @@ impl Inner {
         commands: &[ChatCommand],
         plugins: &[String],
         history: &[MessageDto],
+        context_tokens: i64,
     ) -> ToolPlan {
         let servers = self
             .mcp
@@ -935,6 +936,7 @@ impl Inner {
             commands,
             plugins,
             loaded: &loaded_keys(history),
+            context_tokens,
         })
     }
 
@@ -1848,6 +1850,7 @@ impl PlainNode for PrepareNode {
                 &commands,
                 &plugins,
                 &conversation.messages[..position],
+                model.context_window - model.max_output_tokens,
             )
         } else {
             ToolPlan::default()
@@ -2305,7 +2308,14 @@ impl GenerateChatNode {
                         error.unwrap_or("no result")
                     ),
                     Some(result) => {
-                        let capped = cap_text(&result, limit);
+                        let capped = if options
+                            .tool
+                            .is_some_and(|t| t.plugin.is_some() || t.key == crate::files::FS_LIST)
+                        {
+                            super::chat_tools::cap_result(&result, limit)
+                        } else {
+                            cap_text(&result, limit)
+                        };
                         if capped.truncated {
                             format!("{}\n[result truncated to {limit} characters]", capped.text)
                         } else {
@@ -3993,8 +4003,14 @@ impl ChatService {
             mut offered,
             mut deferred,
         } = if tools_usable {
-            self.inner
-                .plan(&registered, wants_knowledge, &commands, &plugins, &messages)
+            self.inner.plan(
+                &registered,
+                wants_knowledge,
+                &commands,
+                &plugins,
+                &messages,
+                model.context_window - model.max_output_tokens,
+            )
         } else {
             ToolPlan::default()
         };
