@@ -12,11 +12,7 @@ import {
   toolTitle,
 } from "../../src/renderer/features/chat/toolCallCopy.ts";
 import { resultLines, toolCallView } from "../../src/renderer/features/chat/toolCallView.ts";
-import {
-  TOOL_ACTIVITY_FALLBACK,
-  TOOL_ACTIVITY_LABELS,
-  toolCallSummary,
-} from "../../src/renderer/features/chat/toolCallSummary.ts";
+import { toolCallSummary } from "../../src/renderer/features/chat/toolCallSummary.ts";
 import { EXEC_MODE_COPY } from "../../src/renderer/features/execPolicy/execPolicyCopy.ts";
 
 const call = (key: string, args: Json, extra: Partial<ChatToolCallDto> = {}) =>
@@ -152,7 +148,7 @@ test("line ranges and result sizes read naturally", () => {
   expect(resultLines("a\nb\nc")).toBe(3);
 });
 
-test("a card shows the Russian title, opens itself for an approval and collapses on click", () => {
+test("a card shows the tool key and opens its arguments for an approval", () => {
   const pending = call(
     "fs.read",
     { paths: [{ path: "src/a.ts" }] },
@@ -164,16 +160,16 @@ test("a card shows the Russian title, opens itself for an approval and collapses
       approvalFor={(id) => (id === null ? undefined : { id, busy: false })}
     />,
   );
-  const header = screen.getByRole("button", { name: new RegExp(toolTitle("fs.read")) });
+  const header = screen.getByRole("button", { name: /fs\.read/ });
   expect(header.getAttribute("aria-expanded")).toBe("true");
-  expect(header.textContent).toContain(TOOL_ACTIVITY_LABELS["fs.read"]);
+  expect(header.textContent).toContain(JSON.stringify(pending.arguments));
   expectVisibleArguments(pending.arguments);
   expect(screen.getByText("src/a.ts")).toBeDefined();
   fireEvent.click(header);
   expect(header.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("a tool purpose stays visible when raw arguments are expanded", () => {
+test("expanding a described tool replaces its purpose with the key and arguments", () => {
   const purpose = "Проверка файлов в рабочей папке";
   const args = { path: "src", glob: "*.ts" };
   const withPurpose = call("fs.list", args, { purpose });
@@ -182,26 +178,28 @@ test("a tool purpose stays visible when raw arguments are expanded", () => {
   render(<ChatToolCalls calls={[withPurpose]} approvalFor={() => undefined} />);
   const header = screen.getByRole("button", { name: new RegExp(toolTitle("fs.list")) });
   expect(header.textContent).toContain(purpose);
+  expect(header.textContent).not.toContain(JSON.stringify(args));
   fireEvent.click(header);
-  expect(header.textContent).toContain(purpose);
+  expect(header.textContent).not.toContain(purpose);
+  expect(header.textContent).toContain("fs.list");
+  expect(header.textContent).toContain(JSON.stringify(args));
   expectVisibleArguments(args);
 });
 
-test("calls without a model purpose show an activity and raw arguments", () => {
+test("calls without a model purpose show the tool key and raw arguments", () => {
   const args = { subject: "Test" };
   const mail = call("mail.account.send", args, { status: "failed" });
   expect(toolCallSummary(mail)).toEqual({
-    activity: TOOL_ACTIVITY_LABELS["mail.send"],
+    activity: null,
     argumentsPreview: JSON.stringify(args),
   });
-  expect(toolCallSummary(call("mcp.demo.fetch", {})).activity).toBe(TOOL_ACTIVITY_FALLBACK);
+  expect(toolCallSummary(call("mcp.demo.fetch", {}, { purpose: " " })).activity).toBeNull();
 
   render(<ChatToolCalls calls={[mail]} approvalFor={() => undefined} />);
   const header = screen.getByRole("button", { name: /mail\.account\.send/ });
-  expect(header.textContent).toContain(TOOL_ACTIVITY_LABELS["mail.send"]);
   expect(header.textContent).toContain(JSON.stringify(args));
   fireEvent.click(header);
-  expect(header.textContent).toContain(TOOL_ACTIVITY_LABELS["mail.send"]);
+  expect(header.textContent).toContain(JSON.stringify(args));
   expectVisibleArguments(args);
 });
 

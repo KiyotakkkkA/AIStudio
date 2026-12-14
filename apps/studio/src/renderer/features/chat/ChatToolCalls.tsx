@@ -50,7 +50,6 @@ import {
   ARGUMENTS_TITLE,
   FORBID,
   TOOL_CALLS_LABEL,
-  TOOL_KEY_LABEL,
   isBuiltinTool,
   pluginToolKind,
   toolPresentation,
@@ -202,10 +201,11 @@ function ToolCallCard({
   const open = manual ?? (blocking || completion);
 
   const status = TOOL_CALL_STATUS[call.status];
-  const { activity, argumentsPreview } = toolCallSummary(call);
+  const { activity, argumentsPreview } = toolCallSummary(call, open);
   const presentation = toolPresentation(call.key);
   const pluginKind = pluginToolKind(call.key);
   const builtin = isBuiltinTool(call.key);
+  const showTitle = activity !== null && builtin;
   const proposed = approval?.changes ?? [];
   const applied = call.key === FILE_TOOL_APPLY ? fileChanges(call.meta) : [];
   const proposedProcess = approval?.process;
@@ -243,18 +243,15 @@ function ToolCallCard({
         className="group/call flex min-h-8 w-full cursor-pointer items-center gap-2.5 py-1 text-left text-[12px]"
       >
         <span
-          title={builtin ? call.key : undefined}
-          className={`shrink-0 text-[12.5px] font-medium text-main-100 ${builtin ? "" : "font-mono text-[12px]"}`}
+          title={showTitle ? call.key : undefined}
+          className={`shrink-0 font-medium text-main-100 ${showTitle ? "text-[12.5px]" : "font-mono text-[12px]"}`}
         >
-          {presentation.title}
+          {showTitle ? presentation.title : call.key}
         </span>
-        <span className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="min-w-0 truncate text-[11.5px] text-main-400">{activity}</span>
-          {!open && argumentsPreview !== null && (
-            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-main-500">
-              {argumentsPreview}
-            </span>
-          )}
+        <span
+          className={`min-w-0 flex-1 truncate ${activity === null ? "font-mono text-[11px] text-main-500" : "text-[11.5px] text-main-400"}`}
+        >
+          {activity ?? argumentsPreview}
         </span>
         <span
           className={`inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium ${STATUS_TONE_TEXT[status.tone]} ${
@@ -459,11 +456,6 @@ function ToolCallCard({
                 </div>
               </div>
             )}
-          {builtin && (
-            <p className="m-0 text-[11px] text-main-500">
-              {TOOL_KEY_LABEL} <span className="font-mono">{call.key}</span>
-            </p>
-          )}
         </div>
       </Collapse>
     </PipelineItem>

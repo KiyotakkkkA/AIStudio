@@ -32,7 +32,6 @@ export function isBuiltinTool(key: string): boolean {
 }
 
 export const TOOL_CALLS_LABEL = "Вызовы инструментов";
-export const TOOL_KEY_LABEL = "Инструмент";
 export const ARGUMENTS_TITLE = "Аргументы";
 export const RAW_ARGUMENTS = "Аргументы JSON";
 export const RESULT_TITLE = "Результат";
