@@ -57,7 +57,7 @@ export default function MessageActions({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard?.writeText(content);
+      await navigator.clipboard.writeText(content);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -71,6 +71,7 @@ export default function MessageActions({
         label={copied ? "Скопировано" : "Копировать"}
         tooltip={tooltip}
         path={copied ? mdiCheck : mdiContentCopy}
+        {...(copied ? { toneClassName: "zvs-copied bg-ok-soft text-ok" } : {})}
         onClick={() => void handleCopy()}
       />
       {isUser && onRefresh && (

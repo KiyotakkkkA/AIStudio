@@ -1,0 +1,195 @@
+/* The focus line gives way to the border signal during generation. */
+.zvs-composer::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: -1px 5% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--zvs-accent-medium), transparent);
+  transform: scaleX(0);
+  opacity: 0;
+}
+
+:root:not([data-effects="none"])
+  .zvs-composer:has(textarea:focus):not(:has([data-composer-signal]))::before {
+  transform: scaleX(1);
+  opacity: 0.7;
+}
+
+.zvs-composer-light {
+  position: absolute;
+  pointer-events: none;
+  inset: -1px;
+  margin: 0;
+  color: var(--zvs-accent-dark);
+}
+
+.zvs-thread-mark {
+  position: relative;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--zvs-main-600);
+}
+
+.zvs-thread-mark[data-active="true"] {
+  height: 15px;
+  transform: scaleX(0.55);
+  background: var(--zvs-accent-dark);
+}
+
+.zvs-thread-mark[data-running="true"] {
+  transform: scaleX(0.36);
+}
+
+.zvs-thread-mark[data-running="true"]::before,
+.zvs-thread-mark[data-running="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  left: -11px;
+  width: 100%;
+  border-radius: inherit;
+  background: inherit;
+  transform: scaleY(0.48);
+}
+
+.zvs-thread-mark[data-running="true"]::after {
+  left: 11px;
+}
+
+:root[data-motion="full"] {
+  .zvs-greeting:hover .zvs-antenna {
+    transform-origin: 512px 415px;
+    animation: antenna-wave 780ms ease-in-out;
+  }
+
+  .zvs-greeting:hover .zvs-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: greeting-blink 160ms 280ms ease-in-out;
+  }
+
+  .zvs-thread-mark {
+    transition:
+      height 320ms cubic-bezier(0.2, 1.6, 0.4, 1),
+      transform 220ms,
+      background-color 180ms;
+  }
+
+  .zvs-thread-mark[data-running="true"]::before,
+  .zvs-thread-mark[data-running="true"]::after {
+    animation: thread-level 820ms ease-in-out infinite alternate;
+  }
+
+  .zvs-thread-mark[data-running="true"]::after {
+    animation-delay: -540ms;
+  }
+
+  .zvs-composer::before {
+    transition:
+      transform 440ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 200ms;
+  }
+
+  .zvs-send:enabled svg {
+    animation: send-ready 380ms cubic-bezier(0.2, 0.8, 0.3, 1);
+    transition: transform 240ms cubic-bezier(0.2, 0.9, 0.35, 1.4);
+  }
+
+  .zvs-send:enabled:is(:hover, :focus-visible) svg {
+    transform: translate(1px, -1px) rotate(-25deg);
+  }
+
+  .zvs-copied svg {
+    animation: copy-check 390ms ease-out;
+  }
+
+  .zvs-nav svg {
+    transition: transform 300ms cubic-bezier(0.2, 0.9, 0.25, 1.3);
+  }
+
+  .zvs-nav:is(:hover, :focus-visible) svg {
+    transform: translateY(-1px) scale(1.08);
+  }
+
+  .zvs-nav[data-nav="settings"]:is(:hover, :focus-visible) svg {
+    transform: rotate(60deg);
+  }
+
+  .zvs-nav[data-nav="tools"]:is(:hover, :focus-visible) svg {
+    transform-origin: 25% 75%;
+    transform: rotate(-19deg);
+  }
+
+  .zvs-nav[data-nav="downloads"]:is(:hover, :focus-visible) svg {
+    animation: download-land 440ms ease-out;
+  }
+}
+
+@keyframes antenna-wave {
+  18% {
+    transform: rotate(20deg);
+  }
+  44% {
+    transform: rotate(-14deg);
+  }
+  67% {
+    transform: rotate(8deg);
+  }
+  85% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes greeting-blink {
+  50% {
+    transform: scaleY(0.15);
+  }
+}
+
+@keyframes thread-level {
+  from {
+    transform: scaleY(0.28);
+  }
+  to {
+    transform: scaleY(0.88);
+  }
+}
+
+@keyframes send-ready {
+  0% {
+    transform: translateX(-4px) scale(0.72);
+  }
+  65% {
+    transform: translateX(1px) scale(1.08);
+  }
+}
+
+@keyframes copy-check {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    transform: scale(0.85);
+  }
+  60% {
+    clip-path: inset(0);
+    transform: scale(1.18);
+  }
+  100% {
+    clip-path: inset(0);
+    transform: scale(1);
+  }
+}
+
+@keyframes download-land {
+  0% {
+    transform: translateY(-2px);
+  }
+  55% {
+    transform: translateY(2px) scaleY(0.9);
+  }
+  100% {
+    transform: translateY(-1px) scale(1.08);
+  }
+}

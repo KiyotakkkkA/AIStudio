@@ -387,7 +387,7 @@ export default observer(function ChatThread({
               <div className="flex flex-col items-center py-20 text-center">
                 <AssistantAvatar
                   size={56}
-                  className="mb-4 fx-full:drop-shadow-[0_8px_20px_rgb(180_80_20/0.3)]"
+                  className="zvs-greeting mb-4 fx-full:drop-shadow-[0_8px_20px_rgb(180_80_20/0.3)]"
                 />
                 <h2 className="mb-1.5 text-[20px] font-semibold tracking-[-0.02em] text-main-50">
                   Начните диалог

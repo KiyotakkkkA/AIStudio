@@ -22,6 +22,7 @@ import { RETRIEVAL_MODES, retrievalHint } from "./retrievalModes";
 import ChatAccountProviderSetup from "./ChatAccountProviderSetup";
 import ChatCommandMenu, { COMMAND_MENU_ID, commandOptionId } from "./ChatCommandMenu";
 import ChatModelGate from "./ChatModelGate";
+import ComposerSignal from "./ComposerSignal";
 import ModelFields, { availableModelOptions } from "./ModelFields";
 import ExecPolicyMenu, { type ExecPolicyBinding } from "../execPolicy/ExecPolicyMenu";
 import { REMOVE_COMMAND, REMOVE_PLUGIN, commandText } from "./chatCommands";
@@ -131,16 +132,9 @@ export default observer(function ChatComposer({
             if (insidePopup(target, event.currentTarget)) return;
             event.currentTarget.querySelector<HTMLTextAreaElement>("textarea")?.focus();
           }}
-          className="relative space-y-2 rounded-[18px] border border-line bg-tile p-2.5 shadow-card focus-within:border-line-strong"
+          className="zvs-composer relative space-y-2 rounded-[18px] border border-line bg-tile p-2.5 shadow-card focus-within:border-line-strong"
         >
-          {store.generating ? (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-6 top-0 h-px overflow-hidden"
-            >
-              <span className="block h-full w-2/5 animate-zvs-sweep bg-linear-to-r from-transparent via-accent-dark to-transparent" />
-            </span>
-          ) : null}
+          {store.generating && <ComposerSignal />}
           <ChatAttachments
             fullWidth
             images={store.composer.images}
@@ -409,6 +403,7 @@ export default observer(function ChatComposer({
             ) : (
               <IconButton
                 type="submit"
+                className="zvs-send"
                 tone="primary"
                 size="md"
                 path={mdiSend}

@@ -36,7 +36,8 @@ export default function NavRailItem({ item, active, collapsed, onSelect }: NavRa
           toneClassName={
             active ? "text-main-50" : "text-main-400 hover:bg-main-900/70 hover:text-main-200"
           }
-          className="relative"
+          className="zvs-nav relative"
+          data-nav={item.id}
         />
         {item.status ? (
           <span
@@ -51,9 +52,10 @@ export default function NavRailItem({ item, active, collapsed, onSelect }: NavRa
     <button
       type="button"
       aria-current={active ? "page" : undefined}
+      data-nav={item.id}
       onClick={() => onSelect(item)}
       className={[
-        "group relative flex h-[clamp(1.875rem,3.7vh,2.25rem)] w-full flex-none items-center gap-2.5 rounded-control text-[13px]",
+        "zvs-nav group relative flex h-[clamp(1.875rem,3.7vh,2.25rem)] w-full flex-none items-center gap-2.5 rounded-control text-[13px]",
         "px-2.5",
         active
           ? "font-semibold text-main-50"

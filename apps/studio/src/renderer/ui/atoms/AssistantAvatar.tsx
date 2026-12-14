@@ -73,7 +73,7 @@ export default function AssistantAvatar({
         <circle cx="448" cy="548" r="30" fill="#fffaf3" stroke="none" className="zvs-eye" />
         <circle cx="576" cy="548" r="30" fill="#fffaf3" stroke="none" className="zvs-eye" />
         <path ref={mainRef} d={ASSISTANT_MAIN_STATIC} strokeWidth={46} />
-        <g ref={headRef}>
+        <g ref={headRef} className="zvs-antenna">
           <path d={ANTENNA_PATH} strokeWidth={42} />
           <circle cx="512" cy="192" r="26" fill="#fffaf3" stroke="none" />
         </g>

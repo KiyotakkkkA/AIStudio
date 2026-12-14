@@ -5,6 +5,7 @@ import { bindAppearance } from "./app/appearance";
 import { createReplayHook } from "./app/replay";
 import Root from "./app/root";
 import "./app/theme.css";
+import "./app/interaction.css";
 import { ipc } from "./ipc";
 import { createRootStore } from "./stores/RootStore";
 

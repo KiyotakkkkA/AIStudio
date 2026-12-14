@@ -176,7 +176,12 @@ export default observer(function ConversationList({ store }: { readonly store: C
                         >
                           <div className="relative flex min-w-0 flex-1 items-center gap-2.5 text-left">
                             <span
-                              className={`size-1.5 shrink-0 rounded-full anim-on:transition-colors anim-on:duration-150 ${store.active?.id === conversation.id ? "bg-accent-dark" : "bg-main-600"}`}
+                              aria-hidden="true"
+                              className="zvs-thread-mark"
+                              data-active={store.active?.id === conversation.id}
+                              data-running={
+                                store.active?.id === conversation.id && store.generating
+                              }
                             />
                             <span className="truncate text-[13px]">{conversation.title}</span>
                           </div>
