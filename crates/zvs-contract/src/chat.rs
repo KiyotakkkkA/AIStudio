@@ -396,9 +396,9 @@ pub struct ChatRoundDto {
     pub estimated: bool,
 }
 
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub const CHAT_TOOL_PURPOSE_MAX: usize = 160;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatToolCallDto {
