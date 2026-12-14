@@ -426,8 +426,7 @@ async fn a_native_call_is_admitted_run_as_its_own_step_and_fed_back_fenced_befor
                 parameters: json!({
                     "type": "object",
                     "properties": {
-                        "query": { "type": "string" },
-                        "purpose": { "type": "string" }
+                        "query": { "type": "string" }
                     }
                 }),
             },

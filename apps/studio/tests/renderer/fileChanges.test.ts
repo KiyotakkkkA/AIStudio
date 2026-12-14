@@ -77,7 +77,7 @@ test("the summary counts files and lines and the diff lines carry their tone", (
     arguments: { changes: [] },
     meta: { changes: [edited] },
   } as unknown as ChatToolCallDto;
-  expect(toolCallSummary(call).argumentsPreview).toBe(JSON.stringify(call.arguments));
+  expect(toolCallSummary(call, true).argumentsPreview).toBe(JSON.stringify(call.arguments));
 });
 
 test("a files approval keeps its diff for the tool card", async () => {

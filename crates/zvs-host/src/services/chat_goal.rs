@@ -58,7 +58,7 @@ fn bridge_tool(
     key: &str,
     preferred: &str,
     description: &str,
-    fallback_purpose: &str,
+    title: &str,
     parameters: Value,
 ) -> OfferedTool {
     let name = if taken.contains(preferred) {
@@ -71,7 +71,7 @@ fn bridge_tool(
         key: key.to_owned(),
         name,
         description: description.to_owned(),
-        fallback_purpose: fallback_purpose.to_owned(),
+        title: title.to_owned(),
         parameters,
         destructive: false,
         read_only: false,

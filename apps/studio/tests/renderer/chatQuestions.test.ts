@@ -178,6 +178,6 @@ test("answers read back as labels, the recommended option leads and summaries co
     status: "succeeded",
     meta: record,
   });
-  expect(toolCallSummary(call).argumentsPreview).toBe("{}");
+  expect(toolCallSummary(call, true).argumentsPreview).toBe("{}");
   expect(recordSummary({ ...record, answers: [] }, true)).toBe("3 вопроса");
 });

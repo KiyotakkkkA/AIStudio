@@ -169,36 +169,34 @@ test("a card shows the tool key and opens its arguments for an approval", () => 
   expect(header.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("expanding a described tool replaces its purpose with the key and arguments", () => {
-  const purpose = "Проверка файлов в рабочей папке";
+test("a collapsed built-in call shows one title even for older records", () => {
+  const title = toolTitle("fs.list");
   const args = { path: "src", glob: "*.ts" };
-  const withPurpose = call("fs.list", args, { purpose });
-  expect(toolCallSummary(withPurpose)).toEqual({ activity: purpose, argumentsPreview: null });
+  const legacy = ChatToolCallDto.parse({ ...call("fs.list", args), purpose: title });
+  expect(toolCallSummary(legacy)).toEqual({ title, activity: null, argumentsPreview: null });
 
-  render(<ChatToolCalls calls={[withPurpose]} approvalFor={() => undefined} />);
-  const header = screen.getByRole("button", { name: new RegExp(toolTitle("fs.list")) });
-  expect(header.textContent).toContain(purpose);
+  render(<ChatToolCalls calls={[legacy]} approvalFor={() => undefined} />);
+  const header = screen.getByRole("button", { name: new RegExp(title) });
+  expect(header.textContent?.split(title)).toHaveLength(2);
   expect(header.textContent).not.toContain(JSON.stringify(args));
   fireEvent.click(header);
-  expect(header.textContent).not.toContain(purpose);
   expect(header.textContent).toContain("fs.list");
   expect(header.textContent).toContain(JSON.stringify(args));
   expectVisibleArguments(args);
 });
 
-test("calls without a model purpose show the tool key and raw arguments", () => {
+test("plugin calls show their registered title and expand to the key and arguments", () => {
   const args = { subject: "Test" };
-  const mail = call("mail.account.send", args, { status: "failed" });
-  expect(toolCallSummary(mail)).toEqual({
-    activity: null,
-    argumentsPreview: JSON.stringify(args),
-  });
-  expect(toolCallSummary(call("mcp.demo.fetch", {}, { purpose: " " })).activity).toBeNull();
+  const title = "Отправка письма · Почта";
+  const mail = call("mail.account.send", args, { title, status: "failed" });
+  expect(toolCallSummary(mail)).toEqual({ title, activity: null, argumentsPreview: null });
+  expect(toolCallSummary(call("mcp.demo.fetch", {})).title).toBe("mcp.demo.fetch");
 
   render(<ChatToolCalls calls={[mail]} approvalFor={() => undefined} />);
-  const header = screen.getByRole("button", { name: /mail\.account\.send/ });
-  expect(header.textContent).toContain(JSON.stringify(args));
+  const header = screen.getByRole("button", { name: new RegExp(title) });
+  expect(header.textContent).not.toContain(JSON.stringify(args));
   fireEvent.click(header);
+  expect(header.textContent).toContain(mail.key);
   expect(header.textContent).toContain(JSON.stringify(args));
   expectVisibleArguments(args);
 });

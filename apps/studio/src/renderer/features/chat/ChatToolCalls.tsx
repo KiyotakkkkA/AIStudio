@@ -201,11 +201,10 @@ function ToolCallCard({
   const open = manual ?? (blocking || completion);
 
   const status = TOOL_CALL_STATUS[call.status];
-  const { activity, argumentsPreview } = toolCallSummary(call, open);
+  const { title, activity, argumentsPreview } = toolCallSummary(call, open);
   const presentation = toolPresentation(call.key);
   const pluginKind = pluginToolKind(call.key);
-  const builtin = isBuiltinTool(call.key);
-  const showTitle = activity !== null && builtin;
+  const showTitle = title !== call.key;
   const proposed = approval?.changes ?? [];
   const applied = call.key === FILE_TOOL_APPLY ? fileChanges(call.meta) : [];
   const proposedProcess = approval?.process;
@@ -244,9 +243,9 @@ function ToolCallCard({
       >
         <span
           title={showTitle ? call.key : undefined}
-          className={`shrink-0 font-medium text-main-100 ${showTitle ? "text-[12.5px]" : "font-mono text-[12px]"}`}
+          className={`min-w-0 truncate font-medium text-main-100 ${showTitle ? "text-[12.5px]" : "font-mono text-[12px]"}`}
         >
-          {showTitle ? presentation.title : call.key}
+          {title}
         </span>
         <span
           className={`min-w-0 flex-1 truncate ${activity === null ? "font-mono text-[11px] text-main-500" : "text-[11.5px] text-main-400"}`}
@@ -430,7 +429,7 @@ function ToolCallCard({
               >
                 <p className="min-w-0 flex-1 text-[12.5px] text-main-100">
                   {APPROVAL_PROMPT}{" "}
-                  {builtin ? (
+                  {isBuiltinTool(call.key) ? (
                     `«${presentation.title}»`
                   ) : (
                     <span className="font-mono">{call.key}</span>

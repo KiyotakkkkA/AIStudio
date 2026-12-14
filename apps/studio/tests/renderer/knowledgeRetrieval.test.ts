@@ -50,18 +50,20 @@ test("knowledge calls without a purpose show their original arguments", () => {
           ],
         },
       ),
+      true,
     ).argumentsPreview,
   ).toBe('{"query":"leave policy"}');
   expect(
-    toolCallSummary(knowledgeCall("knowledge.search", { documentId: "d", section: "Отпуск" }))
+    toolCallSummary(knowledgeCall("knowledge.search", { documentId: "d", section: "Отпуск" }), true)
       .argumentsPreview,
   ).toBe('{"documentId":"d","section":"Отпуск"}');
   expect(
     toolCallSummary(
       knowledgeCall("knowledge.search", { documentId: "d", fromChunk: 0, toChunk: 3 }),
+      true,
     ).argumentsPreview,
   ).toBe('{"documentId":"d","fromChunk":0,"toChunk":3}');
-  expect(toolCallSummary(knowledgeCall("demo.lookup", { q: "x" })).argumentsPreview).toBe(
+  expect(toolCallSummary(knowledgeCall("demo.lookup", { q: "x" }), true).argumentsPreview).toBe(
     '{"q":"x"}',
   );
 });

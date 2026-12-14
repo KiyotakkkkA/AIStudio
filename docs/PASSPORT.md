@@ -950,12 +950,10 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   dialog, appended after the core tools so the cached prompt prefix holds. Folder grants,
   tiers, approvals and browser grants are unchanged; deciding *what is offered* is the only
   part this replaced.
-- **Tool-call purpose**. Every offered chat tool exposes an optional `purpose` string for a
-  short user-facing description. The chat loop stores the model-provided value as the call's
-  `purpose`, or uses that tool's own fallback when it is omitted. For tools without a native
-  `purpose` argument, the metadata is removed before argument repair and admission. Shell calls
-  retain their required `reason`, which is their fallback when `purpose` is omitted. Collapsed
-  calls show the purpose; expanded calls show the tool key and full arguments.
+- **Tool-call titles**. Collapsed calls show a short tool title. The chat loop records the
+  offered title, including registered plugin titles. The renderer uses its built-in titles
+  where available, and the tool key when a title is unavailable. Shell calls also show their
+  required `reason`. Expanded calls show the tool key and full arguments.
 - **Argument repair** (`services/tool_arguments.rs::repair`, 2026-11-05). Before admission, the
   chat and subagent loops decode a
   string argument as JSON only where the tool's schema does not accept a string and the

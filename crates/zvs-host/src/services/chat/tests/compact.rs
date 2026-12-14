@@ -404,7 +404,7 @@ async fn a_recap_is_written_after_a_turn_with_tool_calls_only() {
         name: "fs__apply".to_owned(),
         round: 0,
         arguments: json!({ "path": "a.txt" }),
-        purpose: None,
+        title: None,
         status: ChatToolCallStatus::Succeeded,
         result: Some("written".to_owned()),
         truncated: false,

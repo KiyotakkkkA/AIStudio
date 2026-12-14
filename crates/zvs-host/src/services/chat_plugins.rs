@@ -112,7 +112,7 @@ mod tests {
             key: name.to_owned(),
             name: name.to_owned(),
             description: String::new(),
-            fallback_purpose: name.to_owned(),
+            title: name.to_owned(),
             parameters: json!({}),
             destructive: false,
             read_only: true,

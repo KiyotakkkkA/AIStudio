@@ -96,7 +96,7 @@ pub fn ask_tool(offered: &[OfferedTool]) -> OfferedTool {
         key: ASK_TOOL.to_owned(),
         name,
         description: ASK_DESCRIPTION.to_owned(),
-        fallback_purpose: "Вопрос пользователю".to_owned(),
+        title: "Вопрос пользователю".to_owned(),
         parameters: ask_parameters(),
         destructive: false,
         read_only: false,

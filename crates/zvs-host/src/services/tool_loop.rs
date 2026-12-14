@@ -304,14 +304,15 @@ fn spent_tokens(request: &GenerateRequest, round: &RoundOutput) -> u64 {
 }
 
 fn record(call: &ToolCall, tool: Option<&OfferedTool>, round: usize) -> ChatToolCallDto {
-    let (arguments, purpose) = parse_tool_call(&call.arguments, tool);
     ChatToolCallDto {
         id: call.id.clone(),
         key: tool.map_or_else(|| call.name.clone(), |tool| tool.key.clone()),
         name: call.name.clone(),
         round: round as u64,
-        arguments,
-        purpose,
+        arguments: parse_tool_call(&call.arguments, tool),
+        title: tool
+            .filter(|tool| !tool.title.is_empty())
+            .map(|tool| tool.title.clone()),
         status: ChatToolCallStatus::Running,
         result: None,
         truncated: false,
@@ -574,10 +575,7 @@ impl ToolLoop<'_> {
                                 == Some(super::tool_arguments::INVALID_ARGUMENTS);
                             let repaired = metrics
                                 && super::chat_tools::parse_tool_arguments(&entry.call.arguments)
-                                    .is_some_and(|mut raw| {
-                                        if record.arguments.get("purpose").is_none() {
-                                            raw.remove("purpose");
-                                        }
+                                    .is_some_and(|raw| {
                                         entry.call.arguments.trim_start().starts_with('"')
                                             || Value::Object(raw) != record.arguments
                                     });

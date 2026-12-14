@@ -69,7 +69,7 @@ export const ChatToolCallDto = z.object({
   name: z.string().min(1).max(200),
   round: z.number().int().nonnegative(),
   arguments: Json,
-  purpose: z.string().min(1).max(160).optional(),
+  title: z.string().min(1).max(200).optional(),
   status: ChatToolCallStatus,
   result: z.string().nullable().default(null),
   truncated: z.boolean().default(false),

@@ -94,7 +94,7 @@ fn the_file_tools_section_names_the_offered_file_tools_and_the_rules() {
         key: key.to_owned(),
         name: name.to_owned(),
         description: String::new(),
-        fallback_purpose: name.to_owned(),
+        title: name.to_owned(),
         parameters: serde_json::json!({}),
         destructive: false,
         read_only: true,
