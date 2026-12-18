@@ -1085,6 +1085,7 @@ wire_enum!(ChatPromptSection {
     ProcessTools => "processTools",
     EndedShells => "endedShells",
     Ask => "ask",
+    ChatUi => "chatUi",
     Delegate => "delegate",
     Deferred => "deferred",
     Goal => "goal",

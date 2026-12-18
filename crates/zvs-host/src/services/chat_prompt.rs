@@ -1,58 +1,70 @@
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use zvs_contract::{
     ChatHistoryEntryDto, ChatHistoryStatus, ChatPromptSection, MessageDto, MessageId, MessageRole,
 };
 
+use super::chat::subagent::{AGENT_DELEGATE, DELEGATE_HEADING, DELEGATE_NAME, DELEGATE_RULES};
+use super::chat::{
+    FILE_TOOLS_HEADING, FILE_TOOLS_RULES, PROCESS_TOOLS_HEADING, PROCESS_TOOLS_RULES,
+};
+use super::chat_ask::{ASK_RULES, ASK_TOOL, ASK_TOOL_NAME, CHAT_UI_RULES};
 use super::chat_carry::Carried;
 use super::chat_history::{MESSAGE_OVERHEAD, tokens, with_selections};
+use super::chat_memory::{MEMORY_TOOL, MEMORY_TOOL_NAME};
+use super::chat_tools::{OfferedTool, TOOL_RESULTS_INSTRUCTION, tool_specs_json};
 use crate::drivers::ai::{ChatMessage, ChatRole};
+
+static FILES: LazyLock<String> =
+    LazyLock::new(|| format!("{FILE_TOOLS_HEADING} (when available)\n{FILE_TOOLS_RULES}"));
+static PROCESSES: LazyLock<String> =
+    LazyLock::new(|| format!("{PROCESS_TOOLS_HEADING} (when available)\n{PROCESS_TOOLS_RULES}"));
+static DELEGATION: LazyLock<String> = LazyLock::new(|| {
+    format!("{DELEGATE_HEADING} (if {DELEGATE_NAME} is available)\n{DELEGATE_RULES}")
+});
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PromptParts {
-    pub dialog: String,
+    pub tool_guidance: String,
     pub profile: String,
     pub memory: String,
-    pub notes: String,
     pub knowledge: String,
     pub mcp_guidance: String,
     pub command: String,
     pub skills: String,
     pub workspace: String,
-    pub file_tools: String,
-    pub process_tools: String,
     pub ended_shells: String,
-    pub ask: String,
-    pub delegate: String,
     pub deferred: String,
     pub goal: String,
 }
 
 impl PromptParts {
     pub fn sections(&self) -> [(ChatPromptSection, &str); 16] {
+        use ChatPromptSection::*;
         [
-            (ChatPromptSection::DialogPrompt, &self.dialog),
-            (ChatPromptSection::Profile, &self.profile),
-            (ChatPromptSection::Memory, &self.memory),
-            (ChatPromptSection::Notes, &self.notes),
-            (ChatPromptSection::Knowledge, &self.knowledge),
-            (ChatPromptSection::McpGuidance, &self.mcp_guidance),
-            (ChatPromptSection::Command, &self.command),
-            (ChatPromptSection::Skills, &self.skills),
-            (ChatPromptSection::Workspace, &self.workspace),
-            (ChatPromptSection::FileTools, &self.file_tools),
-            (ChatPromptSection::ProcessTools, &self.process_tools),
-            (ChatPromptSection::EndedShells, &self.ended_shells),
-            (ChatPromptSection::Ask, &self.ask),
-            (ChatPromptSection::Delegate, &self.delegate),
-            (ChatPromptSection::Deferred, &self.deferred),
-            (ChatPromptSection::Goal, &self.goal),
+            (Profile, &self.profile),
+            (Workspace, &self.workspace),
+            (ToolSpecs, &self.tool_guidance),
+            (Ask, ASK_RULES),
+            (ChatUi, CHAT_UI_RULES),
+            (Skills, &self.skills),
+            (Memory, &self.memory),
+            (FileTools, &FILES),
+            (Delegate, &DELEGATION),
+            (ProcessTools, &PROCESSES),
+            (Knowledge, &self.knowledge),
+            (McpGuidance, &self.mcp_guidance),
+            (Command, &self.command),
+            (EndedShells, &self.ended_shells),
+            (Deferred, &self.deferred),
+            (Goal, &self.goal),
         ]
     }
 
     pub fn compose(&self) -> String {
-        join(self.sections().into_iter().map(|(_, text)| text))
+        self.compose_where(|_| true)
     }
 
     pub fn compose_where(&self, keep: impl Fn(ChatPromptSection) -> bool) -> String {
@@ -63,6 +75,36 @@ impl PromptParts {
                 .map(|(_, text)| text),
         )
     }
+
+    // Providers receive schemas separately. Only the meter and inspector need their JSON.
+    pub fn include_schemas(&mut self, offered: &[OfferedTool]) {
+        if !offered.is_empty() {
+            self.tool_guidance.push('\n');
+            self.tool_guidance.push_str(&tool_specs_json(offered));
+        }
+    }
+}
+
+pub fn tool_guidance(offered: &[OfferedTool], images_supported: bool) -> String {
+    if offered.is_empty() {
+        return String::new();
+    }
+    let viewing = crate::images::viewing_section(offered, images_supported);
+    let mut guidance = join([TOOL_RESULTS_INSTRUCTION, &viewing].into_iter());
+    // A registered tool can occupy a bridge's usual wire name.
+    for (key, name) in [
+        (ASK_TOOL, ASK_TOOL_NAME),
+        (MEMORY_TOOL, MEMORY_TOOL_NAME),
+        (AGENT_DELEGATE, DELEGATE_NAME),
+    ] {
+        if let Some(tool) = offered
+            .iter()
+            .find(|tool| tool.key == key && tool.name != name)
+        {
+            guidance.push_str(&format!("\nFor {name} use {}.", tool.name));
+        }
+    }
+    guidance
 }
 
 fn join<'a>(parts: impl Iterator<Item = &'a str>) -> String {
@@ -75,16 +117,7 @@ fn join<'a>(parts: impl Iterator<Item = &'a str>) -> String {
 pub const fn in_tool_block(section: ChatPromptSection) -> bool {
     matches!(
         section,
-        ChatPromptSection::McpGuidance
-            | ChatPromptSection::Command
-            | ChatPromptSection::Skills
-            | ChatPromptSection::Workspace
-            | ChatPromptSection::FileTools
-            | ChatPromptSection::ProcessTools
-            | ChatPromptSection::Ask
-            | ChatPromptSection::Delegate
-            | ChatPromptSection::Deferred
-            | ChatPromptSection::ToolSpecs
+        ChatPromptSection::ToolSpecs | ChatPromptSection::Deferred
     )
 }
 
@@ -224,17 +257,52 @@ mod tests {
     #[test]
     fn sections_join_in_a_fixed_order_and_skip_blank_parts() {
         let parts = PromptParts {
-            dialog: "Dialog".to_owned(),
+            profile: "Profile".to_owned(),
+            tool_guidance: "Tools".to_owned(),
             memory: "  ".to_owned(),
             goal: "Goal".to_owned(),
             workspace: "Folder".to_owned(),
             ..PromptParts::default()
         };
-        assert_eq!(parts.compose(), "Dialog\n\nFolder\n\nGoal");
+        assert_eq!(
+            parts.compose(),
+            [
+                "Profile",
+                "Folder",
+                "Tools",
+                ASK_RULES,
+                CHAT_UI_RULES,
+                &FILES,
+                &DELEGATION,
+                &PROCESSES,
+                "Goal"
+            ]
+            .join("\n\n")
+        );
         assert_eq!(
             parts.compose_where(|section| !in_tool_block(section)),
-            "Dialog\n\nGoal"
+            [
+                "Profile",
+                "Folder",
+                ASK_RULES,
+                CHAT_UI_RULES,
+                &FILES,
+                &DELEGATION,
+                &PROCESSES,
+                "Goal"
+            ]
+            .join("\n\n")
         );
+    }
+
+    #[test]
+    fn a_renamed_bridge_is_identified_in_the_tool_block() {
+        use crate::services::chat_ask::ask_tool;
+        let first = ask_tool(&[]);
+        let second = ask_tool(&[first]);
+        assert_ne!(second.name, ASK_TOOL_NAME);
+        let guidance = tool_guidance(std::slice::from_ref(&second), false);
+        assert!(guidance.contains(&second.name));
     }
 
     #[test]

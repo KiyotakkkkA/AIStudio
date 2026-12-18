@@ -99,14 +99,12 @@ export function dialogTotals(rows: readonly TurnRow[]): DialogTotals {
 }
 
 export function sectionRows(stats: ChatStatsDto): SectionRow[] {
-  return stats.sections
-    .map((section) => ({
-      key: section.key,
-      label: SECTION_LABELS[section.key],
-      tokens: section.tokens,
-      text: section.text,
-    }))
-    .sort((left, right) => right.tokens - left.tokens);
+  return stats.sections.map((section) => ({
+    key: section.key,
+    label: SECTION_LABELS[section.key],
+    tokens: section.tokens,
+    text: section.text,
+  }));
 }
 
 export function toolCallCounts(messages: readonly MessageDto[]): Map<string, number> {

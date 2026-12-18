@@ -14,9 +14,9 @@ use crate::platform::ids::new_id;
 
 pub const ASK_TOOL: &str = "chat.ask";
 pub const ASK_TOOL_NAME: &str = "ask_user";
-pub const ASK_DESCRIPTION: &str = "Ask the user 1 to 6 questions and wait for the answers. A question is free text (text), single choice (single), or multiple choice (multiple); a choice question has 2 to 8 options, at most one with recommended: true. allowOther permits a custom answer. Answers come back as the call result. Example arguments: {\"questions\": [{\"title\": \"Which format?\", \"kind\": \"single\", \"options\": [{\"label\": \"DOCX\", \"recommended\": true}, {\"label\": \"PDF\"}]}, {\"title\": \"Document title\", \"kind\": \"text\"}]}.";
-pub const ASK_HEADING: &str = "Questions to the user";
-pub const ASK_RULES: &str = "For a long or complex questionnaire, if the chat-ui skill is available, load it and end the turn with a form for the user to submit in a new message. For short clarifications that change what you do, call the ask tool. Ask few, short questions, offer concrete options where you can, and mark the option you would choose as recommended. The turn pauses until the user answers, and the answers come back as the call result. Do not ask what the other tools can tell you, and do not ask again what the user has already answered.";
+pub const ASK_DESCRIPTION: &str = "Wait for answers. Choices need 2–8 options, at most one recommended. allowOther permits custom answers. Example arguments: {\"questions\":[{\"title\":\"Title?\",\"kind\":\"text\"}]}.";
+pub const ASK_RULES: &str = "Simple questions\nUse ask_user if offered for brief nonvisual decisions. Recommend options when useful. Skip answered or tool-resolvable questions.";
+pub const CHAT_UI_RULES: &str = "Complex questions\nFor multi-step, visual or structured input, load the chat-ui skill if available. End with one form, await a new message and avoid duplicate ask_user calls. Otherwise use text.";
 pub const ASK_ONCE: &str = "В одном раунде допускается один вызов chat.ask";
 pub const ASK_MALFORMED: &str = "Вопросы сформулированы некорректно";
 pub const ASK_SKIPPED: &str = "The user closed the questions without answering. Continue with reasonable assumptions and state them in the answer.";
@@ -104,15 +104,6 @@ pub fn ask_tool(offered: &[OfferedTool]) -> OfferedTool {
         server: None,
         plugin: None,
     }
-}
-
-pub fn ask_section(offered: &[OfferedTool]) -> String {
-    offered
-        .iter()
-        .find(|tool| tool.key == ASK_TOOL)
-        .map_or_else(String::new, |tool| {
-            format!("{ASK_HEADING}\n{ASK_RULES} The ask tool is {}.", tool.name)
-        })
 }
 
 fn problem(error: &AppError) -> String {

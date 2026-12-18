@@ -2,7 +2,7 @@ use super::tool_loop::{Scripted, call};
 use super::*;
 use crate::artifacts::ArtifactStore;
 use crate::kernel::{NodeRegistry, register_core_nodes};
-use crate::services::chat_notes::{NOTES_CITATIONS, NOTES_EMPTY, NOTES_HEADING};
+use crate::services::chat_notes::NOTES_RULES;
 use crate::tools::{ToolRegistry, ToolRegistryOptions};
 
 const DRAFT: &str = "---\ntitle: Shutdown\ncontext: Cancelling a build left children running.\nread_when: Before changing process shutdown.\nupdate_when: When the launcher changes.\ndelete_when: After the launcher is replaced.\n---\n\nTerminate the whole process tree.\n";
@@ -64,13 +64,12 @@ fn system(request: &crate::drivers::ai::GenerateRequest) -> String {
 }
 
 #[tokio::test]
-async fn every_round_sees_the_current_directory_and_a_read_note_becomes_a_source() {
+async fn the_directory_is_stable_within_a_turn_and_a_read_note_becomes_a_source() {
     let test = setup();
     test.driver.round(|request| {
         let prompt = system(request);
-        assert!(prompt.contains(NOTES_HEADING));
-        assert!(prompt.contains(NOTES_EMPTY));
-        assert!(prompt.contains(NOTES_CITATIONS));
+        assert!(prompt.contains(NOTES_RULES));
+        assert!(!prompt.contains("<notes "));
         vec![call(
             "fs__apply",
             &json!({ "changes": [{ "op": "write", "path": "chat:notes/shutdown.md", "content": DRAFT }] }),
@@ -78,10 +77,7 @@ async fn every_round_sees_the_current_directory_and_a_read_note_becomes_a_source
     });
     test.driver.round(|request| {
         let prompt = system(request);
-        assert!(prompt.contains("chat:notes/shutdown.md"));
-        assert!(prompt.contains("Before changing process shutdown."));
-        assert!(!prompt.contains(NOTES_EMPTY));
-        assert!(!prompt.contains("Terminate the whole process tree."));
+        assert!(!prompt.contains("chat:notes/shutdown.md"));
         vec![call(
             "fs__read",
             &json!({ "paths": [{ "path": "chat:notes/shutdown.md" }] }),
@@ -113,6 +109,8 @@ async fn every_round_sees_the_current_directory_and_a_read_note_becomes_a_source
     assert_eq!(test.harness.status(&handle), RunStatus::Succeeded);
     let last = test.driver.requests().last().cloned().expect("a request");
     assert!(system(&last).contains("chat:notes/shutdown.md"));
+    assert!(system(&last).contains("Before changing process shutdown."));
+    assert!(!system(&last).contains("Terminate the whole process tree."));
     assert!(test.harness.last(conversation).sources.is_empty());
 }
 

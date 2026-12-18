@@ -73,10 +73,9 @@ fn the_section_lists_both_scopes_with_refs_and_the_rules() {
         ],
         conversation: vec![row("y1", MemoryScope::Conversation, "Ветка main")],
     };
-    let (section, refs) = memory_section(&snapshot, Some("memory"));
-    assert!(section.starts_with(&format!("{MEMORY_HEADING}\n{MEMORY_INTRO}")));
-    assert!(section.contains(MEMORY_RULES));
-    assert!(section.contains("The memory tool is memory."));
+    let (section, refs) = memory_section(&snapshot);
+    assert!(section.starts_with(MEMORY_HEADING));
+    assert!(section.contains(MEMORY_INTRO));
     assert!(section.contains(&format!(
         "{ACCOUNT_LABEL}\n<memory>\n[a1] Пишет на Rust\n[a2] Отвечать кратко\n</memory>"
     )));
@@ -88,17 +87,20 @@ fn the_section_lists_both_scopes_with_refs_and_the_rules() {
 }
 
 #[test]
-fn read_only_memory_omits_the_rules_and_an_empty_one_is_left_out() {
-    let snapshot = MemorySnapshot {
-        account: vec![row("x1", MemoryScope::Account, "Пишет на Rust")],
-        conversation: Vec::new(),
-    };
-    let (section, _) = memory_section(&snapshot, None);
-    assert!(section.contains("[a1] Пишет на Rust"));
-    assert!(!section.contains(MEMORY_RULES));
-    assert_eq!(memory_section(&MemorySnapshot::default(), None).0, "");
-    let (empty, _) = memory_section(&MemorySnapshot::default(), Some("memory"));
-    assert!(empty.contains(MEMORY_EMPTY));
+fn empty_memory_keeps_the_three_levels_without_data() {
+    let (section, refs) = memory_section(&MemorySnapshot::default());
+    assert_eq!(
+        section,
+        [
+            MEMORY_HEADING,
+            MEMORY_RULES,
+            PROJECT_RULES,
+            GLOBAL_RULES,
+            super::super::chat_notes::NOTES_RULES
+        ]
+        .join("\n")
+    );
+    assert!(refs.entries.is_empty());
 }
 
 #[test]
@@ -111,7 +113,7 @@ fn facts_beyond_the_size_cap_are_counted_not_shown() {
         account,
         conversation: vec![row("y1", MemoryScope::Conversation, "Ветка main")],
     };
-    let (section, refs) = memory_section(&snapshot, Some("memory"));
+    let (section, refs) = memory_section(&snapshot);
     let shown = (MEMORY_PROMPT_CHARS - "Ветка main".chars().count()) / MEMORY_CONTENT_MAX;
     assert_eq!(refs.entries.len(), shown + 1);
     assert!(section.contains("[d1] Ветка main"));

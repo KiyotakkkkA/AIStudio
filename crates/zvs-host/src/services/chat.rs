@@ -12,22 +12,21 @@ use zvs_contract::vector_stores::DEFAULT_CHAT_MIN_SCORE;
 use zvs_contract::{
     AppError, AppErrorCode, ChatAttachDto, ChatCitationDto, ChatCommand, ChatCommandDto,
     ChatContextDto, ChatContextInput, ChatContextToolDto, ChatEvalCaseDto, ChatEvalInput,
-    ChatEvalModeDto, ChatEvalRunDto, ChatEventDto, ChatGoalDto, ChatPromptSection,
-    ChatPromptSectionDto, ChatRoundDto, ChatSendInput, ChatSettings, ChatSourceDto, ChatSourceKind,
-    ChatStatsDto, ChatToolCallDto, ChatToolCallStatus, ChatWakeStepDto, ConversationDetailDto,
-    ConversationDto, ConversationId, CreateConversationInput, DEFAULT_CONVERSATION_TITLE,
-    DeltaKind, DocumentId, FolderGrantScope, GRAPH_EXPANSION_DEFAULT_MAX, GoalReason, GoalStatus,
-    GraphDirection, GraphExpansionDocument, GraphNeighborhood, GraphNeighborsInput, HostEvent,
-    HostEventDraft, MessageDto, MessageId, MessageRole, ProviderCapability, ProviderId,
-    QuestionRecordDto, RetrievalMode, RunGraph, RunHandleDto, RunId, RunKind, RunOutcomeStatus,
-    RunStatus, SUBAGENT_DOMAIN, StartRunInput, StreamId, ToolListFilter, ToolMode, ToolTier,
-    Validate, VectorSearchHitDto, VectorStoreId, VendorTurnOptions, WAKE_STEP_DOMAIN,
-    WEB_SOURCES_MAX, WebSourceDto, log_line, merge_graph_neighbors, model_tool_support,
-    replace_sources, resolve_tool_mode, vector_sources,
+    ChatEvalModeDto, ChatEvalRunDto, ChatEventDto, ChatGoalDto, ChatPromptSectionDto, ChatRoundDto,
+    ChatSendInput, ChatSettings, ChatSourceDto, ChatSourceKind, ChatStatsDto, ChatToolCallDto,
+    ChatToolCallStatus, ChatWakeStepDto, ConversationDetailDto, ConversationDto, ConversationId,
+    CreateConversationInput, DEFAULT_CONVERSATION_TITLE, DeltaKind, DocumentId, FolderGrantScope,
+    GRAPH_EXPANSION_DEFAULT_MAX, GoalReason, GoalStatus, GraphDirection, GraphExpansionDocument,
+    GraphNeighborhood, GraphNeighborsInput, HostEvent, HostEventDraft, MessageDto, MessageId,
+    MessageRole, ProviderCapability, ProviderId, QuestionRecordDto, RetrievalMode, RunGraph,
+    RunHandleDto, RunId, RunKind, RunOutcomeStatus, RunStatus, SUBAGENT_DOMAIN, StartRunInput,
+    StreamId, ToolListFilter, ToolMode, ToolTier, Validate, VectorSearchHitDto, VectorStoreId,
+    VendorTurnOptions, WAKE_STEP_DOMAIN, WEB_SOURCES_MAX, WebSourceDto, log_line,
+    merge_graph_neighbors, model_tool_support, replace_sources, resolve_tool_mode, vector_sources,
 };
 
 use super::assistant::AssistantService;
-use super::chat_ask::{ASK_MALFORMED, ASK_TOOL, answers_text, ask_request, ask_section, ask_tool};
+use super::chat_ask::{ASK_MALFORMED, ASK_TOOL, answers_text, ask_request, ask_tool};
 use super::chat_carry::{
     Carried, CarryShape, SourceLookup, carry_into_with_images, cited_citations,
 };
@@ -47,18 +46,17 @@ use super::chat_notes::{NotesTurn, notes_section};
 use super::chat_plugins::{ChatPlugins, active_plugins, plugin_note, resolve_plugins};
 use super::chat_prompt::{
     PromptParts, compacted_entries, history_entries, in_tool_block, model_history,
-    sendable_messages,
+    sendable_messages, tool_guidance,
 };
 use super::chat_reply::{
     ReplyBuffers, ReplyChunk, TOOL_CALL_DOMAIN, append_round, apply_tool_call,
 };
 use super::chat_tools::{
     CHAT_TOOL_CALLS, HYBRID_INSTRUCTION, KNOWLEDGE_INSTRUCTION, KnowledgeText, OfferedTool,
-    TOOL_PREVIEW_CHARS, TOOL_RESULTS_INSTRUCTION, TOOL_SEARCH, ToolInputs, ToolPlan,
-    active_commands, cap_text, command_tools, deferred_section, knowledge_catalogue, loaded_keys,
-    loaded_tools_text, offered_record, plan_tools, read_result_text, search_result_text,
-    search_tool, search_tools, tool_result_budget, tool_result_text, tool_specs, tool_specs_json,
-    unoffered_text, wire_names,
+    TOOL_PREVIEW_CHARS, TOOL_SEARCH, ToolInputs, ToolPlan, active_commands, cap_text,
+    command_tools, deferred_section, knowledge_catalogue, loaded_keys, loaded_tools_text,
+    offered_record, plan_tools, read_result_text, search_result_text, search_tool, search_tools,
+    tool_result_budget, tool_result_text, tool_specs, tool_specs_json, unoffered_text, wire_names,
 };
 use super::mcp::McpServers;
 use super::memory::MemoryService;
@@ -160,13 +158,14 @@ pub const NO_DEFAULT_MODEL: &str =
 
 pub const NO_EVAL_CASES: &str = "Для проверки требуется хотя бы один вопрос";
 pub const WORKING_FOLDER_HEADING: &str = "Working folder";
-pub const NO_WORKING_FOLDER_NOTE: &str = "This conversation has no working folder. Every folder needs the user's approval before you can read or change files in it.";
+pub const NO_WORKING_FOLDER_NOTE: &str =
+    "No working folder. Request approval before accessing external folders.";
 pub const WORKING_FOLDER_RULES: &str = "Relative paths resolve against the working folder. Any other folder needs the user's approval before you can read or change files in it.";
 pub const WORKING_FOLDER_CHANGED: &str = "The working folder changed since the previous turn";
 pub const FILE_TOOLS_HEADING: &str = "File tools";
 pub const PROCESS_TOOLS_HEADING: &str = "Process tools";
-pub const PROCESS_TOOLS_RULES: &str = "To execute code, create a script with fs.apply in the conversation cache folder (chat:_work/, for example chat:_work/main.py or chat:_work/main.mjs), then run it with shell.run and cwd: chat: using a relative script path, for example [\"uv\", \"run\", \"_work/main.py\"] or [\"node\", \"_work/main.mjs\"]. Prefer Node.js and uv installed through the app's environments; global runtimes and other executables are also allowed. Use shell.run for project build and test commands, then read their output to check a change. Pass a command as an argument vector, not a shell string: there are no pipes, redirections or glob expansion. Interactive input is not supported, and each run has a time limit. For a dev server, a watcher or a long build, start the command with background: true, then read it with shell.output and stop it with shell.kill when it is no longer needed; a background process ends with the conversation. For work that finishes, such as a build, tests or a job, also pass notify: true and end your answer: the conversation is continued with the result when the process ends, so do not poll it. Never pass notify for a server or a watcher.";
-pub const FILE_TOOLS_RULES: &str = "Read a file with the read tool in this turn before you change it; a change to a file that was not read, or that changed since it was read, is refused. Put every change of one task into a single apply call, so the user reviews and applies it as one diff. Paths may be absolute; relative paths resolve against the working folder. A path that starts with chat: is in this conversation's work folder. Absolute paths anywhere inside this conversation's own directory, including attachments, outputs and snapshots, have the same app-owned access: no folder grant or prior read is needed, and file changes need no diff confirmation. Other conversations and other app data remain inaccessible; skill:<key>/ paths are read-only skill folders.";
+pub const PROCESS_TOOLS_RULES: &str = "Use fs.apply for chat:_work/ scripts, then shell.run (cwd chat:, argv e.g. [\"uv\",\"run\",\"_work/main.py\"] or [\"node\",\"_work/main.mjs\"]). Verify builds and tests. Runs are timed, noninteractive, without shell expansion. For finite background jobs set notify and end the turn without polling. For servers/watchers omit notify, inspect via shell.output and stop via shell.kill.";
+pub const FILE_TOOLS_RULES: &str = "Read external files this turn before editing. Group changes in one apply call. Relative paths use the working folder. This dialog’s files (chat: or absolute) need no grant, prior read or diff approval. Other dialogs and app data are inaccessible. skill:<key>/ is read-only.";
 
 pub struct ChatServiceOptions {
     pub database: Arc<Database>,
@@ -474,32 +473,28 @@ impl Inner {
         offered: &mut Vec<OfferedTool>,
     ) -> Result<(String, MemoryRefs), AppError> {
         let switches = self.memory.switches()?;
-        if !switches.enabled {
-            return Ok((String::new(), MemoryRefs::default()));
-        }
-        if switches.model && tools_usable {
+        if switches.enabled && switches.model && tools_usable {
             offered.push(memory_tool(offered));
         }
-        Ok(memory_section(
-            &self.memory.snapshot(conversation_id)?,
-            offered
-                .iter()
-                .find(|tool| tool.key == MEMORY_TOOL)
-                .map(|tool| tool.name.as_str()),
-        ))
-    }
-
-    fn notes_folder(&self, conversation_id: &str) -> Option<std::path::PathBuf> {
-        self.notes
-            .as_ref()
-            .and_then(|notes| notes.folder(conversation_id))
-    }
-
-    fn notes_prompt(&self, conversation_id: &str, offered: &[OfferedTool]) -> String {
-        if self.notes.is_none() || conversation_id.is_empty() {
-            return String::new();
+        let snapshot = if switches.enabled {
+            self.memory.snapshot(conversation_id)?
+        } else {
+            Default::default()
+        };
+        let (mut memory, refs) = memory_section(&snapshot);
+        if !conversation_id.is_empty()
+            && let Some(folder) = self
+                .notes
+                .as_ref()
+                .and_then(|notes| notes.folder(conversation_id))
+        {
+            let directory = notes_section(Some(&folder), offered);
+            if !directory.text.is_empty() {
+                memory.push('\n');
+                memory.push_str(&directory.text);
+            }
         }
-        notes_section(self.notes_folder(conversation_id).as_deref(), offered).text
+        Ok((memory, refs))
     }
 
     fn record_note_sources(
@@ -549,9 +544,18 @@ impl Inner {
         self.read(profile::load)
     }
 
-    fn profile_prompt(&self, about: &str) -> Result<(String, usize, bool), AppError> {
+    fn profile_prompt(
+        &self,
+        about: &str,
+        instructions: &str,
+    ) -> Result<(String, usize, bool), AppError> {
         let settings = self.profile()?;
-        let section = [style_section(&settings), about_section(about)]
+        let custom = if instructions.trim().is_empty() {
+            String::new()
+        } else {
+            format!("Custom instructions\n{instructions}")
+        };
+        let section = [about_section(about), style_section(&settings), custom]
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()
@@ -1187,8 +1191,6 @@ pub struct ChatGenerateRequest {
     pub goal: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub active_requires: Vec<(String, Vec<String>)>,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub notes: String,
 }
 
 impl Validate for ChatGenerateRequest {
@@ -1362,20 +1364,8 @@ async fn source_lookup(
 }
 
 impl Preview {
-    fn system_text(&self) -> String {
-        let prompt = self.parts.compose();
-        if self.offered.is_empty() {
-            prompt
-        } else {
-            format!(
-                "{prompt}\n\n{TOOL_RESULTS_INSTRUCTION}\n{}",
-                tool_specs_json(&self.offered)
-            )
-        }
-    }
-
     fn measure(&self) -> (ChatContextDto, usize, HashMap<MessageId, Carried>) {
-        let system_text = self.system_text();
+        let system_text = self.parts.compose();
         let system_part = self.parts.compose_where(|section| !in_tool_block(section));
         let sent = sendable_messages(&self.view.messages);
         let mut carried = HashMap::new();
@@ -1918,12 +1908,7 @@ impl PlainNode for PrepareNode {
         };
         let row = inner.conversation(&input.conversation_id)?;
         let previous = (position > 0).then_some(row.turn_folder.as_deref());
-        let changed = previous.is_some_and(|previous| previous != row.working_folder.as_deref());
-        let workspace = if offered.is_empty() && row.working_folder.is_none() && !changed {
-            String::new()
-        } else {
-            working_folder_section(row.working_folder.as_deref(), previous)
-        };
+        let workspace = working_folder_section(row.working_folder.as_deref(), previous);
         if row.turn_folder != row.working_folder {
             inner.read(|repositories| {
                 Ok(repositories.chat.update(
@@ -1947,23 +1932,12 @@ impl PlainNode for PrepareNode {
         }
         let (memory, memory_refs) =
             inner.memory_prompt(&input.conversation_id, tools_usable, &mut offered)?;
-        let notes = inner.notes_prompt(&input.conversation_id, &offered);
         if !deferred.is_empty() {
             offered.push(search_tool(&offered, &deferred));
         }
-        let (profile, tool_calls, unlimited) = inner.profile_prompt(&row.profile)?;
-        let files = [
-            file_tools_section(&offered),
-            crate::images::viewing_section(&offered, images_supported),
-        ]
-        .into_iter()
-        .filter(|text| !text.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n");
-        let processes = process_tools_section(&offered);
+        let (profile, tool_calls, unlimited) =
+            inner.profile_prompt(&row.profile, &details.system_prompt)?;
         let ended = inner.ended_shells_note(&input.conversation_id, true);
-        let asking = ask_section(&offered);
-        let delegating = delegate_section(&offered);
         let later = deferred_section(&deferred, &offered);
         let goal_note = details
             .goal
@@ -1971,33 +1945,22 @@ impl PlainNode for PrepareNode {
             .filter(|_| goal_turn && offered.iter().any(|tool| tool.key == GOAL_TOOL))
             .map(|goal| goal_section(goal, &offered))
             .unwrap_or_default();
-        let prompt = PromptParts {
-            dialog: details.system_prompt.clone(),
+        let mut parts = PromptParts {
+            tool_guidance: tool_guidance(&offered, images_supported),
             profile,
             memory,
-            notes: notes.clone(),
             knowledge: prompt,
             mcp_guidance: guidance,
             command: command_note,
             skills: skill_note,
             workspace,
-            file_tools: files,
-            process_tools: processes,
             ended_shells: ended,
-            ask: asking,
-            delegate: delegating,
             deferred: later,
             goal: goal_note,
-        }
-        .compose();
-        let system = if offered.is_empty() {
-            prompt.clone()
-        } else {
-            format!(
-                "{prompt}\n\n{TOOL_RESULTS_INSTRUCTION}\n{}",
-                tool_specs_json(&offered)
-            )
         };
+        let prompt = parts.compose();
+        parts.include_schemas(&offered);
+        let system = parts.compose();
         let mut current = super::chat_prompt::model_message(user, attachment_folder.as_deref());
         if !images_supported {
             crate::images::text_references(std::slice::from_mut(&mut current));
@@ -2154,7 +2117,6 @@ impl PlainNode for PrepareNode {
             memory: memory_refs,
             goal: goal_turn,
             active_requires: active_requires(&active),
-            notes,
         })
     }
 }
@@ -2685,7 +2647,6 @@ impl GenerateChatNode {
             memory,
             goal,
             active_requires,
-            notes,
         } = request;
         let budget = usize::try_from(tool_calls).unwrap_or(CHAT_TOOL_CALLS);
         let driver = providers.text(&base.provider_id)?;
@@ -2726,23 +2687,7 @@ impl GenerateChatNode {
             None => &ChatTurn,
         };
         let specs = tool_specs(&offered);
-        let prompt = base.system.clone();
-        let system = if specs.is_empty() {
-            prompt
-        } else {
-            Some(
-                [
-                    prompt.unwrap_or_default(),
-                    TOOL_RESULTS_INSTRUCTION.to_owned(),
-                ]
-                .into_iter()
-                .filter(|part| !part.trim().is_empty())
-                .collect::<Vec<_>>()
-                .join("\n\n"),
-            )
-        };
         let mut template = GenerateRequest {
-            system,
             tools: specs,
             ..base.clone().request()
         };
@@ -2779,7 +2724,7 @@ impl GenerateChatNode {
             conversation: &conversation_id,
             memory: Mutex::new(memory),
             skills: Mutex::new(SkillTurn::with_requires(&active_requires)),
-            notes: NotesTurn::new(self.0.notes_folder(&conversation_id), tools.clone(), notes),
+            notes: NotesTurn::default(),
         };
         let compactor = ConversationId::parse(&conversation_id).map(|id| ChatCompactor {
             inner: &self.0,
@@ -2856,10 +2801,6 @@ struct ChatLoopHost<'a> {
 
 #[async_trait]
 impl LoopHost for ChatLoopHost<'_> {
-    fn system(&self, current: &str) -> Option<String> {
-        self.notes.refresh(current)
-    }
-
     fn image_loader(&self) -> Option<(crate::images::ImageLoader, String, bool)> {
         self.node
             .0
@@ -4040,12 +3981,7 @@ impl ChatService {
             .as_ref()
             .filter(|_| !messages.is_empty())
             .map(|row| row.turn_folder.as_deref());
-        let changed = previous.is_some_and(|previous| previous != folder);
-        let workspace = if offered.is_empty() && folder.is_none() && !changed {
-            String::new()
-        } else {
-            working_folder_section(folder, previous)
-        };
+        let workspace = working_folder_section(folder, previous);
         if tools_usable {
             offered.push(ask_tool(&offered));
             if delegation_offered(&self.inner.subagents.preferences()) {
@@ -4067,7 +4003,6 @@ impl ChatService {
         let (memory, _) = self
             .inner
             .memory_prompt(&conversation_id, tools_usable, &mut offered)?;
-        let notes = self.inner.notes_prompt(&conversation_id, &offered);
         if !deferred.is_empty() {
             offered.push(search_tool(&offered, &deferred));
         }
@@ -4075,37 +4010,26 @@ impl ChatService {
             Some(row) => row.profile.clone(),
             None => self.inner.profile()?.about,
         };
-        let (profile, _, _) = self.inner.profile_prompt(&about)?;
+        let (profile, _, _) = self.inner.profile_prompt(&about, &dialog)?;
         let goal = details
             .and_then(|details| details.goal.as_ref())
             .filter(|_| goal_turn && offered.iter().any(|tool| tool.key == GOAL_TOOL))
             .map(|goal| goal_section(goal, &offered))
             .unwrap_or_default();
-        let parts = PromptParts {
-            dialog,
+        let mut parts = PromptParts {
+            tool_guidance: tool_guidance(&offered, images_supported),
             profile,
             memory,
-            notes,
             knowledge,
             mcp_guidance,
             command,
             skills,
             workspace,
-            file_tools: [
-                file_tools_section(&offered),
-                crate::images::viewing_section(&offered, images_supported),
-            ]
-            .into_iter()
-            .filter(|text| !text.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n\n"),
-            process_tools: process_tools_section(&offered),
             ended_shells: self.inner.ended_shells_note(&conversation_id, false),
-            ask: ask_section(&offered),
-            delegate: delegate_section(&offered),
             deferred: deferred_section(&deferred, &offered),
             goal,
         };
+        parts.include_schemas(&offered);
         let view = conversation.as_ref().map_or_else(
             || compacted_view(&messages, &[]),
             |detail| compacted_view(&messages, &detail.compactions),
@@ -4155,7 +4079,7 @@ impl ChatService {
                 u64::try_from(tokens(text)).unwrap_or(0)
             }
         };
-        let mut sections: Vec<ChatPromptSectionDto> = preview
+        let sections: Vec<ChatPromptSectionDto> = preview
             .parts
             .sections()
             .into_iter()
@@ -4165,17 +4089,6 @@ impl ChatService {
                 text: text.to_owned(),
             })
             .collect();
-        if !preview.offered.is_empty() {
-            let text = format!(
-                "{TOOL_RESULTS_INSTRUCTION}\n{}",
-                tool_specs_json(&preview.offered)
-            );
-            sections.push(ChatPromptSectionDto {
-                key: ChatPromptSection::ToolSpecs,
-                tokens: count(&text),
-                text,
-            });
-        }
         Ok(ChatStatsDto {
             context,
             tokenizer: TOKENIZER.to_owned(),
@@ -4443,8 +4356,7 @@ use wake::Waker;
 pub use wake::{WAKE_DELAY, WAKE_HEADING, WAKE_STREAK_MAX, wake_streak, wake_text};
 
 use subagent::{
-    AGENT_DELEGATE, CallSink, Delegation, SubagentNode, delegate_section, delegate_tool,
-    delegation_offered,
+    AGENT_DELEGATE, CallSink, Delegation, SubagentNode, delegate_tool, delegation_offered,
 };
 
 #[cfg(test)]

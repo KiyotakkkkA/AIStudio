@@ -81,6 +81,7 @@ export const SECTION_LABELS: Readonly<Record<ChatPromptSection, string>> = {
   processTools: "Процессы",
   endedShells: "Завершённые процессы",
   ask: "Вопросы пользователю",
+  chatUi: "Формы chat-ui",
   delegate: "Субагенты",
   deferred: "Отложенные инструменты",
   goal: "Цель",

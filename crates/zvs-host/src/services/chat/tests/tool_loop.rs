@@ -1985,7 +1985,8 @@ async fn a_model_without_tool_calling_is_not_offered_the_question_bridge() {
     test.turn(test.conversation(&[]), "Question").await;
     assert!(test.driver.requests()[0].tools.is_empty());
     let system = test.driver.requests()[0].system.clone().unwrap_or_default();
-    assert!(!system.contains(crate::services::chat_ask::ASK_HEADING));
+    assert!(system.contains(crate::services::chat_ask::ASK_RULES));
+    assert!(system.contains(crate::services::chat_ask::CHAT_UI_RULES));
 }
 
 fn attached(test: &Loop, created: ConversationId) -> Option<zvs_contract::ChatAttachDto> {

@@ -576,7 +576,7 @@ async fn a_storeless_turn_returns_before_tokens_skips_retrieval_and_persists_usa
     assert!(answer.tokens_out > 0);
     let request = &harness.driver.requests()[0];
     assert_eq!(request.model, "fake-model");
-    assert_eq!(request.system, Some(asking("Be concise.")));
+    assert_eq!(request.system, Some(expected_with_tools("Be concise.")));
     assert_eq!(request.tools, [ask_spec()]);
     assert_eq!(request.messages, [ChatMessage::user("First question")]);
     let sequence: Vec<u64> = harness
@@ -768,7 +768,10 @@ async fn windowing_keeps_the_system_prompt_and_current_turn_logs_trimming_and_bo
     }
     within(harness.turn(created, "current turn")).await;
     let request = harness.driver.requests().pop().expect("a request");
-    assert_eq!(request.system, Some(asking("Always be helpful.")));
+    assert_eq!(
+        request.system,
+        Some(expected_with_tools("Always be helpful."))
+    );
     assert_eq!(
         request.messages.last(),
         Some(&ChatMessage::user("current turn"))
@@ -1676,7 +1679,10 @@ async fn context_breaks_down_the_prompt_and_history_the_next_turn_will_carry() {
         .expect("measures a draft");
     assert_eq!(draft.context_window, 1024);
     assert_eq!(draft.reserved_output, 128);
-    assert_eq!(draft.system, as_u64(tokens("Always be helpful.") + 8));
+    assert_eq!(
+        draft.system,
+        as_u64(tokens(&expected_prompt("Always be helpful.", false)) + 8)
+    );
     assert_eq!((draft.history, draft.history_messages), (0, 0));
     assert_eq!(
         draft
@@ -1747,15 +1753,42 @@ async fn stats_preview_the_exact_system_prompt_the_next_turn_sends() {
         .last()
         .and_then(|request| request.system.clone())
         .expect("a system prompt");
+    use zvs_contract::ChatPromptSection::*;
+    assert_eq!(
+        stats.sections.iter().map(|s| s.key).collect::<Vec<_>>(),
+        [
+            Profile,
+            Workspace,
+            ToolSpecs,
+            Ask,
+            ChatUi,
+            Skills,
+            Memory,
+            FileTools,
+            Delegate,
+            ProcessTools,
+            Knowledge,
+            McpGuidance,
+            Command,
+            EndedShells,
+            Deferred,
+            Goal,
+        ]
+    );
     let previewed = stats
         .sections
         .iter()
-        .filter(|section| section.key != zvs_contract::ChatPromptSection::ToolSpecs)
-        .map(|section| section.text.as_str())
+        .map(|section| {
+            if section.key == ToolSpecs {
+                section.text.rsplit_once('\n').expect("schema JSON").0
+            } else {
+                section.text.as_str()
+            }
+        })
         .filter(|text| !text.trim().is_empty())
         .collect::<Vec<_>>()
         .join("\n\n");
-    assert_eq!(format!("{previewed}\n\n{TOOL_RESULTS_INSTRUCTION}"), sent);
+    assert_eq!(previewed, sent);
     assert_eq!(stats.tokenizer, crate::services::token_estimate::TOKENIZER);
     assert_eq!(
         stats
@@ -1831,15 +1864,23 @@ pub(super) fn ask_spec() -> crate::drivers::ai::ToolSpec {
     tool_specs(&[ask_tool(&[])]).remove(0)
 }
 
-pub(super) fn asking(system: &str) -> String {
-    format!(
-        "{system}
+fn expected_with_tools(system: &str) -> String {
+    expected_prompt(system, true)
+}
 
-{}
-
-{TOOL_RESULTS_INSTRUCTION}",
-        ask_section(&[ask_tool(&[])])
-    )
+fn expected_prompt(system: &str, with_tools: bool) -> String {
+    let parts = PromptParts {
+        profile: format!("Custom instructions\n{system}"),
+        workspace: NO_WORKING_FOLDER_NOTE.to_owned(),
+        tool_guidance: if with_tools {
+            crate::services::chat_tools::TOOL_RESULTS_INSTRUCTION.to_owned()
+        } else {
+            String::new()
+        },
+        memory: memory_section(&Default::default()).0,
+        ..PromptParts::default()
+    };
+    parts.compose()
 }
 
 fn as_u64(value: i64) -> u64 {

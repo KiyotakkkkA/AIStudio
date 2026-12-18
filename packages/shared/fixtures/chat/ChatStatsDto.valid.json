@@ -30,6 +30,11 @@
           "key": "toolSpecs",
           "tokens": 180,
           "text": "Tool results.\n[]"
+        },
+        {
+          "key": "chatUi",
+          "tokens": 4,
+          "text": "Interactive forms"
         }
       ],
       "deferred": ["browser.navigate"],

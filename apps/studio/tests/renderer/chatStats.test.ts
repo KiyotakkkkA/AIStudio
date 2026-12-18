@@ -132,8 +132,8 @@ test("calls are counted per tool and identical calls in two answers are reported
   expect(repeatedCalls(messages)).toEqual([{ key: "fs.read", answers: 2 }]);
 });
 
-test("sections are sorted by size and the hint list ranks savings first", () => {
-  expect(sectionRows(stats()).map((row) => row.key)).toEqual(["memory", "dialogPrompt", "goal"]);
+test("sections follow prompt order and the hint list ranks savings first", () => {
+  expect(sectionRows(stats()).map((row) => row.key)).toEqual(["dialogPrompt", "memory", "goal"]);
   const hints = chatHints({
     stats: stats(),
     messages: dialog(),

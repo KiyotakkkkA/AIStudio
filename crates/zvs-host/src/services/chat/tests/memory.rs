@@ -133,11 +133,12 @@ async fn switches_turn_off_the_bridge_or_the_whole_memory() {
     test.switch(MEMORY_MODEL_KEY, false);
     within(test.harness.turn(created, "Первый")).await;
     assert!(test.system(0).contains("[a1] Пишет на Rust"));
-    assert!(!test.system(0).contains(MEMORY_RULES));
+    assert!(test.system(0).contains(MEMORY_RULES));
     assert!(!test.offers_memory(0));
 
     test.switch(MEMORY_ENABLED_KEY, false);
     within(test.harness.turn(created, "Второй")).await;
-    assert!(!test.system(1).contains(MEMORY_HEADING));
+    assert!(test.system(1).contains(MEMORY_HEADING));
+    assert!(!test.system(1).contains("[a1] Пишет на Rust"));
     assert!(!test.offers_memory(1));
 }

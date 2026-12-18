@@ -671,14 +671,12 @@ Core concepts:
   writes approval-free; `off`, disabled tools and minimum tiers are unchanged. There is no
   cache or index: every listing scans the folder, a missing folder means no notes and is not
   created, and a scan never rewrites a file; an invalid file stays listed with its error and
-  is left out of the prompt. **Prompt.** `PromptParts.notes` (`ChatPromptSection::Notes`,
-  counted by the context meter) appears whenever `fs.read` is offered: fixed English
-  guidance plus one JSON line per valid note (`path`, `title`, `read_when`, `<`/`>` escaped)
-  inside `<notes shown total>`, never a body, at most `NOTES_PROMPT_TOKENS` = 2 000 tokens with
-  whole entries in path order and a pointer to `fs.list` for the rest. It is rebuilt before
-  every model request: in `prepare`, in the context preview, and by `NotesTurn::refresh` at the
-  top of every tool-loop round (continuations, goal rounds, after loop compaction), which
-  swaps the section text inside the system prompt. Subagents get no section. **Sources.** A
+  is left out of the prompt. **Prompt.** The Memory section covers project facts
+  (conversation scope), global facts (account scope) and task notes. With `fs.read` available,
+  it includes one JSON line per valid note (`path`, `title`, `read_when`, `<`/`>` escaped)
+  inside `<notes shown total>`, never a body. The directory fits whole entries in path order
+  within `NOTES_PROMPT_TOKENS` = 2 000 tokens. Preview and turn preparation each take one
+  snapshot. Changes appear on the next turn. Subagents get no section. **Sources.** A
   successful `fs.read` of a valid note returns `FsReadOutput.notes` (`id`, `title`, path, hash
   of the bytes read); the answering turn's `NotesTurn` keeps them deduplicated by id and hash
   and replaces the message's `note` kind. Directory entries, listings, search hits, writes,
@@ -1245,7 +1243,13 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   badge renders it. `chat.stats` previews the next request section by section (each system
   prompt part with its text, the tool specs, each history message as included, trimmed or
   skipped) for the chat page's «Статистика» view. It assembles the prompt through the same
-  `PromptParts` as `chat.prepare` and reads ended processes without consuming them. Token
+  `PromptParts` as `chat.prepare` and reads ended processes without consuming them.
+  Every dialog uses the same order on its next turn. Profile includes the saved user
+  information, reply style and any custom dialog instructions. Then come the working folder,
+  tool descriptions, simple questions, chat-ui forms, skills, memory, files, subagents and
+  processes. Knowledge, MCP instructions, commands, ended processes, deferred tools and the
+  goal follow. Tool schemas travel separately to the provider. The inspector shows them
+  with tool guidance. Static rules confer no tool access. Token
   counts come from the `o200k_base` tokenizer unless the provider reports usage. Reported usage
   includes cached input and reasoning tokens where the vendor sends them. Empty assistant
   answers are not sent as history. `skill.load` returns the instructions,

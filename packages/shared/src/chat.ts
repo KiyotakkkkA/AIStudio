@@ -469,6 +469,7 @@ export const CHAT_PROMPT_SECTIONS = [
   "processTools",
   "endedShells",
   "ask",
+  "chatUi",
   "delegate",
   "deferred",
   "goal",

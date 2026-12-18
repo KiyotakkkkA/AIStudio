@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::files::FS_APPLY;
 use crate::notes::{Note, NoteFields, render};
 use crate::testing::temporary_directory;
 
@@ -65,15 +66,14 @@ fn the_directory_lists_valid_notes_without_their_bodies() {
     ]);
     let section = notes_section(Some(root.path()), &file_tools());
     assert_eq!((section.shown, section.total), (2, 2));
-    assert!(section.text.starts_with(NOTES_HEADING));
+    assert!(section.text.starts_with("<notes "));
     assert!(!section.text.contains("SECRET BODY"));
     assert!(!section.text.contains("broken.md"));
     assert!(!section.text.contains("</notes> <x>"));
     let a = section.text.find("chat:notes/a.md").expect("a is listed");
     let b = section.text.find("chat:notes/b.md").expect("b is listed");
     assert!(a < b);
-    assert!(section.text.contains("fs_apply"));
-    assert!(section.text.contains(NOTES_CITATIONS));
+    assert!(!section.text.contains(NOTES_RULES));
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn no_read_tool_means_no_section_and_no_folder_means_no_notes() {
     let missing = root.path().join("missing");
     let section = notes_section(Some(&missing), &file_tools());
     assert_eq!(section.total, 0);
-    assert!(section.text.ends_with(NOTES_EMPTY));
+    assert!(section.text.is_empty());
     assert!(!missing.exists());
 }
 
@@ -121,38 +121,8 @@ fn the_section_fits_whole_entries_and_reports_the_rest() {
 }
 
 #[test]
-fn a_turn_refreshes_the_section_inside_the_system_prompt() {
-    let root = folder_with(&[]);
-    let first = notes_section(Some(root.path()), &file_tools()).text;
-    let system = format!("Dialog\n\n{first}\n\nTools");
-    let turn = NotesTurn::new(Some(root.path().to_path_buf()), file_tools(), first);
-    assert_eq!(turn.refresh(&system), None);
-    std::fs::write(root.path().join("a.md"), note(1, "Fresh", "Now", "Body")).expect("writes");
-    let refreshed = turn.refresh(&system).expect("the directory changed");
-    assert!(refreshed.starts_with("Dialog\n\n"));
-    assert!(refreshed.ends_with("\n\nTools"));
-    assert!(refreshed.contains("chat:notes/a.md"));
-    assert_eq!(turn.refresh(&refreshed), None);
-    std::fs::remove_file(root.path().join("a.md")).expect("removes");
-    assert!(
-        !turn
-            .refresh(&refreshed)
-            .expect("the note is gone")
-            .contains("chat:notes/a.md")
-    );
-}
-
-#[test]
-fn a_turn_without_a_section_never_rewrites_the_prompt() {
-    let root = folder_with(&[("a.md", note(1, "First", "Before", "Body"))]);
-    let turn = NotesTurn::new(Some(root.path().to_path_buf()), file_tools(), String::new());
-    assert_eq!(turn.refresh("Dialog"), None);
-    assert_eq!(NotesTurn::default().refresh("Dialog"), None);
-}
-
-#[test]
 fn successful_reads_record_each_note_version_once() {
-    let turn = NotesTurn::new(None, Vec::new(), String::new());
+    let turn = NotesTurn::default();
     let source = json!({
         "id": "0199aa11-2222-7111-8111-000000000001",
         "title": "First",
