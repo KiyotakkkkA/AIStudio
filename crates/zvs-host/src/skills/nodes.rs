@@ -621,6 +621,7 @@ impl PlainNode for SkillGenerateNode {
                     ..template.clone()
                 },
                 &text,
+                &mut None,
             )
             .await?;
             text.push_str(&output.text);

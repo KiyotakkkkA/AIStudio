@@ -176,6 +176,7 @@ pub(crate) struct LoopTranscript {
 
 pub(crate) struct ToolLoop<'a> {
     pub(crate) driver: SharedTextDriver,
+    pub(crate) reconnect: Option<(&'a super::AccountService, &'a str)>,
     pub(crate) template: GenerateRequest,
     pub(crate) offered: Vec<OfferedTool>,
     pub(crate) deferred: Vec<OfferedTool>,
@@ -330,6 +331,7 @@ impl ToolLoop<'_> {
     ) -> Result<(), AppError> {
         let Self {
             driver,
+            mut reconnect,
             mut template,
             mut offered,
             mut deferred,
@@ -433,8 +435,14 @@ impl ToolLoop<'_> {
                 messages: messages.clone(),
                 ..template.clone()
             };
-            let output =
-                GenerateChatNode::generate_round(context, &driver, &request, &out.text).await?;
+            let output = GenerateChatNode::generate_round(
+                context,
+                &driver,
+                &request,
+                &out.text,
+                &mut reconnect,
+            )
+            .await?;
             let spent = spent_tokens(&request, &output);
             if metrics {
                 context.emit(HostEventDraft::Log {

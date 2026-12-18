@@ -543,6 +543,7 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
         crate::platform::ids::system_ids(),
     );
     let chat = crate::services::ChatService::new(crate::services::ChatServiceOptions {
+        accounts: Some(accounts.clone()),
         notes: Some(notes.clone()),
         browser: Some(browser_settings.clone()),
         images: Some(crate::images::ImageLoader::new(test_artifacts(

@@ -746,6 +746,7 @@ impl PlainNode for SubagentNode {
         let hook = SubagentHook::new(inner.clock.clone(), input.budget);
         let mut out = LoopTranscript::default();
         ToolLoop {
+            reconnect: None,
             driver,
             template,
             offered: input.tools.clone(),

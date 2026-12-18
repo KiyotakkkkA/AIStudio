@@ -764,7 +764,7 @@ async fn windowing_keeps_the_system_prompt_and_current_turn_logs_trimming_and_bo
         ..harness.input()
     });
     for index in 0..8 {
-        within(harness.turn(created, &format!("{index} {}", "past ".repeat(200)))).await;
+        within(harness.turn(created, &format!("{index} {}", "past ".repeat(120)))).await;
     }
     within(harness.turn(created, "current turn")).await;
     let request = harness.driver.requests().pop().expect("a request");
@@ -1076,6 +1076,7 @@ async fn chat_brings_neighbours_always_and_related_documents_only_when_asked() {
         database: Some(vectors.database.shared()),
         search: Some(Arc::clone(&search)),
         graph: Some(graph.clone()),
+        context_window: 2048,
         ..HarnessOptions::default()
     });
     let created = harness

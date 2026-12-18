@@ -418,6 +418,41 @@ impl AccountService {
         adapter: AccountFamily,
         account_id: Option<String>,
     ) -> BoxFuture<'static, Result<AccountLinkResult, AppError>> {
+        self.start_link(adapter, account_id, WorkspaceRoute::Providers)
+    }
+
+    pub(crate) async fn reconnect_chat(&self, provider_id: &str) -> Result<bool, AppError> {
+        let Some(provider) = self.inner.database.with_connection(|connection| {
+            Ok(Repositories::new(connection)
+                .providers
+                .find_by_id(provider_id)?)
+        })?
+        else {
+            return Ok(false);
+        };
+        let Some(family @ (AccountFamily::QwenWeb | AccountFamily::ZaiWeb)) = provider
+            .adapter_family()
+            .and_then(|adapter| adapter.account_family())
+        else {
+            return Ok(false);
+        };
+        let Some(id) = provider.account_id else {
+            return Ok(false);
+        };
+        let result = self
+            .start_link(family, Some(id.clone()), WorkspaceRoute::Chat)
+            .await?;
+        Ok(
+            matches!(result, AccountLinkResult::Linked { account, .. } if account.id.to_string() == id),
+        )
+    }
+
+    fn start_link(
+        &self,
+        adapter: AccountFamily,
+        account_id: Option<String>,
+        origin: WorkspaceRoute,
+    ) -> BoxFuture<'static, Result<AccountLinkResult, AppError>> {
         if let Err(error) = self.inner.require_active() {
             return ready(Err(error)).boxed();
         }
@@ -451,7 +486,18 @@ impl AccountService {
             } else if adapter == AccountFamily::Copilot {
                 inner.link_copilot(account_id.as_deref(), &token).await
             } else {
-                inner.poll(adapter, &token).await
+                let expected = if origin == WorkspaceRoute::Chat {
+                    account_id.as_deref()
+                } else {
+                    None
+                };
+                let result = inner.poll(adapter, expected, &token).await;
+                if origin == WorkspaceRoute::Chat
+                    || matches!(result, Ok(AccountLinkResult::Linked { .. }))
+                {
+                    inner.navigator.navigate(origin);
+                }
+                result
             };
             let mut links = lock(&inner.links);
             if links.get(&adapter).is_some_and(|pending| pending.id == id) {
@@ -758,10 +804,11 @@ impl Inner {
     async fn poll(
         &self,
         adapter: AccountFamily,
+        expected: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<AccountLinkResult, AppError> {
         let probe = self.probe(adapter);
-        let outcome = self.poll_with(adapter, &probe, cancel).await;
+        let outcome = self.poll_with(adapter, &probe, expected, cancel).await;
         self.lifecycle.emit(&BrowserLifecycleEvent::LinkFinished {
             url: probe.login_url().to_owned(),
         });
@@ -772,6 +819,7 @@ impl Inner {
         &self,
         adapter: AccountFamily,
         probe: &SharedIdentityProbe,
+        expected: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<AccountLinkResult, AppError> {
         let stream = self.events.open_stream()?;
@@ -828,6 +876,14 @@ impl Inner {
                         if cancel.is_cancelled() {
                             return Err(Stop::Aborted);
                         }
+                        if let Some(id) = expected
+                            && self.require(id)?.external_id != result.identity.external_id
+                        {
+                            return Err(Stop::Failed(AppError::new(
+                                AppErrorCode::ProviderSessionExpired,
+                                DIFFERENT_ACCOUNT,
+                            )));
+                        }
                         let linked = self.save(adapter, result)?;
                         stream.emit(step([
                             ("domain", json!("accounts")),
@@ -836,7 +892,6 @@ impl Inner {
                             ("result", json!(linked)),
                         ]));
                         stream.end(ok_outcome());
-                        self.navigator.navigate(WorkspaceRoute::Providers);
                         return Ok(linked);
                     }
                 }

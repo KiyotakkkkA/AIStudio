@@ -9,6 +9,7 @@ use crate::drivers::ai::stream_to_events::ok_outcome;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WorkspaceRoute {
     Browser,
+    Chat,
     Providers,
 }
 
@@ -16,6 +17,7 @@ impl WorkspaceRoute {
     pub const fn path(self) -> &'static str {
         match self {
             Self::Browser => "/browser",
+            Self::Chat => "/chat",
             Self::Providers => "/providers",
         }
     }

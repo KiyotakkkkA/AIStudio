@@ -467,6 +467,35 @@ async fn polling_stores_a_masked_identity_and_encrypted_token_with_progress_and_
 }
 
 #[tokio::test(start_paused = true)]
+async fn chat_sign_in_returns_to_chat_and_only_accepts_the_original_identity() {
+    let harness = harness();
+    harness.link(QWEN).await;
+    let original = harness.first().id;
+    let provider = harness.attach(&original.to_string());
+    assert!(harness.service.reconnect_chat(&provider.id).await.unwrap());
+    assert_eq!(
+        harness.navigator.routes(),
+        [WorkspaceRoute::Providers, WorkspaceRoute::Chat]
+    );
+
+    harness.probes.once(ProbeStep::Identity(fake_identity(
+        "someone-else",
+        "different-token",
+    )));
+    let error = harness
+        .service
+        .reconnect_chat(&provider.id)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, AppErrorCode::ProviderSessionExpired);
+    assert_eq!(harness.first().id, original);
+    assert_eq!(
+        harness.navigator.routes().last(),
+        Some(&WorkspaceRoute::Chat)
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_timeout_writes_nothing_and_makes_no_further_requests() {
     let harness = harness();
     harness.probes.always(ProbeStep::Fail(signed_out()));

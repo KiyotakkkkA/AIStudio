@@ -185,6 +185,7 @@ pub struct ChatServiceOptions {
     pub images: Option<crate::images::ImageLoader>,
     pub browser: Option<crate::browser::BrowserSettings>,
     pub notes: Option<crate::notes::Notes>,
+    pub accounts: Option<super::AccountService>,
     pub dialog_settings: Option<crate::dialog_settings::DialogSettingsFiles>,
 }
 
@@ -208,6 +209,7 @@ impl ChatServiceOptions {
             images: None,
             browser: None,
             notes: None,
+            accounts: None,
             dialog_settings: None,
         }
     }
@@ -243,6 +245,7 @@ struct Inner {
     images: Option<crate::images::ImageLoader>,
     browser: Option<crate::browser::BrowserSettings>,
     notes: Option<crate::notes::Notes>,
+    accounts: Option<super::AccountService>,
     dialog_settings: Option<crate::dialog_settings::DialogSettingsFiles>,
 }
 
@@ -2161,6 +2164,7 @@ impl GenerateChatNode {
         driver: &SharedTextDriver,
         request: &GenerateRequest,
         before: &str,
+        reconnect: &mut Option<(&super::AccountService, &str)>,
     ) -> Result<RoundOutput, AppError> {
         let mut output = RoundOutput {
             text: String::new(),
@@ -2171,9 +2175,29 @@ impl GenerateChatNode {
         };
         let excluded = driver.excluded_policy_check_tools();
         let mut deltas = driver.stream(request, &context.cancel);
+        let mut started = false;
         while let Some(delta) = deltas.next().await {
-            let delta = delta?;
             context.check_cancelled()?;
+            if let Err(error) = &delta
+                && crate::drivers::ai::errors::is_session_expired(error)
+                && let Some((accounts, provider)) = reconnect.take()
+            {
+                drop(deltas);
+                let linked = tokio::select! {
+                    biased;
+                    () = context.cancel.cancelled() => return Err(crate::drivers::ai::errors::cancelled()),
+                    result = accounts.reconnect_chat(provider) => result?,
+                };
+                context.check_cancelled()?;
+                // Never replay a round after text, reasoning or a tool call has arrived.
+                if !linked || started {
+                    return Err(error.clone());
+                }
+                deltas = driver.stream(request, &context.cancel);
+                continue;
+            }
+            let delta = delta?;
+            started = true;
             match delta {
                 TextDelta::ToolCall(call)
                     if excluded.contains(&call.name.as_str())
@@ -2734,6 +2758,11 @@ impl GenerateChatNode {
         });
         let mut out = LoopTranscript::default();
         let outcome = ToolLoop {
+            reconnect: self
+                .0
+                .accounts
+                .as_ref()
+                .map(|accounts| (accounts, base.provider_id.as_str())),
             driver,
             template,
             offered,
@@ -3006,6 +3035,7 @@ impl ChatService {
             images: options.images,
             browser: options.browser,
             notes: options.notes,
+            accounts: options.accounts,
             dialog_settings: options.dialog_settings,
             database: options.database,
             tools: options.tools,

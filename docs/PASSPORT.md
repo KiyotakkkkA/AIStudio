@@ -851,9 +851,10 @@ An `account` row is an identity linked from the browser session: external id, ma
 display name, avatar, optional bearer-token secret ref, expiry, status, profile (the column
 keeps its Electron-era name, `partition`). Its
 lifecycle is link → healthy → `needs-relink`. An expired session is a **distinct state** from
-a bad API key. The Accounts tab offers Re-link. When a Qwen or Z.ai chat run ends with
-`PROVIDER_SESSION_EXPIRED`, chat starts that same browser sign-in flow automatically.
-The failed message stays available for manual retry. Other providers require explicit sign-in.
+a bad API key. Browser sign-in returns to its origin (Providers or Chat). A Qwen or Z.ai
+session expiry during chat generation opens the same sign-in flow once per turn. The host
+keeps the turn alive and retries just the interrupted round after confirming the original
+account, provided no delta has been received for that round. Other providers require explicit sign-in.
 The schema permits several accounts per vendor; one browser profile means one live
 session per vendor for now.
 
@@ -1248,7 +1249,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   `PromptParts` as `chat.prepare` and reads ended processes without consuming them.
   Every dialog uses the same order on its next turn. Profile includes the saved user
   information, reply style and any custom dialog instructions. Then come the working folder,
-  tool descriptions, simple questions, chat-ui forms, skills, memory, files, subagents and
+  tool descriptions, simple questions, chat-ui forms and visualizations, skills, memory, files, subagents and
   processes. Knowledge, MCP instructions, commands, ended processes, deferred tools and the
   goal follow. Tool schemas travel separately to the provider. The inspector shows them
   with tool guidance. Static rules confer no tool access. Token

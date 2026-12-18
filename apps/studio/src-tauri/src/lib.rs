@@ -1310,6 +1310,7 @@ fn compose(
         zvs_host::platform::ids::system_ids(),
     );
     let chat = ChatService::new(ChatServiceOptions {
+        accounts: Some(accounts.clone()),
         dialog_settings: Some(scopes),
         notes: Some(notes.clone()),
         browser: Some(browser_settings.clone()),

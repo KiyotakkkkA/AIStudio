@@ -38,6 +38,7 @@ fn waking(delay: Duration) -> (Harness, BackgroundShells) {
     let harness = Harness::with(HarnessOptions {
         shells: Some(shells.clone()),
         wake_delay: Some(delay),
+        context_window: 2048,
         ..HarnessOptions::default()
     });
     (harness, shells)
