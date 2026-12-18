@@ -851,8 +851,10 @@ An `account` row is an identity linked from the browser session: external id, ma
 display name, avatar, optional bearer-token secret ref, expiry, status, profile (the column
 keeps its Electron-era name, `partition`). Its
 lifecycle is link → healthy → `needs-relink`. An expired session is a **distinct state** from
-a bad API key: the Accounts tab offers Re-link, and the app never opens a login page on its
-own. The schema permits several accounts per vendor; one browser profile means one live
+a bad API key. The Accounts tab offers Re-link. When a Qwen or Z.ai chat run ends with
+`PROVIDER_SESSION_EXPIRED`, chat starts that same browser sign-in flow automatically.
+The failed message stays available for manual retry. Other providers require explicit sign-in.
+The schema permits several accounts per vendor; one browser profile means one live
 session per vendor for now.
 
 ---

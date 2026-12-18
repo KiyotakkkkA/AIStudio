@@ -667,6 +667,9 @@ impl Scheduler {
                     passed.output = failure_output(Some(&error.message));
                     state.completed.insert(node.id.clone(), passed);
                 } else if permission_failure || attempt >= max_attempts(&node) {
+                    if error.code == AppErrorCode::ProviderSessionExpired {
+                        state.failure_code = error.code;
+                    }
                     state.failure = Some(error.message);
                     drop(state);
                     self.cancel.cancel();

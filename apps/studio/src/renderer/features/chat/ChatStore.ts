@@ -1,6 +1,7 @@
 import { makeAutoObservable, reaction, runInAction } from "mobx";
 import type { IpcClient } from "@zvs/ipc";
 import {
+  AppErrorCode,
   ChatCompactionStepDto,
   ChatRecapStepDto,
   COMPACTION_STEP_DOMAIN,
@@ -228,6 +229,7 @@ export default class ChatStore {
   constructor(
     private readonly ipc: IpcClient<Contract>,
     private readonly events: EventRouter,
+    private readonly reconnect?: (adapter: AccountFamily, id?: AccountId) => Promise<void>,
   ) {
     this.explorer = new ExplorerStore(ipc, events);
     this.notes = new NotesStore(ipc);
@@ -254,6 +256,7 @@ export default class ChatStore {
       ChatStore,
       | "ipc"
       | "events"
+      | "reconnect"
       | "buffer"
       | "timer"
       | "unsubscribe"
@@ -281,6 +284,7 @@ export default class ChatStore {
       {
         ipc: false,
         events: false,
+        reconnect: false,
         explorer: false,
         notes: false,
         terminal: false,
@@ -2108,7 +2112,16 @@ export default class ChatStore {
     this.compacting = false;
     this.autoCompacting = false;
     this.outcome = outcome?.status ?? null;
-    if (outcome?.status === "failed") this.error = outcome.message ?? GENERATION_FAILED;
+    if (outcome?.status === "failed") {
+      this.error = outcome.message ?? GENERATION_FAILED;
+      const family = this.accountFamily;
+      if (
+        outcome.code === AppErrorCode.PROVIDER_SESSION_EXPIRED &&
+        (family === "qwen-web" || family === "zai-web")
+      ) {
+        void this.reconnect?.(family, this.provider?.accountId ?? undefined);
+      }
+    }
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.run = null;

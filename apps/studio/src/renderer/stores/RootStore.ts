@@ -84,7 +84,7 @@ export class RootStore {
     this.accounts = new AccountStore(environment);
     this.vectorStores = new VectorStoreStore(environment.ipc, environment.events);
     this.gallery = new GalleryStore(environment.ipc);
-    this.chat = new ChatStore(environment.ipc, environment.events);
+    this.chat = new ChatStore(environment.ipc, environment.events, this.accounts.link);
     this.viewer = new ViewerStore(environment.ipc, {
       attachSelection: (selection) => this.chat.attachSelection(selection),
     });
