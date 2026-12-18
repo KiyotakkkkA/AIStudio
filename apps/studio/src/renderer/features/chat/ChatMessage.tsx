@@ -12,7 +12,7 @@ import type {
   WebSourceDto,
 } from "@zvs/shared";
 import { ScrollArea, SlidedPanel, Tabs } from "@kiyotakkkka/zvs-uikit-lib";
-import { mdiFileEyeOutline, mdiNoteTextOutline, mdiTextBoxOutline } from "@mdi/js";
+import { mdiClose, mdiFileEyeOutline, mdiNoteTextOutline, mdiTextBoxOutline } from "@mdi/js";
 import IconButton from "../../ui/atoms/buttons/IconButton";
 import Icon from "../../ui/atoms/Icon";
 import ChatMarkdown from "./ChatMarkdown";
@@ -266,7 +266,7 @@ export default function ChatMessage({
         panelPlacement="right"
         className="w-136 max-w-[92vw] bg-main-800 shadow-pop"
       >
-        <SlidedPanel.Header className="border-b border-line px-6 py-4.5">
+        <header className="flex items-center justify-between gap-3 border-b border-line px-6 py-4.5">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <SlidedPanel.Title className="text-[16px] font-semibold tracking-[-0.01em] text-main-50">
@@ -277,7 +277,12 @@ export default function ChatMessage({
               </SlidedPanel.Subtitle>
             </div>
           </div>
-        </SlidedPanel.Header>
+          <IconButton
+            path={mdiClose}
+            label="Закрыть панель"
+            onClick={() => setSourcesOpen(false)}
+          />
+        </header>
         <SlidedPanel.Content className="flex min-h-0 flex-1 flex-col gap-4 px-6 py-2.5">
           <Tabs
             value={selectedTab}

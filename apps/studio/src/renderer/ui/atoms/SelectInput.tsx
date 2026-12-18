@@ -36,7 +36,7 @@ export default function SelectInput({
       value={value}
       options={[...options]}
       onChange={onChange}
-      placeholder={placeholder}
+      placeholder={placeholder ?? "Выберите значение"}
       searchable={searchable}
       searchPlaceholder={SEARCH_PLACEHOLDER}
       emptyMessage={EMPTY_MESSAGE}

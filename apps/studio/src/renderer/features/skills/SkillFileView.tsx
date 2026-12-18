@@ -1,7 +1,7 @@
 import { mdiDeleteOutline, mdiFileOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { CodeView } from "@kiyotakkkka/zvs-uikit-lib/code-view";
+import CodeView from "../../ui/molecules/CodeView";
 import type { ReactNode } from "react";
 import Button from "../../ui/atoms/buttons/Button";
 import Icon from "../../ui/atoms/Icon";
@@ -91,7 +91,6 @@ function SkillFileView({
               code={file.text}
               language={languageOf(path)}
               fileName={path.split("/").pop()}
-              downloadable={false}
             />
           </ScrollArea>
         )}

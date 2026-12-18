@@ -15,7 +15,7 @@ import AccountLoginMenu from "./AccountLoginMenu";
 import { accountNeedsBrowser, adapterLabel, secondsLeftLabel } from "./accountPresentation";
 import Alert from "../../ui/molecules/Alert";
 import { ListSkeleton } from "../../ui/organisms/PageSkeletons";
-import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
+import { awaitingData, PAGE_LOADING } from "../../ui/molecules/LoadingSkeleton";
 
 function AccountsTab() {
   const { accounts, browserSettings, ui } = useStore();
@@ -82,7 +82,7 @@ function AccountsTab() {
           {linking.phase === "waiting" ? (
             <>
               <div className="flex items-center gap-3">
-                <Loader className="size-4 flex-none text-accent-dark" />
+                <Loader label={PAGE_LOADING} className="size-4 flex-none text-accent-dark" />
                 <span className="flex-1 text-[13px] text-main-100">
                   Войдите в {adapterLabel(linking.adapter)} в браузере — мы ждём, пока вендор
                   подтвердит вход.

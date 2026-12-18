@@ -12,7 +12,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { CodeView } from "@kiyotakkkka/zvs-uikit-lib/code-view";
+import CodeView from "../../ui/molecules/CodeView";
 import type { ChatCitationDto, WebSourceDto } from "@zvs/shared";
 import { citationNumber, linkCitations, linkWebSources, webSourceNumber } from "./citationMarkers";
 import { webSourceDetail } from "./webSources";
@@ -107,10 +107,7 @@ function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
       {open ? (
         <StreamingCode code={code} language={language} />
       ) : (
-        <CodeView code={code} language={language} downloadable={false}>
-          <CodeView.Header />
-          <CodeView.Content loadingFallback={<PlainCode code={code} />} />
-        </CodeView>
+        <CodeView code={code} language={language} loadingFallback={<PlainCode code={code} />} />
       )}
     </ScrollArea>
   );

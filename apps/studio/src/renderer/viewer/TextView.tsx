@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { CodeView } from "@kiyotakkkka/zvs-uikit-lib/code-view";
+import CodeView from "../ui/molecules/CodeView";
 import type ViewerStore from "../stores/ViewerStore";
 import ChatMarkdown from "../features/chat/ChatMarkdown";
 import GridView from "./GridView";
@@ -60,7 +60,7 @@ const DomText = observer(function DomText({
         {kind === "markdown" ? (
           <ChatMarkdown content={text} />
         ) : highlighted ? (
-          <CodeView code={text} language={language ?? "text"} downloadable={false} />
+          <CodeView code={text} language={language ?? "text"} />
         ) : (
           <pre className="m-0 font-mono text-[12.5px] leading-[1.6] whitespace-pre-wrap text-main-100">
             {text}

@@ -1,3 +1,4 @@
+import { PAGE_LOADING } from "../../ui/molecules/LoadingSkeleton";
 import { mdiArrowRight, mdiMessageTextOutline, mdiTuneVariant } from "@mdi/js";
 import { Loader } from "@kiyotakkkka/zvs-uikit-lib";
 import { observer } from "mobx-react-lite";
@@ -61,7 +62,7 @@ export default observer(function ChatModelGate({ store }: { readonly store: Chat
                   </span>
                 </span>
                 {connecting ? (
-                  <Loader className="size-4 flex-none text-accent-dark" />
+                  <Loader label={PAGE_LOADING} className="size-4 flex-none text-accent-dark" />
                 ) : (
                   <Icon
                     path={mdiArrowRight}

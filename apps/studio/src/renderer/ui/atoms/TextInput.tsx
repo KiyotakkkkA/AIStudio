@@ -18,7 +18,18 @@ export default function TextInput({ mono = false, invalid = false, ...props }: T
 
   return (
     <div className="relative flex w-full items-center">
-      <InputSmall {...props} rounded="" className="w-full" classNames={{ input }} />
+      <InputSmall
+        {...props}
+        presetSetup={{
+          clearLabel: props.preset === "search" ? "Очистить поиск" : "Очистить поле",
+          showPasswordLabel: "Показать пароль",
+          hidePasswordLabel: "Скрыть пароль",
+          ...props.presetSetup,
+        }}
+        rounded=""
+        className="w-full"
+        classNames={{ input }}
+      />
     </div>
   );
 }
