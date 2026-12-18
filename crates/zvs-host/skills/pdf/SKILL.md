@@ -1,9 +1,9 @@
 ---
 name: pdf
-description: "Работа с PDF-файлами: чтение и извлечение текста и таблиц, поиск страниц по тексту, сведения о документе, выбор, удаление и перестановка страниц, объединение и разделение, поворот страниц, водяной знак, шифрование, заполнение PDF-форм, преобразование документов Word, Excel и PowerPoint в PDF и создание нового PDF из текста. Используется, когда в запросе есть файл .pdf или результат нужен в виде PDF."
+description: "Use this skill when the request includes a .pdf file or calls for PDF output. Read and extract text and tables, find pages by text, and inspect document properties. Select, delete, reorder, or rotate pages. Merge, split, watermark, or encrypt PDFs and fill PDF forms. Convert Word, Excel, and PowerPoint files to PDF or create a PDF from text."
 metadata:
   display-name: PDF
-  version: "1.1.0"
+  version: "1.1.1"
   author: ZVS AI Studio
 ---
 

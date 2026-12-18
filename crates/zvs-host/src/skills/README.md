@@ -11,7 +11,7 @@ skill descriptions and loads a skill on demand with `skill.load`.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `manifest.rs` | `SKILL.md` front matter: `name`, `description`, `allowed-tools`, `metadata` (`display-name`, `version`, `author`, `read-first`, `requires`) |
 | `library.rs`  | `SkillLibrary`: the skills folder on disk, load, find, author, import/export, script lookup                                                 |
-| `bundled.rs`  | `BUNDLED_SKILLS`: `browser-use`, `computer-use`, `pdf`, `docx`, `xlsx`, `skill-creator`, `dashboard` (embedded at compile time)             |
+| `bundled.rs`  | `BUNDLED_SKILLS`: `browser-use`, `chat-ui`, `computer-use`, `pdf`, `docx`, `xlsx`, `skill-creator`, `dashboard` (embedded at compile time)  |
 | `service.rs`  | `SkillService`: CRUD, enable/disable, bundled updates, catalogue for a turn, `command_skill`                                                |
 | `matching.rs` | `lexical_score`, `cosine`: ranking skills against the user's message                                                                        |
 | `nodes.rs`    | Kernel tools `skill.load`, `skill.generate`, `skill.save`                                                                                   |

@@ -50,6 +50,7 @@
     "react-router-dom": "7.18.3",
     "rehype-katex": "7.0.1",
     "remark-gfm": "4.0.1",
-    "remark-math": "6.0.0"
+    "remark-math": "6.0.0",
+    "zod": "4.5.4"
   }
 }

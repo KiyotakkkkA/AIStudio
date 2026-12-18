@@ -1,0 +1,75 @@
+{
+  "type": "panel",
+  "title": "Оценка объёма",
+  "controls": [
+    {
+      "type": "input",
+      "id": "name",
+      "label": "Проект",
+      "value": "Архив"
+    },
+    {
+      "type": "slider",
+      "id": "files",
+      "label": "Количество файлов",
+      "min": 1,
+      "max": 500,
+      "value": 100
+    },
+    {
+      "type": "select",
+      "id": "size",
+      "label": "Размер файла",
+      "options": [
+        {
+          "label": "Малый",
+          "value": 2
+        },
+        {
+          "label": "Большой",
+          "value": 8
+        }
+      ],
+      "value": 2
+    },
+    {
+      "type": "checkbox",
+      "id": "backup",
+      "label": "Резервная копия",
+      "value": true
+    }
+  ],
+  "blocks": [
+    {
+      "type": "text",
+      "text": "{name} · {size} размер файла"
+    },
+    {
+      "type": "metrics",
+      "items": [
+        {
+          "label": "Исходный объём",
+          "value": ["files", "*", "size"],
+          "unit": "МБ"
+        },
+        {
+          "label": "Копий в резерве",
+          "value": "backup"
+        }
+      ]
+    },
+    {
+      "type": "bars",
+      "items": [
+        {
+          "label": "Основные файлы",
+          "value": "files"
+        },
+        {
+          "label": "Резерв",
+          "value": ["files", "*", "backup"]
+        }
+      ]
+    }
+  ]
+}

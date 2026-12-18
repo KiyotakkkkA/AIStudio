@@ -67,6 +67,7 @@ function citationPlace(citation: ChatCitationDto): string {
 }
 
 export default function ChatMessage({
+  onAnswers,
   messageId,
   content,
   recap,
@@ -93,6 +94,7 @@ export default function ChatMessage({
   branch,
 }: {
   readonly messageId?: MessageId;
+  readonly onAnswers?: ((text: string) => Promise<boolean>) | undefined;
   readonly content: string;
   readonly recap?: string;
   readonly reasoning?: string;
@@ -155,6 +157,8 @@ export default function ChatMessage({
   const selectedCitations = citations.filter((citation) => citation.storeId === selectedTab);
   const markdown = (text: string, streaming: boolean) => (
     <ChatMarkdown
+      allowWidgets
+      onAnswers={onAnswers}
       content={text}
       streaming={streaming}
       citations={citations}

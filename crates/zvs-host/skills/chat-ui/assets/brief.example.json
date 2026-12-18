@@ -1,0 +1,25 @@
+{
+  "type": "form",
+  "title": "План презентации",
+  "fields": [
+    {
+      "type": "input",
+      "id": "topic",
+      "label": "Тема"
+    },
+    {
+      "type": "slider",
+      "id": "slides",
+      "label": "Количество слайдов",
+      "min": 3,
+      "max": 30,
+      "value": 10
+    },
+    {
+      "type": "textarea",
+      "id": "audience",
+      "label": "Для кого предназначена презентация?"
+    }
+  ],
+  "template": "Составьте план презентации.\nТема — {topic}\nКоличество слайдов — {slides}\nАудитория — {audience}"
+}

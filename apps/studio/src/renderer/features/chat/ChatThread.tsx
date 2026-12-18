@@ -484,6 +484,11 @@ export default observer(function ChatThread({
                   <div key={message.id} data-message-id={message.id} className="scroll-mt-6">
                     <ChatMessage
                       messageId={message.id}
+                      onAnswers={
+                        store.readyForTurn && !message.partial
+                          ? (text) => store.sendAnswers(message.id, text)
+                          : undefined
+                      }
                       durationMs={message.durationMs}
                       completedAt={message.createdAt + message.durationMs}
                       content={message.content}

@@ -210,6 +210,7 @@ export default class ChatStore {
   private remembered: ConversationId | null | undefined;
   private ready = false;
   private retryText = "";
+  private retryForm = false;
   private contextRevision = 0;
   private usageRevision = 0;
   private stopContext: (() => void) | undefined;
@@ -789,14 +790,19 @@ export default class ChatStore {
       });
     }
   }
-  get canSend() {
+  get readyForTurn() {
     return (
       this.available &&
       !this.loading &&
       !this.generating &&
       !this.changingOpenaiMode &&
       !this.importingAttachments &&
-      !this.goals.active &&
+      !this.goals.active
+    );
+  }
+  get canSend() {
+    return (
+      this.readyForTurn &&
       (this.composer.text.trim().length > 0 ||
         this.composer.images.length > 0 ||
         this.composer.files.length > 0)
@@ -1453,10 +1459,29 @@ export default class ChatStore {
     for (const command of typed?.commands ?? []) {
       if (!commands.includes(command)) commands.push(command);
     }
-    const plugins = [...this.composer.plugins];
-    const images = [...this.composer.images];
-    const files = [...this.composer.files];
-    const text = typed?.text ?? this.composer.text.trim();
+    await this.startTurn(typed?.text ?? this.composer.text.trim(), commands, false);
+  }
+
+  async sendAnswers(messageId: MessageId, text: string): Promise<boolean> {
+    const source = this.active?.messages.find((message) => message.id === messageId);
+    if (
+      !this.readyForTurn ||
+      source?.role !== "assistant" ||
+      source.partial ||
+      !text.trim() ||
+      text.length > 100000
+    )
+      return false;
+    return this.startTurn(text.trim(), [], true);
+  }
+
+  private async startTurn(text: string, commands: ChatCommand[], form: boolean): Promise<boolean> {
+    // A form submits its preview only. Leave the entire composer draft untouched.
+    const plugins = form ? [] : [...this.composer.plugins];
+    const images = form ? [] : [...this.composer.images];
+    const files = form ? [] : [...this.composer.files];
+    const sentSelections = form ? [] : [...this.composer.selections];
+    this.retryForm = form;
     this.sending = true;
     this.runStartedAt = Date.now();
     this.error = null;
@@ -1482,22 +1507,24 @@ export default class ChatStore {
         providerId: this.composer.providerId ?? undefined,
         modelId: this.composer.modelId,
         settings: { temperature: this.composer.temperature },
-        selections: [...this.composer.selections],
+        selections: sentSelections,
         commands,
         plugins,
         vendor: this.vendorOptions,
       });
-      const sentSelections = [...this.composer.selections];
       runInAction(() => {
         this.run = run;
         this.lastSeq = -1;
         this.liveSelections = sentSelections;
-        this.composer.setText("");
-        this.composer.clearAttachments();
-        this.composer.clearSelections();
+        if (!form) {
+          this.composer.setText("");
+          this.composer.clearAttachments();
+          this.composer.clearSelections();
+        }
         this.sending = false;
         if (this.mounted) this.subscribe();
       });
+      return true;
     } catch (error) {
       runInAction(() => {
         this.error = errorCopy(error);
@@ -1506,6 +1533,7 @@ export default class ChatStore {
         this.runStartedAt = null;
         this.pendingTurn = false;
       });
+      return false;
     }
   }
 
@@ -1752,6 +1780,10 @@ export default class ChatStore {
 
   retry() {
     if (this.canRetry) {
+      if (this.retryForm) {
+        if (this.readyForTurn && this.active) void this.startTurn(this.retryText, [], true);
+        return;
+      }
       this.composer.setText(this.retryText);
       this.composer.setImages(this.retryImages);
       this.composer.setFiles(this.retryFiles);

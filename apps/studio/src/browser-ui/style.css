@@ -220,10 +220,9 @@ header {
   padding: 0 4px 0 10px;
   flex: 0 0 200px;
   max-width: 240px;
-  height: 32px;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 12px;
+  height: 26px;
+  border-inline: 1px solid transparent;
+  border-radius: 9px;
   background: var(--zvs-tile);
   color: var(--color-main-400);
   transition: background-color 120ms ease-out;
@@ -306,7 +305,6 @@ header {
   flex: 0 0 28px;
   width: 28px;
   height: 28px;
-  margin-bottom: 2px;
   margin-left: 4px;
   padding: 0;
   border: 0;

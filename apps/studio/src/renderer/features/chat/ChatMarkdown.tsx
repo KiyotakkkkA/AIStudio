@@ -17,8 +17,14 @@ import type { ChatCitationDto, WebSourceDto } from "@zvs/shared";
 import { citationNumber, linkCitations, linkWebSources, webSourceNumber } from "./citationMarkers";
 import { webSourceDetail } from "./webSources";
 import { isFenceOpen } from "./codeFence";
+import Skeleton from "../../ui/atoms/Skeleton";
+import { LoadingStatus, PAGE_LOADING } from "../../ui/molecules/LoadingSkeleton";
+import ChatWidget from "./widgets/ChatWidget";
+import { parseWidget } from "./widgets/spec";
 
 interface MarkdownSource {
+  readonly onAnswers?: ((text: string) => Promise<boolean>) | undefined;
+  readonly allowWidgets: boolean;
   readonly text: string;
   readonly streaming: boolean;
   readonly citations: readonly ChatCitationDto[];
@@ -28,6 +34,7 @@ interface MarkdownSource {
 }
 
 const SourceContext = createContext<MarkdownSource>({
+  allowWidgets: false,
   text: "",
   streaming: false,
   citations: [],
@@ -70,6 +77,31 @@ function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
   const open =
     source.streaming &&
     isFenceOpen(source.text, node?.position?.start.offset, node?.position?.end.offset);
+  if (source.allowWidgets && child.props.className === "language-zvs-ui") {
+    if (open)
+      return (
+        <LoadingStatus
+          label={PAGE_LOADING}
+          className="grid gap-4 rounded-xl border border-line p-4"
+        >
+          <Skeleton rounded="sm" className="h-4 w-1/2" />
+          <Skeleton rounded="lg" tone="subtle" className="h-10" />
+          <Skeleton rounded="lg" tone="subtle" className="h-16" />
+        </LoadingStatus>
+      );
+    const block = source.text.slice(node?.position?.start.offset, node?.position?.end.offset);
+    if (/^```zvs-ui[ \t]*\r?\n[\s\S]*\n {0,3}```[ \t]*$/u.test(block)) {
+      const spec = parseWidget(code);
+      if (spec)
+        return (
+          <ChatWidget
+            key={code}
+            spec={spec}
+            onAnswers={source.streaming ? undefined : source.onAnswers}
+          />
+        );
+    }
+  }
   return (
     <ScrollArea orientation="horizontal" className="min-w-0 max-w-full">
       {open ? (
@@ -149,6 +181,8 @@ const REMARK_PLUGINS: MarkdownPlugins = [remarkGfm, remarkMath];
 const REHYPE_PLUGINS: MarkdownPlugins = [[rehypeKatex, { trust: false, strict: "ignore" }]];
 
 export default function ChatMarkdown({
+  onAnswers,
+  allowWidgets = false,
   content,
   streaming = false,
   citations = [],
@@ -157,6 +191,8 @@ export default function ChatMarkdown({
   onOpenWeb,
 }: {
   readonly content: string;
+  readonly onAnswers?: ((text: string) => Promise<boolean>) | undefined;
+  readonly allowWidgets?: boolean;
   readonly streaming?: boolean;
   readonly citations?: readonly ChatCitationDto[];
   readonly webSources?: readonly WebSourceDto[];
@@ -165,8 +201,8 @@ export default function ChatMarkdown({
 }) {
   const text = linkCitations(linkWebSources(content, webSources.length), citations.length);
   const source = useMemo(
-    () => ({ text, streaming, citations, webSources, onCite, onOpenWeb }),
-    [text, streaming, citations, webSources, onCite, onOpenWeb],
+    () => ({ text, streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers }),
+    [text, streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers],
   );
   return (
     <div

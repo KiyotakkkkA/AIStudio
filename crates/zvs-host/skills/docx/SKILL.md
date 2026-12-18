@@ -1,9 +1,9 @@
 ---
 name: docx
-description: "Работа с документами Word (.docx): чтение текста, заголовков и таблиц по страницам, сведения о документе, извлечение и удаление частей документа (титульный лист, страницы, разделы) с сохранением оформления, проверка форматирования и сравнение с исходным файлом, создание нового документа из Markdown, замена текста и заполнение шаблонов с полями {{…}}, правка разметки OOXML. Используется, когда в запросе есть файл .docx или результат нужен в виде документа Word."
+description: "Use this skill when the request includes a .docx file or calls for a Word document. Read text, headings, and tables by page. Inspect document properties, extract or remove cover pages, pages, and sections while preserving formatting, check formatting, and compare documents with the original. Create documents from Markdown, replace text, fill {{...}} template fields, and edit OOXML markup."
 metadata:
   display-name: Word
-  version: "1.1.0"
+  version: "1.1.1"
   author: ZVS AI Studio
 ---
 

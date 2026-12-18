@@ -1,9 +1,9 @@
 ---
 name: skill-creator
-description: "Создание нового навыка и доработка существующего: выяснение задачи у пользователя, описание, по которому навык срабатывает, инструкции, справочные материалы, скрипты и шаблоны, проверка и сохранение в библиотеку навыков. Используется, когда пользователь просит создать, написать, придумать или улучшить навык, сохранить повторяющийся порядок работы как навык или научить приложение новой задаче."
+description: "Use this skill when the user wants to create or improve a skill, save a recurring workflow as a skill, or teach the app a new task. Clarify the task, write a description that specifies when to use the skill, prepare instructions, references, scripts, and templates, then validate and save the skill to the library."
 metadata:
   display-name: Создание навыков
-  version: "1.3.0"
+  version: "1.3.1"
   author: ZVS AI Studio
 ---
 

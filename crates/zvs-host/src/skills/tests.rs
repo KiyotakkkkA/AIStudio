@@ -1141,7 +1141,14 @@ fn the_bundled_skills_install_once_as_ready_skills_with_their_scripts() {
         assert_eq!(skill.file_count, bundled.files.len() as u64);
         let loaded = library.load(bundled.key).expect("loads");
         assert!(
-            service::has_scripts(&loaded) || service::command_skill(bundled.key),
+            service::has_scripts(&loaded)
+                || service::command_skill(bundled.key)
+                || (bundled.key == "chat-ui"
+                    && !bundled.files.is_empty()
+                    && bundled.files.iter().all(|file| {
+                        file.path.starts_with("assets/")
+                            && serde_json::from_str::<serde_json::Value>(file.content).is_ok()
+                    })),
             "{}",
             skill.key
         );

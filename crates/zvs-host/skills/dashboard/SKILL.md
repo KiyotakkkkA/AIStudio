@@ -1,9 +1,9 @@
 ---
 name: dashboard
-description: "Создание дашборда — интерактивной HTML-страницы с показателями, графиками, таблицами и фильтрами по данным из файлов CSV, Excel, JSON, Parquet, баз SQLite, документов PDF и Word, хранилищ знаний, коннекторов и ответов API. Страница одна, работает без интернета, поддерживает светлую и тёмную тему. Используется, когда пользователь просит дашборд, панель показателей, сводку или отчёт с графиками, визуализацию данных или HTML-отчёт."
+description: "Create a single offline HTML dashboard with interactive charts, metrics, tables, filters, and light and dark themes. Use data from CSV, Excel, JSON, Parquet, SQLite, PDF, Word, knowledge stores, connectors, or API responses. Use this skill for dashboards, KPI panels, visual summaries, data visualizations, reports with charts, and HTML reports."
 metadata:
   display-name: Дашборды
-  version: "1.9.1"
+  version: "1.9.2"
   read-first: [references/spec.md, references/exploration.md]
   requires: { scripts/build_dashboard.py: [references/spec.md] }
   author: ZVS AI Studio

@@ -73,6 +73,44 @@ function setup() {
 
 afterEach(() => vi.useRealTimers());
 
+test("form replies send once as plain text and leave the composer draft alone", async () => {
+  const { store, bridge, setDetail } = setup();
+  const message = MessageDto.parse({
+    id: "0199bb11-4444-7111-8111-000000000004",
+    conversationId: id,
+    role: "assistant",
+    content: "Form",
+    tokensIn: 1,
+    tokensOut: 1,
+    usageEstimated: true,
+    durationMs: 1,
+    runId: null,
+    partial: false,
+    createdAt: 1,
+  });
+  setDetail({ ...conversation, messages: [message] });
+  await store.mount();
+  await store.open(conversation.id);
+  store.composer.setText("Draft");
+  const text = "/compact example";
+  const first = store.sendAnswers(message.id, text);
+  expect(await store.sendAnswers(message.id, text)).toBe(false);
+  expect(await first).toBe(true);
+  expect(store.composer.text).toBe("Draft");
+  const sends = bridge.calls.filter((c) => c.channel === "chat.send");
+  expect(sends).toHaveLength(1);
+  expect(sends[0]?.payload).toMatchObject({
+    conversationId: id,
+    text,
+    commands: [],
+    images: [],
+    files: [],
+    plugins: [],
+    selections: [],
+  });
+  store.unmount();
+});
+
 test("loads earlier history without removing recent messages or unloaded pins", async () => {
   const { store, bridge } = setup();
   const earlier = MessageDto.parse({

@@ -1,0 +1,27 @@
+{
+  "type": "bytes",
+  "title": "Фрагмент пакета AIL",
+  "hex": "A0 01 10 42 D1 11 B1 56 01 D1 01 E0 C2 73 FF 00",
+  "highlights": [
+    {
+      "index": 2,
+      "tone": "purple",
+      "label": "Тип поля"
+    },
+    {
+      "index": 5,
+      "tone": "purple",
+      "label": "Тип поля"
+    },
+    {
+      "index": 6,
+      "tone": "green",
+      "label": "Значение"
+    },
+    {
+      "index": 12,
+      "tone": "green",
+      "label": "Значение"
+    }
+  ]
+}

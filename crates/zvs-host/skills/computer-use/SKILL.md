@@ -1,9 +1,9 @@
 ---
 name: computer-use
-description: "Управление компьютером пользователя: снимки экрана, нажатия мышью, ввод текста и сочетания клавиш в приложениях Windows, к которым пользователь разрешил доступ. Подключается командой /computer-use."
+description: "Use /computer-use to control Windows applications the user has authorized. Capture screenshots, click with the mouse, type text, and use keyboard shortcuts."
 metadata:
   display-name: Управление компьютером
-  version: "1.1.0"
+  version: "1.1.1"
   author: ZVS AI Studio
 ---
 

@@ -1,9 +1,9 @@
 ---
 name: xlsx
-description: "Работа с таблицами Excel (.xlsx, .xlsm) и CSV: чтение листов и диапазонов, сведения о книге, создание книги с формулами, форматами чисел и стилями, правка ячеек существующей книги, проверка формул на ошибки, преобразование CSV в Excel и обратно. Используется, когда в запросе есть файл .xlsx или .csv или результат нужен в виде таблицы Excel."
+description: "Use this skill for Excel workbooks (.xlsx, .xlsm), CSV files, or requests for Excel output. Read sheets and cell ranges, inspect workbook properties, create workbooks with formulas, number formats, and styles, edit cells in existing workbooks, check formulas for errors, and convert between CSV and Excel."
 metadata:
   display-name: Excel
-  version: "1.1.0"
+  version: "1.1.1"
   author: ZVS AI Studio
 ---
 

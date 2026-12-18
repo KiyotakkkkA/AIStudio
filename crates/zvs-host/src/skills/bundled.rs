@@ -65,6 +65,19 @@ macro_rules! bundled_skill {
 pub const BUNDLED_SKILLS: &[BundledSkill] = &[
     bundled_skill!("browser-use", []),
     bundled_skill!(
+        "chat-ui",
+        [
+            "assets/brief.example.json",
+            "assets/bytes.example.json",
+            "assets/calculator.example.json",
+            "assets/compare.example.json",
+            "assets/flow.example.json",
+            "assets/questionnaire.example.json",
+            "assets/split.example.json",
+            "assets/trend.example.json",
+        ]
+    ),
+    bundled_skill!(
         "computer-use",
         [
             "scripts/_icons.py",
