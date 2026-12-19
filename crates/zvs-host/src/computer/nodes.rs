@@ -1430,7 +1430,7 @@ impl ComputerStep for Inspect {
             .cloned()
             .unwrap_or_default();
         let mut lines = vec![format!(
-            "Window \"{}\" ({}): {} elements{}. Coordinates are pixels of the last screenshot; refs stay valid until the next computer.inspect.",
+            "Window \"{}\" ({}): {} elements{}. Coordinates are screenshot pixels. Refresh refs after changes to the window, layout or display. Each computer.inspect replaces all refs.",
             short(&text_of(&found, "/window/title")),
             text_of(&found, "/window/exe"),
             elements.len(),

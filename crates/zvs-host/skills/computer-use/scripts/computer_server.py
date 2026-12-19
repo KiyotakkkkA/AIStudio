@@ -46,6 +46,7 @@ class Desktop:
         self.capture = mss.MSS()
         self.index = self.primary_index()
         self.refs = {}
+        self.next_ref = 1
 
     def monitors(self) -> list:
         return self.capture.monitors[1:]
@@ -102,13 +103,16 @@ class Desktop:
             and rect.top < display["top"] + display["height"]
         )
 
-    def point(self, action: dict, key: str = "") -> tuple[int, int]:
-        ref = action.get(f"{key}ref" if key else "ref")
+    def point(self, action: dict) -> tuple[int, int]:
+        ref = action.get("ref")
         if ref:
             target = self.refs.get(ref)
             if target is None:
                 raise Refused("bad_ref", f"unknown element reference {ref}; call inspect again")
-            return target
+            hwnd, center = target
+            if _win.foreground_window() != hwnd or _win.window_at(*center) != hwnd:
+                raise Refused("bad_ref", f"element {ref} is no longer in front; call inspect again")
+            return center
         return self.physical(action["x"], action["y"])
 
     def cursor(self):
@@ -206,11 +210,12 @@ class Desktop:
         for action in params["actions"]:
             kind = action["type"]
             if kind in {"click", "scroll", "drag"}:
-                window = self.target_at(*self.point(action))
                 if kind == "drag":
+                    window = self.target_at(*self.physical(*action["path"][0]))
                     end = self.physical(*action["path"][-1])
                     targets.append({"kind": "pointer", "window": window, "end": self.target_at(*end)})
                 else:
+                    window = self.target_at(*self.point(action))
                     targets.append({"kind": "pointer", "window": window})
                 if kind == "click" or kind == "drag":
                     predicted = window
@@ -299,11 +304,12 @@ class Desktop:
         elements, truncated = _uia.walk(int(hwnd), self.on_display, params.get("query", ""), params.get("role", ""))
         self.refs = {}
         listed = []
-        for number, element in enumerate(elements, start=1):
+        for element in elements:
             left, top, right, bottom = element.pop("rect")
-            ref = f"e{number}"
+            ref = f"e{self.next_ref}"
+            self.next_ref += 1
             center = ((left + right) // 2, (top + bottom) // 2)
-            self.refs[ref] = center
+            self.refs[ref] = (int(hwnd), center)
             x, y = self.logical(*center)
             x1, y1 = self.logical(left, top)
             x2, y2 = self.logical(right, bottom)

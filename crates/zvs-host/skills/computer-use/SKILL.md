@@ -3,25 +3,19 @@ name: computer-use
 description: "Use /computer-use to control Windows applications the user has authorized. Capture screenshots, click with the mouse, type text, and use keyboard shortcuts."
 metadata:
   display-name: Управление компьютером
-  version: "1.1.1"
+  version: "1.1.2"
   author: ZVS AI Studio
 ---
 
 # Computer use
 
-The user typed `/computer-use`: this dialog may operate the user's Windows desktop with the mouse and keyboard, the way a person sitting at the computer would. The user sees every action: the screen edges glow while you work, a cursor marks where you point, a floating panel shows your steps, and the user can stop you at any moment with LShift+Esc or correct you from the panel. The studio window is minimized while you work, so the desktop is free.
+Use the Windows desktop tools for this task. The user can interrupt with LShift+Esc or take control. Respect a stop or refusal.
 
-## Tools
+## Choose the window
 
-| Tool                      | What it does                                                                                                                                                                                                                                                |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `computer.screenshot`     | Captures the selected display and attaches the image. Coordinates in every other tool are pixels of this image, not physical pixels. `display` switches monitors.                                                                                           |
-| `computer.act`            | Performs 1 to 12 actions in order and attaches a fresh screenshot. `actions` is a JSON array of objects, never a string.                                                                                                                                    |
-| `computer.inspect`        | Lists UI Automation elements of the foreground window: role, name, value, state, center coordinates and refs such as `e12`. `query` filters by name, `role` by role (`button`, `edit`, `checkbox`, `hyperlink`, `listitem`, `menuitem`, `tabitem`, `text`). |
-| `computer.zoom`           | Attaches a region (`x`, `y`, `width`, `height` in screenshot pixels) at full resolution, for small text and icons.                                                                                                                                          |
-| `computer.apps`           | Lists open windows with their executable names, the displays and the apps you may control.                                                                                                                                                                  |
-| `computer.open_app`       | Starts a granted app by executable name or brings its window to the front, then attaches a screenshot. `newWindow: true` starts another instance.                                                                                                           |
-| `computer.request_access` | Asks the user to let you control apps by executable name, with a one-sentence `reason`. The user chooses how long access lasts.                                                                                                                             |
+- Use `computer.apps` to identify windows, executables, grants and displays when the target is unclear. For a known target use `computer.open_app` with `{"app":"notepad.exe"}` to focus or launch it. Use `newWindow: true` only for a separate instance.
+- Use the screenshot returned by open or act. Call `computer.screenshot` for a fresh view or to switch `display`. Coordinates always refer to the latest full screenshot. Use `computer.zoom` with `x`, `y`, `width`, `height` for fine detail.
+- Prefer a known shortcut or `computer.inspect` on the foreground window. Filter by `query` or UI Automation `role` such as `edit`, `button` or `listitem`. Check focus, value and state. Use the returned ref for visible controls and screenshot pixels for custom surfaces. Inspect again after layout, window or display changes.
 
 ### Actions in `computer.act`
 
@@ -35,55 +29,17 @@ The user typed `/computer-use`: this dialog may operate the user's Windows deskt
 | `key`    | `keys` such as `enter`, `ctrl+s`, `alt+tab`, `ctrl+shift+t`                                             | One key or one combination per action                          |
 | `wait`   | `ms`                                                                                                    | Counts towards the 12 actions                                  |
 
-Example: `{"actions":[{"type":"click","ref":"e12"},{"type":"type","text":"Отчёт за май"},{"type":"key","keys":"enter"},{"type":"wait","ms":800}]}`
+Batch 1–12 predictable actions as an array in `computer.act`. For example, after inspecting an edit field: `{"actions":[{"type":"click","ref":"e12"},{"type":"key","keys":"ctrl+a"},{"type":"type","text":"Отчёт за май"}]}`.
 
-## The loop
+Stop a batch before an unpredictable focus change, menu, dialog or consequential action. Check the returned screenshot before continuing. Use a short wait only for a pending transition. If a step fails, check focus and inspect again before changing approach.
 
-Every step follows the same loop: **look, decide, act, check.**
-
-1. **Look.** Start with `computer.screenshot` or `computer.apps`. Know which window is in front and what state it is in before you touch anything.
-2. **Decide.** Pick the most reliable way to reach the next state: a keyboard shortcut, then an inspect ref, then a pixel target.
-3. **Act.** Batch the actions that do not need a look in between: click a field, type, press enter, wait. Do not batch past anything whose result you cannot predict (a dialog that may open, a page that loads, a menu).
-4. **Check.** Look at the screenshot that `computer.act` returns before the next step. Confirm the change you expected actually happened: the text is in the field, the dialog closed, the file saved. Never report a step as done without seeing it on the screen.
-
-When an action did not do what you expected, do not repeat it. Find out why: zoom in, inspect the window, check focus, then try a different way. Two failures with the same method mean the method is wrong.
+After interruption, takeover or partial execution, confirm the foreground window and current state from a fresh observation. Discard old refs. Check which actions already took effect. Never replay a batch or repeat a write with an uncertain outcome.
 
 ## Access
 
-- Request access to exactly the apps the task needs, once, with a one-sentence reason, for example `{"apps":["excel.exe"],"reason":"Заполнить таблицу продаж"}`. Acting in an app without access raises the same request automatically. If the user refuses, do not try that app again in this response.
+- Use `computer.request_access` for exactly the apps the task needs, once, with a one-sentence reason, for example `{"apps":["excel.exe"],"reason":"Заполнить таблицу продаж"}`. Acting in an app without access raises the same request automatically. If the user refuses, do not try that app again in this response.
 - `explorer.exe` covers File Explorer, the taskbar and the desktop.
 - Store apps run under their own executables (Calculator is `calculatorapp.exe`). If `computer.open_app` brings up a window that belongs to another executable, request access to that one.
-
-## Targeting
-
-- **Refs first.** When `computer.inspect` lists the element, act on its `ref`. It is exact and survives small layout changes. Refs become invalid after the window changes: inspect again.
-- **Pixels second.** For canvases, images, web content inside some apps, custom-drawn controls and anything inspect does not list, click the center of the target in screenshot pixels, never its edge.
-- **Zoom before small targets.** For small icons, dense toolbars and fine text, `computer.zoom` the region first. Do not guess at a 10-pixel button from a full-screen image.
-- **Focus matters.** `type` and `key` go to the focused control. Click into the field first and check that it has focus (a caret, a highlight) in the screenshot.
-
-## Keyboard first
-
-Keyboard shortcuts are faster and more reliable than hunting for buttons:
-
-- Everywhere: `ctrl+s` save, `ctrl+z` undo, `ctrl+a` select all, `ctrl+c` / `ctrl+v` copy and paste, `ctrl+f` find, `alt+tab` switch windows, `alt+f4` close, `esc` cancel a dialog or menu, `f2` rename, `tab` / `shift+tab` move between fields.
-- Browsers: `ctrl+l` the address bar, `ctrl+t` a new tab, `ctrl+w` close a tab, `ctrl+tab` the next tab, `f5` reload.
-- File dialogs: type the full path into the file name field and press enter instead of clicking through folders.
-- Office: `ctrl+home` the start, `ctrl+end` the end, `f2` edit a cell, `ctrl+arrow` jump across data.
-
-Windows-key shortcuts need the user's approval for every action; prefer the taskbar, `computer.open_app` or `alt+tab`.
-
-## Timing
-
-Apps and pages do not react instantly. Add `wait` 500 to 2000 ms after starting an app, opening a file, loading a page or opening a dialog, and look before acting on what should have appeared. If it has not appeared, wait once more, then look for the reason (an error, a hidden dialog, a window behind another).
-
-## Typical traps
-
-- A dialog, notification or update prompt took focus: the next typing goes to it. Read the screenshot after each batch.
-- The window you want is behind another one or minimized: use `computer.open_app` to bring it to the front.
-- Several monitors: check `computer.apps` for displays and pass `display` to `computer.screenshot` when the window is elsewhere.
-- Scaled screens: always use coordinates of the latest screenshot, never values remembered from an earlier one of a different display.
-- Text fields that already hold text: select all with `ctrl+a` before typing a replacement.
-- Long lists and documents: scroll in steps and look between them, or use the app's own search (`ctrl+f`).
 
 ## Limits and approvals
 

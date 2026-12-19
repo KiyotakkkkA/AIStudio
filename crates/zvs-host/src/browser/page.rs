@@ -230,6 +230,8 @@ pub struct PageElement {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub value: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub states: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -369,21 +371,23 @@ pub fn find(
         .filter(|node| !node.ignored && node.backend_dom_node_id.is_some())
         .filter_map(|node| {
             let kind = node.role();
-            let name = node.name();
-            let value = node.value();
-            let wanted = match role {
-                Some(role) => kind.eq_ignore_ascii_case(role),
-                None => {
-                    !SILENT.contains(&kind.as_str())
-                        && kind != "StaticText"
-                        && !(kind == "generic" && name.is_empty())
+            if let Some(role) = role {
+                if !kind.eq_ignore_ascii_case(role) {
+                    return None;
                 }
-            };
+            } else if SILENT.contains(&kind.as_str()) || kind == "StaticText" {
+                return None;
+            }
+            let name = node.name();
+            if role.is_none() && kind == "generic" && name.is_empty() {
+                return None;
+            }
+            let value = node.value();
             let lowered = name.to_lowercase();
             let hit = needle.is_empty()
                 || lowered.contains(&needle)
                 || value.to_lowercase().contains(&needle);
-            (wanted && hit).then(|| {
+            hit.then(|| {
                 let rank = u8::from(!node.interactive()) * 2 + u8::from(lowered != needle);
                 (rank, node, name, value)
             })
@@ -398,6 +402,7 @@ pub fn find(
                 role: node.role(),
                 name,
                 value,
+                states: node.states(),
             })
         })
         .take(FIND_LIMIT)
@@ -555,6 +560,8 @@ mod tests {
             [("textbox", "Адрес"), ("checkbox", "Сохранить адрес")]
         );
         assert_eq!(found[0].value, "Москва");
+        assert_eq!(found[0].states, ["focused", "required"]);
+        assert_eq!(found[1].states, ["checked=mixed"]);
         let buttons = find(
             &fixture(),
             "https://shop.example",

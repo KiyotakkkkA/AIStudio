@@ -208,6 +208,52 @@ fn native_pairing_keeps_every_call_id_with_exactly_one_result() {
 }
 
 #[test]
+fn interrupted_visual_turn_keeps_the_newest_images_before_generation_validation() {
+    use crate::kernel::nodes::{GenerateMessage, GenerateNodeInput};
+    use zvs_contract::{Validate, images::IMAGES_MAX};
+
+    for (key, name) in [("computer.act", "computer__act"), ("fs.read", "fs__read")] {
+        let mut calls = Vec::new();
+        for index in 0..=IMAGES_MAX {
+            let mut entry = call(&format!("call_{index}"), "succeeded", Some("capture"));
+            entry["key"] = json!(key);
+            entry["name"] = json!(name);
+            entry["round"] = json!(index);
+            entry["meta"] = json!({"images": [{
+                "id": id(100 + index as u32), "name": format!("{index}.jpg"),
+                "mimeType": "image/jpeg", "sizeBytes": 42
+            }]});
+            calls.push(entry);
+        }
+        let mut repeated = calls[1].clone();
+        repeated["id"] = json!("repeated");
+        calls.push(repeated);
+        calls.push(call("stopped", "cancelled", None));
+        let answer = message(
+            2,
+            "assistant",
+            "",
+            json!({"partial": true, "toolCalls": calls}),
+        );
+        for shape in [CarryShape::Native, CarryShape::Text] {
+            let expanded =
+                Carried::of(&answer, &lookup()).expand(ChatMessage::assistant(""), shape);
+            let input: GenerateNodeInput = serde_json::from_value(json!({
+                "providerId": "p", "model": "m",
+                "messages": expanded.iter().map(GenerateMessage::from_chat).collect::<Vec<_>>()
+            }))
+            .expect("generation input");
+            input.validate().expect("resumable history");
+            let images: Vec<_> = expanded.iter().flat_map(|m| &m.images).collect();
+            assert_eq!(images.len(), IMAGES_MAX);
+            assert_eq!(images[0].attachment.name, "2.jpg");
+            assert_eq!(images[IMAGES_MAX - 1].attachment.name, "1.jpg");
+            assert!(expanded.iter().any(|m| m.content.contains("0.jpg")));
+        }
+    }
+}
+
+#[test]
 fn native_pairing_survives_the_step_from_prepare_to_generate() {
     use crate::kernel::nodes::{GenerateMessage, GenerateNodeInput};
     use zvs_contract::Validate;

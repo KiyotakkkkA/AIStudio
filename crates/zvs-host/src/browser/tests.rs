@@ -221,6 +221,7 @@ impl AutomationPort for FakePort {
                 role: "button".to_owned(),
                 name: INJECTION.to_owned(),
                 value: String::new(),
+                states: vec!["disabled".to_owned()],
             }],
         })
     }
@@ -784,6 +785,10 @@ async fn page_text_never_changes_the_authorisation_path() {
         let (status, output, _) = host.run(node, input).await;
         assert_eq!(status, RunStatus::Succeeded, "{node}");
         assert_eq!(output["untrusted"], json!(true), "{node}");
+        if node == "browser.find" {
+            assert_eq!(output["matches"][0]["states"], json!(["disabled"]));
+            assert!(output["text"].as_str().unwrap().contains("[e3] disabled"));
+        }
     }
     assert!(host.port.calls().iter().any(|call| call == "read_page"));
 
