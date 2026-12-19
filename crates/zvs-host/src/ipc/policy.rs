@@ -270,6 +270,7 @@ pub const POLICY: &[ChannelPolicy] = &[
     studio("storage.usage", Effect::Read),
     studio("subagents.get", Effect::Read),
     studio("subagents.set", Effect::Act),
+    studio("system.changelog", Effect::Read),
     studio("system.demoJob", Effect::Act),
     studio("system.demoStream", Effect::Act),
     studio("system.device", Effect::Read),

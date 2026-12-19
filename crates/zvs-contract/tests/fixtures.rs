@@ -311,6 +311,10 @@ const TABLE: &[(&str, Check)] = &[
         "mcp/McpRemoveOutput",
         round_trip::<zvs_contract::McpRemoveOutput>,
     ),
+    (
+        "system/ChangelogDto",
+        round_trip::<zvs_contract::ChangelogDto>,
+    ),
     ("system/DeviceTier", round_trip::<DeviceTier>),
     ("system/DeviceGpuDto", round_trip::<DeviceGpuDto>),
     ("system/DeviceProfileDto", round_trip::<DeviceProfileDto>),

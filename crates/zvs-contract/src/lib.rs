@@ -299,9 +299,9 @@ pub use subagents::{
     SubagentPreferencesDto,
 };
 pub use system::{
-    DeviceGpuDto, DeviceProfileDto, DeviceTier, ResourceSampleDto, SystemDemoJobInput,
-    SystemDemoStreamInput, SystemDemoStreamOutput, SystemDeviceInput, SystemNativePingInput,
-    SystemNativePingOutput, SystemPingInput, SystemPingOutput,
+    ChangelogDto, DeviceGpuDto, DeviceProfileDto, DeviceTier, ResourceSampleDto,
+    SystemDemoJobInput, SystemDemoStreamInput, SystemDemoStreamOutput, SystemDeviceInput,
+    SystemNativePingInput, SystemNativePingOutput, SystemPingInput, SystemPingOutput,
 };
 pub use terminal::{
     TERMINAL_COLS_MAX, TERMINAL_INPUT_MAX, TERMINAL_ROWS_MAX, TERMINAL_SCROLLBACK_MAX,

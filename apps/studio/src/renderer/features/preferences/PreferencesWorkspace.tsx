@@ -31,6 +31,9 @@ import {
   mdiTune,
   mdiWeb,
 } from "@mdi/js";
+import { useAppNavigation } from "../../hooks/useAppNavigation";
+import { ROUTES } from "../../app/routes";
+import { CHANGELOG_TITLE } from "../../app/titleBarCopy";
 import Button from "../../ui/atoms/buttons/Button";
 import IconButton from "../../ui/atoms/buttons/IconButton";
 import Chip from "../../ui/atoms/Chip";
@@ -1138,6 +1141,7 @@ const DataSection = observer(function DataSection() {
 });
 
 const AboutSection = observer(function AboutSection() {
+  const navigation = useAppNavigation();
   return (
     <div className="flex flex-col gap-7">
       <div
@@ -1154,6 +1158,9 @@ const AboutSection = observer(function AboutSection() {
       </div>
       <PreferenceContainer title={INSTALLATION_TITLE}>
         <InfoTableRows group="app" rows={appRows()} />
+        <Button size="sm" tone="secondary" onClick={() => navigation.go(ROUTES.changelog)}>
+          {CHANGELOG_TITLE}
+        </Button>
       </PreferenceContainer>
       <section className="flex flex-col gap-3">
         <h3 className="m-0 text-[13px] font-medium text-main-100">{DIAGNOSTICS_TITLE}</h3>

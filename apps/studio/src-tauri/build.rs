@@ -54,7 +54,38 @@ fn apply_app_env(values: &BTreeMap<String, String>) {
     println!("cargo:rustc-env=TAURI_CONFIG={overlay}");
 }
 
+fn bundle_changelog() {
+    use std::fmt::Write;
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../changelogs");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut notes = BTreeMap::new();
+    for entry in std::fs::read_dir(dir).expect("read changelogs") {
+        let path = entry.expect("read changelog entry").path();
+        if path.extension().and_then(|s| s.to_str()) != Some("md") {
+            continue;
+        }
+        let version = path.file_stem().unwrap().to_str().expect("UTF-8 version");
+        assert!(
+            version.split('.').count() == 3
+                && version
+                    .split('.')
+                    .all(|part| part.parse::<u64>().is_ok_and(|n| n.to_string() == part)),
+            "expected changelogs/MAJOR.MINOR.PATCH.md, got {version}.md"
+        );
+        let text = std::fs::read_to_string(&path).expect("read release notes");
+        notes.insert(version.to_owned(), text);
+    }
+    let mut generated = String::from("&[\n");
+    for (version, text) in notes {
+        writeln!(generated, "({version:?}, {text:?}),").unwrap();
+    }
+    generated.push(']');
+    let out = Path::new(&env::var_os("OUT_DIR").unwrap()).join("changelog.rs");
+    std::fs::write(out, generated).expect("bundle release notes");
+}
+
 fn main() {
+    bundle_changelog();
     apply_app_env(&read_app_env());
     let manifest = tauri_build::AppManifest::new().commands(&[
         "ipc_call",

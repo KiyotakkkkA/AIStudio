@@ -63,6 +63,31 @@ Terminology is fixed — «диалог», «хранилище», «фрагм�
 Assert against the exported string constant, never against a substring of Russian prose: a
 test that greps for `"active turn"` breaks the moment the message is translated.
 
+## Release notes
+
+- For a user-visible change, update `changelogs/MAJOR.MINOR.PATCH.md` for the upcoming
+  release. Check `ZVS_APP_VERSION` in `app.env` and the release history first. Never guess
+  a version or rewrite an already published release. If the next version is unknown, flag it.
+- Use SemVer. Bump major for breaking changes, minor for backward-compatible features,
+  patch for backward-compatible fixes. Reset lower components to zero after a bump.
+- Start with `# YYYY-MM-DD` (release date). Use only the lowercase headings `## added`,
+  `## changed`, `## fixed`, `## removed`, in that order. Omit empty groups. Write plain
+  Markdown bullets (`- `) in Russian, one user-visible result per bullet.
+- Check each claim against the release diff. Keep changes that affect what people can do
+  or see. Merge duplicates and put the most useful change first within each group.
+  Skip internal refactors, commit IDs, tests and promotional language.
+- Lead with a familiar feature, task or symptom. Aim for one short sentence. Add a second
+  only for a useful example, a condition or a shortcut. Use exact UI labels in «ёлочки».
+- For `added`, describe the new capability. For `changed`, say what works differently.
+  For `fixed`, name the trigger and visible symptom, e.g. «При изменении масштаба PDF
+  больше не прокручивается к началу страницы». For `removed`, mention a replacement
+  or migration path when one exists.
+- Edit with `humanizer-ru`. Use declarative Russian, e.g. «Панель можно закрепить у края
+  окна». Avoid commands («Потяните», «Нажмите»), vague claims («Улучшена работа»)
+  and repeated openers like «Теперь можно». Read the whole release for repetition.
+- The desktop build embeds these files. Startup copies them to the shared
+  `ZVS\AI Studio\changelogs` directory (`AI Studio-Dev` in development).
+
 ## Working here
 
 - Keep copy beside what renders it, or in the feature's `*Presentation.ts` / `*Copy.ts` when

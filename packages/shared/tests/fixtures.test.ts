@@ -428,6 +428,7 @@ const schemas: Record<string, z.ZodType> = {
   "skills/SkillRemoveOutput": skills.SkillRemoveOutput,
   "skills/SkillTriggerSettingsDto": skills.SkillTriggerSettingsDto,
   "events/HostEvent": HostEvent,
+  "system/ChangelogDto": contract["system.changelog"].output,
   "system/DeviceTier": DeviceTier,
   "system/DeviceGpuDto": DeviceGpuDto,
   "system/DeviceProfileDto": DeviceProfileDto,

@@ -1,15 +1,14 @@
-import { Dropdown } from "@kiyotakkkka/zvs-uikit-lib";
+import Icon from "../ui/atoms/Icon";
+import { ROUTES } from "./routes";
 import {
   mdiArrowLeft,
   mdiArrowRight,
   mdiDockLeft,
-  mdiHistory,
-  mdiInformationOutline,
+  mdiBullhornOutline,
 } from "@mdi/js";
 import { useEffect, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import IconButton from "../ui/atoms/buttons/IconButton";
-import { ActionMenu, ActionMenuItem, ActionMenuSeparator } from "../ui/molecules/ActionMenu";
 import {
   canGoBack,
   canGoForward,
@@ -23,8 +22,7 @@ import {
   TITLE_BAR_COLLAPSE_RAIL,
   TITLE_BAR_EXPAND_RAIL,
   TITLE_BAR_FORWARD,
-  TITLE_BAR_HELP,
-  TITLE_BAR_LOGS,
+  CHANGELOG_TITLE,
 } from "./titleBarCopy";
 import WindowControls, { useWindowFrame } from "./WindowControls";
 
@@ -56,6 +54,7 @@ export default function StudioTitleBar({
 }: StudioTitleBarProps) {
   const navigate = useNavigate();
   const position = useHistoryPosition();
+  const { pathname } = useLocation();
   const { maximized, send } = useWindowFrame();
 
   const startDrag = (event: MouseEvent<HTMLElement>) => {
@@ -96,23 +95,18 @@ export default function StudioTitleBar({
           toneClassName={BAR_ICON_TONE}
           onClick={onToggleRail}
         />
-        <Dropdown menuWidth={224} menuPlacement="bottom-left">
-          <Dropdown.Trigger
-            rounded="rounded-lg"
-            className="ml-1 h-7 gap-1.5 whitespace-nowrap border-none bg-transparent px-2.5 py-0 text-[12px] font-medium text-main-400 hover:bg-main-800 hover:text-main-50 aria-expanded:bg-main-800 aria-expanded:text-main-50"
-          >
-            {TITLE_BAR_HELP}
-          </Dropdown.Trigger>
-          <ActionMenu label={TITLE_BAR_HELP}>
-            <ActionMenuItem icon={mdiHistory} onClick={onLogs}>
-              {TITLE_BAR_LOGS}
-            </ActionMenuItem>
-            <ActionMenuSeparator />
-            <ActionMenuItem icon={mdiInformationOutline} onClick={onAbout}>
-              {TITLE_BAR_ABOUT}
-            </ActionMenuItem>
-          </ActionMenu>
-        </Dropdown>
+        <span className="mx-1.5 h-4 w-px bg-line" />
+        <button
+          type="button"
+          aria-current={pathname === ROUTES.changelog ? "page" : undefined}
+          className="flex h-7 items-center gap-1.5 rounded-control px-2.5 text-[12px] font-medium text-main-300 hover:bg-main-800 hover:text-main-50 aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-light"
+          onClick={() => {
+            if (pathname !== ROUTES.changelog) void navigate(ROUTES.changelog);
+          }}
+        >
+          <Icon path={mdiBullhornOutline} size={15} />
+          {CHANGELOG_TITLE}
+        </button>
       </div>
       <div className="h-full min-w-0 flex-1" />
       <WindowControls maximized={maximized} send={send} />

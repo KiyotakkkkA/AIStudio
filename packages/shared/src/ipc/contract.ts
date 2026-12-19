@@ -212,7 +212,7 @@ import {
 } from "../skills/index.js";
 import { AccountDto, AccountLinkInput, AccountLinkResult, AccountRef } from "../accounts.js";
 import { AdapterDescriptorDto } from "../ai.js";
-import { DeviceProfileDto, ResourceSampleDto } from "../system.js";
+import { ChangelogDto, DeviceProfileDto, ResourceSampleDto } from "../system.js";
 import {
   StorageResetConfirmation,
   StorageClearCacheOutput,
@@ -612,6 +612,7 @@ export const contract = defineContract({
   },
   "accounts.refresh": { input: AccountRef, output: AccountDto },
   "accounts.openUsage": { input: AccountRef, output: z.void() },
+  "system.changelog": { input: z.void(), output: ChangelogDto },
   "system.ping": {
     input: z.object({ sentAt: Timestamp }),
     output: z.object({

@@ -1,9 +1,15 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::errors::AppError;
 use crate::ids::StreamId;
 use crate::primitives::Timestamp;
 use crate::validate::{Validate, check, nested, no_refinements};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ChangelogDto(pub BTreeMap<String, String>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -214,7 +220,12 @@ impl Validate for SystemNativePingOutput {
     }
 }
 
-no_refinements!(DeviceTier, SystemDemoStreamOutput, SystemDeviceInput);
+no_refinements!(
+    ChangelogDto,
+    DeviceTier,
+    SystemDemoStreamOutput,
+    SystemDeviceInput
+);
 
 #[cfg(test)]
 mod tests {

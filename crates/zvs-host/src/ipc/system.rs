@@ -39,6 +39,12 @@ pub fn demo_job(input: &SystemDemoJobInput) -> StartRunInput {
 pub fn register(server: &mut IpcServer) {
     server
         .handle(
+            "system.changelog",
+            |services: Arc<Services>, _input: ()| async move {
+                Ok(zvs_contract::ChangelogDto(services.system.changelog().clone()))
+            },
+        )
+        .handle(
             "system.ping",
             |services: Arc<Services>, input: SystemPingInput| async move {
                 Ok(services.system.ping(input.sent_at))
@@ -121,6 +127,28 @@ mod tests {
             EventBus::default(),
             Duration::ZERO,
         )
+    }
+
+    #[tokio::test]
+    async fn changelog_installs_bundled_notes_and_keeps_shared_versions() {
+        let home = tempfile::tempdir().unwrap();
+        let shared = crate::platform::paths::SharedPaths::new(home.path().to_owned());
+        let dir = shared.root.join("changelogs");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::write(dir.join("1.0.0.md"), "earlier").unwrap();
+        std::fs::write(dir.join("draft.md"), "draft").unwrap();
+        std::fs::write(dir.join("1.1.0.md"), "stale").unwrap();
+        let (_host, server) = serve(system().with_changelog(&shared, &[("1.1.0", "new")]));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("1.1.0.md")).unwrap(),
+            "new"
+        );
+        assert_eq!(
+            server
+                .dispatch(crate::ipc::Caller::Studio, "system.changelog", json!(null))
+                .await,
+            json!({ "ok": true, "data": { "1.0.0": "earlier", "1.1.0": "new" } })
+        );
     }
 
     struct CountingCore(std::sync::Mutex<Vec<String>>);

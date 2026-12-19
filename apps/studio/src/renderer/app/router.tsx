@@ -4,6 +4,7 @@ import AppFrame from "./AppFrame";
 import RouteFallback from "./RouteFallback";
 import { DEFAULT_ROUTE, ROUTES, STANDALONE_BROWSER_ROUTE } from "./routes";
 
+const ChangelogPage = lazy(() => import("../pages/ChangelogPage"));
 const SecretsPage = lazy(() => import("../pages/SecretsPage"));
 const WorkshopPage = lazy(() => import("../pages/WorkshopPage"));
 const ProvidersPage = lazy(() => import("../pages/ProvidersPage"));
@@ -39,6 +40,7 @@ const routes: RouteObject[] = [
     element: <AppFrame />,
     children: [
       { index: true, element: <Navigate to={DEFAULT_ROUTE} replace /> },
+      page(ROUTES.changelog, ChangelogPage),
       page(ROUTES.secrets, SecretsPage),
       page(ROUTES.workshop, WorkshopPage),
       page(ROUTES.providers, ProvidersPage),

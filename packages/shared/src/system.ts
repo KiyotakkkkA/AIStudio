@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { Timestamp } from "./primitives/time.js";
 
+export const ChangelogDto = z.record(z.string(), z.string());
+export type ChangelogDto = z.infer<typeof ChangelogDto>;
+
 /**
  * What this machine can realistically run locally. Read by anything that has to choose a
  * default without asking the user — the vector store form's auto-fill is the first caller.

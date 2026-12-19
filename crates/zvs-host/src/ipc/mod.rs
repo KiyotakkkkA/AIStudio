@@ -334,6 +334,7 @@ mod tests {
                 "storage.usage",
                 "subagents.get",
                 "subagents.set",
+                "system.changelog",
                 "system.demoJob",
                 "system.demoStream",
                 "system.device",

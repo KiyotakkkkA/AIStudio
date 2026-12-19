@@ -1363,6 +1363,7 @@ fn compose(
         ..RetentionServiceOptions::new(Arc::clone(&database))
     });
     let system = SystemService::new(clock.clone(), events.clone(), DEMO_INTERVAL)
+        .with_changelog(shared, include!(concat!(env!("OUT_DIR"), "/changelog.rs")))
         .with_core(core)
         .with_device(device)
         .with_resources(resources);
