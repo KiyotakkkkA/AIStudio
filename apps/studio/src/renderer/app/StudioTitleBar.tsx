@@ -17,7 +17,6 @@ import {
   stepPosition,
 } from "./historyPosition";
 import {
-  TITLE_BAR_ABOUT,
   TITLE_BAR_BACK,
   TITLE_BAR_COLLAPSE_RAIL,
   TITLE_BAR_EXPAND_RAIL,
@@ -29,8 +28,6 @@ import WindowControls, { useWindowFrame } from "./WindowControls";
 interface StudioTitleBarProps {
   readonly railCollapsed: boolean;
   readonly onToggleRail: () => void;
-  readonly onAbout: () => void;
-  readonly onLogs: () => void;
 }
 
 const BAR_ICON_TONE = "text-main-400 hover:bg-main-800 hover:text-main-50";
@@ -49,8 +46,6 @@ function useHistoryPosition() {
 export default function StudioTitleBar({
   railCollapsed,
   onToggleRail,
-  onAbout,
-  onLogs,
 }: StudioTitleBarProps) {
   const navigate = useNavigate();
   const position = useHistoryPosition();

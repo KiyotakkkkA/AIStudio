@@ -4,7 +4,6 @@ export const TITLE_BAR_COLLAPSE_RAIL = "Свернуть панель навиг
 export const TITLE_BAR_EXPAND_RAIL = "Развернуть панель навигации";
 export const CHANGELOG_TITLE = "Что нового?";
 export const TITLE_BAR_LOGS = "Запуски и логи";
-export const TITLE_BAR_ABOUT = "О приложении";
 export const WINDOW_MINIMIZE = "Свернуть";
 export const WINDOW_MAXIMIZE = "Развернуть";
 export const WINDOW_RESTORE = "Свернуть в окно";

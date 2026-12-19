@@ -160,7 +160,6 @@ const ViewerFooter = observer(function ViewerFooter({
 }) {
   const document = viewer.document;
   if (document === null) return null;
-  const office = document.officeFormat !== undefined;
   return (
     <div className="flex flex-none flex-col border-t border-line">
       {document.officeFormat === "pptx" ? (
