@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { mdiChevronDown, mdiChevronUp, mdiSendOutline, mdiStop } from "@mdi/js";
@@ -425,9 +426,9 @@ function Panel({ state }: { readonly state: ComputerState }) {
       {state.collapsed ? null : (
         <>
           <p className="hint">{STOP_HINT}</p>
-          <div ref={box} className="panel-body" onScroll={onScroll}>
+          <ScrollArea ref={box} className="panel-body" onScroll={onScroll}>
             <Feed state={state} live={live} run={run} />
-          </div>
+          </ScrollArea>
           {error === null ? null : <p className="panel-error">{error}</p>}
           <Composer run={run} />
         </>

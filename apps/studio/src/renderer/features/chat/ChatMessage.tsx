@@ -11,8 +11,16 @@ import type {
   VectorStoreId,
   WebSourceDto,
 } from "@zvs/shared";
-import { ScrollArea, SlidedPanel, Tabs } from "@kiyotakkkka/zvs-uikit-lib";
-import { mdiClose, mdiFileEyeOutline, mdiNoteTextOutline, mdiTextBoxOutline } from "@mdi/js";
+import PageTabs from "../../ui/molecules/PageTabs";
+import { ScrollArea, SlidedPanel } from "@kiyotakkkka/zvs-uikit-lib";
+import {
+  mdiClose,
+  mdiDatabaseOutline,
+  mdiFileEyeOutline,
+  mdiNoteTextOutline,
+  mdiTextBoxOutline,
+  mdiWeb,
+} from "@mdi/js";
 import IconButton from "../../ui/atoms/buttons/IconButton";
 import Icon from "../../ui/atoms/Icon";
 import ChatMarkdown from "./ChatMarkdown";
@@ -47,16 +55,6 @@ const SELECTIONS_KEY = "selections";
 const WEB_KEY = "web";
 const NOTES_KEY = "notes";
 const SELECTION_EXCERPT = 600;
-
-const TAB_LABELS_MAPPING = new Map<string, string>([
-  [SELECTIONS_KEY, SELECTIONS_TAB],
-  [WEB_KEY, WEB_SOURCES_TAB],
-  [NOTES_KEY, NOTES_PANEL],
-]);
-
-const resolveTabLabel = (key: string, defaultFn: (key: string) => string) => {
-  return TAB_LABELS_MAPPING.get(key) ?? defaultFn(key);
-};
 
 function citationPlace(citation: ChatCitationDto): string {
   return [
@@ -143,17 +141,29 @@ export default function ChatMessage({
   };
   const openNote = (source: NoteSourceDto) => {
     setSourcesOpen(false);
+    viewer.close();
     chat.openNote(source.id);
   };
-  const citationStoreIds = [...new Set(citations.map((citation) => citation.storeId))];
-  const tabs: string[] = [
-    ...(selections.length > 0 ? [SELECTIONS_KEY] : []),
-    ...citationStoreIds,
-    ...(webSources.length > 0 ? [WEB_KEY] : []),
-    ...(noteSources.length > 0 ? [NOTES_KEY] : []),
-  ];
-  const [activeTab, setActiveTab] = useState<string>(tabs[0] ?? "");
-  const selectedTab = tabs.find((tab) => tab === activeTab) ?? tabs[0] ?? "";
+  const counts = new Map<VectorStoreId, number>();
+  for (const { storeId } of citations) counts.set(storeId, (counts.get(storeId) ?? 0) + 1);
+  const tabs = [
+    {
+      value: SELECTIONS_KEY,
+      label: SELECTIONS_TAB,
+      icon: mdiTextBoxOutline,
+      count: selections.length,
+    },
+    ...Array.from(counts, ([value, count]) => ({
+      value,
+      label: storeName(value),
+      icon: mdiDatabaseOutline,
+      count,
+    })),
+    { value: WEB_KEY, label: WEB_SOURCES_TAB, icon: mdiWeb, count: webSources.length },
+    { value: NOTES_KEY, label: NOTES_PANEL, icon: mdiNoteTextOutline, count: noteSources.length },
+  ].filter((tab) => tab.count > 0);
+  const [activeTab, setActiveTab] = useState<string>(tabs[0]?.value ?? "");
+  const selectedTab = tabs.find((tab) => tab.value === activeTab)?.value ?? tabs[0]?.value ?? "";
   const selectedCitations = citations.filter((citation) => citation.storeId === selectedTab);
   const markdown = (text: string, streaming: boolean) => (
     <ChatMarkdown
@@ -280,26 +290,16 @@ export default function ChatMessage({
           <IconButton
             path={mdiClose}
             label="Закрыть панель"
+            tooltip="bottom-right"
             onClick={() => setSourcesOpen(false)}
           />
         </header>
         <SlidedPanel.Content className="flex min-h-0 flex-1 flex-col gap-4 px-6 py-2.5">
-          <Tabs
+          <PageTabs
             value={selectedTab}
             onChange={setActiveTab}
-            options={tabs.map((id) => ({
-              value: id,
-              label: resolveTabLabel(
-                id,
-                () => stores.find((store) => store.id === id)?.name ?? "Хранилище",
-              ),
-            }))}
+            tabs={tabs}
             label="Группы источников"
-            classNames={{
-              list: "flex-wrap",
-              tab: "text-[12px]",
-              activeTab: "text-[12px] text-accent-medium",
-            }}
           />
           <ScrollArea className="min-h-0 flex-1" showScrollbar>
             <div className="space-y-2 pr-1">
@@ -315,7 +315,7 @@ export default function ChatMessage({
                         </h3>
                         <IconButton
                           label={OPEN_SELECTION}
-                          tooltip="bottom-left"
+                          tooltip="top-right"
                           path={mdiFileEyeOutline}
                           iconSize={16}
                           onClick={() => viewSelection(selection)}

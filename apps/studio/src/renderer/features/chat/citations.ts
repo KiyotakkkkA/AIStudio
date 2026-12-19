@@ -112,7 +112,7 @@ export function citationLocation(citation: ChatCitationDto, store: string): stri
 
 export const SELECTIONS_TAB = "Выделенные фрагменты";
 const SELECTION_ORIGIN = "выделено в документе";
-export const OPEN_SELECTION = "Открыть фрагмент в документе";
+export const OPEN_SELECTION = "Открыть фрагмент";
 
 export type DocumentQuote = DocumentSelectionDto & { readonly documentId: DocumentId };
 

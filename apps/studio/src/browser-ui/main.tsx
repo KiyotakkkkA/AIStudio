@@ -186,7 +186,13 @@ function BrowserApp() {
             {PROFILE_LABEL}
           </span>
         </div>
-        <div className="tabs" role="tablist" aria-label="Вкладки браузера">
+        <ScrollArea
+          orientation="horizontal"
+          showScrollbar={false}
+          className="tabs"
+          role="tablist"
+          aria-label="Вкладки браузера"
+        >
           {state.tabs.map((tab, index) => (
             <div
               className={`tab ${tab.id === state.activeId ? "active" : ""}`}
@@ -262,7 +268,7 @@ function BrowserApp() {
           >
             <Icon path={mdiPlus} />
           </button>
-        </div>
+        </ScrollArea>
         <form
           className="toolbar"
           onSubmit={(event) => {

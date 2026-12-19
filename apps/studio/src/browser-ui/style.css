@@ -208,8 +208,6 @@ header {
   gap: 6px;
   align-items: center;
   padding: 0 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
   background: var(--color-main-850);
 }
 .tab {

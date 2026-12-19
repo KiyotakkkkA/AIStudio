@@ -67,6 +67,7 @@ export interface OpenOptions {
   readonly name?: string;
   readonly location?: string | null;
   readonly page?: number | null;
+  readonly quote?: DocumentSelectionDto;
   readonly passage?: Promise<string | null> | null;
 }
 
@@ -104,6 +105,7 @@ export default class ViewerStore {
   expanded = false;
   selection: ViewerSelection | null = null;
   passage: string | null = null;
+  quote: DocumentSelectionDto | null = null;
   searchOpen = false;
   query = "";
   matchCount = 0;
@@ -184,6 +186,7 @@ export default class ViewerStore {
         name: selection.name,
         location,
         page: selection.page,
+        quote: selection,
         passage: Promise.resolve(selection.text),
       },
     );
@@ -231,6 +234,7 @@ export default class ViewerStore {
           return;
         }
         this.content = content;
+        this.quote = options.quote ?? null;
         this.passage = text;
         this.status = "ready";
       });
@@ -458,6 +462,7 @@ export default class ViewerStore {
     this.problem = null;
     this.pageCount = null;
     this.selection = null;
+    this.quote = null;
     this.passage = null;
     this.notice = null;
     this.actionError = null;

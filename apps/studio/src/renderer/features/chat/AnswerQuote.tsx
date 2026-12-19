@@ -74,7 +74,7 @@ export default function AnswerQuote({
   };
 
   return (
-    <div ref={root}>
+    <div ref={root} data-answer-quote>
       {children}
       {anchor === null
         ? null

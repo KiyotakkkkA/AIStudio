@@ -1,4 +1,4 @@
-import { Modal } from "@kiyotakkkka/zvs-uikit-lib";
+import { ScrollArea, Modal } from "@kiyotakkkka/zvs-uikit-lib";
 import type { DashboardStatusDto } from "@zvs/shared";
 import Button from "../../ui/atoms/buttons/Button";
 import {
@@ -33,7 +33,7 @@ export default function ScriptApprovalDialog({
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-main-400">{GALLERY_APPROVE_HINT}</p>
       </div>
-      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5">
+      <ScrollArea className="mt-4 flex min-h-0 flex-1 flex-col gap-3 px-5">
         {status.scripts.map((script) => (
           <section key={script.sha256} className="flex flex-col gap-1.5">
             <div className="flex items-center gap-2 text-[12px]">
@@ -42,15 +42,17 @@ export default function ScriptApprovalDialog({
                 {script.sha256.slice(0, 16)}
               </span>
             </div>
-            <pre className="m-0 max-h-80 overflow-auto rounded-control border border-line bg-main-850 p-3 font-mono text-[12px]/5 text-main-200">
-              {script.source}
-            </pre>
+            <ScrollArea orientation="both" className="max-h-80">
+              <pre className="m-0 rounded-control border border-line bg-main-850 p-3 font-mono text-[12px]/5 text-main-200">
+                {script.source}
+              </pre>
+            </ScrollArea>
             {script.truncated ? (
               <span className="text-[11.5px] text-main-500">{GALLERY_SCRIPT_TRUNCATED}</span>
             ) : null}
           </section>
         ))}
-      </div>
+      </ScrollArea>
       <div className="mt-5 flex flex-none justify-end gap-2 bg-main-850 px-5 py-3">
         <Button tone="secondary" onClick={onCancel}>
           Отмена

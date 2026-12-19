@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { observer } from "mobx-react-lite";
 import { CatalogueItemState, DownloadItemKind } from "@zvs/shared";
 import FilterRailButton from "../../ui/molecules/FilterRailButton";
@@ -9,7 +10,7 @@ const STATUS_FILTERS = CatalogueItemState.options.filter((state) => state !== "a
 
 export default observer(function DownloadFilterRail({ store }: { readonly store: DownloadStore }) {
   return (
-    <aside aria-label="Фильтры загрузок" className="mosaic-facets">
+    <ScrollArea role="complementary" aria-label="Фильтры загрузок" className="mosaic-facets">
       <p className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         Состояние
       </p>
@@ -26,7 +27,7 @@ export default observer(function DownloadFilterRail({ store }: { readonly store:
 
       <div className="flex-1" />
       <DiskBreakdown disk={store.disk} />
-    </aside>
+    </ScrollArea>
   );
 });
 
@@ -36,7 +37,7 @@ export const DownloadFilters = observer(function DownloadFilters({
   readonly store: DownloadStore;
 }) {
   return (
-    <div className="mosaic-filters">
+    <ScrollArea orientation="horizontal" className="mosaic-filters">
       <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         Каталог
       </p>
@@ -55,6 +56,6 @@ export const DownloadFilters = observer(function DownloadFilters({
           onClick={() => store.setKind(kind)}
         />
       ))}
-    </div>
+    </ScrollArea>
   );
 });

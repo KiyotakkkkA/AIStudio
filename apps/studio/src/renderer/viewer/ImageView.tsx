@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
+import useViewerZoom from "./useViewerZoom";
 import type ViewerStore from "../stores/ViewerStore";
 import { PAGE_PADDING, clampZoom } from "./viewerModel";
 
@@ -13,7 +14,7 @@ function ImageView({
   readonly url: string;
   readonly name: string;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useViewerZoom(viewer);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   const [width, setWidth] = useState(0);
 
@@ -41,6 +42,7 @@ function ImageView({
   return (
     <ScrollArea ref={scrollerRef} orientation="both" className="min-h-0 flex-1 bg-main-850 p-5">
       <img
+        data-zoom-content
         src={url}
         alt={name}
         draggable={false}

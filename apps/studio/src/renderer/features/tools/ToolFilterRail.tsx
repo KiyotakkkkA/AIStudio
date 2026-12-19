@@ -14,7 +14,7 @@ function ToolFilterRail({ store }: { readonly store: ToolStore }) {
   const sourceCounts = store.sourceCounts;
 
   return (
-    <aside aria-label="Фильтры инструментов" className="mosaic-facets">
+    <ScrollArea role="complementary" aria-label="Фильтры инструментов" className="mosaic-facets">
       <ScrollArea className="flex min-h-0 flex-1 flex-col gap-0.5">
         <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
           Источники
@@ -41,7 +41,7 @@ function ToolFilterRail({ store }: { readonly store: ToolStore }) {
           />
         ))}
       </ScrollArea>
-    </aside>
+    </ScrollArea>
   );
 }
 
@@ -50,7 +50,7 @@ export default observer(ToolFilterRail);
 export const ToolFilters = observer(function ToolFilters({ store }: { readonly store: ToolStore }) {
   const tierCounts = store.tierCounts;
   return (
-    <div className="mosaic-filters">
+    <ScrollArea orientation="horizontal" className="mosaic-filters">
       <p className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         Разрешение
       </p>
@@ -66,6 +66,6 @@ export const ToolFilters = observer(function ToolFilters({ store }: { readonly s
           }}
         />
       ))}
-    </div>
+    </ScrollArea>
   );
 });

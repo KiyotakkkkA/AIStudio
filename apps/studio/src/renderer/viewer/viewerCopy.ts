@@ -31,9 +31,6 @@ export const SAVED = "Документ сохранён";
 export const LOADING = "Загрузка документа…";
 export const RENDERING = "Подготовка страниц…";
 
-export const CHIP_APPROXIMATE = "приближённое отображение";
-export const CHIP_APPROXIMATE_HINT =
-  "Вёрстка, шрифты и разрывы страниц могут отличаться от оригинала.";
 export const PPTX_NOTE = "Для презентации показан только текст слайдов.";
 
 export const MISSING_TITLE = "Файл не найден";

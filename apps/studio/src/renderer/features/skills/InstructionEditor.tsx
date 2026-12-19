@@ -82,7 +82,7 @@ export default function InstructionEditor({
             spellCheck={false}
             value={value}
             wrap="off"
-            className={`${SURFACE} absolute inset-0 size-full resize-none overflow-auto border-0 bg-transparent text-transparent caret-main-100 outline-none selection:bg-accent-soft selection:text-transparent`}
+            className={`${SURFACE} zvs-scroll-area absolute inset-0 size-full resize-none border-0 bg-transparent text-transparent caret-main-100 outline-none selection:bg-accent-soft selection:text-transparent`}
             onChange={(event) => {
               onChange(event.target.value);
             }}

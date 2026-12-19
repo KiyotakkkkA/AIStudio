@@ -1678,7 +1678,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
 8. **Revised (ADR 0003, 2026-10-23):** there is no office converter. LibreOffice integration
    (TASK_043) was removed after the managed copy crashed on almost every conversion; DOCX,
    XLSX and PPTX render in the renderer (docx-preview, an OOXML sheet reader over jszip,
-   slide text) and are marked «приближённое отображение».
+   slide text).
 9. The browser ships one profile ("work", the WebView2 data directory
    `<state root>/profiles/browser/work`). Multiple named profiles come later, as further data
    directories under `profiles/browser/`.
@@ -2133,4 +2133,3 @@ only through `computer_command` (panel) and `computer_subscribe` (both), label-c
 Each tool call is a step of the turn's run with its result and screenshot in the dialog folder.
 The host log (`computer` scope) records session start and end, grants and revocations,
 corrections, stops and sidecar starts, failures and stderr; typed text is never logged.
-

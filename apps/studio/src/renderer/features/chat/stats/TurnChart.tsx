@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useState } from "react";
 import { compactTokens } from "../ChatContextMeter";
 import type { TurnRow } from "./chatStatsModel";
@@ -139,7 +140,7 @@ export function TurnChart({ rows }: { readonly rows: readonly TurnRow[] }) {
 
 export function TurnTable({ rows }: { readonly rows: readonly TurnRow[] }) {
   return (
-    <div className="overflow-x-auto">
+    <ScrollArea orientation="horizontal">
       <table className="w-full text-[11.5px]">
         <thead className="text-left text-main-500">
           <tr>
@@ -174,6 +175,6 @@ export function TurnTable({ rows }: { readonly rows: readonly TurnRow[] }) {
       <p className="mt-1.5 text-[11px] text-main-500">
         * {TURN_ESTIMATED}: провайдер не передал расход.
       </p>
-    </div>
+    </ScrollArea>
   );
 }

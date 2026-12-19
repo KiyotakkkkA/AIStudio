@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { observer } from "mobx-react-lite";
 import { RunKind } from "@zvs/shared";
 import type { StatusTone } from "../../ui/atoms/statusTone";
@@ -18,7 +19,7 @@ const ACTIVE_KINDS = RunKind.options.filter((kind) => kind !== "scenario" && kin
 
 export default observer(function TaskFilterRail({ store }: { readonly store: TaskStore }) {
   return (
-    <aside aria-label="Фильтры задач" className="mosaic-facets">
+    <ScrollArea role="complementary" aria-label="Фильтры задач" className="mosaic-facets">
       <p className="mt-3.5 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         Вид
       </p>
@@ -42,13 +43,13 @@ export default observer(function TaskFilterRail({ store }: { readonly store: Tas
         Задачи — это то, что происходит сейчас. Завершённая работа и её журналы живут в разделе
         «Запуски и логи».
       </p>
-    </aside>
+    </ScrollArea>
   );
 });
 
 export const TaskFilters = observer(function TaskFilters({ store }: { readonly store: TaskStore }) {
   return (
-    <div className="mosaic-filters">
+    <ScrollArea orientation="horizontal" className="mosaic-filters">
       <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         Статус
       </p>
@@ -62,6 +63,6 @@ export const TaskFilters = observer(function TaskFilters({ store }: { readonly s
           onClick={() => store.setStatus(filter.key)}
         />
       ))}
-    </div>
+    </ScrollArea>
   );
 });

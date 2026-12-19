@@ -9,12 +9,6 @@ import {
   mdiChevronLeft,
   mdiChevronRight,
   mdiClose,
-  mdiFileDocumentOutline,
-  mdiFileExcelOutline,
-  mdiFileImageOutline,
-  mdiFilePdfBox,
-  mdiFilePowerpointOutline,
-  mdiFileWordOutline,
   mdiFolderOpenOutline,
   mdiMagnify,
   mdiTrayArrowDown,
@@ -39,32 +33,8 @@ import {
   ZOOM_OUT,
   zoomLabel,
 } from "./viewerCopy";
-import { ZOOM_PRESETS, extensionOf } from "./viewerModel";
-
-function documentIcon(name: string): string {
-  switch (extensionOf(name)) {
-    case "pdf":
-      return mdiFilePdfBox;
-    case "docx":
-      return mdiFileWordOutline;
-    case "xlsx":
-    case "csv":
-    case "tsv":
-      return mdiFileExcelOutline;
-    case "pptx":
-      return mdiFilePowerpointOutline;
-    case "png":
-    case "jpg":
-    case "jpeg":
-    case "jfif":
-    case "gif":
-    case "webp":
-    case "bmp":
-      return mdiFileImageOutline;
-    default:
-      return mdiFileDocumentOutline;
-  }
-}
+import { ZOOM_PRESETS } from "./viewerModel";
+import FileIcon from "./FileIcon";
 
 const PageControl = observer(function PageControl({ viewer }: { readonly viewer: ViewerStore }) {
   const [draft, setDraft] = useState(String(viewer.page));
@@ -186,7 +156,7 @@ function ViewerHeader({
   const ready = viewer.document !== null;
   return (
     <div className="flex h-14 flex-none items-center gap-1.5 border-b border-line pr-2 pl-3">
-      <span className="min-[1251px]:hidden">
+      <span className="@min-[820px]/reading:hidden">
         <IconButton
           label={BACK_TO_CHAT}
           tooltip="bottom-left"
@@ -196,7 +166,7 @@ function ViewerHeader({
         />
       </span>
       <span className="flex size-8 flex-none items-center justify-center rounded-control bg-main-800 text-main-300">
-        <Icon path={documentIcon(viewer.name)} size={17} />
+        <FileIcon name={viewer.name} size={18} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col pl-1 leading-tight">
         <span
@@ -249,15 +219,15 @@ function ViewerHeader({
           onClick={() => void viewer.reveal()}
         />
       </span>
-      <span className="max-[1250px]:hidden">
-        <IconButton
-          label={viewer.expanded ? COLLAPSE : EXPAND}
-          tooltip="bottom-center"
-          path={viewer.expanded ? mdiArrowCollapse : mdiArrowExpand}
-          iconSize={16}
-          onClick={viewer.toggleExpanded}
-        />
-      </span>
+
+      <IconButton
+        label={viewer.expanded ? COLLAPSE : EXPAND}
+        tooltip="bottom-center"
+        path={viewer.expanded ? mdiArrowCollapse : mdiArrowExpand}
+        iconSize={16}
+        onClick={viewer.toggleExpanded}
+      />
+
       <IconButton
         label={CLOSE}
         tooltip="bottom-left"

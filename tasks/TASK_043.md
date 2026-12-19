@@ -153,7 +153,7 @@ Manual check: Convert the reference document from `/references` (a real .docx) a
 
 **Next session should know:**
 - TASK_044 renders `rendering: "approximate"` (`kind: "office"`, bytes parts) with docx-preview
-  and SheetJS plus a visible «приближённое отображение» note, shows the «преобразовано в PDF»
+  and SheetJS, shows the «преобразовано в PDF»
   chip for `converted`, and can link to «Настройки → Компоненты».
 - Not run here: `pnpm build`, `pnpm test:e2e`, and the manual page-by-page comparison with Word
   in «Verify». `pnpm typecheck` still fails only at `tests/renderer/fileChanges.test.ts:59`, as

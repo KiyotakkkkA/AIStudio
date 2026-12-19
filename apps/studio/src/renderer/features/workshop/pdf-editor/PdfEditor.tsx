@@ -75,8 +75,9 @@ function PdfEditor() {
   const tooltip = expanded ? "bottom-right" : "top-right";
   const content = (
     <PdfTooltip.Provider value={tooltip}>
-      <section
-        className={`flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-auto px-6 py-3 text-[13px] text-main-100 ${expanded ? "fixed inset-0 z-40 bg-main-900" : ""}`}
+      <ScrollArea
+        orientation="both"
+        className={`flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-6 py-3 text-[13px] text-main-100 ${expanded ? "fixed inset-0 z-40 bg-main-900" : ""}`}
       >
         {page ? (
           <>
@@ -147,7 +148,7 @@ function PdfEditor() {
                 orientation="both"
                 ref={viewport}
                 data-pdf-scroll
-                className="flex min-h-56 min-w-0 flex-1 overflow-auto overscroll-contain rounded-card border border-line bg-main-900 p-4"
+                className="flex min-h-56 min-w-0 flex-1 overscroll-contain rounded-card border border-line bg-main-900 p-4"
               >
                 <PdfSurface key={w.state.index} sheet={page} />
               </ScrollArea>
@@ -181,7 +182,7 @@ function PdfEditor() {
             {w.busy ? "Обработка…" : w.message}
           </p>
         ) : null}
-      </section>
+      </ScrollArea>
     </PdfTooltip.Provider>
   );
   return expanded ? createPortal(content, document.body) : content;

@@ -1,7 +1,7 @@
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { isBuiltinTool, toolTitle as builtinTitle } from "./toolCallCopy";
-import { Dropdown, Tooltip } from "@kiyotakkkka/zvs-uikit-lib";
+import { ScrollArea, Dropdown, Tooltip } from "@kiyotakkkka/zvs-uikit-lib";
 import type { ChatContextDto, ToolDto } from "@zvs/shared";
 import { plural } from "../connections/connectionPresentation";
 import { sourceGroups, sourceKey } from "../tools/toolFilters";
@@ -196,131 +196,139 @@ export default observer(function ChatContextMeter({ store }: { readonly store: C
       </Tooltip>
       <Dropdown.Menu
         rounded="rounded-lg"
-        className="max-h-[70vh] w-85 overflow-y-auto rounded-card border border-line bg-main-900 p-3.5 text-[12px] text-main-300 shadow-pop"
+        className="w-85 rounded-card border border-line bg-main-900 p-0 text-[12px] text-main-300 shadow-pop"
       >
-        <div className="space-y-3.5">
-          <div className="space-y-2">
-            <div className="flex items-baseline gap-2">
-              <p className="flex-1 text-[13px] font-semibold text-main-50">Контекстное окно</p>
-              <span className="font-mono text-[11px] text-main-500">{summary}</span>
-              <span
-                className={`font-mono text-[12px] font-semibold ${pressured ? "text-warn" : "text-main-100"}`}
-              >
-                {percent(store.contextUsed, limit)}
-              </span>
-            </div>
-            <StackedBar
-              parts={parts.map((part) => ({ key: part.key, value: part.tokens, fill: part.fill }))}
-              total={limit}
-              className="h-2"
-            />
-            {context === null ? (
-              <p className="text-[11.5px] text-main-500">Разбивка доступна после выбора модели.</p>
-            ) : null}
-          </div>
-
-          {context !== null ? (
-            <section>
-              <div className="flex items-baseline justify-between">
-                <p className="font-semibold text-main-100">Разбивка</p>
-                <span className="max-w-40 truncate font-mono text-[11px] text-main-500">
-                  {store.model?.displayName || store.model?.externalId}
+        <ScrollArea className="max-h-[70vh] p-3.5">
+          <div className="space-y-3.5">
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-2">
+                <p className="flex-1 text-[13px] font-semibold text-main-50">Контекстное окно</p>
+                <span className="font-mono text-[11px] text-main-500">{summary}</span>
+                <span
+                  className={`font-mono text-[12px] font-semibold ${pressured ? "text-warn" : "text-main-100"}`}
+                >
+                  {percent(store.contextUsed, limit)}
                 </span>
               </div>
-              <div className="mt-1 divide-y divide-line">
-                {parts.map((part) => (
-                  <Row
-                    key={part.key}
-                    dot={part.fill}
-                    label={part.label}
-                    hint={
-                      part.key === "tools" && context.toolItems.length > 0
-                        ? String(context.toolItems.length)
-                        : part.key === "history" && context.historyMessages > 0
-                          ? messagesWord(context.historyMessages)
-                          : undefined
-                    }
-                    value={compactTokens(part.tokens)}
-                  />
-                ))}
-                <Row dot="bg-main-700" label="Свободно" value={compactTokens(free)} />
-              </div>
-              {context.trimmed > 0 ? (
-                <p className="mt-2 rounded-lg bg-warn-soft px-2.5 py-1.5 text-[11.5px] text-warn">
-                  {messagesWord(context.trimmed)} не помещаются и не попадут в следующий запрос.
+              <StackedBar
+                parts={parts.map((part) => ({
+                  key: part.key,
+                  value: part.tokens,
+                  fill: part.fill,
+                }))}
+                total={limit}
+                className="h-2"
+              />
+              {context === null ? (
+                <p className="text-[11.5px] text-main-500">
+                  Разбивка доступна после выбора модели.
                 </p>
               ) : null}
-            </section>
-          ) : null}
+            </div>
 
-          {context !== null ? <ToolUsage store={store} context={context} /> : null}
-
-          {store.providerUsage !== null || store.accountFamily === "openai" ? (
-            <section className="space-y-2">
-              <p className="font-semibold text-main-100">Лимиты провайдера</p>
-              {store.usageLoading ? (
-                <p className="text-[11.5px] text-main-500">Загрузка лимитов…</p>
-              ) : null}
-              {store.providerUsage?.windows.map((window) => (
-                <div key={window.label} className="space-y-1">
-                  <Row
-                    label={window.label}
-                    value={`${window.usedPercent.toLocaleString("ru-RU")}%`}
-                  />
-                  <StackedBar
-                    parts={[
-                      {
-                        key: "used",
-                        value: window.usedPercent,
-                        fill: window.usedPercent >= 85 ? "bg-warn" : "bg-accent-dark",
-                      },
-                    ]}
-                    total={100}
-                    className="h-1.5"
-                  />
-                  {window.resetsAt !== null ? (
-                    <p className="text-[11px] text-main-500">
-                      Обновление: {new Date(window.resetsAt).toLocaleString("ru-RU")}
-                    </p>
-                  ) : null}
+            {context !== null ? (
+              <section>
+                <div className="flex items-baseline justify-between">
+                  <p className="font-semibold text-main-100">Разбивка</p>
+                  <span className="max-w-40 truncate font-mono text-[11px] text-main-500">
+                    {store.model?.displayName || store.model?.externalId}
+                  </span>
                 </div>
-              ))}
-              {store.providerUsage?.detail || store.providerUsageError ? (
-                <p className="text-[11.5px] leading-snug text-main-500">
-                  {store.providerUsageError ?? store.providerUsage?.detail}
-                </p>
-              ) : null}
-              {store.accountFamily === "openai" ? (
-                <button
-                  type="button"
-                  onClick={() => void store.openProviderUsage()}
-                  className="text-[11.5px] text-accent-medium"
-                >
-                  Расход подписки в ChatGPT
-                </button>
-              ) : null}
-            </section>
-          ) : null}
+                <div className="mt-1 divide-y divide-line">
+                  {parts.map((part) => (
+                    <Row
+                      key={part.key}
+                      dot={part.fill}
+                      label={part.label}
+                      hint={
+                        part.key === "tools" && context.toolItems.length > 0
+                          ? String(context.toolItems.length)
+                          : part.key === "history" && context.historyMessages > 0
+                            ? messagesWord(context.historyMessages)
+                            : undefined
+                      }
+                      value={compactTokens(part.tokens)}
+                    />
+                  ))}
+                  <Row dot="bg-main-700" label="Свободно" value={compactTokens(free)} />
+                </div>
+                {context.trimmed > 0 ? (
+                  <p className="mt-2 rounded-lg bg-warn-soft px-2.5 py-1.5 text-[11.5px] text-warn">
+                    {messagesWord(context.trimmed)} не помещаются и не попадут в следующий запрос.
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
 
-          {last !== undefined ? (
-            <section>
-              <p className="font-semibold text-main-100">Статистика генерации</p>
-              <div className="mt-1 divide-y divide-line">
-                <Row label="Вход" value={compactTokens(last.tokensIn)} />
-                <Row label="Выход" value={compactTokens(last.tokensOut)} />
-                <Row label="Суммарный вход" value={compactTokens(store.sessionInput)} />
-                <Row label="Суммарный выход" value={compactTokens(store.sessionOutput)} />
-              </div>
-            </section>
-          ) : null}
+            {context !== null ? <ToolUsage store={store} context={context} /> : null}
 
-          <p className="text-[11px] leading-snug text-main-500">
-            {last !== undefined && <>{ESTIMATED_NOTE}</>}
-            {store.attachedStoreIds.length > 0
-              ? " Фрагменты из хранилищ добавляются при отправке."
-              : ""}
-          </p>
-        </div>
+            {store.providerUsage !== null || store.accountFamily === "openai" ? (
+              <section className="space-y-2">
+                <p className="font-semibold text-main-100">Лимиты провайдера</p>
+                {store.usageLoading ? (
+                  <p className="text-[11.5px] text-main-500">Загрузка лимитов…</p>
+                ) : null}
+                {store.providerUsage?.windows.map((window) => (
+                  <div key={window.label} className="space-y-1">
+                    <Row
+                      label={window.label}
+                      value={`${window.usedPercent.toLocaleString("ru-RU")}%`}
+                    />
+                    <StackedBar
+                      parts={[
+                        {
+                          key: "used",
+                          value: window.usedPercent,
+                          fill: window.usedPercent >= 85 ? "bg-warn" : "bg-accent-dark",
+                        },
+                      ]}
+                      total={100}
+                      className="h-1.5"
+                    />
+                    {window.resetsAt !== null ? (
+                      <p className="text-[11px] text-main-500">
+                        Обновление: {new Date(window.resetsAt).toLocaleString("ru-RU")}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+                {store.providerUsage?.detail || store.providerUsageError ? (
+                  <p className="text-[11.5px] leading-snug text-main-500">
+                    {store.providerUsageError ?? store.providerUsage?.detail}
+                  </p>
+                ) : null}
+                {store.accountFamily === "openai" ? (
+                  <button
+                    type="button"
+                    onClick={() => void store.openProviderUsage()}
+                    className="text-[11.5px] text-accent-medium"
+                  >
+                    Расход подписки в ChatGPT
+                  </button>
+                ) : null}
+              </section>
+            ) : null}
+
+            {last !== undefined ? (
+              <section>
+                <p className="font-semibold text-main-100">Статистика генерации</p>
+                <div className="mt-1 divide-y divide-line">
+                  <Row label="Вход" value={compactTokens(last.tokensIn)} />
+                  <Row label="Выход" value={compactTokens(last.tokensOut)} />
+                  <Row label="Суммарный вход" value={compactTokens(store.sessionInput)} />
+                  <Row label="Суммарный выход" value={compactTokens(store.sessionOutput)} />
+                </div>
+              </section>
+            ) : null}
+
+            <p className="text-[11px] leading-snug text-main-500">
+              {last !== undefined && <>{ESTIMATED_NOTE}</>}
+              {store.attachedStoreIds.length > 0
+                ? " Фрагменты из хранилищ добавляются при отправке."
+                : ""}
+            </p>
+          </div>
+        </ScrollArea>
       </Dropdown.Menu>
     </Dropdown>
   );

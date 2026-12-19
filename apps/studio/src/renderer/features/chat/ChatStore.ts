@@ -101,7 +101,7 @@ export const GENERATION_FAILED = "Не удалось получить отве�
 
 export type SidePanel = "context" | "files" | "browser" | "notes";
 export const BROWSER_NAVIGATE_TOOL = "browser.navigate";
-export const BROWSER_DOCK_MIN_WIDTH = 560;
+export const BROWSER_DOCK_MIN_WIDTH = 240;
 const BROWSER_DOCK_DEFAULT_WIDTH = 820;
 
 export interface AccountChoice {
@@ -138,8 +138,8 @@ export default class ChatStore {
   searching = false;
   private searchRevision = 0;
   private searchMatches = new Set<ConversationId>();
-  sidePanel: SidePanel = "context";
-  panelOpen = true;
+  openPanels: SidePanel[] = ["context"];
+  previewPanel: "files" | "notes" = "files";
   browserWidth = BROWSER_DOCK_DEFAULT_WIDTH;
   listOpen = true;
   pinsOpen = true;
@@ -153,6 +153,7 @@ export default class ChatStore {
   undoingCompaction = false;
   importingAttachments = false;
   private retryImages: ImageAttachmentDto[] = [];
+  private retrySelections: DocumentSelectionDto[] = [];
   private retryFiles: FileAttachmentDto[] = [];
   branching = false;
   stopping = false;
@@ -1000,24 +1001,18 @@ export default class ChatStore {
   showArtifact(messageId: MessageId, artifactId: string) {
     this.artifactTarget = { messageId, artifactId, nonce: (this.artifactTarget?.nonce ?? 0) + 1 };
   }
-  get activePanel(): SidePanel {
-    if (this.sidePanel === "files") return this.workingFolder === null ? "context" : "files";
-    return this.sidePanel;
-  }
   isPanelShown(panel: SidePanel) {
-    return this.panelOpen && this.activePanel === panel;
+    if (panel === "files" && this.workingFolder === null) return false;
+    if (panel === "notes" && this.active === null) return false;
+    return this.openPanels.includes(panel);
   }
   showPanel(panel: SidePanel) {
-    if (this.activePanel === panel) {
-      this.panelOpen = !this.panelOpen;
-      return;
-    }
-    this.sidePanel = panel;
-    this.panelOpen = true;
+    if (this.openPanels.includes(panel)) this.closePanel(panel);
+    else this.openPanel(panel);
   }
   openPanel(panel: SidePanel) {
-    this.sidePanel = panel;
-    this.panelOpen = true;
+    if (!this.openPanels.includes(panel)) this.openPanels.push(panel);
+    if (panel === "files" || panel === "notes") this.previewPanel = panel;
   }
   openNote(id: NoteId) {
     const conversationId = this.active?.id;
@@ -1025,8 +1020,8 @@ export default class ChatStore {
     this.openPanel("notes");
     void this.notes.openById(conversationId, id);
   }
-  closePanel() {
-    this.panelOpen = false;
+  closePanel(panel?: SidePanel) {
+    this.openPanels = panel === undefined ? [] : this.openPanels.filter((item) => item !== panel);
   }
   setBrowserWidth(width: number) {
     this.browserWidth = Math.max(BROWSER_DOCK_MIN_WIDTH, Math.round(width));
@@ -1296,6 +1291,7 @@ export default class ChatStore {
         this.composer.clearFilesAndImages();
         this.retryImages = [];
         this.retryFiles = [];
+        this.retrySelections = [];
         if (live !== null && this.run === null) {
           this.restore(live);
           if (this.mounted) this.subscribe();
@@ -1337,6 +1333,7 @@ export default class ChatStore {
     this.composer.clearFilesAndImages();
     this.retryImages = [];
     this.retryFiles = [];
+    this.retrySelections = [];
   }
 
   async renameConversation(id: ConversationId) {
@@ -1489,6 +1486,7 @@ export default class ChatStore {
     this.retryText = text;
     this.retryImages = images;
     this.retryFiles = files;
+    this.retrySelections = sentSelections;
     this.liveText = "";
     this.liveSources = [];
     this.liveSelections = [];
@@ -1787,8 +1785,12 @@ export default class ChatStore {
       this.composer.setText(this.retryText);
       this.composer.setImages(this.retryImages);
       this.composer.setFiles(this.retryFiles);
+      this.composer.setSelections(this.retrySelections);
       void this.send();
     }
+  }
+  get pendingUserSelections() {
+    return this.pendingTurn ? this.retrySelections : [];
   }
   get pendingUserImages() {
     return this.pendingTurn ? this.retryImages : [];

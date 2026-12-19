@@ -31,12 +31,12 @@ import { accountMark } from "../plugins/signInTypes";
 import { pluginChipLabel } from "../plugins/pluginPresentation";
 import { GOAL_EMPTY, GOAL_PLACEHOLDER } from "./goalCopy";
 import { QUEUE_HINT } from "./queueCopy";
-import SelectionChips from "./SelectionChips";
+import SelectionQuotes from "./SelectionQuotes";
 import { ImageLightbox } from "./ImageAttachments";
 import ChatAttachments from "./ChatAttachments";
 import { shouldPasteAttachments } from "./attachmentPaste";
 import { UPLOAD_FILES, LOADING_FILES } from "./imageCopy";
-import type { ImageAttachmentDto } from "@zvs/shared";
+import type { DocumentSelectionDto, ImageAttachmentDto } from "@zvs/shared";
 import type ChatStore from "./ChatStore";
 import VoiceMenu, { type VoiceBinding } from "../voice/VoiceMenu";
 import { appendDictation } from "../voice/dictation";
@@ -64,9 +64,11 @@ function insidePopup(target: HTMLElement, form: HTMLElement): boolean {
 export default observer(function ChatComposer({
   store,
   policy,
+  onOpenQuote,
   voice,
 }: {
   readonly store: ChatStore;
+  readonly onOpenQuote?: (selection: DocumentSelectionDto) => void;
   readonly policy?: ExecPolicyBinding;
   readonly voice?: VoiceBinding;
 }) {
@@ -135,6 +137,11 @@ export default observer(function ChatComposer({
           className="zvs-composer relative space-y-2 rounded-[18px] border border-line bg-tile p-2.5 shadow-card focus-within:border-line-strong"
         >
           {store.generating && <ComposerSignal />}
+          <SelectionQuotes
+            onOpen={onOpenQuote}
+            selections={store.composer.selections}
+            onRemove={store.composer.removeSelection}
+          />
           <ChatAttachments
             fullWidth
             images={store.composer.images}
@@ -146,14 +153,6 @@ export default observer(function ChatComposer({
             onRemoveFile={store.composer.removeFile}
           />
           <ImageLightbox image={preview} load={store.loadImage} close={() => setPreview(null)} />
-          {store.composer.selections.length > 0 ? (
-            <div className="px-1">
-              <SelectionChips
-                selections={store.composer.selections}
-                onRemove={store.composer.removeSelection}
-              />
-            </div>
-          ) : null}
           <ChatCommandMenu store={store} />
           {(store.attachedStoreIds.length > 0 || store.composer.hasAttachments) && (
             <div className="flex flex-wrap gap-1.5 px-1">

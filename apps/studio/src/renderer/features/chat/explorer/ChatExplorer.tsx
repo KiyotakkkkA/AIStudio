@@ -4,17 +4,17 @@ import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   mdiChevronRight,
   mdiCollapseAllOutline,
-  mdiFileOutline,
   mdiFolderAlertOutline,
   mdiFolderOpenOutline,
   mdiFolderOutline,
   mdiNotificationClearAll,
 } from "@mdi/js";
 import Button from "../../../ui/atoms/buttons/Button";
+import FileIcon from "../../../viewer/FileIcon";
 import Icon from "../../../ui/atoms/Icon";
 import IconButton from "../../../ui/atoms/buttons/IconButton";
 import EmptyState from "../../../ui/molecules/EmptyState";
-import SidePanelFrame, { type PanelHost } from "../SidePanelFrame";
+import SidePanelFrame from "../SidePanelFrame";
 import type ExplorerStore from "./ExplorerStore";
 import { useStore } from "../../../stores/useStore";
 import { openEntry, viewedPath } from "./openEntry";
@@ -22,7 +22,7 @@ import { RESTORE_FOLDER_ACCESS, folderName } from "../workingFolderCopy";
 import type { ExplorerRow } from "./ExplorerStore";
 import type { ConversationId } from "@zvs/shared";
 
-interface ExplorerHost extends PanelHost {
+interface ExplorerHost {
   readonly explorer: ExplorerStore;
   readonly explorerOwner: ConversationId | null;
   readonly workingFolder: string | null;
@@ -70,7 +70,7 @@ const ExplorerRowView = observer(function ExplorerRowView({
   readonly row: ExplorerRow;
 }) {
   const explorer = store.explorer;
-  const { viewer } = useStore();
+  const { viewer, chat } = useStore();
   const { entry, depth, expanded, loading } = row;
   const folder = entry.kind === "folder";
   const mark = explorer.markOf(entry);
@@ -86,7 +86,10 @@ const ExplorerRowView = observer(function ExplorerRowView({
       aria-expanded={folder ? expanded : undefined}
       aria-selected={open}
       title={entry.ignored ? `${entry.name} · ${IGNORED_HINT}` : entry.name}
-      onClick={() => void openEntry(explorer, viewer, store.workingFolder, entry)}
+      onClick={() => {
+        if (!folder) chat.openPanel("files");
+        void openEntry(explorer, viewer, store.workingFolder, entry);
+      }}
       className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-control pr-2 text-[12.5px] select-none ${open ? "bg-main-700 text-main-50" : "text-main-200 hover:bg-main-750"} ${focused ? "outline-1 -outline-offset-1 outline-accent-line" : ""} ${entry.ignored ? "opacity-55" : ""}`}
       style={{ paddingLeft: `${String(6 + depth * 14)}px` }}
     >
@@ -98,10 +101,11 @@ const ExplorerRowView = observer(function ExplorerRowView({
         ) : null}
       </span>
       <span className="flex-none text-main-400">
-        <Icon
-          path={folder ? (expanded ? mdiFolderOpenOutline : mdiFolderOutline) : mdiFileOutline}
-          size={15}
-        />
+        {folder ? (
+          <Icon path={expanded ? mdiFolderOpenOutline : mdiFolderOutline} size={16} />
+        ) : (
+          <FileIcon name={entry.name} />
+        )}
       </span>
       <span className="min-w-0 flex-1 truncate">{entry.name}</span>
       {loading ? <InlineSkeleton label={LOADING} className="w-10" /> : null}
@@ -119,7 +123,7 @@ const ExplorerRowView = observer(function ExplorerRowView({
 
 export default observer(function ChatExplorer({ store }: { readonly store: ExplorerHost }) {
   const explorer = store.explorer;
-  const { viewer } = useStore();
+  const { viewer, chat } = useStore();
   const conversationId = store.explorerOwner;
   const folder = store.workingFolder;
   const access = store.workingFolderAccess;
@@ -140,7 +144,10 @@ export default observer(function ChatExplorer({ store }: { readonly store: Explo
     else if (event.key === "ArrowLeft") explorer.collapseFocused();
     else {
       const row = explorer.rows.find((candidate) => candidate.entry.path === explorer.focused);
-      if (row !== undefined) void openEntry(explorer, viewer, folder, row.entry);
+      if (row !== undefined) {
+        if (row.entry.kind !== "folder") chat.openPanel("files");
+        void openEntry(explorer, viewer, folder, row.entry);
+      }
     }
   };
 
@@ -149,7 +156,6 @@ export default observer(function ChatExplorer({ store }: { readonly store: Explo
 
   return (
     <SidePanelFrame
-      store={store}
       title={folder === null ? FILES_PANEL : folderName(folder)}
       titleHint={folder ?? undefined}
       actions={

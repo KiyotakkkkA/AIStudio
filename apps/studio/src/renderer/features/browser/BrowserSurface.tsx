@@ -7,10 +7,12 @@ import { BROWSER_AREA, BROWSER_MOUNT_FAILED } from "./browserCopy";
 export default observer(function BrowserSurface({
   suspended = false,
   compact = false,
+  position,
   className = "",
 }: {
   readonly suspended?: boolean;
   readonly compact?: boolean;
+  readonly position?: string;
   readonly className?: string;
 }) {
   const { ui } = useStore();
@@ -18,6 +20,10 @@ export default observer(function BrowserSurface({
   const { backgroundBlur } = ui;
   const hidden = suspended;
   const panel = useRef<HTMLDivElement>(null);
+  const sync = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    sync.current?.();
+  }, [position]);
   const [error, setError] = useState(false);
   useLayoutEffect(() => {
     const element = panel.current;
@@ -37,11 +43,13 @@ export default observer(function BrowserSurface({
         if (!disposed) setError(true);
       });
     };
+    sync.current = update;
     const observer = new ResizeObserver(update);
     observer.observe(element);
     window.addEventListener("resize", update);
     update();
     return () => {
+      sync.current = null;
       disposed = true;
       observer.disconnect();
       window.removeEventListener("resize", update);

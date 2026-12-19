@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { mdiWrenchOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
@@ -45,11 +46,11 @@ function ToolsWorkspace() {
       )}
 
       <ToolFilters store={store} />
-      <div className="flex min-h-0 flex-1 overflow-x-auto">
+      <ScrollArea orientation="horizontal" className="flex min-h-0 flex-1">
         <ToolFilterRail store={store} />
         <ToolTable store={store} />
         <ToolDetailRail store={store} />
-      </div>
+      </ScrollArea>
     </div>
   );
 }

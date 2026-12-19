@@ -210,9 +210,11 @@ function SectionItem({ row, window }: { readonly row: SectionRow; readonly windo
                 .catch(() => setCopied(false));
             }}
           />
-          <pre className="max-h-80 overflow-auto p-3 pr-10 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-main-300">
-            {row.text}
-          </pre>
+          <ScrollArea orientation="both" className="max-h-80">
+            <pre className="p-3 pr-10 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-main-300">
+              {row.text}
+            </pre>
+          </ScrollArea>
         </div>
       ) : null}
     </li>
@@ -338,65 +340,67 @@ function HistoryCard({
       {stats.history.length === 0 ? (
         <p className="text-[12px] text-main-500">{HISTORY_EMPTY}</p>
       ) : (
-        <ul className="max-h-120 divide-y divide-line overflow-y-auto text-[12px]">
-          {stats.history.map((entry) => {
-            const carried = entry.status === "included" ? carriedRows(entry, toolLabel) : [];
-            const muted = entry.status !== "included";
-            return (
-              <li key={entry.messageId}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(entry.messageId)}
-                  className="flex w-full items-start gap-2 py-1.5 text-left hover:bg-main-850"
-                >
-                  <span className="w-24 shrink-0 text-[11px] text-main-500">
-                    {ROLE_LABELS[entry.role]}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`line-clamp-2 ${muted ? "text-main-500" : "text-main-300"}`}>
-                      {entry.text.slice(0, PREVIEW_CHARS) || "—"}
+        <ScrollArea className="max-h-120">
+          <ul className="divide-y divide-line text-[12px]">
+            {stats.history.map((entry) => {
+              const carried = entry.status === "included" ? carriedRows(entry, toolLabel) : [];
+              const muted = entry.status !== "included";
+              return (
+                <li key={entry.messageId}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(entry.messageId)}
+                    className="flex w-full items-start gap-2 py-1.5 text-left hover:bg-main-850"
+                  >
+                    <span className="w-24 shrink-0 text-[11px] text-main-500">
+                      {ROLE_LABELS[entry.role]}
                     </span>
-                    {carried.length > 0 ? (
-                      <span
-                        role="list"
-                        aria-label={HISTORY_CARRIED}
-                        className="mt-1 block space-y-0.5 text-[11px]"
-                      >
-                        {carried.map((row) => (
-                          <span
-                            key={row.key}
-                            role="listitem"
-                            className="flex min-w-0 items-center gap-1.5"
-                          >
-                            <span className="shrink-0 text-main-500">{row.kind}</span>
-                            <span className="min-w-0 flex-1 truncate text-main-400">
-                              {row.label}
-                              {row.note === "" ? null : (
-                                <span className="text-main-500"> · {row.note}</span>
-                              )}
-                            </span>
-                            <span className={`shrink-0 ${CARRIED_TONES[row.status]}`}>
-                              {row.statusLabel}
-                            </span>
-                            <span className="w-12 shrink-0 text-right font-mono text-main-500">
-                              {compactTokens(row.tokens)}
-                            </span>
-                          </span>
-                        ))}
+                    <span className="min-w-0 flex-1">
+                      <span className={`line-clamp-2 ${muted ? "text-main-500" : "text-main-300"}`}>
+                        {entry.text.slice(0, PREVIEW_CHARS) || "—"}
                       </span>
-                    ) : null}
-                  </span>
-                  <Chip tone={entry.status === "included" ? "accent" : "neutral"}>
-                    {STATUS_LABELS[entry.status]}
-                  </Chip>
-                  <span className="w-12 shrink-0 text-right font-mono text-[11px] text-main-400">
-                    {compactTokens(entry.tokens)}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                      {carried.length > 0 ? (
+                        <span
+                          role="list"
+                          aria-label={HISTORY_CARRIED}
+                          className="mt-1 block space-y-0.5 text-[11px]"
+                        >
+                          {carried.map((row) => (
+                            <span
+                              key={row.key}
+                              role="listitem"
+                              className="flex min-w-0 items-center gap-1.5"
+                            >
+                              <span className="shrink-0 text-main-500">{row.kind}</span>
+                              <span className="min-w-0 flex-1 truncate text-main-400">
+                                {row.label}
+                                {row.note === "" ? null : (
+                                  <span className="text-main-500"> · {row.note}</span>
+                                )}
+                              </span>
+                              <span className={`shrink-0 ${CARRIED_TONES[row.status]}`}>
+                                {row.statusLabel}
+                              </span>
+                              <span className="w-12 shrink-0 text-right font-mono text-main-500">
+                                {compactTokens(row.tokens)}
+                              </span>
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
+                    </span>
+                    <Chip tone={entry.status === "included" ? "accent" : "neutral"}>
+                      {STATUS_LABELS[entry.status]}
+                    </Chip>
+                    <span className="w-12 shrink-0 text-right font-mono text-[11px] text-main-400">
+                      {compactTokens(entry.tokens)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </ScrollArea>
       )}
       {attached ? <p className="mt-2 text-[11px] text-main-500">{HISTORY_SOURCES}</p> : null}
     </Card>

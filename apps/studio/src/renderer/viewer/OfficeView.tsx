@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
+import useViewerZoom from "./useViewerZoom";
 import type ViewerStore from "../stores/ViewerStore";
 import GridView from "./GridView";
 import { readSlides, readWorkbook, type Sheet, type Slide } from "./ooxml";
@@ -85,7 +86,7 @@ export const DocxView = observer(function DocxView({
   readonly viewer: ViewerStore;
   readonly bytes: Uint8Array;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useViewerZoom(viewer);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [version, setVersion] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -172,7 +173,7 @@ export const DocxView = observer(function DocxView({
           {RENDERING}
         </p>
       ) : null}
-      <div ref={bodyRef} style={{ zoom: viewer.zoom }} />
+      <div data-zoom-content ref={bodyRef} style={{ zoom: viewer.zoom }} />
     </ScrollArea>
   );
 });
@@ -197,10 +198,11 @@ export const SheetView = observer(function SheetView({
   const sheet = sheets[index]!;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div
+      <ScrollArea
+        orientation="horizontal"
         role="tablist"
         aria-label={SHEETS_LABEL}
-        className="flex flex-none gap-1 overflow-x-auto border-b border-line bg-main-900 px-3 py-1.5"
+        className="flex flex-none gap-1 border-b border-line bg-main-900 px-3 py-1.5"
       >
         {sheets.map((item, position) => (
           <button
@@ -214,7 +216,7 @@ export const SheetView = observer(function SheetView({
             {item.name}
           </button>
         ))}
-      </div>
+      </ScrollArea>
       <GridView key={index} viewer={viewer} rows={sheet.rows} page={index + 1} />
     </div>
   );
@@ -227,9 +229,9 @@ export const SlidesView = observer(function SlidesView({
   readonly viewer: ViewerStore;
   readonly bytes: Uint8Array;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const loaded = useLoaded<Slide[]>(() => readSlides(bytes), bytes);
+  const scrollerRef = useViewerZoom(viewer, loaded.state === "ready");
   const slides = loaded.state === "ready" ? loaded.value : [];
   const version = loaded.state === "ready" ? 1 : 0;
   useEffect(() => {
@@ -250,9 +252,10 @@ export const SlidesView = observer(function SlidesView({
       className="min-h-0 flex-1 bg-main-850 px-5 py-5"
     >
       <div
+        data-zoom-content
         ref={rootRef}
         className="mx-auto flex max-w-180 flex-col gap-4"
-        style={{ fontSize: `${String(Math.round(viewer.zoom * 100))}%` }}
+        style={{ zoom: viewer.zoom }}
       >
         {slides.length === 0 ? (
           <p className="text-center text-[13px] text-main-400">{EMPTY_DOCUMENT}</p>

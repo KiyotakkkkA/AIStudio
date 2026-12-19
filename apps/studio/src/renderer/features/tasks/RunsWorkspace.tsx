@@ -64,7 +64,7 @@ export default observer(function RunsWorkspace() {
         }
       />
 
-      <div className="mosaic-filters">
+      <ScrollArea orientation="horizontal" className="mosaic-filters">
         <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
           Период
         </p>
@@ -77,9 +77,9 @@ export default observer(function RunsWorkspace() {
             onClick={() => store.setRange(range.key)}
           />
         ))}
-      </div>
-      <div className="flex min-h-0 flex-1 overflow-x-auto">
-        <aside aria-label="Фильтры истории" className="mosaic-facets">
+      </ScrollArea>
+      <ScrollArea orientation="horizontal" className="flex min-h-0 flex-1">
+        <ScrollArea role="complementary" aria-label="Фильтры истории" className="mosaic-facets">
           <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
             Статус
           </p>
@@ -112,7 +112,7 @@ export default observer(function RunsWorkspace() {
                 onClick={() => store.toggleKind(kind)}
               />
             ))}
-        </aside>
+        </ScrollArea>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {store.error === null ? null : (
@@ -174,7 +174,7 @@ export default observer(function RunsWorkspace() {
         </div>
 
         <RunDetailPanel store={store} />
-      </div>
+      </ScrollArea>
     </div>
   );
 });

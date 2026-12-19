@@ -2,7 +2,7 @@ import { useState, type PointerEvent } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { mdiArrowLeft, mdiClose, mdiFileAlertOutline, mdiFileOutline } from "@mdi/js";
-import Icon from "../../../ui/atoms/Icon";
+import FileIcon from "../../../viewer/FileIcon";
 import IconButton from "../../../ui/atoms/buttons/IconButton";
 import SegmentedControl from "../../../ui/atoms/SegmentedControl";
 import EmptyState from "../../../ui/molecules/EmptyState";
@@ -94,17 +94,17 @@ export default observer(function ExplorerFileView({
     <section
       aria-label={FILE_VIEW_LABEL}
       style={{ width: `${String(explorer.viewWidth)}px` }}
-      className="relative flex min-h-0 min-w-0 flex-col border-l border-line bg-main-900 max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
+      className="relative flex min-h-0 min-w-0 flex-col border-l border-line bg-main-900 @max-[820px]/reading:absolute @max-[820px]/reading:inset-0 @max-[820px]/reading:z-20 @max-[820px]/reading:w-auto! @max-[820px]/reading:border-l-0"
     >
       <div
         role="separator"
         aria-orientation="vertical"
         aria-label={RESIZE_VIEW}
         onPointerDown={startResize}
-        className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-accent-line max-[1250px]:hidden"
+        className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-accent-line @max-[820px]/reading:hidden"
       />
       <div className="flex h-14 flex-none items-center gap-2 px-4">
-        <span className="min-[1251px]:hidden">
+        <span className="@min-[820px]/reading:hidden">
           <IconButton
             label={backLabel}
             tooltip="bottom-center"
@@ -113,7 +113,7 @@ export default observer(function ExplorerFileView({
             onClick={explorer.closeFile}
           />
         </span>
-        <Icon path={mdiFileOutline} size={15} />
+        <FileIcon name={path} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-mono text-[12.5px] text-main-100" title={path}>
             {path}

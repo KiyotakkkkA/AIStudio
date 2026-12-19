@@ -91,7 +91,7 @@ const DialogArtifacts = observer(function DialogArtifacts({
 
 export default observer(function RunContext({ store }: { readonly store: ChatStore }) {
   return (
-    <SidePanelFrame store={store} title={CONTEXT_PANEL}>
+    <SidePanelFrame title={CONTEXT_PANEL}>
       <ScrollArea className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-1 pb-4.5">
         <GoalPlan store={store} />
         <DialogArtifacts store={store} />

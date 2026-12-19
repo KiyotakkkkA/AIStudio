@@ -139,7 +139,7 @@ test("the folder name is the last path segment", () => {
   expect(folderName("/home/me/notes")).toBe("notes");
 });
 
-test("the active panel button hides the panel and the other one switches it", async () => {
+test("panel buttons toggle independently", async () => {
   const { bridge, store } = setup();
   await store.mount();
   bridge.handle("chat.conversations.get", () => bound("granted").conversation);
@@ -153,9 +153,9 @@ test("the active panel button hides the panel and the other one switches it", as
   expect(store.isPanelShown("context")).toBe(false);
   store.showPanel("context");
   expect(store.isPanelShown("context")).toBe(true);
-  expect(store.isPanelShown("files")).toBe(false);
+  expect(store.isPanelShown("files")).toBe(true);
   store.showPanel("context");
-  expect(store.panelOpen).toBe(false);
+  expect(store.openPanels).toEqual(["files"]);
 });
 
 test("the conversation list hides and shows again", () => {

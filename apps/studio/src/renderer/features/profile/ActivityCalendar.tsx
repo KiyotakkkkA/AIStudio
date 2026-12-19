@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useState } from "react";
 import type { ChatActivityDto } from "@zvs/shared";
 import SegmentedControl from "../../ui/atoms/SegmentedControl";
@@ -65,7 +66,7 @@ export default function ActivityCalendar({ activity }: { readonly activity: Chat
           onChange={setView}
         />
       </div>
-      <div className="overflow-x-auto">
+      <ScrollArea orientation="horizontal">
         <div className="min-w-130">
           <div className="grid gap-0.75" style={columns}>
             {weeks.map(({ days, start, value }, index) => (
@@ -104,7 +105,7 @@ export default function ActivityCalendar({ activity }: { readonly activity: Chat
             ))}
           </div>
         </div>
-      </div>
+      </ScrollArea>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-main-400">
         {view === "daily" && (
           <div className="flex items-center gap-1">

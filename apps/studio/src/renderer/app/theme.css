@@ -334,8 +334,7 @@ body {
 }
 
 ::selection {
-  background: var(--color-accent-soft);
-  color: var(--color-main-50);
+  background-color: var(--color-accent-soft);
 }
 
 /* Inset so scroll containers never clip it; text fields draw their own focus border. */
@@ -362,7 +361,6 @@ select:focus-visible,
   align-items: center;
   gap: 8px;
   flex: none;
-  overflow-x: auto;
   padding: 2px 20px 12px;
 }
 .mosaic-filters > p {
@@ -393,7 +391,6 @@ select:focus-visible,
   width: clamp(11rem, 15vw, 15rem);
   margin: 0 8px 16px 16px;
   padding: 12px;
-  overflow-y: auto;
   background: var(--color-window-section);
   border-radius: var(--radius-card);
 }
@@ -590,10 +587,9 @@ select:focus-visible,
 
 .chat-workspace-grid {
   --chat-list-width: 0px;
-  --chat-right-width: 0px;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: var(--chat-list-width) minmax(0, 1fr) var(--chat-right-width);
+  grid-template-columns: var(--chat-list-width) minmax(0, 1fr);
   transition: grid-template-columns 220ms cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -606,28 +602,12 @@ select:focus-visible,
   --chat-list-width: 264px;
 }
 
-.chat-workspace-grid[data-right-open="true"] {
-  --chat-right-width: 304px;
-}
-
 :root[data-motion="reduced"] .chat-workspace-grid {
   transition-duration: 160ms;
 }
 
 :root[data-motion="none"] .chat-workspace-grid {
   transition-duration: 0ms;
-}
-
-@media (width < 1250px) {
-  .chat-workspace-grid[data-right-open="true"] {
-    --chat-right-width: 240px;
-  }
-}
-
-@media (width < 1100px) {
-  .chat-workspace-grid[data-right-open="true"] {
-    --chat-right-width: 0px;
-  }
 }
 
 @media (max-width: 850px) {
@@ -687,11 +667,6 @@ select:focus-visible,
     cursor: default;
   }
 
-  ::selection {
-    background: rgb(229 117 50 / 0.3);
-    color: transparent;
-  }
-
   br::selection {
     background: transparent;
   }
@@ -714,8 +689,9 @@ select:focus-visible,
   background-color: rgb(229 117 50 / 0.55);
 }
 
+::highlight(zvs-chat-quote),
 ::highlight(zvs-viewer-passage) {
-  background-color: rgb(229 117 50 / 0.22);
+  background-color: color-mix(in srgb, var(--color-accent-medium) 32%, transparent);
 }
 
 .zvs-docx .docx-wrapper {
@@ -751,8 +727,6 @@ select:focus-visible,
 
 .zvs-chat-markdown .katex-display {
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
   padding-block: 0.25em;
 }
 

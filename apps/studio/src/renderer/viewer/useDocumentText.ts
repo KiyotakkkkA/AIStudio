@@ -7,7 +7,14 @@ import {
   clearPaint,
   paint,
 } from "./highlights";
-import { findMatches, locatePassage, rangeAt, rangeOffsets, textNodes } from "./viewerModel";
+import {
+  findMatches,
+  locatePassage,
+  quoteRange,
+  rangeAt,
+  rangeOffsets,
+  textNodes,
+} from "./viewerModel";
 
 export const PAGE_ATTRIBUTE = "data-viewer-page";
 
@@ -81,6 +88,7 @@ export function useDocumentText(
   const query = viewer.query;
   const matchIndex = viewer.matchIndex;
   const passage = viewer.passage;
+  const quote = viewer.quote;
 
   useSelectionCapture(viewer, root);
 
@@ -113,15 +121,26 @@ export function useDocumentText(
       paint(PASSAGE_HIGHLIGHT, []);
       return;
     }
-    const full = textNodes(element)
-      .map((node) => node.data)
-      .join("");
-    const located = locatePassage(full, passage);
-    const range = located === null ? null : rangeAt(element, located.start, located.end);
+    const scope = quote?.page
+      ? (element.querySelector(`[${PAGE_ATTRIBUTE}="${String(quote.page)}"]`) ?? element)
+      : element;
+    const located = quote ? null : locatePassage(element.textContent ?? "", passage);
+    const range = quote
+      ? quoteRange([scope], quote)
+      : located
+        ? rangeAt(element, located.start, located.end)
+        : null;
     paint(PASSAGE_HIGHLIGHT, range === null ? [] : [range]);
     if (range !== null && scroller.current !== null && passageShown.current !== passage) {
       passageShown.current = passage;
-      scrollRangeIntoView(scroller.current, range);
+      // Let the initial page navigation finish before positioning the fragment.
+      const frame = requestAnimationFrame(() => {
+        if (scroller.current) scrollRangeIntoView(scroller.current, range);
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        passageShown.current = null;
+      };
     }
-  }, [root, scroller, passage, version]);
+  }, [root, scroller, passage, version, quote]);
 }

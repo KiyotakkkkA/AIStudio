@@ -272,6 +272,24 @@ export function rangeAt(root: Node, start: number, end: number): Range | null {
   return null;
 }
 
+export function quoteRange(
+  roots: readonly Node[],
+  quote: TextRange & { readonly text: string },
+): Range | null {
+  // PDF text layers omit the line breaks inserted by the native selection.
+  const compact = (value: string) => value.replace(/[s­]+/gu, "");
+  const expected = compact(quote.text);
+  for (const root of roots) {
+    const saved = rangeAt(root, quote.start, quote.end);
+    if (saved && compact(clipSelection(saved.toString())) === expected) return saved;
+  }
+  for (const root of roots) {
+    const found = locatePassage(root.textContent ?? "", quote.text);
+    if (found) return rangeAt(root, found.start, found.end);
+  }
+  return null;
+}
+
 const SELECTION_TEXT_LIMIT = 8000;
 
 export function clipSelection(text: string): string {

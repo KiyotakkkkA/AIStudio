@@ -228,7 +228,7 @@ test("arrow keys move focus through visible rows and expand folders", async () =
   expect(store.focused).toBe("docs");
 });
 
-test("the side panel falls back to the run context without a working folder", async () => {
+test("the file panel waits for a working folder and leaves context open", async () => {
   const saved = provider();
   const conversation = ConversationDetailDto.parse({
     id: CONVERSATION,
@@ -255,24 +255,22 @@ test("the side panel falls back to the run context without a working folder", as
   await chat.select(conversation.id);
 
   chat.showPanel("files");
-  expect(chat.activePanel).toBe("context");
+  expect(chat.isPanelShown("context")).toBe(true);
+  expect(chat.isPanelShown("files")).toBe(false);
 
   current = ConversationDetailDto.parse(bound);
   await chat.select(conversation.id);
-  expect(chat.activePanel).toBe("files");
-  expect(chat.panelOpen).toBe(true);
+  expect(chat.isPanelShown("files")).toBe(true);
   chat.showPanel("files");
-  expect(chat.panelOpen).toBe(false);
-  chat.showPanel("context");
-  expect(chat.activePanel).toBe("context");
-  expect(chat.panelOpen).toBe(true);
+  expect(chat.isPanelShown("files")).toBe(false);
+  expect(chat.isPanelShown("context")).toBe(true);
   chat.closePanel();
-  expect(chat.panelOpen).toBe(false);
+  expect(chat.openPanels).toEqual([]);
   chat.showPanel("browser");
   expect(chat.isPanelShown("browser")).toBe(true);
   expect(chat.isPanelShown("context")).toBe(false);
   chat.showPanel("browser");
-  expect(chat.panelOpen).toBe(false);
+  expect(chat.openPanels).toEqual([]);
   chat.setBrowserWidth(100);
   expect(chat.browserWidth).toBe(BROWSER_DOCK_MIN_WIDTH);
   chat.dispose();

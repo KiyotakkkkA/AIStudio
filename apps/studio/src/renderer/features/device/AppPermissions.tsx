@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { observer } from "mobx-react-lite";
-import { InputCheckBox } from "@kiyotakkkka/zvs-uikit-lib";
+import { ScrollArea, InputCheckBox } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   mdiArrowLeft,
   mdiApplicationOutline,
@@ -94,7 +94,7 @@ const AddPermission = observer(function AddPermission() {
       {store.draftScope === "conversation" ? (
         <fieldset className="m-0 min-w-0 rounded-control border border-line p-1.5">
           <legend className="mx-1.5 px-1 text-[12px] text-main-400">Диалоги</legend>
-          <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+          <ScrollArea className="flex max-h-72 flex-col gap-1">
             {store.conversations.length === 0 ? (
               <p className="m-0 px-3 py-4 text-[12px] text-main-500">{APP_DIALOGS_EMPTY}</p>
             ) : (
@@ -129,7 +129,7 @@ const AddPermission = observer(function AddPermission() {
                 );
               })
             )}
-          </div>
+          </ScrollArea>
         </fieldset>
       ) : null}
       <div className="flex justify-end gap-2">
@@ -282,7 +282,7 @@ export default observer(function AppPermissions({
             ] as const
           ).map(([scope, title]) => (
             <PreferenceContainer key={scope} title={title}>
-              <div className="overflow-x-auto">
+              <ScrollArea orientation="horizontal">
                 <table className="w-full text-left text-[12px]">
                   <thead className="text-main-500">
                     <tr>
@@ -325,7 +325,7 @@ export default observer(function AppPermissions({
                       })}
                   </tbody>
                 </table>
-              </div>
+              </ScrollArea>
             </PreferenceContainer>
           ))}
         </PreferenceContainer>

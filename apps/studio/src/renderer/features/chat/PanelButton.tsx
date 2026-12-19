@@ -4,7 +4,7 @@ export default function PanelButton({
   label,
   path,
   active,
-  activeClassName = "bg-main-700 text-main-50",
+  activeClassName = "bg-accent-soft text-accent-light hover:bg-accent-soft",
   onClick,
 }: {
   readonly label: string;

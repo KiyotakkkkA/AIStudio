@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
+import useViewerZoom from "./useViewerZoom";
 import type ViewerStore from "../stores/ViewerStore";
 import { columnCount, columnName, columnWidths, isNumeric, rowMatches } from "./csv";
 import { EMPTY_DOCUMENT } from "./viewerCopy";
@@ -23,7 +24,8 @@ function GridView({
   readonly source?: string | null;
   readonly page?: number | null;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useViewerZoom(viewer, rows.length > 0);
+  const rowHeight = ROW_HEIGHT * viewer.zoom;
   const rootRef = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState({ top: 0, height: 600 });
   const columns = Math.min(COLUMNS_SHOWN, columnCount(rows));
@@ -61,7 +63,7 @@ function GridView({
     const target = current ?? (passageRow >= 0 ? passageRow : undefined);
     const scroller = scrollerRef.current;
     if (target === undefined || scroller === null) return;
-    scroller.scrollTo({ top: Math.max(0, target * ROW_HEIGHT - scroller.clientHeight / 3) });
+    scroller.scrollTo({ top: Math.max(0, target * rowHeight - scroller.clientHeight / 3) });
   }, [current, passageRow]);
 
   const locate = useMemo(
@@ -73,8 +75,8 @@ function GridView({
   if (rows.length === 0)
     return <p className="m-auto px-6 text-center text-[13px] text-main-400">{EMPTY_DOCUMENT}</p>;
 
-  const first = Math.max(0, Math.floor(frame.top / ROW_HEIGHT) - OVERSCAN);
-  const last = Math.min(rows.length, Math.ceil((frame.top + frame.height) / ROW_HEIGHT) + OVERSCAN);
+  const first = Math.max(0, Math.floor(frame.top / rowHeight) - OVERSCAN);
+  const last = Math.min(rows.length, Math.ceil((frame.top + frame.height) / rowHeight) + OVERSCAN);
   const template = `${String(ROW_HEADER_WIDTH)}px ${widths.map((width) => `${String(width)}px`).join(" ")}`;
   const total = ROW_HEADER_WIDTH + widths.reduce((sum, width) => sum + width, 0);
   const line = "border-r border-b border-line";
@@ -90,11 +92,13 @@ function GridView({
       }}
     >
       <div
+        data-zoom-content
         ref={rootRef}
         {...(page === null ? {} : { [PAGE_ATTRIBUTE]: page })}
         role="table"
         className="relative text-[12.5px] text-main-100"
         style={{
+          zoom: viewer.zoom,
           width: `${String(total)}px`,
           height: `${String((rows.length + 1) * ROW_HEIGHT)}px`,
         }}

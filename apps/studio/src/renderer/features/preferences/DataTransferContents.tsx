@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { observer } from "mobx-react-lite";
 import {
   mdiBookOpenPageVariantOutline,
@@ -83,18 +84,20 @@ export default observer(function DataTransferContents({
                       {item.count.toLocaleString("ru-RU")}
                     </span>
                   </summary>
-                  <ul className="m-0 max-h-64 list-none divide-y divide-line overflow-y-auto border-t border-line px-3 py-1">
-                    {item.names.map((name, index) => (
-                      <li key={index} className="py-2 text-main-300 wrap-break-word">
-                        {name}
-                      </li>
-                    ))}
-                    {item.count > item.names.length ? (
-                      <li className="py-2 text-main-500">
-                        Ещё {dataObjectCount(item.count - item.names.length)}
-                      </li>
-                    ) : null}
-                  </ul>
+                  <ScrollArea className="max-h-64">
+                    <ul className="m-0 list-none divide-y divide-line border-t border-line px-3 py-1">
+                      {item.names.map((name, index) => (
+                        <li key={index} className="py-2 text-main-300 wrap-break-word">
+                          {name}
+                        </li>
+                      ))}
+                      {item.count > item.names.length ? (
+                        <li className="py-2 text-main-500">
+                          Ещё {dataObjectCount(item.count - item.names.length)}
+                        </li>
+                      ) : null}
+                    </ul>
+                  </ScrollArea>
                 </details>
               )}
             </div>

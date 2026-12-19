@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useEffect } from "react";
 import { observer } from "mobx-react-lite";
 import { mdiMagnify, mdiViewGridOutline } from "@mdi/js";
@@ -95,7 +96,7 @@ function GalleryWorkspace() {
           />
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5">
+        <ScrollArea className="flex min-h-0 flex-1 flex-col gap-6 px-6 py-5">
           {sections.map((section) => (
             <section key={section.kind} aria-label={section.label} className="flex flex-col gap-3">
               <h2 className="m-0 flex items-baseline gap-2 text-[17px] font-semibold text-main-50">
@@ -111,7 +112,7 @@ function GalleryWorkspace() {
               </ul>
             </section>
           ))}
-        </div>
+        </ScrollArea>
       )}
     </div>
   );

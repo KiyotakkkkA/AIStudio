@@ -84,7 +84,7 @@ export default observer(function DownloadsWorkspace() {
       />
 
       <DownloadFilters store={store} />
-      <div className="flex min-h-0 flex-1 overflow-x-auto">
+      <ScrollArea orientation="horizontal" className="flex min-h-0 flex-1">
         <DownloadFilterRail store={store} />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -240,7 +240,7 @@ export default observer(function DownloadsWorkspace() {
         </div>
 
         <DownloadDetailRail store={store} />
-      </div>
+      </ScrollArea>
     </div>
   );
 });

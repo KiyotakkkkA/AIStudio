@@ -90,17 +90,17 @@ export default observer(function NoteView({ notes }: { readonly notes: NotesStor
     <section
       aria-label={NOTE_VIEW_LABEL}
       style={{ width: `${String(notes.viewWidth)}px` }}
-      className="relative flex min-h-0 min-w-0 flex-col border-l border-line bg-main-900 max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
+      className="relative flex min-h-0 min-w-0 flex-col border-l border-line bg-main-900 @max-[820px]/reading:absolute @max-[820px]/reading:inset-0 @max-[820px]/reading:z-20 @max-[820px]/reading:w-auto! @max-[820px]/reading:border-l-0"
     >
       <div
         role="separator"
         aria-orientation="vertical"
         aria-label={RESIZE_VIEW}
         onPointerDown={startResize}
-        className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-accent-line max-[1250px]:hidden"
+        className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-accent-line @max-[820px]/reading:hidden"
       />
       <div className="flex h-14 flex-none items-center gap-2 px-4">
-        <span className="min-[1251px]:hidden">
+        <span className="@min-[820px]/reading:hidden">
           <IconButton
             label={NOTE_BACK}
             tooltip="bottom-center"

@@ -58,6 +58,7 @@ export default class ConversationVm {
     const duplicate = this.selections.some(
       (item) =>
         item.documentId === selection.documentId &&
+        item.messageId === selection.messageId &&
         item.page === selection.page &&
         item.start === selection.start &&
         item.end === selection.end,

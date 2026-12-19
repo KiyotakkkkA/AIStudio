@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
+import useViewerZoom from "./useViewerZoom";
 import type ViewerStore from "../stores/ViewerStore";
 import type { PdfDocument } from "./pdf";
 import { RENDERING, RENDER_FAILED } from "./viewerCopy";
@@ -18,6 +19,7 @@ import {
   locatePassage,
   pageAt,
   pageLayout,
+  quoteRange,
   rangeAt,
   visiblePages,
   type PageSize,
@@ -110,7 +112,7 @@ const PdfPageView = memo(function PdfPageView({
 });
 
 function PdfView({ viewer, bytes }: { readonly viewer: ViewerStore; readonly bytes: Uint8Array }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useViewerZoom(viewer);
   const rootRef = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PdfDocument | null>(null);
   const [sizes, setSizes] = useState<PageSize[]>([]);
@@ -149,7 +151,10 @@ function PdfView({ viewer, bytes }: { readonly viewer: ViewerStore; readonly byt
     };
   }, [bytes, viewer]);
 
-  const needsText = viewer.query.trim().length > 0 || viewer.passage !== null;
+  const quote = viewer.quote;
+  const quotedPage = quote?.page ?? null;
+  const needsText =
+    viewer.query.trim().length > 0 || (viewer.passage !== null && quotedPage === null);
   useEffect(() => {
     if (pdf === null || texts !== null || !needsText) return;
     let cancelled = false;
@@ -191,11 +196,13 @@ function PdfView({ viewer, bytes }: { readonly viewer: ViewerStore; readonly byt
   const layout = useMemo(() => pageLayout(sizes, scale), [sizes, scale]);
   const visible = visiblePages(layout, frame.top, frame.height || 800);
 
+  const handledRequest = useRef<typeof viewer.pageRequest>(null);
   const request = viewer.pageRequest;
   useEffect(() => {
     const scroller = scrollerRef.current;
     const slot = request === null ? undefined : layout.slots[request.page - 1];
-    if (scroller === null || slot === undefined) return;
+    if (scroller === null || slot === undefined || handledRequest.current === request) return;
+    handledRequest.current = request;
     scroller.scrollTo({ top: slot.top - 8 });
   }, [request, layout]);
 
@@ -225,7 +232,7 @@ function PdfView({ viewer, bytes }: { readonly viewer: ViewerStore; readonly byt
   }, [viewer, current]);
 
   const passage = useMemo(() => {
-    if (texts === null || viewer.passage === null) return null;
+    if (quotedPage !== null || texts === null || viewer.passage === null) return null;
     const order = [viewer.page - 1, ...texts.keys()].filter(
       (index, position, list) =>
         index >= 0 && index < texts.length && list.indexOf(index) === position,
@@ -235,7 +242,7 @@ function PdfView({ viewer, bytes }: { readonly viewer: ViewerStore; readonly byt
       if (located !== null) return { ...located, page: index + 1 };
     }
     return null;
-  }, [texts, viewer.passage, viewer.page]);
+  }, [texts, viewer.passage, viewer.page, quotedPage]);
 
   useEffect(() => {
     if (passage === null || passageShown.current === viewer.passage) return;
@@ -262,8 +269,14 @@ function PdfView({ viewer, bytes }: { readonly viewer: ViewerStore; readonly byt
       matchShown.current = key;
       scrollRangeIntoView(scroller, focused[0]);
     }
-    paint(PASSAGE_HIGHLIGHT, passage === null ? [] : ranges([passage]));
-  }, [viewer, layers, matches, current, passage]);
+    const layer = quotedPage === null ? undefined : layers.get(quotedPage);
+    const selected = quote && layer ? quoteRange([layer], quote) : null;
+    paint(PASSAGE_HIGHLIGHT, selected ? [selected] : passage === null ? [] : ranges([passage]));
+    if (selected && scroller && quote && passageShown.current !== quote.text) {
+      passageShown.current = quote.text;
+      scrollRangeIntoView(scroller, selected);
+    }
+  }, [viewer, layers, matches, current, passage, quote, quotedPage]);
 
   useSelectionCapture(viewer, rootRef);
 
@@ -287,6 +300,7 @@ function PdfView({ viewer, bytes }: { readonly viewer: ViewerStore; readonly byt
         </p>
       ) : (
         <div
+          data-zoom-content
           ref={rootRef}
           className="relative mx-auto"
           style={{

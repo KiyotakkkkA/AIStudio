@@ -1,3 +1,4 @@
+import { useStore } from "../../../stores/useStore";
 import { useEffect } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
@@ -10,7 +11,7 @@ import Skeleton from "../../../ui/atoms/Skeleton";
 import Alert from "../../../ui/molecules/Alert";
 import EmptyState from "../../../ui/molecules/EmptyState";
 import { LoadingStatus } from "../../../ui/molecules/LoadingSkeleton";
-import SidePanelFrame, { type PanelHost } from "../SidePanelFrame";
+import SidePanelFrame from "../SidePanelFrame";
 import type NotesStore from "./NotesStore";
 import {
   NOTE_INVALID,
@@ -25,12 +26,13 @@ import {
   noteDate,
 } from "./notesCopy";
 
-interface NotesHost extends PanelHost {
+interface NotesHost {
   readonly notes: NotesStore;
   readonly active: { readonly id: ConversationId } | null;
 }
 
 export default observer(function NotesPanel({ store }: { readonly store: NotesHost }) {
+  const { viewer, chat } = useStore();
   const notes = store.notes;
   const conversationId = store.active?.id ?? null;
 
@@ -41,7 +43,6 @@ export default observer(function NotesPanel({ store }: { readonly store: NotesHo
 
   return (
     <SidePanelFrame
-      store={store}
       title={NOTES_PANEL}
       actions={
         <IconButton
@@ -91,7 +92,11 @@ export default observer(function NotesPanel({ store }: { readonly store: NotesHo
                     type="button"
                     title={note.path}
                     aria-current={open ? "true" : undefined}
-                    onClick={() => void notes.open(note.name)}
+                    onClick={() => {
+                      viewer.close();
+                      chat.openPanel("notes");
+                      void notes.open(note.name);
+                    }}
                     className={`flex w-full cursor-pointer items-start gap-2 rounded-control px-2 py-1.5 text-left ${open ? "bg-main-700 text-main-50" : "text-main-200 hover:bg-main-750"}`}
                   >
                     <span

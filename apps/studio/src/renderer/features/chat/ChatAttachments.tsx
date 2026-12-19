@@ -125,7 +125,8 @@ export default function ChatAttachments({
 
   return (
     <ScrollArea
-      className={`max-w-full overflow-x-auto overscroll-x-contain ${fullWidth ? "w-full" : "w-fit"}`}
+      orientation="horizontal"
+      className={`max-w-full overscroll-x-contain ${fullWidth ? "w-full" : "w-fit"}`}
       style={
         !fullWidth && files.length + images.length > VISIBLE_ATTACHMENTS
           ? { maxWidth: `min(100%, ${visibleWidth}px)` }

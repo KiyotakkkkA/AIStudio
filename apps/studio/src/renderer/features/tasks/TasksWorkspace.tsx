@@ -71,7 +71,7 @@ export default observer(function TasksWorkspace() {
       />
 
       <TaskFilters store={store} />
-      <div className="flex min-h-0 flex-1 overflow-x-auto">
+      <ScrollArea orientation="horizontal" className="flex min-h-0 flex-1">
         <TaskFilterRail store={store} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {store.error === null ? null : (
@@ -132,7 +132,7 @@ export default observer(function TasksWorkspace() {
           </ScrollArea>
         </div>
         <TaskDetailRail store={store} />
-      </div>
+      </ScrollArea>
     </div>
   );
 });

@@ -260,7 +260,6 @@ kbd {
   flex: 1;
   margin: 0 -12px;
   padding: 4px 12px 8px;
-  overflow-y: auto;
   overscroll-behavior: contain;
 }
 .feed-empty {

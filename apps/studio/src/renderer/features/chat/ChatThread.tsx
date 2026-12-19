@@ -1,4 +1,6 @@
 import { ImageLightbox } from "./ImageAttachments";
+import useQuoteNavigation from "./useQuoteNavigation";
+import SelectionQuotes from "./SelectionQuotes";
 import ChatAttachments from "./ChatAttachments";
 import type { ImageAttachmentDto } from "@zvs/shared";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -46,7 +48,6 @@ import { shouldPinToBottom } from "./scroll";
 import { commandText } from "./chatCommands";
 import type ChatStore from "./ChatStore";
 import { CONTEXT_PANEL, FILES_PANEL, PANEL_GROUP_LABEL } from "./explorer/explorerCopy";
-import TerminalDock from "../terminal/TerminalDock";
 import BackgroundShellsIndicator from "../backgroundShells/BackgroundShellsIndicator";
 import { TERMINAL_PANEL } from "../terminal/terminalCopy";
 import { BROWSER_PANEL } from "../browser/browserCopy";
@@ -91,6 +92,7 @@ export default observer(function ChatThread({
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const openQuote = useQuoteNavigation(store, viewport, pinned);
   const [jump, setJump] = useState(false);
   const answerSelections = questionSelections(store.active?.messages ?? []);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -180,7 +182,7 @@ export default observer(function ChatThread({
         duration: 1600,
         easing: "ease-out",
       });
-    if (window.matchMedia?.("(max-width: 1100px)").matches) store.closePanel();
+    if (window.matchMedia?.("(max-width: 1100px)").matches) store.closePanel("context");
   }, [artifactTarget, level, store]);
   useEffect(() => {
     if (!content.current || typeof ResizeObserver === "undefined") return;
@@ -193,9 +195,9 @@ export default observer(function ChatThread({
   return (
     <section
       aria-label="Лента чата"
-      className={`flex min-h-0 flex-1 flex-col ${store.isPanelShown("browser") ? "min-w-90" : "min-w-0"}`}
+      className="@container/thread flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <header className="flex h-14 shrink-0 items-center gap-2.5 px-6">
+      <header className="flex h-14 shrink-0 items-center gap-2.5 px-6 @max-[540px]/thread:gap-1 @max-[540px]/thread:px-3 @max-[440px]/thread:h-auto @max-[440px]/thread:flex-wrap @max-[440px]/thread:py-2">
         {store.listOpen ? null : (
           <IconButton
             label={SHOW_CONVERSATIONS}
@@ -252,12 +254,6 @@ export default observer(function ChatThread({
               onClick={() => store.showPanel("browser")}
             />
           ) : null}
-        </div>
-        <div
-          role="group"
-          aria-label={PANEL_GROUP_LABEL}
-          className="flex flex-none items-center gap-0.5 rounded-control bg-main-800 p-0.5"
-        >
           <PanelButton
             label={TERMINAL_PANEL}
             path={mdiConsole}
@@ -265,6 +261,12 @@ export default observer(function ChatThread({
             activeClassName="bg-accent-soft text-accent-medium hover:bg-accent-soft hover:text-accent-light"
             onClick={() => void store.terminal.toggle()}
           />
+        </div>
+        <div
+          role="group"
+          aria-label={PANEL_GROUP_LABEL}
+          className="flex flex-none items-center gap-0.5 rounded-control bg-main-800 p-0.5"
+        >
           <BackgroundShellsIndicator
             store={store.backgroundShells}
             onOutput={store.openShellOutput}
@@ -404,7 +406,8 @@ export default observer(function ChatThread({
                     {message.event !== undefined && <ProcessEventCard event={message.event} />}
                   </div>
                 ) : message.role === "user" ? (
-                  <div key={message.id} className="group flex justify-end">
+                  <div key={message.id} className="group flex w-full flex-col items-end">
+                    <SelectionQuotes onOpen={openQuote} selections={message.selections ?? []} />
                     <div className="flex min-w-0 max-w-[78%] flex-col items-end">
                       <ChatAttachments
                         images={message.images ?? []}
@@ -535,8 +538,9 @@ export default observer(function ChatThread({
             {(store.pendingUserText ||
               store.pendingUserImages.length > 0 ||
               store.pendingUserFiles.length > 0) && (
-              <div className="flex justify-end">
-                <div className="flex min-w-0 max-w-[78%] animate-zvs-rise flex-col items-end">
+              <div className="flex w-full animate-zvs-rise flex-col items-end">
+                <SelectionQuotes onOpen={openQuote} selections={store.pendingUserSelections} />
+                <div className="flex min-w-0 max-w-[78%] flex-col items-end">
                   <ChatAttachments
                     images={store.pendingUserImages}
                     files={store.pendingUserFiles}
@@ -689,14 +693,10 @@ export default observer(function ChatThread({
       </div>
       <FolderAccessModal store={store} />
       <ChatComposer
+        onOpenQuote={openQuote}
         store={store}
         {...(policy === undefined ? {} : { policy })}
         {...(voice === undefined ? {} : { voice })}
-      />
-      <TerminalDock
-        store={store.terminal}
-        available={store.active !== null}
-        background={store.backgroundShells}
       />
     </section>
   );

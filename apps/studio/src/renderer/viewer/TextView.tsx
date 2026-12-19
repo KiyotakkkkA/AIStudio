@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import CodeView from "../ui/molecules/CodeView";
+import useViewerZoom from "./useViewerZoom";
 import type ViewerStore from "../stores/ViewerStore";
 import ChatMarkdown from "../features/chat/ChatMarkdown";
 import GridView from "./GridView";
@@ -41,7 +42,7 @@ const DomText = observer(function DomText({
   readonly kind: "markdown" | "code" | "text";
   readonly language: string | null;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useViewerZoom(viewer);
   const rootRef = useRef<HTMLDivElement>(null);
   const version = useContentVersion(rootRef);
   useDocumentText(viewer, rootRef, scrollerRef, version);
@@ -50,10 +51,11 @@ const DomText = observer(function DomText({
   return (
     <ScrollArea ref={scrollerRef} orientation="both" className="min-h-0 flex-1 bg-main-900">
       <div
+        data-zoom-content
         ref={rootRef}
         className="mx-auto w-full px-6 pt-5 pb-10"
         style={{
-          fontSize: `${String(Math.round(viewer.zoom * 100))}%`,
+          zoom: viewer.zoom,
           maxWidth: kind === "markdown" ? "880px" : undefined,
         }}
       >

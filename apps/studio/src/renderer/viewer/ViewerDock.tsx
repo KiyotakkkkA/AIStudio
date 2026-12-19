@@ -22,8 +22,6 @@ import ImageView from "./ImageView";
 import { DocxView, SheetView, SlidesView } from "./OfficeView";
 import {
   ASK_ABOUT,
-  CHIP_APPROXIMATE,
-  CHIP_APPROXIMATE_HINT,
   CLEAR_SELECTION,
   LOADING,
   PPTX_NOTE,
@@ -40,8 +38,6 @@ import {
 } from "./viewerCopy";
 import { THREAD_MIN_WIDTH } from "./viewerModel";
 import { DocumentSkeleton } from "../ui/molecules/LoadingSkeleton";
-
-const NARROW = "(max-width: 1250px)";
 
 const PROBLEM_ICONS = {
   missing: mdiFileQuestionOutline,
@@ -181,14 +177,7 @@ const ViewerFooter = observer(function ViewerFooter({
         </p>
       ) : null}
       <div className="flex min-h-12 flex-wrap items-center gap-2 px-3 py-2">
-        {office ? (
-          <span
-            title={CHIP_APPROXIMATE_HINT}
-            className="inline-flex h-6 items-center rounded-pill bg-warn-soft px-2 text-[11px] font-medium text-warn"
-          >
-            {CHIP_APPROXIMATE}
-          </span>
-        ) : null}
+
         <span className="inline-flex h-6 items-center rounded-pill bg-main-800 px-2 font-mono text-[11px] text-main-400">
           {documentFacts(viewer.pageCount, document.sizeBytes)}
         </span>
@@ -266,7 +255,8 @@ function ViewerDock() {
   };
 
   const ask = () => {
-    if (viewer.ask() && window.matchMedia(NARROW).matches) viewer.close();
+    const width = sectionRef.current?.parentElement?.clientWidth ?? 0;
+    if (viewer.ask() && width < 820) viewer.close();
   };
 
   return (
@@ -279,7 +269,7 @@ function ViewerDock() {
       className={`@container flex min-h-0 min-w-0 flex-col bg-main-900 outline-none ${
         viewer.expanded
           ? "zvs-blur-surface fixed inset-0 z-40"
-          : "zvs-viewer-dock relative border-l border-line max-[1250px]:absolute max-[1250px]:inset-0 max-[1250px]:z-20 max-[1250px]:w-auto! max-[1250px]:border-l-0"
+          : "zvs-viewer-dock relative border-l border-line @max-[820px]/reading:absolute @max-[820px]/reading:inset-0 @max-[820px]/reading:z-20 @max-[820px]/reading:w-auto! @max-[820px]/reading:border-l-0"
       }`}
     >
       {viewer.expanded ? null : (
@@ -288,7 +278,7 @@ function ViewerDock() {
           aria-orientation="vertical"
           aria-label={RESIZE_VIEWER}
           onPointerDown={startResize}
-          className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-accent-line max-[1250px]:hidden"
+          className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-accent-line @max-[820px]/reading:hidden"
         />
       )}
       <ViewerHeader viewer={viewer} onBack={viewer.close} />

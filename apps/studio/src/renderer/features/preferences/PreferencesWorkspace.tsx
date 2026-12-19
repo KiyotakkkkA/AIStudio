@@ -1205,7 +1205,7 @@ function PreferencesWorkspace() {
         className="relative z-30 flex min-h-0 w-60 flex-none flex-col gap-3 px-4 py-3"
       >
         <PreferencesSearch />
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <ScrollArea className="min-h-0 flex-1">
           {PREFERENCE_GROUPS.map((group, index) => (
             <div key={group.label} className="flex flex-col gap-0.5">
               <span
@@ -1237,7 +1237,7 @@ function PreferencesWorkspace() {
               ))}
             </div>
           ))}
-        </div>
+        </ScrollArea>
       </nav>
       <div ref={content} className="flex min-w-0 flex-1 flex-col">
         <ScrollArea className="min-h-0 flex-1 px-6 py-3">

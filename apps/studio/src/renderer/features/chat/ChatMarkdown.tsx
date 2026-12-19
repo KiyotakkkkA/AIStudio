@@ -157,6 +157,18 @@ function MathSpan({
   title,
   "aria-hidden": ariaHidden,
 }: ComponentProps<"span">) {
+  if (className === "katex-display") {
+    return (
+      <ScrollArea
+        orientation="horizontal"
+        className={className}
+        style={style}
+        aria-hidden={ariaHidden}
+      >
+        {children}
+      </ScrollArea>
+    );
+  }
   const invalid = className?.split(" ").includes("katex-error") === true;
   return (
     <span
