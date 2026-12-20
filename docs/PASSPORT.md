@@ -1138,8 +1138,15 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   `ZVS_SKILL_DIR`, in `chat:` by default). The tool is destructive with a minimum
   tier of `ask` through `permission_for`, so `auto` still asks and `off` denies; it raises one
   `kind: "process"` approval showing the program, the cwd and argv.
-  Folder grants do **not** limit the process: it runs with the user's rights
-  and there is no sandbox. `shell.run` and skill scripts share one runner
+  In 1.5.0 the desktop host snapshots `app.sandbox` (default true) during preparation.
+  The Windows MXC worker runs foreground, background and skill commands with no network,
+  read-only project cwd and write access to run scratch and conversation work. In safety
+  and automatic modes an isolated unmatched or vendor-review command can run without
+  a judge. Manual mode, denials and resource checks still apply. Failure never retries
+  natively. A separate `outsideSandbox` request requires explicit one-time confirmation
+  in every mode while enabled. With the setting off the existing native policy applies:
+  folder grants do not constrain a process running with the user's rights.
+  `shell.run` and skill scripts share one runner
   (`toolchain/process.rs`): scratch folders, a timeout, kill-tree on cancel, capped streams and
   fenced output.
 - **Background processes** (`zvs-host/src/background/`, TASK_048_EXTRA_2, 2026-11-01).
@@ -1321,9 +1328,15 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   | tier `ask`, not destructive | asks | runs | runs | runs |
   | `fs.apply` delete, overwrite, move onto a path | asks | asks | rules → judge → asks | runs |
   | `browser.submit`, `browser.download` (site rule `ask`) | asks | asks | asks | runs |
-  | `shell.run` | asks | rule `allow` runs, else asks | rules → judge → asks | runs |
+  | Native `shell.run` (sandbox disabled) | asks | rule `allow` runs, else asks | rules → judge → asks | runs |
+  | Sandboxed `shell.run` | asks | isolated by default | isolated by default | isolated |
+  | One-time `outsideSandbox` while enabled | asks | asks | asks | asks |
 
-  Per rule outcome of a reviewed `shell.run` (and of destructive `fs.apply` changes in `auto`;
+  Isolated calls still respect hard denials, resource grants and explicit ask rules.
+  The host substitutes isolation for review of script strings and unmatched commands.
+  A one-time elevation has no persistent rule action.
+
+  Per rule outcome of a reviewed native `shell.run` (and of destructive `fs.apply` changes in `auto`;
   in `safety-ask` those always ask):
 
   | Rule outcome | `always-ask` | `safety-ask` | `auto-bypass`, judge | `auto-bypass`, no judge | `no-restrictions` |
@@ -1338,7 +1351,8 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   by the operation's name: a `write` or `edit` that replaces an existing file is an overwrite. A
   file grant is still raised as a `kind: "folder"` approval in every mode; the policy answers
   tier approvals only. `no-restrictions` is chosen through a confirmation that names process
-  tools: they run with the user's rights and no sandbox.
+  tools: when sandboxing is disabled they run with the user's rights. Choosing
+  `no-restrictions` does not disable command isolation.
 - **Judge** (`auto-bypass`, optional since TASK_079). The mode works without a judge model:
   rules decide what they can and everything else asks. A judge chosen in «Общие» →
   «Модель-арбитр» removes prompts; the composer names it as optional and links to that setting

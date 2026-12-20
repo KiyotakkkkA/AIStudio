@@ -11,6 +11,7 @@ import {
 import { mailPreview, type MailPreview } from "../mail/mailCopy";
 
 export interface ApprovalView {
+  readonly onceOnly?: boolean;
   readonly id: string;
   readonly runId: string;
   readonly subject: string;
@@ -39,6 +40,7 @@ export function approvalView(request: ApprovalRequestDto): ApprovalView | null {
     runId,
     subject,
     changes: files.success ? files.data.changes : [],
+    ...(request.onceOnly === true ? { onceOnly: true } : {}),
     ...(process.success ? { process: process.data.process } : {}),
     ...(mail === null ? {} : { mail }),
     ...(apps?.success === true
@@ -48,9 +50,14 @@ export function approvalView(request: ApprovalRequestDto): ApprovalView | null {
 }
 
 export function alwaysAllowable(
-  approval: { readonly changes?: readonly FileDiffDto[]; readonly process?: ProcessPlanDto },
+  approval: {
+    readonly changes?: readonly FileDiffDto[];
+    readonly process?: ProcessPlanDto;
+    readonly onceOnly?: boolean;
+  },
   mode: ExecMode,
 ): boolean {
+  if (approval.onceOnly) return false;
   const process = approval.process;
   if (process !== undefined) {
     return (

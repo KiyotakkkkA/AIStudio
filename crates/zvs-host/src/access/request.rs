@@ -39,6 +39,7 @@ pub enum Effect {
         changes: Vec<FileDiffDto>,
     },
     Process {
+        sandboxed: bool,
         tool: String,
         process: ProcessPlanDto,
     },
@@ -104,7 +105,7 @@ impl Effect {
                 actions: actions.clone(),
                 changes: changes.clone(),
             },
-            Self::Process { tool, process } => ReviewedAction::Process {
+            Self::Process { tool, process, .. } => ReviewedAction::Process {
                 tool: tool.clone(),
                 process: process.clone(),
             },
@@ -119,7 +120,11 @@ impl From<ReviewedAction> for Effect {
             ReviewedAction::Declared => Self::Declared,
             ReviewedAction::Browser => Self::Browser,
             ReviewedAction::Files { actions, changes } => Self::Files { actions, changes },
-            ReviewedAction::Process { tool, process } => Self::Process { tool, process },
+            ReviewedAction::Process { tool, process } => Self::Process {
+                tool,
+                process,
+                sandboxed: false,
+            },
         }
     }
 }

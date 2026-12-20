@@ -80,6 +80,7 @@ describe("user rules", () => {
   test("always-allow is offered under the same conditions as the console", () => {
     expect(alwaysAllowable({ process: plan() }, "always-ask")).toBe(false);
     expect(alwaysAllowable({ process: plan() }, "safety-ask")).toBe(true);
+    expect(alwaysAllowable({ process: plan(), onceOnly: true }, "safety-ask")).toBe(false);
     expect(alwaysAllowable({ process: plan() }, "auto-bypass")).toBe(true);
     expect(
       alwaysAllowable(

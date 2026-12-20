@@ -6,6 +6,7 @@ import { AUTOSTART_FAILED, SETTING_SAVE_FAILED } from "./preferencesPresentation
 const APP_SETTING_KEYS = [
   "app.autostart",
   "app.tray",
+  "app.sandbox",
   "notifications.enabled",
   "notifications.approval",
   "notifications.turn",
@@ -20,6 +21,7 @@ export type AppSettingKey = (typeof APP_SETTING_KEYS)[number];
 const APP_SETTING_DEFAULTS: Record<AppSettingKey, boolean> = {
   "app.autostart": false,
   "app.tray": false,
+  "app.sandbox": true,
   "notifications.enabled": true,
   "notifications.approval": true,
   "notifications.turn": true,

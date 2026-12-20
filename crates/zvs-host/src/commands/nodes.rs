@@ -35,7 +35,7 @@ use crate::workspace::{FolderAccess, FolderAccessService, FolderTarget};
 pub const SHELL_RUN: &str = "shell.run";
 pub const PROCESS_TOOLS: [&str; 1] = [SHELL_RUN];
 
-pub const SHELL_DESCRIPTION: &str = "Runs a project program, e.g. npm test or cargo check, or a skill script. argv is an array: argv[0] is the program, the rest are arguments. No shell command line is parsed, so pipes, redirections, and substitutions are unavailable. The program is looked up first in the folders of connected environments, then in PATH. A skill script is referenced as argv[0] = skill:<key>/scripts/<file>: .py runs via uv; .js, .mjs, and .cjs run via Node.js; the skill folder is passed as ZVS_SKILL_DIR. The process working directory is cwd (a path or chat:); without cwd it is the conversation working folder, or chat: for a skill script. Access to a cwd outside granted permissions is confirmed by the user, but the process itself runs with the user's rights. The user confirms every run from the full command and the reason: a short phrase in the user's language saying why the command is run. Execution time is limited and interactive input is not supported; standard input comes only from stdin. For a server, watcher or long build pass background: true to get a process id at once. Add notify: true for work that finishes, such as a build, tests or a job: the conversation is continued with the result when the process ends; never for a server or watcher. Returns exit code, stdout, and stderr. Pass values as JSON: argv is an array of strings, never one string or a string holding JSON. Example arguments: {\"argv\": [\"npm\", \"test\"], \"reason\": \"Run the tests after the parser change\"}. Opening a file in its default app on Windows: {\"argv\": [\"cmd.exe\", \"/c\", \"start\", \"\", \"C:\\\\Users\\\\me\\\\report.docx\"], \"reason\": \"Open the report\"}.";
+pub const SHELL_DESCRIPTION: &str = r#"Запускает программу или скрипт навыка. В argv передаются имя программы и каждый аргумент отдельно, без разбора командной строки. В reason указывается цель запуска на языке пользователя. Для скрипта навыка первый аргумент имеет вид skill:<key>/scripts/<file>. Рабочая папка cwd по умолчанию совпадает с папкой диалога, для скриптов навыков используется chat:. В песочнице папка проекта доступна только для чтения, сеть отключена. Для новых документов подходит cwd «chat:» и относительный путь к результату. Если необходимы сеть, установка зависимостей или запись в проект, параметр outsideSandbox: true запрашивает разовый запуск с правами пользователя Windows. После отказа повторный запрос не требуется. Ввод передаётся через stdin. Для фонового запуска используется background: true. Для продолжения диалога после завершения конечной задачи добавляется notify: true. Результат содержит код выхода, stdout и stderr. Пример запуска: {"argv":["npm","test"],"reason":"Проверка проекта"}. Открытие файла в Windows: {"argv":["cmd.exe","/c","start","","C:\\work\\report.pdf"],"outsideSandbox":true,"reason":"Открытие отчёта"}."#;
 
 pub const SHELL_ACTION: &str = "запуск команды";
 
@@ -130,6 +130,7 @@ fn path_text(path: &Path) -> String {
 
 #[derive(Clone)]
 pub struct CommandToolOptions {
+    pub settings: Option<crate::services::SettingService>,
     pub launcher: Option<Arc<dyn CommandLauncher>>,
     pub scratch: PathBuf,
     pub limits: ProcessLimits,
@@ -140,6 +141,7 @@ pub struct CommandToolOptions {
 impl CommandToolOptions {
     pub fn new(launcher: Option<Arc<dyn CommandLauncher>>, scratch: PathBuf) -> Self {
         Self {
+            settings: None,
             launcher,
             scratch,
             limits: ProcessLimits::default(),
@@ -269,6 +271,11 @@ impl Tools {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ShellRunInput {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(
+        description = "Запросить разовый запуск вне песочницы с правами пользователя Windows. Укажите причину в reason. Только при необходимости доступа к сети или файлам вне песочницы."
+    )]
+    pub outside_sandbox: bool,
     #[schemars(
         description = "Программа и аргументы по отдельности, например [\"npm\", \"test\"] или [\"skill:dashboard/scripts/build_dashboard.py\", \"_spec.json\"]"
     )]
@@ -412,11 +419,13 @@ impl ScriptOutputs {
         input: &ShellRunInput,
         cwd: &Path,
         script_dir: &Path,
+        isolated: bool,
     ) -> Option<Self> {
         let store = store?;
         let libraries = store
             .libraries()
             .iter()
+            .filter(|_| !isolated)
             .map(|(name, folder)| {
                 let _ = std::fs::create_dir_all(folder);
                 spec.env.insert(library_env(name), path_text(folder));
@@ -433,7 +442,11 @@ impl ScriptOutputs {
             store: store.clone(),
             owner,
             run,
-            mentioned: mentioned_paths(&input.argv[1..], cwd),
+            mentioned: if isolated {
+                Vec::new()
+            } else {
+                mentioned_paths(&input.argv[1..], cwd)
+            },
             cwd: cwd.to_path_buf(),
             script_dir: script_dir.to_path_buf(),
             before: snapshot(cwd),
@@ -539,6 +552,7 @@ impl ShellRunNode {
 }
 
 pub struct ShellRun {
+    isolation: super::sandbox::Isolation,
     input: ShellRunInput,
     skill: Option<SkillScript>,
     shells: Option<BackgroundShells>,
@@ -573,10 +587,38 @@ impl NodeDef for ShellRunNode {
     async fn prepare(
         &self,
         context: &StepContext,
-        input: ShellRunInput,
+        mut input: ShellRunInput,
     ) -> Result<ShellRun, AppError> {
         context.check_cancelled()?;
         let tools = &self.0;
+        // Resolve once, before script inspection, approval and either launch path.
+        // Never substitute inside a command string or an option value.
+        for argument in input.argv.iter_mut().skip(1) {
+            if argument.starts_with(crate::files::roots::CHAT_ROOT) {
+                let located = tools
+                    .options
+                    .roots
+                    .locate(&input.conversation_id, argument)?
+                    .ok_or_else(|| invalid("argv", "path"))?;
+                let bad_path = || {
+                    AppError::new(
+                        AppErrorCode::ValidationFailed,
+                        crate::files::roots::BAD_ROOT_PATH,
+                    )
+                };
+                let target = crate::workspace::grant_target(
+                    &located.path,
+                    crate::workspace::TargetKind::File,
+                )
+                .map_err(|_| bad_path())?;
+                let root = crate::workspace::canonical(&located.base).map_err(|_| bad_path())?;
+                if !crate::workspace::covers(&root, &target.path) {
+                    return Err(bad_path());
+                }
+                *argument = path_text(&target.path);
+            }
+        }
+        check_args("argv", &input.argv)?;
         let program = input.argv.first().map(String::as_str).unwrap_or_default();
         let skill = match path_root(program) {
             PathRoot::Skill { key, rest } => {
@@ -586,6 +628,10 @@ impl NodeDef for ShellRunNode {
         };
         let shells = tools.shells(input.background, &input.conversation_id)?;
         let (cwd, folder) = self.cwd(context, &input, skill.is_some())?;
+        let isolation = super::sandbox::Isolation::prepare(
+            tools.options.settings.as_ref(),
+            input.outside_sandbox,
+        )?;
         let chat = skill
             .as_ref()
             .and_then(|_| self.chat_folder(&input.conversation_id));
@@ -607,6 +653,8 @@ impl NodeDef for ShellRunNode {
                 shell_spec(&input.argv, &cwd, &dirs)?
             }
         };
+        #[cfg(windows)]
+        let spec = super::sandbox::windows_launch_spec(spec, isolation)?;
         let script = if skill.is_none() {
             super::script::script_source(&input.argv, &cwd, input.stdin.as_deref())
         } else {
@@ -621,9 +669,10 @@ impl NodeDef for ShellRunNode {
             packages: Vec::new(),
             background: input.background,
             script_string: skill.is_none() && super::script::script_string(&input.argv),
-            reason: Some(input.reason.trim().to_owned()),
+            reason: Some(isolation.reason(input.reason.trim())),
         };
         Ok(ShellRun {
+            isolation,
             input,
             skill,
             shells,
@@ -636,6 +685,7 @@ impl NodeDef for ShellRunNode {
 
     fn access(&self, prepared: &ShellRun, request: AccessRequest) -> AccessRequest {
         let mut request = request.with_effect(Effect::Process {
+            sandboxed: prepared.isolation.sandboxed(),
             tool: SHELL_RUN.to_owned(),
             process: prepared.process.clone(),
         });
@@ -644,7 +694,12 @@ impl NodeDef for ShellRunNode {
         }
         let conversation = &prepared.input.conversation_id;
         request.prompt.conversation = (!conversation.is_empty()).then(|| conversation.clone());
-        request.prompt.action = Some(SHELL_ACTION.to_owned());
+        request.always_ask |= prepared.isolation.escalated();
+        request.prompt.action = Some(if prepared.isolation.escalated() {
+            super::sandbox::OUTSIDE.to_owned()
+        } else {
+            SHELL_ACTION.to_owned()
+        });
         request.prompt.denied = Some(PROCESS_DENIED.to_owned());
         request
     }
@@ -655,6 +710,7 @@ impl NodeDef for ShellRunNode {
         admitted: Admitted<ShellRun>,
     ) -> Result<ProcessToolOutput, AppError> {
         let ShellRun {
+            isolation,
             input,
             skill,
             shells,
@@ -668,6 +724,20 @@ impl NodeDef for ShellRunNode {
         }
         let tools = &self.0;
         let limits = tools.options.limits;
+        let work = isolation
+            .sandboxed()
+            .then(|| self.chat_folder(&input.conversation_id))
+            .flatten();
+        let output_dir = work.as_deref().unwrap_or(&cwd);
+        let wrap = |spec: &LaunchSpec| {
+            isolation.wrap(
+                spec,
+                &tools.options.scratch,
+                &context.run_id.to_string(),
+                work.clone(),
+                skill.as_ref().map(|script| &script.dir),
+            )
+        };
         if let Some(shells) = shells {
             let mut spec = spec;
             let mut launch = ShellStart::notify(input.notify);
@@ -682,14 +752,18 @@ impl NodeDef for ShellRunNode {
                     &mut spec,
                     context,
                     &input,
-                    &cwd,
+                    output_dir,
                     &script.dir,
+                    isolation.sandboxed(),
                 );
                 launch = launch.finishing(Box::new(move || {
                     let kept = outputs.map(ScriptOutputs::collect).unwrap_or_default();
                     drop(pin);
                     kept
                 }));
+            }
+            if isolation.sandboxed() {
+                launch.worker = Some(wrap(&spec)?);
             }
             let shell = shells.start(
                 &input.conversation_id,
@@ -700,9 +774,9 @@ impl NodeDef for ShellRunNode {
             )?;
             return Ok(ProcessToolOutput::background(&shell, process, input.notify));
         }
-        let Some(script) = skill else {
+        let Some(script) = &skill else {
             let run = run_process(
-                &spec,
+                &wrap(&spec)?,
                 input.stdin.as_deref(),
                 limits,
                 &context.cancel,
@@ -718,11 +792,12 @@ impl NodeDef for ShellRunNode {
             &mut spec,
             context,
             &input,
-            &cwd,
+            output_dir,
             &script.dir,
+            isolation.sandboxed(),
         );
         let run = run_process(
-            &spec,
+            &wrap(&spec)?,
             input.stdin.as_deref(),
             limits,
             &context.cancel,

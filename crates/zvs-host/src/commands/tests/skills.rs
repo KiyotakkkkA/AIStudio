@@ -193,6 +193,52 @@ async fn outside_a_chat_a_script_runs_in_a_scratch_folder_with_its_skill_dir() {
 }
 
 #[tokio::test]
+async fn chat_arguments_resolve_from_the_chat_root_before_approval() {
+    use crate::access::{AccessRequest, Actor, Effect};
+    let host = Host::new();
+    let store = host.store();
+    let conversation = host.conversation().to_string();
+    let root = crate::chat_files::chat_dir(&store, &conversation).expect("chat");
+    let work = root.join("_work");
+    std::fs::create_dir(&work).expect("working directory");
+    let file = work.join("benchmark.py");
+    std::fs::write(&file, "print(42)").expect("script");
+    let python = root.join(if cfg!(windows) {
+        "python.exe"
+    } else {
+        "python"
+    });
+    std::fs::write(&python, []).expect("interpreter placeholder");
+    let node = host.script_node(None, Some(store), ProcessLimits::default());
+    let run = context(CancellationToken::new());
+    let mut input = ShellRunInput {
+        conversation_id: conversation,
+        cwd: Some("chat:_work".to_owned()),
+        ..shell(&[
+            &python.to_string_lossy(),
+            "chat:_work/benchmark.py",
+            "--label=chat:literal",
+        ])
+    };
+    let prepared = node.prepare(&run, input.clone()).await.expect("prepare");
+    let request = node.access(
+        &prepared,
+        AccessRequest::new(Actor::run("test"), SHELL_RUN, Effect::Plain),
+    );
+    let Effect::Process { process, .. } = request.effect else {
+        panic!("process")
+    };
+    assert_eq!(
+        process.argv[1],
+        canonical(&file).expect("file").to_string_lossy()
+    );
+    assert_eq!(process.argv[2], "--label=chat:literal");
+    assert_eq!(process.source.as_deref(), Some("print(42)"));
+    input.argv[1] = "chat:../outside.py".into();
+    assert!(node.prepare(&run, input).await.is_err());
+}
+
+#[tokio::test]
 async fn in_a_chat_a_script_runs_in_the_chat_folder_and_only_its_results_are_shown() {
     let host = Host::new().with_skill();
     let store = host.store();

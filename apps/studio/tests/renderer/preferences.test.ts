@@ -139,7 +139,7 @@ test("the application group lists its sections in order and the extensions group
   expect(PREFERENCE_GROUPS.flatMap((group) => group.sections).sort()).toEqual(
     [...PREFERENCE_SECTIONS].sort(),
   );
-  expect(GENERAL_ROWS.map((row) => row.key)).toEqual(["app.autostart", "app.tray"]);
+  expect(GENERAL_ROWS.map((row) => row.key)).toEqual(["app.autostart", "app.tray", "app.sandbox"]);
   expect(NOTIFICATIONS_ROW.key).toBe("notifications.enabled");
   expect(NOTIFICATION_KIND_ROWS.map((row) => row.key)).toEqual([
     "notifications.approval",
@@ -154,6 +154,7 @@ test("application settings load with their defaults and persist each toggle", as
   expect(store.values).toEqual({
     "app.autostart": false,
     "app.tray": true,
+    "app.sandbox": true,
     "notifications.enabled": true,
     "notifications.approval": true,
     "notifications.turn": true,
@@ -165,9 +166,11 @@ test("application settings load with their defaults and persist each toggle", as
   });
   await store.set("notifications.enabled", false);
   await store.set("app.autostart", true);
+  await store.set("app.sandbox", false);
   await store.set("diagnostics.extended", true);
   expect(stored.get("notifications.enabled")).toBe(false);
   expect(stored.get("app.autostart")).toBe(true);
+  expect(stored.get("app.sandbox")).toBe(false);
   expect(stored.get("diagnostics.extended")).toBe(true);
   const restored = appSettings(Object.fromEntries(stored)).store;
   await restored.load();

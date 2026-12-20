@@ -158,6 +158,10 @@ const _: () = assert!(
 );
 
 pub fn run() {
+    #[cfg(windows)]
+    if let Some(code) = zvs_host::commands::sandbox::worker() {
+        std::process::exit(code);
+    }
     e2e::clear_webview2_variables_before_any_thread();
     let builder = tauri::Builder::default();
     let builder = if e2e::data_dir().is_some() {
@@ -1198,6 +1202,7 @@ fn compose(
         &nodes,
         &folders,
         CommandToolOptions {
+            settings: Some(settings.clone()),
             roots,
             shells: Some(shells.clone()),
             ..CommandToolOptions::new(Some(Arc::new(toolchain.clone())), paths.runs_dir.clone())

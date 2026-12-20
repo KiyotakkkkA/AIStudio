@@ -988,6 +988,45 @@ async fn a_review_without_a_judge_asks_with_the_flagged_rule_as_the_reason() {
 }
 
 #[tokio::test]
+async fn sandbox_is_automatic_only_inside_the_permission_floor() {
+    let host = Host::new();
+    let isolated = |args: &[&str]| {
+        let mut effect = crate::access::Effect::from(shell(args));
+        if let crate::access::Effect::Process { sandboxed, .. } = &mut effect {
+            *sandboxed = true;
+        }
+        effect
+    };
+    let script = ["skill:pdf/scripts/create_pdf.py", "input.md", "result.pdf"];
+    for mode in MODES {
+        host.mode(mode);
+        let action = isolated(&script);
+        let verdict = host
+            .policy
+            .review(&host.context(), &action)
+            .await
+            .expect("review");
+        assert_eq!(
+            matches!(verdict, ReviewVerdict::Run(_)),
+            mode != ExecMode::AlwaysAsk
+        );
+        let forbidden = isolated(&["format", "C:"]);
+        assert!(matches!(
+            host.policy
+                .review(&host.context(), &forbidden)
+                .await
+                .expect("review"),
+            ReviewVerdict::Deny { .. }
+        ));
+    }
+    host.mode(ExecMode::SafetyAsk);
+    assert!(matches!(
+        host.review(&host.context(), shell(&script)).await,
+        ReviewVerdict::Ask { .. }
+    ));
+}
+
+#[tokio::test]
 async fn deny_rules_refuse_every_file_operation_in_every_mode() {
     let startup =
         "C:/Users/me/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/run.cmd";

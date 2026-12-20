@@ -1,8 +1,8 @@
 # commands
 
 The `shell.run` kernel tool: runs a project program (`npm test`, `cargo check`) or a skill
-script on the model's behalf, in the foreground or as a background shell, after the user
-approves the exact command. There is no shell parser on purpose: `argv` is an array, so pipes,
+script on the model's behalf, in the foreground or as a background shell, after admission
+by the host. There is no shell parser on purpose: `argv` is an array, so pipes,
 redirections and substitutions cannot be smuggled into an approved command.
 
 ## Files
@@ -11,6 +11,32 @@ redirections and substitutions cannot be smuggled into an approved command.
 | ----------- | ------------------------------------------------------------------------------------------------- |
 | `nodes.rs`  | `ShellRunNode`, `ShellRunInput`, `ProcessToolOutput`, `shell_spec`, `skill_script`, `server_like` |
 | `script.rs` | `script_source`: finds the script an interpreter will run, so the approval can show its code      |
+
+## Windows command isolation
+
+The desktop host reads `app.sandbox` for every preparation. The prepared
+isolation value drives both policy and launch. A child instance enters the MXC worker
+before Tauri starts. Only this worker receives the launch envelope. The contained
+process receives a separate environment, restricted filesystem and no network.
+The outer supervisor keeps its normal pipes, output caps, timeout and cancellation.
+An unavailable backend fails the call. A new `outsideSandbox` request asks the person
+for this invocation only. Disabling the setting selects the original native path.
+
+The worker allows writes to the conversation's work directory and run scratch space.
+The project cwd, attachments and selected skill are read-only. Win32k is enabled for
+console runtime compatibility, with clipboard access and input injection disabled.
+For Python skills with simple pinned manifests, the worker can use a matching existing
+uv environment read-only. It does not install packages or grant writes to shared
+caches. A missing dependency may require an approved native invocation.
+
+Standalone `chat:` path arguments resolve from the conversation work root before
+script inspection and approval, even when the process cwd is a subdirectory.
+Windows launches obtain `LOCALAPPDATA` from the OS known folder. In MXC the
+generic WindowsApps Python alias resolves to a local Python install manager
+runtime only when there is exactly one matching installation.
+
+On Windows with MXC available, run the native boundary test with
+`cargo test -p zvs-host --lib sandbox_enforces_file_boundaries -- --ignored`.
 
 ## Pipeline: one `shell.run` call
 

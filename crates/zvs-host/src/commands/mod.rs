@@ -1,4 +1,5 @@
 pub mod nodes;
+pub mod sandbox;
 pub mod script;
 
 #[cfg(test)]

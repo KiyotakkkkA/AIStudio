@@ -131,7 +131,7 @@ pub fn check_setting(key: &str, value: &Value) -> Result<(), AppError> {
             .filter(|count| (TOOL_CALLS_MIN..=TOOL_CALLS_MAX).contains(count))
             .map(|_| ())
             .ok_or_else(|| invalid("value", "range")),
-        TOOL_CALLS_UNLIMITED_KEY => value
+        TOOL_CALLS_UNLIMITED_KEY | crate::commands::sandbox::SETTING => value
             .as_bool()
             .map(|_| ())
             .ok_or_else(|| invalid("value", "type")),

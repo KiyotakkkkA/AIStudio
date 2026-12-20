@@ -249,6 +249,21 @@ impl Stage for RulesStage {
         };
         let outcome = rules.evaluate(pass.action(request));
         pass.rules = Some(rules);
+        // Only the prepared host plan can attest that execution is isolated.
+        // Explicit asks and denials still apply, as does manual mode upstream.
+        if matches!(
+            request.effect,
+            super::request::Effect::Process {
+                sandboxed: true,
+                ..
+            }
+        ) && (matches!(outcome, RuleOutcome::Unmatched)
+            || matches!(&outcome, RuleOutcome::Review { rule, .. } if rule == "vendor.process.review-script-strings"))
+        {
+            return Ok(Step::Decide(
+                Decision::allow(StageName::Mode).from_source("sandbox"),
+            ));
+        }
         Ok(match outcome {
             RuleOutcome::Deny { rule } => {
                 Step::Decide(Decision::deny(StageName::Rules).from_source(rule))

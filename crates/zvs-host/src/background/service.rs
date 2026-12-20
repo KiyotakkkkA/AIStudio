@@ -79,6 +79,8 @@ pub type EndedListener = Arc<dyn Fn(&str, bool) + Send + Sync>;
 
 #[derive(Default)]
 pub struct ShellStart {
+    // Preserve the actual process description in the UI when a worker launches it.
+    pub(crate) worker: Option<LaunchSpec>,
     pub notify: bool,
     pub finish: Option<ShellFinish>,
 }
@@ -86,6 +88,7 @@ pub struct ShellStart {
 impl ShellStart {
     pub fn notify(notify: bool) -> Self {
         Self {
+            worker: None,
             notify,
             finish: None,
         }
@@ -424,7 +427,7 @@ impl BackgroundShells {
                 .with_detail("limit", limits.total));
         }
         let stream = self.inner.options.events.open_stream()?;
-        let mut child = match default_spawn(spec) {
+        let mut child = match default_spawn(launch.worker.as_ref().unwrap_or(spec)) {
             Ok(child) => child,
             Err(error) => {
                 stream.end(RunOutcomeDto {

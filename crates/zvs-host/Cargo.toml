@@ -59,6 +59,7 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "time", "macros", "test-util", "net", "sync", "process", "io-util"] }
 
 [target.'cfg(windows)'.dependencies]
+mxc-sdk = "=1.3.0"
 windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security_Cryptography"] }
 
 [lints.rust]

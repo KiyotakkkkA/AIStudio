@@ -900,4 +900,12 @@ fn a_process_approval_keeps_its_reviewed_action_until_it_is_answered() {
         approvals.reviewed("run-1", &id).expect_err("answered").code,
         AppErrorCode::Conflict
     );
+    request.always_ask = true;
+    let once = super::tool_approval(&approvals, &request).expect("asks once");
+    assert_eq!(once["onceOnly"], true);
+    assert!(
+        approvals
+            .reviewed("run-1", once["id"].as_str().expect("id"))
+            .is_err()
+    );
 }

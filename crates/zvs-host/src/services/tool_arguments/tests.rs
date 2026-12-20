@@ -202,6 +202,7 @@ fn the_computer_action_example_survives_the_model_description_limit() {
 fn examples(description: &str) -> Vec<Value> {
     description
         .match_indices("arguments: {")
+        .chain(description.match_indices("Пример запуска: {"))
         .chain(description.match_indices("Windows: {"))
         .filter_map(|(at, lead)| {
             let rest = &description[at + lead.len() - 1..];

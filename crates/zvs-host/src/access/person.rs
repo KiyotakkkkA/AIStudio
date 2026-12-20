@@ -111,7 +111,9 @@ pub fn tool_approval(
         insert(&mut approval, "tool", json!(request.tool));
         insert(&mut approval, "action", json!(action));
     }
-    if matches!(
+    if request.always_ask && matches!(request.effect, Effect::Process { .. }) {
+        insert(&mut approval, "onceOnly", json!(true));
+    } else if matches!(
         request.effect,
         Effect::Process { .. } | Effect::Files { .. }
     ) && let Some(id) = approval.get("id").and_then(Value::as_str)

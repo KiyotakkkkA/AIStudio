@@ -207,12 +207,29 @@ fn shell(argv: &[&str]) -> ShellRunInput {
         stdin: None,
         background: false,
         notify: false,
+        outside_sandbox: false,
         conversation_id: String::new(),
     }
 }
 
 fn stub_argv() -> Vec<String> {
     std::iter::once(test_exe()).chain(stub_args()).collect()
+}
+
+#[test]
+fn sandbox_defaults_on_and_escalation_is_per_call() {
+    use super::sandbox::{Isolation, OUTSIDE, SETTING};
+    let host = Host::new();
+    let settings = &host.services.settings;
+    let plan = |outside| Isolation::prepare(Some(settings), outside).expect("policy");
+    assert!(plan(false).sandboxed());
+    assert!(plan(true).escalated());
+    assert!(plan(true).reason("test").starts_with(OUTSIDE));
+    assert!(plan(false).sandboxed());
+    settings.set(SETTING, &json!(false)).expect("disable");
+    assert!(!plan(false).sandboxed());
+    settings.set(SETTING, &json!(true)).expect("enable");
+    assert!(plan(false).sandboxed());
 }
 
 struct Host {
