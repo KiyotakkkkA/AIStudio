@@ -3,7 +3,6 @@ import { Card, InputCheckBox } from "@kiyotakkkka/zvs-uikit-lib";
 import Questionnaire from "./Questionnaire";
 import TextInput from "../../../ui/atoms/TextInput";
 import SelectInput from "../../../ui/atoms/SelectInput";
-import { plural } from "../../connections/connectionPresentation";
 import {
   mdiArrowDown,
   mdiCircleOutline,
@@ -14,16 +13,36 @@ import {
 import Icon from "../../../ui/atoms/Icon";
 import Slider from "../../../ui/atoms/Slider";
 import { StackedBar } from "../../../ui/molecules/StackedBar";
-import { calculate, splitCounts, type Panel, type Widget } from "./spec";
+import {
+  calculate,
+  formula,
+  interpolate,
+  resolveValues,
+  seriesValue,
+  splitCounts,
+  type Panel,
+  type Values,
+  type Widget,
+} from "./spec";
 
 const fills = ["bg-ok", "bg-info", "bg-violet-500"] as const;
 const tones = ["text-ok", "text-info", "text-violet-400"];
 const format = (value: number) => value.toLocaleString("ru-RU");
 
-function Split({ spec }: { readonly spec: Extract<Widget, { type: "split" }> }) {
+function Split({
+  spec,
+  linkedTotal,
+  linkedShares,
+}: {
+  readonly spec: Extract<Widget, { type: "split" }>;
+  readonly linkedTotal?: number | undefined;
+  readonly linkedShares?: [number, number] | undefined;
+}) {
   const id = useId();
-  const [total, setTotal] = useState(spec.total);
-  const [[a, b], setShares] = useState(spec.shares);
+  const [initialTotal, setTotal] = useState(spec.total);
+  const [shares, setShares] = useState(spec.shares);
+  const total = linkedTotal ?? initialTotal;
+  const [a, b] = linkedShares ?? shares;
   const counts = splitCounts(total, [a, b]);
   const parts = fills.map((fill, i) => ({ fill, key: spec.labels[i]!, value: counts[i]! }));
   return (
@@ -32,7 +51,8 @@ function Split({ spec }: { readonly spec: Extract<Widget, { type: "split" }> }) 
         id={id}
         label={spec.title}
         min={1}
-        max={Math.min(1_000_000, Math.max(100, spec.total * 2))}
+        disabled={linkedTotal !== undefined}
+        max={Math.min(1_000_000, Math.max(100, total, spec.total * 2))}
         value={total}
         readout={format(total)}
         onChange={setTotal}
@@ -42,6 +62,7 @@ function Split({ spec }: { readonly spec: Extract<Widget, { type: "split" }> }) 
         label={spec.labels[0]}
         min={0}
         max={100}
+        disabled={linkedShares !== undefined}
         value={a}
         readout={format(a) + "%"}
         onChange={(value) => setShares([value, Math.min(b, 100 - value)])}
@@ -51,6 +72,7 @@ function Split({ spec }: { readonly spec: Extract<Widget, { type: "split" }> }) 
         label={spec.labels[1]}
         min={0}
         max={100}
+        disabled={linkedShares !== undefined}
         value={b}
         readout={format(b) + "%"}
         onChange={(value) => setShares([Math.min(a, 100 - value), value])}
@@ -80,65 +102,17 @@ function Split({ spec }: { readonly spec: Extract<Widget, { type: "split" }> }) 
   );
 }
 
-function FlowNode({ item }: { readonly item: { title: string; detail?: string | undefined } }) {
+function FlowNode({
+  item,
+  display,
+}: {
+  readonly display: (s: string) => string;
+  readonly item: { title: string; detail?: string | undefined };
+}) {
   return (
     <div className="flex-1 rounded-lg border border-line bg-main-900/60 p-3">
-      <div className="font-semibold">{item.title}</div>
-      {item.detail && <div className="mt-1 text-xs text-main-300">{item.detail}</div>}
-    </div>
-  );
-}
-
-function ByteGrid({ spec }: { readonly spec: Extract<Widget, { type: "bytes" }> }) {
-  const bytes = spec.hex.toUpperCase().split(" ");
-  return (
-    <div className="space-y-3">
-      <div className="text-xs text-main-300">{spec.title}</div>
-      <div className="@container">
-        <div className="grid grid-cols-2 gap-2 @[20rem]:grid-cols-4 @[40rem]:grid-cols-8">
-          {bytes.map((hex, i) => {
-            const mark = spec.highlights.find((h) => h.index === i);
-            const tone =
-              mark?.tone === "green"
-                ? "border-ok bg-ok-soft"
-                : mark?.tone === "purple"
-                  ? "border-violet-500 bg-violet-500/10"
-                  : "border-main-600 bg-main-800";
-            return (
-              <div
-                key={i}
-                title={mark?.label}
-                className={`rounded-xl border-2 py-3 text-center font-mono ${tone}`}
-              >
-                <div className="text-xl font-semibold">{hex}</div>
-                <div className="mt-2 text-[11px] text-main-300">
-                  {parseInt(hex, 16).toString(2).padStart(8, "0")}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-x-4 text-xs">
-        {Array.from(new Set(spec.highlights.map((h) => h.label))).map((label) => (
-          <span key={label} className="flex items-center gap-1">
-            <span
-              className={`size-2 rounded-full ${spec.highlights.find((h) => h.label === label)?.tone === "green" ? "bg-ok" : "bg-violet-500"}`}
-            />
-            {label}
-          </span>
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-2 text-lg font-semibold">
-        <div>
-          <div className="text-xs font-normal text-main-300">Размер</div>
-          {plural(bytes.length, "байт", "байта", "байт")}
-        </div>
-        <div>
-          <div className="text-xs font-normal text-main-300">Длина</div>
-          {plural(bytes.length * 8, "бит", "бита", "бит")}
-        </div>
-      </div>
+      <div className="font-semibold">{display(item.title)}</div>
+      {item.detail && <div className="mt-1 text-xs text-main-300">{display(item.detail)}</div>}
     </div>
   );
 }
@@ -220,24 +194,18 @@ function Trend({
 
 function InteractivePanel({ spec }: { readonly spec: Panel }) {
   const prefix = useId();
-  const [values, setValues] = useState(
-    () => new Map<string, string | number | boolean>(spec.controls.map((c) => [c.id, c.value])),
-  );
-  const display = (id: string) => {
-    const c = spec.controls.find((field) => field.id === id);
-    const v = values.get(id);
-    if (c?.type === "select") return c.options.find((o) => o.value === v)?.label ?? "";
-    if (typeof v === "boolean") return v ? "Да" : "Нет";
-    return typeof v === "number" ? format(v) : String(v ?? "");
-  };
+  const [edits, setEdits] = useState(() => new Map<string, string | number | boolean>());
+  const values = resolveValues(spec, edits);
+  const display = (s: string) => interpolate(s, values, spec.controls);
   return (
     <div className="space-y-4">
       <div className="font-semibold">{spec.title}</div>
       {spec.controls.map((c) => {
         const id = prefix + c.id;
         const value = values.get(c.id);
+        const disabled = formula(c) !== undefined;
         const change = (next: string | boolean | number) =>
-          setValues((prev) => new Map(prev).set(c.id, next));
+          setEdits((prev) => new Map(prev).set(c.id, next));
         switch (c.type) {
           case "input":
             return (
@@ -247,14 +215,20 @@ function InteractivePanel({ spec }: { readonly spec: Panel }) {
                   id={id}
                   autoComplete="off"
                   maxLength={100}
-                  value={String(value)}
+                  disabled={disabled}
+                  value={String(value ?? "")}
                   onChange={(e) => change(e.currentTarget.value)}
                 />
               </div>
             );
           case "checkbox":
             return (
-              <InputCheckBox key={id} checked={value === true} onChange={change}>
+              <InputCheckBox
+                key={id}
+                disabled={disabled}
+                checked={value === true}
+                onChange={change}
+              >
                 {c.label}
               </InputCheckBox>
             );
@@ -264,10 +238,11 @@ function InteractivePanel({ spec }: { readonly spec: Panel }) {
                 key={id}
                 id={id}
                 label={c.label}
+                disabled={disabled}
                 min={c.min}
                 max={c.max}
-                value={Number(value)}
-                readout={display(c.id)}
+                value={Number(value ?? c.min)}
+                readout={display("{" + c.id + "}")}
                 onChange={change}
               />
             );
@@ -277,7 +252,8 @@ function InteractivePanel({ spec }: { readonly spec: Panel }) {
                 {c.label}
                 <SelectInput
                   label={c.label}
-                  value={String(value)}
+                  disabled={disabled}
+                  value={String(value ?? "")}
                   options={c.options.map((o) => ({ label: o.label, value: String(o.value) }))}
                   onChange={(v) => change(Number(v))}
                 />
@@ -285,65 +261,104 @@ function InteractivePanel({ spec }: { readonly spec: Panel }) {
             );
         }
       })}
-      {spec.blocks.map((block, i) => {
-        if (block.type === "text")
-          return (
-            <div key={i}>
-              {block.text.replace(/\{([^{}]+)\}/gu, (_, id: string) => display(id))}
-            </div>
-          );
-        if (block.type !== "metrics" && block.type !== "bars" && block.type !== "trend")
-          return <Content key={i} spec={block} />;
-        const rows = block.items.map((item) => ({
-          ...item,
-          result: calculate(item.value, values),
-        }));
-        if (block.type === "trend") return <Trend key={i} rows={rows} />;
-        const max = Math.max(0, ...rows.map((r) => r.result ?? 0));
-        return (
-          <div
-            key={i}
-            aria-live="polite"
-            className={
-              block.type === "metrics"
-                ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3"
-                : "space-y-3"
-            }
-          >
-            {rows.map(({ label, result, unit }, j) => {
-              const readout = result === null ? "—" : format(result) + (unit ? " " + unit : "");
-              return block.type === "metrics" ? (
-                <div key={j} className="border-t border-line pt-2">
-                  <div className="text-xs text-main-300">{label}</div>
-                  <strong className="text-xl tabular-nums">{readout}</strong>
-                </div>
-              ) : (
-                <div key={j}>
-                  <div className="mb-1 flex justify-between gap-2">
-                    {label}
-                    <strong>{readout}</strong>
-                  </div>
-                  <StackedBar
-                    total={max}
-                    className="h-2"
-                    parts={[{ key: label, value: result ?? 0, fill: fills[j % 3]! }]}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        );
-      })}
+      <Blocks spec={spec} values={values} />
     </div>
   );
 }
 
-function Content({ spec }: { readonly spec: Exclude<Widget, { type: "form" }> }) {
+function Blocks({
+  spec,
+  values,
+}: {
+  readonly spec: Extract<Widget, { type: "panel" | "form" }>;
+  readonly values: Values;
+}) {
+  const controls = spec.type === "panel" ? spec.controls : [];
+  const display = (s: string) => interpolate(s, values, controls);
+  return spec.blocks.map((block, i) => {
+    if (block.type === "text") return <div key={i}>{display(block.text)}</div>;
+    if (block.type === "split") {
+      const total =
+        block.linkedTotal === undefined ? undefined : calculate(block.linkedTotal, values);
+      const [a, b] = block.linkedShares?.map((v) => calculate(v, values)) ?? [];
+      if (total === null || a === null || b === null) return <div key={i}>—</div>;
+      const first = Math.max(0, Math.min(100, Math.round(a ?? 0)));
+      return (
+        <Split
+          key={i}
+          spec={{
+            ...block,
+            title: display(block.title),
+            note: display(block.note),
+            labels: [display(block.labels[0]), display(block.labels[1]), display(block.labels[2])],
+          }}
+          linkedTotal={
+            total === undefined ? undefined : Math.max(1, Math.min(1_000_000, Math.round(total)))
+          }
+          linkedShares={
+            b === undefined ? undefined : [first, Math.max(0, Math.min(100 - first, Math.round(b)))]
+          }
+        />
+      );
+    }
+    if (block.type === "flow" || block.type === "compare")
+      return <Content key={i} spec={block} display={display} />;
+    const rows = block.items.map((item) => ({
+      ...item,
+      label: display(item.label),
+      ...(item.unit ? { unit: display(item.unit) } : {}),
+      ...seriesValue(item, values, controls),
+    }));
+    if (block.type === "trend") return <Trend key={i} rows={rows} />;
+    const max = Math.max(0, ...rows.map((r) => r.result ?? 0));
+    return (
+      <div
+        key={i}
+        aria-live="polite"
+        className={
+          block.type === "metrics"
+            ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3"
+            : "space-y-3"
+        }
+      >
+        {rows.map(({ label, result, unit, text }, j) => {
+          const readout = result === null ? "—" : format(result) + (unit ? " " + unit : "");
+          return block.type === "metrics" ? (
+            <div key={j} className="border-t border-line pt-2">
+              <div className="text-xs text-main-300">{label}</div>
+              <strong className="text-xl tabular-nums">
+                {result === null && text ? text : readout}
+              </strong>
+            </div>
+          ) : (
+            <div key={j}>
+              <div className="mb-1 flex justify-between gap-2">
+                {label}
+                <strong>{readout}</strong>
+              </div>
+              <StackedBar
+                total={max}
+                className="h-2"
+                parts={[{ key: label, value: result ?? 0, fill: fills[j % 3]! }]}
+              />
+            </div>
+          );
+        })}
+      </div>
+    );
+  });
+}
+
+function Content({
+  spec,
+  display = (s) => s,
+}: {
+  readonly display?: (s: string) => string;
+  readonly spec: Exclude<Widget, { type: "form" }>;
+}) {
   switch (spec.type) {
     case "panel":
       return <InteractivePanel spec={spec} />;
-    case "bytes":
-      return <ByteGrid spec={spec} />;
     case "split":
       return <Split spec={spec} />;
     case "compare":
@@ -361,10 +376,10 @@ function Content({ spec }: { readonly spec: Exclude<Widget, { type: "form" }> })
                 }
               />
               <div className="min-w-0 space-y-1">
-                <div className="font-semibold">{item.title}</div>
-                <div className="text-main-300">{item.detail}</div>
-                {item.example && <div>«{item.example}»</div>}
-                {item.note && <div className="text-xs text-main-300">{item.note}</div>}
+                <div className="font-semibold">{display(item.title)}</div>
+                <div className="text-main-300">{display(item.detail)}</div>
+                {item.example && <div>«{display(item.example)}»</div>}
+                {item.note && <div className="text-xs text-main-300">{display(item.note)}</div>}
               </div>
             </div>
           ))}
@@ -376,14 +391,16 @@ function Content({ spec }: { readonly spec: Exclude<Widget, { type: "form" }> })
           {spec.steps.map((step, i) => (
             <Fragment key={i}>
               {i > 0 && <Icon path={mdiArrowDown} className="mx-auto my-2 text-main-300" />}
-              <FlowNode item={step} />
+              <FlowNode display={display} item={step} />
               {step.branches && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {step.branches.map((branch, j) => (
                     <div key={j} className="flex min-w-0 flex-col">
-                      <div className={j === 0 ? "text-ok" : "text-warn"}>{branch.label}</div>
+                      <div className={j === 0 ? "text-ok" : "text-warn"}>
+                        {display(branch.label)}
+                      </div>
                       <Icon path={mdiArrowDown} className="mx-auto my-1 text-main-300" />
-                      <FlowNode item={branch} />
+                      <FlowNode display={display} item={branch} />
                     </div>
                   ))}
                 </div>
@@ -405,7 +422,11 @@ export default function ChatWidget({
   return (
     <Card className="min-w-0 rounded-card border border-line bg-tile p-4 [overflow-wrap:anywhere]">
       {spec.type === "form" ? (
-        <Questionnaire spec={spec} send={onAnswers} />
+        <Questionnaire
+          spec={spec}
+          send={onAnswers}
+          renderBlocks={(values) => <Blocks spec={spec} values={values} />}
+        />
       ) : (
         <Content spec={spec} />
       )}

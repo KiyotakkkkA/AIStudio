@@ -37,6 +37,22 @@
       "id": "backup",
       "label": "Резервная копия",
       "value": true
+    },
+    {
+      "type": "slider",
+      "id": "volume",
+      "label": "Объём файлов, МБ",
+      "min": 2,
+      "max": 4000,
+      "value": ["files", "*", "size"]
+    },
+    {
+      "type": "slider",
+      "id": "reserve",
+      "label": "Объём резервной копии, МБ",
+      "min": 0,
+      "max": 4000,
+      "value": ["volume", "*", "backup"]
     }
   ],
   "blocks": [
@@ -48,13 +64,10 @@
       "type": "metrics",
       "items": [
         {
-          "label": "Исходный объём",
-          "value": ["files", "*", "size"],
+          "id": "total",
+          "label": "Всего с учётом резерва",
+          "value": ["volume", "+", "reserve"],
           "unit": "МБ"
-        },
-        {
-          "label": "Копий в резерве",
-          "value": "backup"
         }
       ]
     },
@@ -63,11 +76,26 @@
       "items": [
         {
           "label": "Основные файлы",
-          "value": "files"
+          "value": "volume",
+          "unit": "МБ"
         },
         {
           "label": "Резерв",
-          "value": ["files", "*", "backup"]
+          "value": "reserve",
+          "unit": "МБ"
+        }
+      ]
+    },
+    {
+      "type": "flow",
+      "steps": [
+        {
+          "title": "Сбор файлов",
+          "detail": "{name} · {files} шт."
+        },
+        {
+          "title": "Хранение",
+          "detail": "{total} МБ с учётом резерва"
         }
       ]
     }

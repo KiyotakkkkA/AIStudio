@@ -1,11 +1,20 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { InputCheckBox, InputRadio } from "@kiyotakkkka/zvs-uikit-lib";
 import Button from "../../../ui/atoms/buttons/Button";
 import TextInput from "../../../ui/atoms/TextInput";
 import TextArea from "../../../ui/atoms/TextArea";
 import SelectInput from "../../../ui/atoms/SelectInput";
 import Slider from "../../../ui/atoms/Slider";
-import { formatAnswers, type AnswerForm, type Answers } from "./spec";
+import Chip from "../../../ui/atoms/Chip";
+import { RECOMMENDED } from "../questionCopy";
+import {
+  formatAnswers,
+  resolveValues,
+  formula,
+  type AnswerForm,
+  type Answers,
+  type Values,
+} from "./spec";
 
 export const SEND_ANSWERS = "Отправить ответы";
 export const ANSWERS_SENT = "Ответы отправлены";
@@ -13,15 +22,18 @@ export const ANSWERS_SENT = "Ответы отправлены";
 export default function Questionnaire({
   spec,
   send,
+  renderBlocks,
 }: {
   readonly spec: AnswerForm;
+  readonly renderBlocks: (values: Values) => ReactNode;
   readonly send: ((text: string) => Promise<boolean>) | undefined;
 }) {
   const prefix = useId();
   const [answers, setAnswers] = useState<Answers>(() => new Map());
   const [status, setStatus] = useState<"ready" | "sending" | "sent" | "failed">("ready");
   const locked = status === "sending" || status === "sent";
-  const message = formatAnswers(spec, answers);
+  const resolved = resolveValues(spec, answers);
+  const message = formatAnswers(spec, resolved);
   async function submit() {
     if (!send || !message || locked) return;
     setStatus("sending");
@@ -36,7 +48,8 @@ export default function Questionnaire({
       <div className="text-base font-semibold">{spec.title}</div>
       {spec.fields.map((f, i) => {
         const id = prefix + f.id;
-        const raw = answers.get(f.id);
+        const raw = resolved.get(f.id);
+        const disabled = locked || formula(f) !== undefined;
         const value = typeof raw === "string" ? raw : "";
         const selected = Array.isArray(raw) ? raw : [];
         const change = (next: string | string[]) => {
@@ -45,17 +58,17 @@ export default function Questionnaire({
         };
         const label = `${(i + 1).toLocaleString("ru-RU")}. ${f.label}${f.required ? "" : " (необязательно)"}`;
         if (f.type === "slider") {
-          const n = value ? Number(value) : f.value;
+          const n = Number(raw ?? f.min);
           return (
             <Slider
               key={id}
               id={id}
-              disabled={locked}
+              disabled={disabled}
               label={label}
               min={f.min}
               max={f.max}
               value={n}
-              readout={n.toLocaleString("ru-RU")}
+              readout={raw === undefined ? "—" : n.toLocaleString("ru-RU")}
               onChange={(v) => change(String(v))}
             />
           );
@@ -70,7 +83,7 @@ export default function Questionnaire({
               <Field
                 id={id}
                 autoComplete="off"
-                disabled={locked}
+                disabled={disabled}
                 value={value}
                 placeholder={f.placeholder ?? ""}
                 maxLength={f.type === "input" ? 300 : 2000}
@@ -81,20 +94,29 @@ export default function Questionnaire({
         }
         if (!("options" in f)) return null;
         return (
-          <fieldset key={id} disabled={locked} className="grid min-w-0 gap-2">
+          <fieldset key={id} disabled={disabled} className="grid min-w-0 gap-2">
             <legend className="mb-2 font-semibold">{label}</legend>
             {f.type === "select" ? (
               <SelectInput
-                disabled={locked}
+                disabled={disabled}
                 label={label}
                 value={value}
-                options={f.options.map((option) => ({ value: option, label: option }))}
+                options={f.options.map((o) => ({
+                  value: o.label,
+                  label: o.recommended ? `${o.label} · ${RECOMMENDED}` : o.label,
+                }))}
                 placeholder="Выберите вариант"
                 onChange={change}
               />
             ) : (
-              f.options.map((option) =>
-                f.type === "radio" ? (
+              f.options.map(({ label: option, recommended }) => {
+                const content = (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {option}
+                    {recommended && <Chip tone="accent">{RECOMMENDED}</Chip>}
+                  </span>
+                );
+                return f.type === "radio" ? (
                   <InputRadio
                     key={option}
                     name={id}
@@ -103,7 +125,7 @@ export default function Questionnaire({
                       if (checked) change(option);
                     }}
                   >
-                    {option}
+                    {content}
                   </InputRadio>
                 ) : (
                   <InputCheckBox
@@ -111,18 +133,21 @@ export default function Questionnaire({
                     checked={selected.includes(option)}
                     onChange={(checked) =>
                       change(
-                        f.options.filter((o) => (o === option ? checked : selected.includes(o))),
+                        f.options
+                          .map((o) => o.label)
+                          .filter((o) => (o === option ? checked : selected.includes(o))),
                       )
                     }
                   >
-                    {option}
+                    {content}
                   </InputCheckBox>
-                ),
-              )
+                );
+              })
             )}
           </fieldset>
         );
       })}
+      {renderBlocks(resolved)}
       <div className="grid min-w-0 gap-2 border-t border-line pt-3">
         {status === "failed" && (
           <div role="alert">Не удалось отправить ответы. Повторите попытку.</div>

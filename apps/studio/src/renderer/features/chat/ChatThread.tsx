@@ -44,7 +44,7 @@ import { ToolCallItems } from "./ChatToolCalls";
 import { questionSelections } from "./citations";
 import { answerArtifacts } from "./artifacts";
 import ChatArtifacts from "./ChatArtifacts";
-import { shouldPinToBottom } from "./scroll";
+import { scrollToMessage, shouldPinToBottom } from "./scroll";
 import { commandText } from "./chatCommands";
 import type ChatStore from "./ChatStore";
 import { CONTEXT_PANEL, FILES_PANEL, PANEL_GROUP_LABEL } from "./explorer/explorerCopy";
@@ -98,12 +98,19 @@ export default observer(function ChatThread({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
   const [pinAt, setPinAt] = useState<string | null>(null);
+  const pinJump = useRef<{ scrolling: boolean } | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImageAttachmentDto | null>(null);
   const statsOpen = store.stats.open;
   const empty = !store.loading && !store.active?.messages.length && !store.generating;
   const { motion: level } = useFx();
   const pop = useTransition("reveal");
+  const updateBottomFollowing = (element: HTMLDivElement) => {
+    pinned.current =
+      !pinJump.current &&
+      shouldPinToBottom(element.scrollTop, element.clientHeight, element.scrollHeight);
+    setJump(!pinned.current);
+  };
   const scrollLatest = () => {
     const element = viewport.current;
     if (element) element.scrollTop = element.scrollHeight;
@@ -113,6 +120,9 @@ export default observer(function ChatThread({
     setJump(false);
     setPreview(null);
     scrollLatest();
+    return () => {
+      pinJump.current = null;
+    };
   }, [store.active?.id, store.revealed]);
   useLayoutEffect(() => {
     if (pinned.current) scrollLatest();
@@ -126,7 +136,7 @@ export default observer(function ChatThread({
   const pinIds = store.pinnedMessages.map((message) => message.id).join(",");
   const trackPin = () => {
     const element = viewport.current;
-    if (!element || !pinIds) return;
+    if (!element || pinJump.current) return;
     const top = element.getBoundingClientRect().top;
     const tops = pinIds.split(",").flatMap((id) => {
       const target = element.querySelector(`[data-message-id="${id}"]`);
@@ -135,14 +145,35 @@ export default observer(function ChatThread({
     setPinAt(currentPin(tops, element.clientHeight / 3));
   };
   useLayoutEffect(trackPin, [pinIds, store.active?.id]);
+  const resumePinTracking = () => {
+    pinJump.current = null;
+    if (viewport.current) updateBottomFollowing(viewport.current);
+    trackPin();
+  };
   const jumpToPin = async (id: string) => {
-    if (!(await store.revealMessage(id))) return;
+    const request = { scrolling: false };
+    pinJump.current = request;
+    setPinAt(id);
     pinned.current = false;
+    const revealed = await store.revealMessage(id);
+    if (pinJump.current !== request) return;
+    if (!revealed) {
+      resumePinTracking();
+      return;
+    }
     requestAnimationFrame(() => {
-      viewport.current
-        ?.querySelector(`[data-message-id="${id}"]`)
-        ?.scrollIntoView({ block: "start", behavior: level === "full" ? "smooth" : "auto" });
-      setPinAt(id);
+      if (pinJump.current !== request) return;
+      const element = viewport.current;
+      const target = element?.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+      if (!element || !target) {
+        resumePinTracking();
+        return;
+      }
+      request.scrolling = scrollToMessage(element, target, level === "full" ? "smooth" : "auto");
+      if (!request.scrolling) {
+        pinJump.current = null;
+        updateBottomFollowing(element);
+      }
     });
   };
   const loadOlder = async () => {
@@ -352,14 +383,14 @@ export default observer(function ChatThread({
           ref={viewport}
           showScrollbar={false}
           onScroll={(event) => {
-            const element = event.currentTarget;
-            pinned.current = shouldPinToBottom(
-              element.scrollTop,
-              element.clientHeight,
-              element.scrollHeight,
-            );
-            setJump(!pinned.current);
+            updateBottomFollowing(event.currentTarget);
             trackPin();
+          }}
+          onScrollEnd={(event) => {
+            if (!pinJump.current?.scrolling) return;
+            // Keep the selected pin until the reader scrolls again.
+            pinJump.current = null;
+            updateBottomFollowing(event.currentTarget);
           }}
           className="min-h-0 flex-1 px-6 pt-7 [overflow-anchor:none]"
         >

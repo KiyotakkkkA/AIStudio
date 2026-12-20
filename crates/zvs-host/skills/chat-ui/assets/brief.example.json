@@ -16,10 +16,58 @@
       "value": 10
     },
     {
+      "type": "slider",
+      "id": "minutes",
+      "label": "Время выступления при двух минутах на слайд, мин",
+      "min": 6,
+      "max": 60,
+      "value": ["slides", "*", 2]
+    },
+    {
+      "type": "slider",
+      "id": "practice",
+      "label": "Время на две репетиции, мин",
+      "min": 12,
+      "max": 120,
+      "value": ["minutes", "*", 2]
+    },
+    {
       "type": "textarea",
       "id": "audience",
       "label": "Для кого предназначена презентация?"
     }
   ],
-  "template": "Составьте план презентации.\nТема — {topic}\nКоличество слайдов — {slides}\nАудитория — {audience}"
+  "template": "Составьте план презентации.\nТема — {topic}\nКоличество слайдов — {slides}\nВыступление — {minutes} мин\nДве репетиции — {practice} мин\nАудитория — {audience}",
+  "blocks": [
+    {
+      "type": "bars",
+      "items": [
+        {
+          "label": "Выступление",
+          "value": "minutes",
+          "unit": "мин"
+        },
+        {
+          "label": "Репетиции",
+          "value": "practice",
+          "unit": "мин"
+        }
+      ]
+    },
+    {
+      "type": "metrics",
+      "items": [
+        {
+          "id": "duration",
+          "label": "Всего",
+          "value": ["minutes", "+", "practice"],
+          "unit": "мин"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "text": "План «{topic}» займёт {duration} мин с учётом репетиций."
+    }
+  ]
 }

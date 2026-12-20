@@ -9,6 +9,7 @@ import {
   currentPin,
   pinPreview,
 } from "../../src/renderer/features/chat/pinnedMessages.ts";
+import { scrollToMessage } from "../../src/renderer/features/chat/scroll.ts";
 import { provider } from "./providerFixtures.ts";
 
 const id = "0199bb11-4444-7111-8111-000000000001";
@@ -72,6 +73,37 @@ test("the current pin is the last one above the threshold, else the first", () =
   expect(currentPin([{ id: "a", top: 500 }], 100)).toBe("a");
   expect(currentPin([], 100)).toBeNull();
 });
+
+test.each(["smooth", "auto"] as const)(
+  "jumping to a pin scrolls only the chat viewport (%s)",
+  (behavior) => {
+    const outer = document.createElement("div");
+    const viewport = document.createElement("div");
+    const message = document.createElement("div");
+    outer.append(viewport);
+    viewport.append(message);
+    outer.scrollTop = 90;
+    outer.scrollTo = vi.fn();
+    viewport.scrollTop = 400;
+    viewport.scrollTo = vi.fn();
+    message.scrollIntoView = vi.fn();
+    message.style.scrollMarginTop = "24px";
+    Object.defineProperties(viewport, {
+      clientTop: { value: 2 },
+      clientHeight: { value: 500 },
+      scrollHeight: { value: 1000 },
+    });
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 800, 500));
+    vi.spyOn(message, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -50, 700, 100));
+
+    scrollToMessage(viewport, message, behavior);
+
+    expect(viewport.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 224, behavior });
+    expect(outer.scrollTo).not.toHaveBeenCalled();
+    expect(outer.scrollTop).toBe(90);
+    expect(message.scrollIntoView).not.toHaveBeenCalled();
+  },
+);
 
 test("pinning an answer shows the navigator until it is switched off", async () => {
   const { store, bridge } = setup();

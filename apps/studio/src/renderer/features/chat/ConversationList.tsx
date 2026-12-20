@@ -1,18 +1,20 @@
 import { observer } from "mobx-react-lite";
 import {
   mdiChatOutline,
+  mdiClockOutline,
   mdiCodeJson,
   mdiDeleteOutline,
   mdiDockLeft,
   mdiDotsVertical,
   mdiExportVariant,
+  mdiFolderOutline,
   mdiLanguageMarkdownOutline,
   mdiPencilOutline,
   mdiPinOffOutline,
   mdiPinOutline,
   mdiSquareEditOutline,
 } from "@mdi/js";
-import { ContextMenu, Dropdown, Modal, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
+import { ContextMenu, Dropdown, Floating, Modal, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { Fragment, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useFx, useTransition } from "../../ui/motion/fx";
@@ -47,6 +49,10 @@ interface ConversationAction {
 }
 
 const CONTEXT_MENU = `w-48 ${MENU_PANEL}`;
+const updatedAtFormat = new Intl.DateTimeFormat("ru-RU", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
 function select(action: ConversationAction) {
   return (event: MouseEvent<HTMLButtonElement>) => {
@@ -174,17 +180,42 @@ export default observer(function ConversationList({ store }: { readonly store: C
                               : "text-main-300 hover:bg-main-850 hover:text-main-100"
                           }`}
                         >
-                          <div className="relative flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                            <span
-                              aria-hidden="true"
-                              className="zvs-thread-mark"
-                              data-active={store.active?.id === conversation.id}
-                              data-running={
-                                store.active?.id === conversation.id && store.generating
-                              }
-                            />
-                            <span className="truncate text-[13px]">{conversation.title}</span>
-                          </div>
+                          <Floating
+                            anchor="right-center"
+                            fixOnClick={false}
+                            className="min-w-0 flex-1 self-stretch"
+                          >
+                            <Floating.Trigger className="w-full min-w-0 items-center gap-2.5 text-left">
+                              <span
+                                aria-hidden="true"
+                                className="zvs-thread-mark"
+                                data-active={store.active?.id === conversation.id}
+                                data-running={
+                                  store.active?.id === conversation.id && store.generating
+                                }
+                              />
+                              <span className="truncate text-[13px]">{conversation.title}</span>
+                            </Floating.Trigger>
+                            <Floating.Content className="w-72 translate-x-6 rounded-xl border border-line/60 bg-main-900 p-0 text-left shadow-md shadow-black/10">
+                              <p className="line-clamp-3 mx-3.5 my-2.5 text-[13px]/4.5 font-medium wrap-anywhere text-main-100">
+                                {conversation.title}
+                              </p>
+                              <div className="flex flex-col gap-2 border-t border-line/50 px-3.5 py-2.5 text-[11px]/4 text-main-400">
+                                <div className="flex items-center gap-2">
+                                  <Icon path={mdiClockOutline} size={14} />
+                                  <span>{updatedAtFormat.format(conversation.updatedAt)}</span>
+                                </div>
+                                {conversation.workingFolder && (
+                                  <div className="flex items-start gap-2">
+                                    <Icon path={mdiFolderOutline} size={14} className="shrink-0" />
+                                    <span className="min-w-0 wrap-anywhere">
+                                      {conversation.workingFolder}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            </Floating.Content>
+                          </Floating>
                           <Dropdown menuWidth={MENU_WIDTH} menuPlacement="bottom-right">
                             <IconDropdownButton
                               aria-label={`Действия для ${conversation.title}`}

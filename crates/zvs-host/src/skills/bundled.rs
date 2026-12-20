@@ -68,7 +68,6 @@ pub const BUNDLED_SKILLS: &[BundledSkill] = &[
         "chat-ui",
         [
             "assets/brief.example.json",
-            "assets/bytes.example.json",
             "assets/calculator.example.json",
             "assets/compare.example.json",
             "assets/flow.example.json",
