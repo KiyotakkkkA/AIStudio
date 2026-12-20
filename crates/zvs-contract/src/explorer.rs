@@ -170,6 +170,63 @@ pub struct ExplorerWatchDto {
 
 no_refinements!(ExplorerWatchDto);
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct GitFile {
+    pub path: String,
+    pub added: u32,
+    pub removed: u32,
+    pub patch: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitChangesDto {
+    pub branches: Vec<String>,
+    pub staged: Vec<String>,
+    pub root: Option<String>,
+    pub head: Option<String>,
+    pub remote: Option<String>,
+    pub remote_branch: String,
+    pub branch: String,
+    pub upstream: Option<String>,
+    pub local: Vec<GitFile>,
+    pub committed: Vec<GitFile>,
+}
+
+no_refinements!(GitChangesDto);
+
+wire_enum!(GitAction {
+    Commit => "commit",
+    CommitPush => "commitPush",
+    Push => "push",
+    Switch => "switch",
+    Create => "create",
+});
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitActionInput {
+    pub id: ConversationId,
+    pub action: GitAction,
+    pub root: String,
+    pub branch: String,
+    pub head: Option<String>,
+    pub target: String,
+    pub message: String,
+    pub include_unstaged: bool,
+}
+
+impl Validate for GitActionInput {
+    fn validate(&self) -> Result<(), AppError> {
+        check::non_empty("root", &self.root)?;
+        check_relative("root", &self.root)?;
+        check::non_empty("branch", &self.branch)?;
+        check::max_len("branch", &self.branch, 1024)?;
+        check::max_len("target", &self.target, 1024)?;
+        check::max_len("message", &self.message, 4096)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -166,3 +166,19 @@ test("the conversation list hides and shows again", () => {
   store.toggleList();
   expect(store.listOpen).toBe(true);
 });
+
+test("Git and Files disappear together when the working folder is removed", async () => {
+  const { bridge, store } = setup();
+  await store.mount();
+  bridge.handle("chat.conversations.get", () => bound("granted").conversation);
+  await store.select(conversation.id);
+  store.showPanel("files");
+  store.showPanel("git");
+  expect(store.isPanelShown("files")).toBe(true);
+  expect(store.isPanelShown("git")).toBe(true);
+  bridge.handle("chat.unbindFolder", () => conversation);
+  await store.unbindFolder();
+  expect(store.isPanelShown("files")).toBe(false);
+  expect(store.isPanelShown("git")).toBe(false);
+  store.dispose();
+});

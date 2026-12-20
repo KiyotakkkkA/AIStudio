@@ -1111,6 +1111,14 @@ const TABLE: &[(&str, Check)] = &[
         round_trip::<zvs_contract::explorer::ExplorerListInput>,
     ),
     (
+        "explorer/GitActionInput",
+        round_trip::<zvs_contract::explorer::GitActionInput>,
+    ),
+    (
+        "explorer/GitChangesDto",
+        round_trip::<zvs_contract::explorer::GitChangesDto>,
+    ),
+    (
         "explorer/ExplorerListingDto",
         round_trip::<zvs_contract::explorer::ExplorerListingDto>,
     ),

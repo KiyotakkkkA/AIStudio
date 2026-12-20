@@ -329,6 +329,8 @@ pub const POLICY: &[ChannelPolicy] = &[
     studio("voice.stopRecording", Effect::Act),
     studio("workers.list", Effect::Read),
     studio("workers.restart", Effect::Act),
+    studio("workspace.git", Effect::Read),
+    studio("workspace.gitAction", Effect::Act),
     studio("workspace.list", Effect::Read),
     studio("workspace.read", Effect::Read),
     studio("workspace.unwatch", Effect::Act),

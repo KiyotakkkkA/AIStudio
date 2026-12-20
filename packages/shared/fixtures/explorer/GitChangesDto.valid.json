@@ -1,0 +1,17 @@
+[
+  {
+    "name": "branch",
+    "value": {
+      "branch": "main",
+      "branches": ["main"],
+      "staged": [],
+      "root": "/repo",
+      "head": null,
+      "remote": "origin",
+      "remoteBranch": "main",
+      "upstream": "origin/main",
+      "local": [{ "path": "new.txt", "added": 0, "removed": 0, "patch": null }],
+      "committed": []
+    }
+  }
+]

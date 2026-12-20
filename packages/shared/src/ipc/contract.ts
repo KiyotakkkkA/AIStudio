@@ -84,6 +84,8 @@ import {
 import {
   ExplorerFileDto,
   ExplorerListInput,
+  GitActionInput,
+  GitChangesDto,
   ExplorerListingDto,
   ExplorerReadInput,
   ExplorerWatchDto,
@@ -418,6 +420,8 @@ export const contract = defineContract({
   "notes.save": { input: NoteSaveInput, output: NoteDto },
   "notes.rename": { input: NoteRenameInput, output: NoteDto },
   "notes.remove": { input: NoteRef, output: z.void() },
+  "workspace.git": { input: ConversationRef, output: GitChangesDto.nullable() },
+  "workspace.gitAction": { input: GitActionInput, output: z.void() },
   "workspace.list": { input: ExplorerListInput, output: ExplorerListingDto },
   "workspace.read": { input: ExplorerReadInput, output: ExplorerFileDto },
   "workspace.watch": { input: ConversationRef, output: ExplorerWatchDto },

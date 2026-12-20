@@ -9,7 +9,10 @@ import { Dropdown, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import Button from "../../ui/atoms/buttons/Button";
 import {
   mdiChartBoxOutline,
+  mdiCheck,
+  mdiBookOutline,
   mdiCodeJson,
+  mdiSourceBranch,
   mdiConsole,
   mdiExportVariant,
   mdiLanguageMarkdownOutline,
@@ -47,6 +50,7 @@ import ChatArtifacts from "./ChatArtifacts";
 import { scrollToMessage, shouldPinToBottom } from "./scroll";
 import { commandText } from "./chatCommands";
 import type ChatStore from "./ChatStore";
+import type { SidePanel } from "./ChatStore";
 import { CONTEXT_PANEL, FILES_PANEL, PANEL_GROUP_LABEL } from "./explorer/explorerCopy";
 import BackgroundShellsIndicator from "../backgroundShells/BackgroundShellsIndicator";
 import { TERMINAL_PANEL } from "../terminal/terminalCopy";
@@ -78,6 +82,8 @@ import { alwaysAllowable } from "./approvalModel";
 
 const USER_MESSAGE_CLASS =
   "max-w-full rounded-[18px] rounded-br-md bg-main-700 px-4 py-2.5 text-[13.5px] leading-relaxed text-main-50 wrap-break-word whitespace-pre-wrap";
+
+const TABS = "Вкладки";
 
 export default observer(function ChatThread({
   store,
@@ -223,6 +229,27 @@ export default observer(function ChatThread({
     resize.observe(content.current);
     return () => resize.disconnect();
   }, []);
+  const panel = (id: SidePanel, label: string, path: string) => ({
+    id,
+    label,
+    path,
+    active: store.isPanelShown(id),
+    onClick: () => store.showPanel(id),
+  });
+  const tabs = [
+    panel("context", CONTEXT_PANEL, mdiTuneVariant),
+    ...(store.workingFolder === null ? [] : [panel("files", FILES_PANEL, mdiFolderOutline)]),
+    ...(store.active === null ? [] : [panel("notes", NOTES_PANEL, mdiNoteTextOutline)]),
+    ...(browserSettings.enabled ? [panel("browser", BROWSER_PANEL, mdiWeb)] : []),
+    ...(store.workingFolder === null ? [] : [panel("git", "Изменения Git", mdiSourceBranch)]),
+    {
+      id: "terminal",
+      label: TERMINAL_PANEL,
+      path: mdiConsole,
+      active: store.terminal.open,
+      onClick: () => void store.terminal.toggle(),
+    },
+  ];
   return (
     <section
       aria-label="Лента чата"
@@ -255,43 +282,54 @@ export default observer(function ChatThread({
           aria-label={PANEL_GROUP_LABEL}
           className="flex flex-none items-center gap-0.5 rounded-control bg-main-800 p-0.5"
         >
-          <PanelButton
-            label={CONTEXT_PANEL}
-            path={mdiTuneVariant}
-            active={store.isPanelShown("context")}
-            onClick={() => store.showPanel("context")}
-          />
-          {store.workingFolder === null ? null : (
-            <PanelButton
-              label={FILES_PANEL}
-              path={mdiFolderOutline}
-              active={store.isPanelShown("files")}
-              onClick={() => store.showPanel("files")}
-            />
-          )}
-          {store.active === null ? null : (
-            <PanelButton
-              label={NOTES_PANEL}
-              path={mdiNoteTextOutline}
-              active={store.isPanelShown("notes")}
-              onClick={() => store.showPanel("notes")}
-            />
-          )}
-          {browserSettings.enabled ? (
-            <PanelButton
-              label={BROWSER_PANEL}
-              path={mdiWeb}
-              active={store.isPanelShown("browser")}
-              onClick={() => store.showPanel("browser")}
-            />
-          ) : null}
-          <PanelButton
-            label={TERMINAL_PANEL}
-            path={mdiConsole}
-            active={store.terminal.open}
-            activeClassName="bg-accent-soft text-accent-medium hover:bg-accent-soft hover:text-accent-light"
-            onClick={() => void store.terminal.toggle()}
-          />
+          <div className="hidden items-center gap-0.5 @min-[600px]/thread:flex">
+            {tabs.map(({ id, label, path, active, onClick }) => (
+              <PanelButton
+                key={id}
+                label={label}
+                path={path}
+                active={active}
+                onClick={onClick}
+                {...(id === "terminal"
+                  ? {
+                      activeClassName:
+                        "bg-accent-soft text-accent-medium hover:bg-accent-soft hover:text-accent-light",
+                    }
+                  : {})}
+              />
+            ))}
+          </div>
+          <div className="flex @min-[600px]/thread:hidden">
+            <Dropdown menuWidth={210} menuPlacement="bottom-center">
+              <IconDropdownButton
+                label={TABS}
+                path={mdiBookOutline}
+                size="sm"
+                iconSize={16}
+                tooltip="bottom-center"
+                rounded="rounded-control"
+                className="aria-expanded:bg-main-700"
+              />
+              <ActionMenu label={TABS}>
+                {tabs.map(({ id, label, path, active, onClick }) => (
+                  <Dropdown.Item
+                    key={id}
+                    role="menuitemcheckbox"
+                    aria-checked={active}
+                    rounded="rounded-lg"
+                    className="min-h-8 px-2.5 py-1 text-[13px] text-main-100"
+                    onClick={onClick}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon path={path} size={16} className="flex-none text-main-400" />
+                      <span className="flex-1 truncate">{label}</span>
+                      {active && <Icon path={mdiCheck} size={16} className="flex-none" />}
+                    </span>
+                  </Dropdown.Item>
+                ))}
+              </ActionMenu>
+            </Dropdown>
+          </div>
         </div>
         <div
           role="group"

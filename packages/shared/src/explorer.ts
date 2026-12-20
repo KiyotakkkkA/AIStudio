@@ -60,3 +60,35 @@ export type ExplorerChangesDto = z.infer<typeof ExplorerChangesDto>;
 
 export const ExplorerWatchDto = z.object({ streamId: StreamId });
 export type ExplorerWatchDto = z.infer<typeof ExplorerWatchDto>;
+
+const GitFile = z.object({
+  path: EntryPath,
+  added: z.number().int().nonnegative(),
+  removed: z.number().int().nonnegative(),
+  patch: z.string().nullable(),
+});
+export const GitChangesDto = z.object({
+  branch: z.string(),
+  branches: z.array(z.string()),
+  staged: z.array(z.string()),
+  root: z.string().nullable(),
+  head: z.string().nullable(),
+  remote: z.string().nullable(),
+  remoteBranch: z.string(),
+  upstream: z.string().nullable(),
+  local: z.array(GitFile),
+  committed: z.array(GitFile),
+});
+export type GitChangesDto = z.infer<typeof GitChangesDto>;
+
+export const GitActionInput = z.object({
+  id: ConversationId,
+  action: z.enum(["commit", "commitPush", "push", "switch", "create"]),
+  root: z.string().min(1).max(32767),
+  branch: z.string().min(1).max(1024),
+  head: z.string().nullable(),
+  target: z.string().max(1024),
+  message: z.string().max(4096),
+  includeUnstaged: z.boolean(),
+});
+export type GitActionInput = z.infer<typeof GitActionInput>;

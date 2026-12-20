@@ -284,6 +284,8 @@ const schemas: Record<string, z.ZodType> = {
   "explorer/ExplorerChangeKind": explorer.ExplorerChangeKind,
   "explorer/ExplorerEntryDto": explorer.ExplorerEntryDto,
   "explorer/ExplorerListInput": explorer.ExplorerListInput,
+  "explorer/GitActionInput": explorer.GitActionInput,
+  "explorer/GitChangesDto": explorer.GitChangesDto,
   "explorer/ExplorerListingDto": explorer.ExplorerListingDto,
   "explorer/ExplorerReadInput": explorer.ExplorerReadInput,
   "explorer/ExplorerFileDto": explorer.ExplorerFileDto,

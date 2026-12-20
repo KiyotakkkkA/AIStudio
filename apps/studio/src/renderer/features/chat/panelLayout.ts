@@ -85,12 +85,12 @@ export function panelLayout(
     const narrow = main.width < 700;
     const columns = tiles.length > 2;
     const wide = tiles.includes("browser");
-    const width = wide ? browserWidth : columns ? 620 : 312;
+    const width = wide ? browserWidth : tiles.includes("git") ? 780 : columns ? 620 : 312;
     const [dock, rest] = narrow
       ? split(main, "below", "bottom", main.height * 0.48, 180, 260)
       : split(
           main,
-          wide ? "browser" : columns ? "double" : "rail",
+          wide ? "browser" : tiles.includes("git") ? "git" : columns ? "double" : "rail",
           "right",
           width,
           columns ? 460 : 240,
@@ -106,11 +106,15 @@ export function panelLayout(
       boxes.set(first, top);
       boxes.set(second, bottom);
     }
-    const [one, two, three, four] = tiles;
+    const [one, two, three, four, five] = tiles;
     if (one && three) {
       const [left, right] = split(dock, "columns", "left", dock.width / 2, 220, 220);
       stack(left, one, two, "first");
-      stack(right, three, four, "second");
+      if (five && four) {
+        const [top, rest] = split(right, "third", "top", right.height / 3, 130, 260);
+        boxes.set(three, top);
+        stack(rest, four, five, "second");
+      } else stack(right, three, four, "second");
     } else if (one) stack(dock, one, two, "first");
   }
   boxes.set("chat", main);

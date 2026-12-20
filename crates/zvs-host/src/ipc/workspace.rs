@@ -8,6 +8,20 @@ use crate::services::Services;
 pub fn register(server: &mut IpcServer) {
     server
         .handle(
+            "workspace.git",
+            |services: Arc<Services>, input: ConversationRef| async move {
+                let root = services.explorer.root(&input.id)?;
+                crate::workspace::git::changes(&root).await
+            },
+        )
+        .handle(
+            "workspace.gitAction",
+            |services: Arc<Services>, input: zvs_contract::explorer::GitActionInput| async move {
+                let root = services.explorer.root(&input.id)?;
+                crate::workspace::git::act(&root, &input).await
+            },
+        )
+        .handle(
             "workspace.list",
             |services: Arc<Services>, input: ExplorerListInput| async move {
                 services.explorer.list(&input.id, &input.path)

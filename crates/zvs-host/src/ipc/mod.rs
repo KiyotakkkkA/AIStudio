@@ -393,6 +393,8 @@ mod tests {
                 "voice.stopRecording",
                 "workers.list",
                 "workers.restart",
+                "workspace.git",
+                "workspace.gitAction",
                 "workspace.list",
                 "workspace.read",
                 "workspace.unwatch",

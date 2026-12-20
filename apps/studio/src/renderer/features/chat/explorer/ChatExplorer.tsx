@@ -1,17 +1,9 @@
 import { useEffect, type KeyboardEvent } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import {
-  mdiChevronRight,
-  mdiCollapseAllOutline,
-  mdiFolderAlertOutline,
-  mdiFolderOpenOutline,
-  mdiFolderOutline,
-  mdiNotificationClearAll,
-} from "@mdi/js";
+import { mdiCollapseAllOutline, mdiFolderAlertOutline, mdiNotificationClearAll } from "@mdi/js";
 import Button from "../../../ui/atoms/buttons/Button";
-import FileIcon from "../../../viewer/FileIcon";
-import Icon from "../../../ui/atoms/Icon";
+import { TreeGuides, TreeLabel, treeRow, treeViewport } from "../FileTreeRow";
 import IconButton from "../../../ui/atoms/buttons/IconButton";
 import EmptyState from "../../../ui/molecules/EmptyState";
 import SidePanelFrame from "../SidePanelFrame";
@@ -90,24 +82,11 @@ const ExplorerRowView = observer(function ExplorerRowView({
         if (!folder) chat.openPanel("files");
         void openEntry(explorer, viewer, store.workingFolder, entry);
       }}
-      className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-control pr-2 text-[12.5px] select-none ${open ? "bg-main-700 text-main-50" : "text-main-200 hover:bg-main-750"} ${focused ? "outline-1 -outline-offset-1 outline-accent-line" : ""} ${entry.ignored ? "opacity-55" : ""}`}
-      style={{ paddingLeft: `${String(6 + depth * 14)}px` }}
+      className={`${treeRow(open)} ${focused ? "group-focus-visible/tree:bg-main-750 group-focus-visible/tree:font-medium" : ""} ${entry.ignored ? "opacity-55" : ""}`}
+      style={{ marginLeft: depth * 16, width: "auto" }}
     >
-      <span className="flex w-3.5 flex-none justify-center text-main-500">
-        {folder ? (
-          <span className={`transition-transform ${expanded ? "rotate-90" : ""}`}>
-            <Icon path={mdiChevronRight} size={14} />
-          </span>
-        ) : null}
-      </span>
-      <span className="flex-none text-main-400">
-        {folder ? (
-          <Icon path={expanded ? mdiFolderOpenOutline : mdiFolderOutline} size={16} />
-        ) : (
-          <FileIcon name={entry.name} />
-        )}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+      <TreeGuides depth={depth} />
+      <TreeLabel name={entry.name} folder={folder} />
       {loading ? <InlineSkeleton label={LOADING} className="w-10" /> : null}
       {markStyle === null ? null : (
         <span
@@ -221,7 +200,7 @@ export default observer(function ChatExplorer({ store }: { readonly store: Explo
           />
         </div>
       ) : (
-        <ScrollArea className="min-h-0 flex-1 px-2 pb-4">
+        <ScrollArea className={treeViewport}>
           <div
             role="tree"
             aria-label={TREE_LABEL}
@@ -231,7 +210,7 @@ export default observer(function ChatExplorer({ store }: { readonly store: Explo
             onFocus={() => {
               if (explorer.focused === null) explorer.moveFocus(1);
             }}
-            className="flex flex-col gap-px rounded-control focus-visible:outline-none"
+            className="group/tree flex flex-col rounded-control focus-visible:outline-none"
           >
             {rows.map((row) => (
               <ExplorerRowView key={row.entry.path} store={store} row={row} />

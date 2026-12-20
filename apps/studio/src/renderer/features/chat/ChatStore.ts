@@ -100,7 +100,7 @@ const HISTORY_PAGE_SIZE = 50;
 export const SELECTIONS_FULL = "К сообщению можно приложить не больше 8 фрагментов.";
 export const GENERATION_FAILED = "Не удалось получить ответ. Повторите запрос.";
 
-export type SidePanel = "context" | "files" | "browser" | "notes";
+export type SidePanel = "git" | "context" | "files" | "browser" | "notes";
 export const BROWSER_NAVIGATE_TOOL = "browser.navigate";
 export const BROWSER_DOCK_MIN_WIDTH = 240;
 const BROWSER_DOCK_DEFAULT_WIDTH = 820;
@@ -988,8 +988,17 @@ export default class ChatStore {
   showArtifact(messageId: MessageId, artifactId: string) {
     this.artifactTarget = { messageId, artifactId, nonce: (this.artifactTarget?.nonce ?? 0) + 1 };
   }
+  gitAction(input: import("@zvs/shared").GitActionInput) {
+    return this.ipc.call("workspace.gitAction", input);
+  }
+  gitChanges(id: ConversationId) {
+    return this.ipc.call("workspace.git", { id });
+  }
+  gitPreview(id: ConversationId, path: string) {
+    return this.ipc.call("workspace.read", { id, path });
+  }
   isPanelShown(panel: SidePanel) {
-    if (panel === "files" && this.workingFolder === null) return false;
+    if ((panel === "files" || panel === "git") && this.workingFolder === null) return false;
     if (panel === "notes" && this.active === null) return false;
     return this.openPanels.includes(panel);
   }

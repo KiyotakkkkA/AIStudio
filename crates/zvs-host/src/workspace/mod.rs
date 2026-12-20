@@ -1,4 +1,5 @@
 pub mod explorer;
+pub(crate) mod git;
 pub mod paths;
 pub mod service;
 

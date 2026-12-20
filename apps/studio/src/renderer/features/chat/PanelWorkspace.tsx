@@ -6,6 +6,7 @@ import { useStore } from "../../stores/useStore";
 import TerminalDock from "../terminal/TerminalDock";
 import BrowserSurface from "../browser/BrowserSurface";
 import { BROWSER_PANEL } from "../browser/browserCopy";
+import GitPanel from "./git/GitPanel";
 import ChatExplorer from "./explorer/ChatExplorer";
 import NotesPanel from "./notes/NotesPanel";
 import RunContext from "./RunContext";
@@ -140,6 +141,14 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
         store={chat.terminal}
         available={chat.active !== null}
         background={chat.backgroundShells}
+      />
+    ),
+    git: (
+      <GitPanel
+        key={JSON.stringify([chat.explorerOwner, chat.workingFolder, chat.workingFolderAccess])}
+        store={chat}
+        id={chat.explorerOwner}
+        folder={chat.workingFolder}
       />
     ),
     files: <ChatExplorer store={chat} />,
