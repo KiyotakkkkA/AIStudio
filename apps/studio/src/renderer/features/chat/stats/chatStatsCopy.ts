@@ -29,8 +29,7 @@ export const SKILLS_APPROXIMATE =
 
 export const TOOLS_HEADING = "Инструменты";
 export const TOOLS_UNUSED = "не вызывался";
-export const TOOLS_DEFERRED =
-  "Отложенные инструменты не занимают окно и загружаются по запросу модели";
+export const TOOLS_DEFERRED = "Схемы отложенных инструментов загружаются по запросу модели";
 
 export const HISTORY_HEADING = "История в следующем запросе";
 export const HISTORY_EMPTY = "В диалоге нет сообщений.";
@@ -85,7 +84,7 @@ export const SECTION_LABELS: Readonly<Record<ChatPromptSection, string>> = {
   delegate: "Субагенты",
   deferred: "Отложенные инструменты",
   goal: "Цель",
-  toolSpecs: "Описания инструментов",
+  toolSpecs: "Правила работы с инструментами",
 };
 
 export const STATUS_LABELS: Readonly<Record<ChatHistoryStatus, string>> = {

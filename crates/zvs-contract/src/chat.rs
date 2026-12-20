@@ -1175,6 +1175,8 @@ pub struct ChatStatsDto {
     pub context: ChatContextDto,
     pub tokenizer: String,
     pub sections: Vec<ChatPromptSectionDto>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub tool_schemas: std::collections::BTreeMap<String, Json>,
     pub deferred: Vec<String>,
     pub history: Vec<ChatHistoryEntryDto>,
 }
@@ -1184,6 +1186,9 @@ impl Validate for ChatStatsDto {
         nested("context", self.context.validate())?;
         check::non_empty("tokenizer", &self.tokenizer)?;
         nested("sections", self.sections.validate())?;
+        for key in self.tool_schemas.keys() {
+            check_tool_key("toolSchemas", key)?;
+        }
         for key in &self.deferred {
             check_tool_key("deferred", key)?;
         }

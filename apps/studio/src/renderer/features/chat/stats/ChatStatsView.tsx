@@ -11,17 +11,16 @@ import { MeterBar, StackedBar, percent } from "../../../ui/molecules/StackedBar"
 import { LoadingStatus, SkeletonLines } from "../../../ui/molecules/LoadingSkeleton";
 import { compactTokens } from "../ChatContextMeter";
 import { isBuiltinTool, toolTitle } from "../toolCallCopy";
-import { sourceGroups, sourceKey } from "../../tools/toolFilters";
+
 import type ChatStore from "../ChatStore";
 import {
   type SectionRow,
   type ToolGroup,
   carriedRows,
   chatHints,
-  dialogTotals,
+  contextToolGroups,
   sectionRows,
   toolCallCounts,
-  turnRows,
 } from "./chatStatsModel";
 import { TurnChart, TurnTable } from "./TurnChart";
 import {
@@ -161,9 +160,35 @@ function WindowCard({ stats }: { readonly stats: ChatStatsDto }) {
   );
 }
 
+function TextPreview({ text }: { readonly text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="relative mt-1.5 ml-5 rounded-lg bg-main-850">
+      <IconButton
+        label={SECTION_COPY}
+        tooltip="bottom-left"
+        path={copied ? mdiCheck : mdiContentCopy}
+        iconSize={14}
+        className="absolute top-1 right-1"
+        onClick={() => {
+          void navigator.clipboard
+            ?.writeText(text)
+            .then(() => setCopied(true))
+            .catch(() => setCopied(false));
+        }}
+      />
+      <ScrollArea orientation="both" className="max-h-80">
+        <pre className="p-3 pr-10 font-mono text-[11px] leading-relaxed whitespace-pre-wrap wrap-anywhere text-main-300">
+          {text}
+        </pre>
+      </ScrollArea>
+    </div>
+  );
+}
+
 function SectionItem({ row, window }: { readonly row: SectionRow; readonly window: number }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+
   const empty = row.tokens === 0;
   return (
     <li className="py-1.5">
@@ -195,28 +220,7 @@ function SectionItem({ row, window }: { readonly row: SectionRow; readonly windo
           {compactTokens(row.tokens)}
         </span>
       </button>
-      {open ? (
-        <div className="relative mt-1.5 ml-5 rounded-lg bg-main-850">
-          <IconButton
-            label={SECTION_COPY}
-            tooltip="bottom-left"
-            path={copied ? mdiCheck : mdiContentCopy}
-            iconSize={14}
-            className="absolute top-1 right-1"
-            onClick={() => {
-              void navigator.clipboard
-                ?.writeText(row.text)
-                .then(() => setCopied(true))
-                .catch(() => setCopied(false));
-            }}
-          />
-          <ScrollArea orientation="both" className="max-h-80">
-            <pre className="p-3 pr-10 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-main-300">
-              {row.text}
-            </pre>
-          </ScrollArea>
-        </div>
-      ) : null}
+      {open ? <TextPreview text={row.text} /> : null}
     </li>
   );
 }
@@ -246,12 +250,7 @@ function ToolsCard({
   readonly calls: ReadonlyMap<string, number>;
 }) {
   const { context } = stats;
-  const grouped = new Set(groups.flatMap((group) => group.keys));
-  const rest = context.toolItems.filter((item) => !grouped.has(item.key)).map((item) => item.key);
-  const all: ToolGroup[] = [
-    ...groups,
-    ...(rest.length > 0 ? [{ key: "service", label: "Служебные", mcp: false, keys: rest }] : []),
-  ];
+  const [expanded, setExpanded] = useState<string | null>(null);
   return (
     <Card
       title={TOOLS_HEADING}
@@ -262,7 +261,7 @@ function ToolsCard({
       }
     >
       <div className="space-y-2">
-        {all.map((group) => {
+        {groups.map((group) => {
           const items = context.toolItems.filter((item) => group.keys.includes(item.key));
           if (items.length === 0) return null;
           const tokens = items.reduce((sum, item) => sum + item.tokens, 0);
@@ -282,25 +281,41 @@ function ToolsCard({
                   .sort((left, right) => right.tokens - left.tokens)
                   .map((item) => {
                     const count = calls.get(item.key) ?? 0;
+                    const schema = stats.toolSchemas?.[item.key];
+                    const open = schema !== undefined && expanded === item.key;
                     return (
-                      <li key={item.key} className="flex items-center gap-2 text-[11px]">
-                        <span
-                          className={`min-w-0 flex-1 truncate font-mono ${count === 0 ? "text-main-500" : "text-main-300"}`}
-                          title={item.key}
+                      <li key={item.key} className="text-[11px]">
+                        <button
+                          type="button"
+                          disabled={schema === undefined}
+                          aria-expanded={open}
+                          className="flex w-full items-center gap-2 rounded-md py-1 text-left enabled:hover:bg-main-800 disabled:cursor-default"
+                          onClick={() => setExpanded(open ? null : item.key)}
                         >
-                          {toolLabel(item.key)}
-                        </span>
-                        <span className="w-24 shrink-0 text-right text-main-500">
-                          {count === 0 ? TOOLS_UNUSED : callsWord(count)}
-                        </span>
-                        <MeterBar
-                          value={item.tokens}
-                          total={context.contextWindow}
-                          fill="bg-info"
-                        />
-                        <span className="w-10 shrink-0 text-right font-mono text-main-400">
-                          {compactTokens(item.tokens)}
-                        </span>
+                          <Icon
+                            path={open ? mdiChevronDown : mdiChevronRight}
+                            size={14}
+                            className={schema === undefined ? "invisible" : "text-main-500"}
+                          />
+                          <span
+                            className={`min-w-0 flex-1 truncate font-mono ${count === 0 ? "text-main-500" : "text-main-300"}`}
+                            title={item.key}
+                          >
+                            {toolLabel(item.key)}
+                          </span>
+                          <span className="w-24 shrink-0 text-right text-main-500">
+                            {count === 0 ? TOOLS_UNUSED : callsWord(count)}
+                          </span>
+                          <MeterBar
+                            value={item.tokens}
+                            total={context.contextWindow}
+                            fill="bg-info"
+                          />
+                          <span className="w-10 shrink-0 text-right font-mono text-main-400">
+                            {compactTokens(item.tokens)}
+                          </span>
+                        </button>
+                        {open && <TextPreview text={JSON.stringify(schema, null, 2)} />}
                       </li>
                     );
                   })}
@@ -407,10 +422,14 @@ function HistoryCard({
   );
 }
 
-function TurnsCard({ messages }: { readonly messages: readonly MessageDto[] }) {
+function TurnsCard({
+  rows,
+  totals,
+}: {
+  readonly rows: ChatStore["completedTurns"];
+  readonly totals: ChatStore["sessionTotals"];
+}) {
   const [table, setTable] = useState(false);
-  const rows = turnRows(messages);
-  const totals = dialogTotals(rows);
   return (
     <Card
       title={TURNS_HEADING}
@@ -480,17 +499,7 @@ export default observer(function ChatStatsView({
 }) {
   const { stats, loading, failed } = store.stats;
   const messages = store.active?.messages ?? [];
-  const known = new Map(store.tools.map((tool) => [tool.key, tool]));
-  const offered = (stats?.context.toolItems ?? []).flatMap((item) => {
-    const tool = known.get(item.key);
-    return tool ? [tool] : [];
-  });
-  const groups: ToolGroup[] = sourceGroups(offered, store.servers).map((group) => ({
-    key: group.key,
-    label: group.label,
-    mcp: group.source === "mcp",
-    keys: offered.filter((tool) => sourceKey(tool) === group.key).map((tool) => tool.key),
-  }));
+  const groups = contextToolGroups(stats?.context.toolItems ?? [], store.tools, store.servers);
   const calls = toolCallCounts(messages);
   return (
     <ScrollArea showScrollbar={false} className="min-h-0 flex-1 px-6 pt-5">
@@ -520,7 +529,7 @@ export default observer(function ChatStatsView({
               attached={store.attachedStoreIds.length > 0}
               onOpen={onOpenMessage}
             />
-            <TurnsCard messages={messages} />
+            <TurnsCard rows={store.completedTurns} totals={store.sessionTotals} />
             <HintsCard stats={stats} messages={messages} groups={groups} />
           </>
         )}

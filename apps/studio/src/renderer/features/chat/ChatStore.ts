@@ -71,6 +71,7 @@ import ArtifactActions from "./ArtifactActions";
 import { withStoreCitations } from "./sources";
 import ConversationExport from "./ConversationExport";
 import ChatStatsStore from "./stats/ChatStatsStore";
+import { dialogTotals, turnRows } from "./stats/chatStatsModel";
 import { dialogArtifacts, type DialogArtifact } from "./artifacts";
 import SiteIcons from "./SiteIcons";
 import ExplorerStore from "./explorer/ExplorerStore";
@@ -832,25 +833,11 @@ export default class ChatStore {
       (this.retryText.length > 0 || this.retryImages.length > 0 || this.retryFiles.length > 0)
     );
   }
-  get sessionInput() {
-    return (
-      this.active?.messages
-        .filter((message) => message.role === "assistant")
-        .reduce((sum, message) => sum + message.tokensIn, 0) ?? 0
-    );
+  get completedTurns() {
+    return turnRows(this.active?.messages ?? []);
   }
-  get sessionOutput() {
-    return (
-      this.active?.messages
-        .filter((message) => message.role === "assistant")
-        .reduce((sum, message) => sum + message.tokensOut, 0) ?? 0
-    );
-  }
-  get lastTurn() {
-    return this.active?.messages
-      .slice()
-      .reverse()
-      .find((message) => message.role === "assistant" && !message.partial);
+  get sessionTotals() {
+    return dialogTotals(this.completedTurns);
   }
   get contextUsed() {
     return this.context?.total ?? 0;

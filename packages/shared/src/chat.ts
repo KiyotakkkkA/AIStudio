@@ -522,6 +522,7 @@ export const ChatStatsDto = z.object({
   context: ChatContextDto,
   tokenizer: z.string().min(1),
   sections: z.array(ChatPromptSectionDto),
+  toolSchemas: z.record(ToolKey, Json).optional(),
   deferred: z.array(ToolKey),
   history: z.array(ChatHistoryEntryDto),
 });

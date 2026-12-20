@@ -633,19 +633,16 @@ fn model_parameters(tool: &OfferedTool) -> Value {
     schema
 }
 
+pub fn tool_spec_value(tool: &OfferedTool) -> Value {
+    json!({
+        "name": tool.name,
+        "description": tool.description,
+        "parameters": model_parameters(tool),
+    })
+}
+
 pub fn tool_specs_json(tools: &[OfferedTool]) -> String {
-    stringify(&Value::Array(
-        tools
-            .iter()
-            .map(|tool| {
-                json!({
-                    "name": tool.name,
-                    "description": tool.description,
-                    "parameters": model_parameters(tool),
-                })
-            })
-            .collect(),
-    ))
+    stringify(&Value::Array(tools.iter().map(tool_spec_value).collect()))
 }
 
 pub fn tool_result_budget(free_tokens: i64, calls: usize) -> usize {

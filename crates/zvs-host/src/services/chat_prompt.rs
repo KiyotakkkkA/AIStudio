@@ -64,24 +64,22 @@ impl PromptParts {
     }
 
     pub fn compose(&self) -> String {
-        self.compose_where(|_| true)
+        join(self.sections().into_iter().map(|(_, text)| text))
     }
 
-    pub fn compose_where(&self, keep: impl Fn(ChatPromptSection) -> bool) -> String {
-        join(
-            self.sections()
-                .into_iter()
-                .filter(|(section, _)| keep(*section))
-                .map(|(_, text)| text),
-        )
-    }
-
-    // Providers receive schemas separately. Only the meter and inspector need their JSON.
-    pub fn include_schemas(&mut self, offered: &[OfferedTool]) {
-        if !offered.is_empty() {
-            self.tool_guidance.push('\n');
-            self.tool_guidance.push_str(&tool_specs_json(offered));
+    // Preserve the windowing estimate without changing the prompt or its inspector sections.
+    pub fn compose_for_budget(&self, offered: &[OfferedTool]) -> String {
+        if offered.is_empty() {
+            return self.compose();
         }
+        let with_schemas = format!("{}\n{}", self.tool_guidance, tool_specs_json(offered));
+        join(self.sections().into_iter().map(|(section, text)| {
+            if section == ChatPromptSection::ToolSpecs {
+                with_schemas.as_str()
+            } else {
+                text
+            }
+        }))
     }
 }
 
@@ -112,13 +110,6 @@ fn join<'a>(parts: impl Iterator<Item = &'a str>) -> String {
         .filter(|part| !part.trim().is_empty())
         .collect::<Vec<_>>()
         .join("\n\n")
-}
-
-pub const fn in_tool_block(section: ChatPromptSection) -> bool {
-    matches!(
-        section,
-        ChatPromptSection::ToolSpecs | ChatPromptSection::Deferred
-    )
 }
 
 pub fn sendable(message: &MessageDto) -> bool {
@@ -279,20 +270,11 @@ mod tests {
             ]
             .join("\n\n")
         );
-        assert_eq!(
-            parts.compose_where(|section| !in_tool_block(section)),
-            [
-                "Profile",
-                "Folder",
-                ASK_RULES,
-                CHAT_UI_RULES,
-                &FILES,
-                &DELEGATION,
-                &PROCESSES,
-                "Goal"
-            ]
-            .join("\n\n")
-        );
+        assert_eq!(parts.compose_for_budget(&[]), parts.compose());
+        let offered = [crate::services::chat_ask::ask_tool(&[])];
+        let schemas = tool_specs_json(&offered);
+        assert!(parts.compose_for_budget(&offered).contains(&schemas));
+        assert!(!parts.compose().contains(&schemas));
     }
 
     #[test]

@@ -4,7 +4,7 @@ import { isBuiltinTool, toolTitle as builtinTitle } from "./toolCallCopy";
 import { ScrollArea, Dropdown, Tooltip } from "@kiyotakkkka/zvs-uikit-lib";
 import type { ChatContextDto, ToolDto } from "@zvs/shared";
 import { plural } from "../connections/connectionPresentation";
-import { sourceGroups, sourceKey } from "../tools/toolFilters";
+import { contextToolGroups } from "./stats/chatStatsModel";
 import type ChatStore from "./ChatStore";
 import { MeterBar, StackedBar, percent, share } from "../../ui/molecules/StackedBar";
 
@@ -101,15 +101,8 @@ function ToolUsage({
   readonly context: ChatContextDto;
 }) {
   const known = new Map(store.tools.map((tool) => [tool.key, tool]));
-  const offered = context.toolItems.flatMap((item) => {
-    const tool = known.get(item.key);
-    return tool ? [{ tool, tokens: item.tokens }] : [];
-  });
-  const groups = sourceGroups(
-    offered.map((item) => item.tool),
-    store.servers,
-  ).map((group) => {
-    const items = offered.filter((item) => sourceKey(item.tool) === group.key);
+  const groups = contextToolGroups(context.toolItems, store.tools, store.servers).map((group) => {
+    const items = context.toolItems.filter((item) => group.keys.includes(item.key));
     return { group, items, tokens: items.reduce((sum, item) => sum + item.tokens, 0) };
   });
   if (groups.length === 0) return null;
@@ -123,7 +116,7 @@ function ToolUsage({
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-medium text-main-100">
               {group.label}
-              {group.source === "mcp" ? (
+              {group.mcp ? (
                 <span className="ml-1.5 text-[11px] font-normal text-main-500">MCP</span>
               ) : null}
             </span>
@@ -132,13 +125,13 @@ function ToolUsage({
             </span>
           </div>
           <ul className="mt-1.5 space-y-1">
-            {items.map(({ tool, tokens: cost }) => (
-              <li key={tool.key} className="flex items-center gap-2">
+            {items.map(({ key, tokens: cost }) => (
+              <li key={key} className="flex items-center gap-2">
                 <span
                   className="min-w-0 flex-1 truncate font-mono text-[11px] text-main-400"
-                  title={toolHint(tool)}
+                  title={toolHint(key, known.get(key))}
                 >
-                  {isBuiltinTool(tool.key) ? builtinTitle(tool.key) : tool.key}
+                  {isBuiltinTool(key) ? builtinTitle(key) : key}
                 </span>
                 <MeterBar value={cost} total={context.contextWindow} fill="bg-info" />
                 <span className="w-9 shrink-0 text-right font-mono text-[11px] text-main-500">
@@ -153,10 +146,8 @@ function ToolUsage({
   );
 }
 
-function toolHint(tool: ToolDto): string {
-  return tool.displayName && tool.displayName !== tool.key
-    ? `${tool.displayName} — ${tool.key}`
-    : tool.key;
+function toolHint(key: string, tool: ToolDto | undefined): string {
+  return tool?.displayName && tool.displayName !== key ? `${tool.displayName} — ${tool.key}` : key;
 }
 
 export default observer(function ChatContextMeter({ store }: { readonly store: ChatStore }) {
@@ -172,7 +163,7 @@ export default observer(function ChatContextMeter({ store }: { readonly store: C
   const committed = context ? context.total + context.reservedOutput : 0;
   const pressured = limit > 0 && committed / limit >= 0.85;
   const free = context ? Math.max(0, limit - committed) : 0;
-  const last = store.lastTurn;
+  const last = store.completedTurns.at(-1);
   const summary = `${compactTokens(store.contextUsed)} / ${limit > 0 ? compactTokens(limit) : "—"}`;
 
   return (
@@ -311,12 +302,12 @@ export default observer(function ChatContextMeter({ store }: { readonly store: C
 
             {last !== undefined ? (
               <section>
-                <p className="font-semibold text-main-100">Статистика генерации</p>
+                <p className="font-semibold text-main-100">Завершённые ответы</p>
                 <div className="mt-1 divide-y divide-line">
-                  <Row label="Вход" value={compactTokens(last.tokensIn)} />
-                  <Row label="Выход" value={compactTokens(last.tokensOut)} />
-                  <Row label="Суммарный вход" value={compactTokens(store.sessionInput)} />
-                  <Row label="Суммарный выход" value={compactTokens(store.sessionOutput)} />
+                  <Row label="Вход" value={compactTokens(last.input)} />
+                  <Row label="Выход" value={compactTokens(last.output)} />
+                  <Row label="Суммарный вход" value={compactTokens(store.sessionTotals.input)} />
+                  <Row label="Суммарный выход" value={compactTokens(store.sessionTotals.output)} />
                 </div>
               </section>
             ) : null}

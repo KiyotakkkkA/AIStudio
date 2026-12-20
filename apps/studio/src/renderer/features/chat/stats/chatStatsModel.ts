@@ -1,10 +1,14 @@
 import type {
   ChatCarriedStatus,
+  ChatContextToolDto,
   ChatHistoryEntryDto,
   ChatPromptSection,
   ChatStatsDto,
   MessageDto,
+  McpServerDto,
+  ToolDto,
 } from "@zvs/shared";
+import { sourceGroups, sourceKey } from "../../tools/toolFilters";
 import {
   CARRIED_KIND_LABELS,
   CARRIED_STATUS_LABELS,
@@ -51,6 +55,24 @@ export interface ToolGroup {
   readonly label: string;
   readonly mcp: boolean;
   readonly keys: readonly string[];
+}
+
+export function contextToolGroups(
+  items: readonly ChatContextToolDto[],
+  tools: readonly ToolDto[],
+  servers: readonly McpServerDto[],
+): ToolGroup[] {
+  const known = new Map(tools.map((tool) => [tool.key, tool]));
+  const offered = items.flatMap(({ key }) => known.get(key) ?? []);
+  const groups = sourceGroups(offered, servers).map((group) => ({
+    key: group.key,
+    label: group.label,
+    mcp: group.source === "mcp",
+    keys: offered.filter((tool) => sourceKey(tool) === group.key).map((tool) => tool.key),
+  }));
+  const rest = items.filter(({ key }) => !known.has(key)).map(({ key }) => key);
+  if (rest.length) groups.push({ key: "service", label: "Служебные", mcp: false, keys: rest });
+  return groups;
 }
 
 export interface Hint {
@@ -208,7 +230,6 @@ export function chatHints({
   }
 
   for (const section of stats.sections) {
-    if (section.key === "toolSpecs") continue;
     if (share(section.tokens, window) <= SECTION_SHARE_LIMIT) continue;
     hints.push({
       key: `section:${section.key}`,

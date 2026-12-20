@@ -28,8 +28,8 @@
         },
         {
           "key": "toolSpecs",
-          "tokens": 180,
-          "text": "Tool results.\n[]"
+          "tokens": 3,
+          "text": "Tool results."
         },
         {
           "key": "chatUi",
@@ -37,6 +37,13 @@
           "text": "Interactive forms"
         }
       ],
+      "toolSchemas": {
+        "mail.send": {
+          "name": "mail__send",
+          "description": "Send mail",
+          "parameters": { "type": "object" }
+        }
+      },
       "deferred": ["browser.navigate"],
       "history": [
         {

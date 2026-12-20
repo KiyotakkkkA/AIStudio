@@ -45,8 +45,8 @@ use super::chat_memory::{
 use super::chat_notes::{NotesTurn, notes_section};
 use super::chat_plugins::{ChatPlugins, active_plugins, plugin_note, resolve_plugins};
 use super::chat_prompt::{
-    PromptParts, compacted_entries, history_entries, in_tool_block, model_history,
-    sendable_messages, tool_guidance,
+    PromptParts, compacted_entries, history_entries, model_history, sendable_messages,
+    tool_guidance,
 };
 use super::chat_reply::{
     ReplyBuffers, ReplyChunk, TOOL_CALL_DOMAIN, append_round, apply_tool_call,
@@ -56,7 +56,8 @@ use super::chat_tools::{
     TOOL_PREVIEW_CHARS, TOOL_SEARCH, ToolInputs, ToolPlan, active_commands, cap_text,
     command_tools, deferred_section, knowledge_catalogue, loaded_keys, loaded_tools_text,
     offered_record, plan_tools, read_result_text, search_result_text, search_tool, search_tools,
-    tool_result_budget, tool_result_text, tool_specs, tool_specs_json, unoffered_text, wire_names,
+    tool_result_budget, tool_result_text, tool_spec_value, tool_specs, tool_specs_json,
+    unoffered_text, wire_names,
 };
 use super::mcp::McpServers;
 use super::memory::MemoryService;
@@ -1368,8 +1369,8 @@ async fn source_lookup(
 
 impl Preview {
     fn measure(&self) -> (ChatContextDto, usize, HashMap<MessageId, Carried>) {
-        let system_text = self.parts.compose();
-        let system_part = self.parts.compose_where(|section| !in_tool_block(section));
+        let system_text = self.parts.compose_for_budget(&self.offered);
+        let system_part = self.parts.compose();
         let sent = sendable_messages(&self.view.messages);
         let mut carried = HashMap::new();
         let mut history = model_history(&self.view.messages, self.attachment_folder.as_deref());
@@ -1948,7 +1949,7 @@ impl PlainNode for PrepareNode {
             .filter(|_| goal_turn && offered.iter().any(|tool| tool.key == GOAL_TOOL))
             .map(|goal| goal_section(goal, &offered))
             .unwrap_or_default();
-        let mut parts = PromptParts {
+        let parts = PromptParts {
             tool_guidance: tool_guidance(&offered, images_supported),
             profile,
             memory,
@@ -1962,8 +1963,7 @@ impl PlainNode for PrepareNode {
             goal: goal_note,
         };
         let prompt = parts.compose();
-        parts.include_schemas(&offered);
-        let system = parts.compose();
+        let system = parts.compose_for_budget(&offered);
         let mut current = super::chat_prompt::model_message(user, attachment_folder.as_deref());
         if !images_supported {
             crate::images::text_references(std::slice::from_mut(&mut current));
@@ -4046,7 +4046,7 @@ impl ChatService {
             .filter(|_| goal_turn && offered.iter().any(|tool| tool.key == GOAL_TOOL))
             .map(|goal| goal_section(goal, &offered))
             .unwrap_or_default();
-        let mut parts = PromptParts {
+        let parts = PromptParts {
             tool_guidance: tool_guidance(&offered, images_supported),
             profile,
             memory,
@@ -4059,7 +4059,6 @@ impl ChatService {
             deferred: deferred_section(&deferred, &offered),
             goal,
         };
-        parts.include_schemas(&offered);
         let view = conversation.as_ref().map_or_else(
             || compacted_view(&messages, &[]),
             |detail| compacted_view(&messages, &detail.compactions),
@@ -4123,6 +4122,11 @@ impl ChatService {
             context,
             tokenizer: TOKENIZER.to_owned(),
             sections,
+            tool_schemas: preview
+                .offered
+                .iter()
+                .map(|tool| (tool.key.clone(), tool_spec_value(tool)))
+                .collect(),
             deferred: preview
                 .deferred
                 .iter()

@@ -1682,7 +1682,7 @@ async fn context_breaks_down_the_prompt_and_history_the_next_turn_will_carry() {
     assert_eq!(draft.reserved_output, 128);
     assert_eq!(
         draft.system,
-        as_u64(tokens(&expected_prompt("Always be helpful.", false)) + 8)
+        as_u64(tokens(&expected_with_tools("Always be helpful.")) + 8)
     );
     assert_eq!((draft.history, draft.history_messages), (0, 0));
     assert_eq!(
@@ -1779,17 +1779,13 @@ async fn stats_preview_the_exact_system_prompt_the_next_turn_sends() {
     let previewed = stats
         .sections
         .iter()
-        .map(|section| {
-            if section.key == ToolSpecs {
-                section.text.rsplit_once('\n').expect("schema JSON").0
-            } else {
-                section.text.as_str()
-            }
-        })
+        .map(|section| section.text.as_str())
         .filter(|text| !text.trim().is_empty())
         .collect::<Vec<_>>()
         .join("\n\n");
     assert_eq!(previewed, sent);
+    assert_eq!(stats.tool_schemas[ASK_TOOL]["name"], ask_spec().name);
+    assert_eq!(stats.context.system, as_u64(tokens(&sent) + 8));
     assert_eq!(stats.tokenizer, crate::services::token_estimate::TOKENIZER);
     assert_eq!(
         stats
@@ -1866,18 +1862,10 @@ pub(super) fn ask_spec() -> crate::drivers::ai::ToolSpec {
 }
 
 fn expected_with_tools(system: &str) -> String {
-    expected_prompt(system, true)
-}
-
-fn expected_prompt(system: &str, with_tools: bool) -> String {
     let parts = PromptParts {
         profile: format!("Custom instructions\n{system}"),
         workspace: NO_WORKING_FOLDER_NOTE.to_owned(),
-        tool_guidance: if with_tools {
-            crate::services::chat_tools::TOOL_RESULTS_INSTRUCTION.to_owned()
-        } else {
-            String::new()
-        },
+        tool_guidance: crate::services::chat_tools::TOOL_RESULTS_INSTRUCTION.to_owned(),
         memory: memory_section(&Default::default()).0,
         ..PromptParts::default()
     };

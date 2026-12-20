@@ -1251,8 +1251,10 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   information, reply style and any custom dialog instructions. Then come the working folder,
   tool descriptions, simple questions, chat-ui forms and visualizations, skills, memory, files, subagents and
   processes. Knowledge, MCP instructions, commands, ended processes, deferred tools and the
-  goal follow. Tool schemas travel separately to the provider. The inspector shows them
-  with tool guidance. Static rules confer no tool access. Token
+  goal follow. Tool schemas travel separately to the provider. The inspector keeps tool
+  guidance in the system prompt and exposes each schema under its tool via the optional
+  `chat.stats` field `toolSchemas`, keyed by tool key. Only the schemas contribute to the
+  tools segment of the context meter. Static rules confer no tool access. Token
   counts come from the `o200k_base` tokenizer unless the provider reports usage. Reported usage
   includes cached input and reasoning tokens where the vendor sends them. Empty assistant
   answers are not sent as history. `skill.load` returns the instructions,
