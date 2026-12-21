@@ -97,25 +97,54 @@ about behaviour.
 
 ## Release notes
 
-Use the version, date and section rules in `AGENTS.md`. Each bullet answers one
-reader question. Start with the feature, location or condition, then give the
-observable result in the present tense. Use one sentence, with a second only for
-a useful condition, example or shortcut. End both with a period.
+Read the [Studio glossary](docs/CHANGELOG_GLOSSARY.md) before drafting. Find the module
+in the release diff, then confirm the object, action and exact label in that version
+of the UI. If two objects have similar names, check where the user encounters each
+one. Ask for clarification only if the code and release context leave the choice open.
+Update the glossary when a feature is introduced, renamed or moved.
 
-| Section   | Sentence pattern                                      | Example                                                                |
-| --------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
-| `added`   | Where or when + who can do what                       | В форме диалога модель может отметить рекомендуемый вариант ответа.    |
-| `changed` | Feature + current behaviour                           | Цитаты занимают всю ширину диалога и отображаются перед вложениями.    |
-| `fixed`   | Trigger + corrected behaviour or symptom that stopped | При изменении масштаба PDF больше не прокручивается к началу страницы. |
-| `removed` | Feature + what is gone + available replacement        | «…» больше не поддерживается. Вместо «…» можно использовать «…».       |
+### Choose the subject
 
-Use «можно» for a user action. Name the model or agent when the action is
-automatic or available only to that actor. Preserve limits, prerequisites and
-the exact UI label. Avoid opening with «Теперь», «Добавлена возможность»,
-«Улучшена работа» or «Исправлен баг». Within a section put the most useful
-result first and group related entries together. Read the whole version aloud
-once to catch repetition. Verify every example against the release diff before
-using it in an actual changelog.
+Write for someone scanning «Что нового?» while using Studio. Start with the name
+they recognise, the task they want to finish or the symptom they encountered.
+Put the main change in the first sentence. A second sentence can give a shortcut,
+a condition or an example that helps someone try the feature.
+
+- **Added.** Say what someone can do and where. For automatic actions, name the
+  actor if it matters. Example — «На панели „Изменения Git“ можно сравнивать
+  версии файлов, создавать и отправлять коммиты.»
+- **Changed.** Describe the new behaviour in a familiar context. Example —
+  «При сужении ленты сообщений кнопки панелей сворачиваются в меню „Вкладки“.»
+- **Fixed.** Use the trigger and the symptom or corrected result. Example —
+  «При изменении масштаба PDF больше не прокручивается к началу страницы.»
+- **Removed.** Name the retired feature, who is affected and the replacement
+  or migration path if one exists.
+
+Avoid filling in a sentence template for every line. Cut openings like «Теперь»,
+«Добавлена возможность», «При работе с модулем» and «Исправлен баг, при котором».
+Replace vague improvements with details someone can check. Keep conditions that
+limit availability. A setting in a file must never sound like a button.
+
+### Group and mark entries
+
+Use one bullet per reader task or related set of visual changes. Collect related
+controls, fixes to the same symptom and steps in one workflow before writing.
+For example, give fields and switches one appearance entry. Keep distinct tasks
+separate even when they touch the same component. Put the most useful item first.
+
+Use exactly one marker after the bullet. Section and marker answer different questions.
+
+- `- [style] ...` for layout, colours, spacing, icons, wrapping or other changes
+  to appearance. Studio shows a palette.
+- `- [func] ...` for a new action, changed result, calculation, permission or
+  recovery path. Studio shows a gear.
+- If a visual cue is part of a new action, describe the action once under
+  `[func]`. Split out visual changes only when they are useful independently.
+  Never print a marker in a heading or continuation line.
+
+Read the whole release once for repeated openers, duplicate changes and terms.
+Check labels, conditions and claims against the release diff. Keep the date,
+section order and file naming rules in `AGENTS.md`.
 
 ## Reviewing a change to user-facing text
 

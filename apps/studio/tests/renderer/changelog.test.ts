@@ -20,5 +20,19 @@ test("the four English tags map to ordered groups and preserve wrapped bullets",
       "# 2026-01-01\r\n## fixed\r\n- c\r\n## added\n- a\n  continued\n## removed\n- d\n## changed\n- b",
   });
   expect(release?.groups.map((group) => group.category)).toEqual(categories);
-  expect(release?.groups[0]?.items).toEqual(["a continued"]);
+  expect(release?.groups[0]?.items).toEqual([{ kind: null, text: "a continued" }]);
+});
+
+test("markers describe each bullet independently of the release category", () => {
+  const [release] = releasesFrom({
+    "1.5.0":
+      "# 2026-12-21\r\n## fixed\r\n- [style] a\r\n  b\r\n* [func] c\n- old [func] text\n- [unknown] d\n- [style]",
+  });
+  expect(release?.groups[0]?.items).toEqual([
+    { kind: "style", text: "a b" },
+    { kind: "func", text: "c" },
+    { kind: null, text: "old [func] text" },
+    { kind: null, text: "[unknown] d" },
+    { kind: null, text: "[style]" },
+  ]);
 });

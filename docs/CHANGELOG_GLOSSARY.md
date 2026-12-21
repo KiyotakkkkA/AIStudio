@@ -1,0 +1,62 @@
+# Studio release-note glossary
+
+Use this with the [writing guide](../CONVENTIONS.md#release-notes). The Russian
+terms are reader-facing. Quoted terms are UI labels. Lowercase terms describe
+objects and can be inflected. Paths below start at `apps/studio/src/renderer/features/`
+unless another root is given. Check the release's [navigation labels](../apps/studio/src/renderer/app/navigation.ts)
+and the component that renders the affected control.
+
+## Before writing
+
+1. Locate the changed object in the release diff. Use the source column to
+   identify its module, then check the label and the conditions for seeing it.
+2. Identify who acts, what changes on screen and how someone would find it.
+   Confirm whether a change affects the whole page, a panel or one message.
+3. If the term is ambiguous, follow the component's caller or the host action.
+   If two interpretations remain, ask which object changed and name both choices.
+   Never guess from a filename. When names change, record the new name and
+   version here. Keep historical names in the releases that used them.
+4. Group changes by task, then select the section and marker. Use the glossary
+   internally. Keep source paths, internal identifiers and glossary links out of
+   the reader's release notes.
+
+## Chat and panels
+
+| User term                                 | What to look for                                                                                                                | Source                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| «Чат», диалог                             | «Чат» is the page. A saved exchange has a title and appears as one диалог in the list.                                          | `chat/ConversationList.tsx`                               |
+| список диалогов                           | The list on the left. Hovering over a title reveals the last update and an optional folder path.                                | `chat/ConversationList.tsx`                               |
+| лента сообщений                           | The scrollable messages in the open dialog. Its width can change even when the window stays the same size.                      | `chat/ChatThread.tsx`                                     |
+| меню «Вкладки»                            | The compact replacement for panel buttons above the messages. Browser tabs belong to «Браузер».                                 | `chat/ChatThread.tsx`                                     |
+| панель, «Расположение панели»             | A docked or floating area such as «Файлы», «Заметки» or «Терминал». Use the panel name when only one is affected.               | `chat/PanelControls.tsx`, `chat/notes/`, `terminal/`      |
+| рабочая папка                             | The folder selected for a dialog. «Рабочее пространство» is a group in the main navigation.                                     | `chat/ChatWorkingFolder.tsx`, `chat/workingFolderCopy.ts` |
+| «Файлы», «Изменения Git»                  | The first panel lists files. The second shows changes and commit actions. Both depend on a working folder.                      | `chat/explorer/`, `chat/git/`                             |
+| анкета                                    | Several fields inside a model response with «Отправить ответы». Fields can be calculated and choices can carry «Рекомендуется». | `chat/widgets/Questionnaire.tsx`, `chat/widgets/spec.ts`  |
+| уточняющий вопрос                         | A request for input during a task. A recommendation can also appear here. Check which surface the diff changes.                 | `chat/ChatQuestionCard.tsx`, `chat/questionCopy.ts`       |
+| цитата, вложение, «Источники ответа»      | A quotation points to a fragment. An attachment is a file. Sources are the materials used for a response.                       | `chat/ChatMessage.tsx`                                    |
+| «Статистика», «Состав системного промпта» | The dialog's context breakdown. Distinguish token counts from the text of an instruction.                                       | `chat/stats/`, `chat/ChatContextMeter.tsx`                |
+| «Работа заняла…»                          | One group of actions in a response. Its elapsed time can differ from the time for the whole response.                           | `chat/ToolWorkGroup.tsx`                                  |
+
+## Actions and permissions
+
+| User term                                   | What to look for                                                                                                                                   | Source                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| модель, агент                               | The model generates a response or an анкета. The agent operates tools, browser pages and applications. Name the actor when an action is automatic. | `chat/`, `browser/`, `computer/`                              |
+| «Браузер», вкладка браузера, форма на сайте | A web page, its controls and navigation. A form submitted on a site is distinct from an анкета in a response.                                      | `browser/`, `crates/zvs-host/src/browser/`                    |
+| управление приложениями                     | Actions on a desktop window, screen captures and selecting a target window.                                                                        | `computer/`                                                   |
+| «Инструменты»                               | The main page contains the tool catalogue and tool settings. One invocation is a вызов инструмента.                                                | `tools/`, `chat/toolPresentation.ts`                          |
+| «Доступ» → «Инструменты»                    | The tab shows applicable rules and their reasons. Check the scope before claiming a rule applies everywhere.                                       | `permissions/ToolAccess.tsx`, `access/accessCopy.ts`          |
+| разрешение, подтверждение                   | A permission grants access within a scope. A confirmation concerns a particular action. A persistent permission can still require confirmation.    | `access/`, `permissions/`                                     |
+| подзадача                                   | Work delegated by the agent with its own budget. «Задачи» is a separate page.                                                                      | `subagents/`, `crates/zvs-host/src/services/chat/subagent.rs` |
+| «Коннекторы», сервер MCP                    | A connector links Studio to a server. Name the server when discussing tools, resources or prompts it provides.                                     | `connections/`, `crates/zvs-host/src/services/mcp.rs`         |
+| «Навыки», «Плагины»                         | A skill supplies instructions for a task. A plugin is an installed extension. Check which one the user configures.                                 | `skills/`, `plugins/`                                         |
+
+## Documents and settings
+
+| User term                                  | What to look for                                                                                                         | Source                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| просмотр документа, «Мастерская»           | Viewing, quoting and zooming a document belong to the viewer. Editing a PDF belongs to the workshop.                     | `apps/studio/src/renderer/viewer/`, `workshop/pdf-editor/`   |
+| «Векторные хранилища», хранилище, фрагмент | A searchable collection, a particular store and an indexed passage. A working folder by itself is not a store.           | `vector-stores/`                                             |
+| «Провайдеры», учётная запись, модель       | The service, the identity used to sign in and the model selected for a response. Specify which one changed.              | `providers/`, `chat/ChatAccountProviderSetup.tsx`            |
+| «Параметры» → «Общие»                      | Global settings. Quote the actual switch label if a setting is difficult to find.                                        | `preferences/`                                               |
+| «Что нового?»                              | The release history. Each version has dated groups. Palette and gear markers describe the effect of an individual entry. | `changelog/`, `apps/studio/src/renderer/app/titleBarCopy.ts` |

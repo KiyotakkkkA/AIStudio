@@ -1,10 +1,23 @@
 export const categories = ["added", "changed", "fixed", "removed"] as const;
 type Category = (typeof categories)[number];
 
+export type ChangeKind = "style" | "func";
+
+interface ReleaseItem {
+  kind: ChangeKind | null;
+  text: string;
+}
+
+function parseItem(text: string): ReleaseItem {
+  const match = /^\[(style|func)\]\s+(.+)$/u.exec(text);
+  if (!match) return { kind: null, text };
+  return { kind: match[1] === "style" ? "style" : "func", text: match[2] ?? text };
+}
+
 export interface Release {
   version: string;
   date: string;
-  groups: { category: Category; items: string[] }[];
+  groups: { category: Category; items: ReleaseItem[] }[];
 }
 
 const dateLabel = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeZone: "UTC" });
@@ -32,7 +45,9 @@ function parseRelease(version: string, markdown: string): Release | null {
       current[current.length - 1] += " " + line;
     }
   }
-  const populated = groups.filter((group) => group.items.length);
+  const populated = groups
+    .filter((group) => group.items.length)
+    .map(({ category, items }) => ({ category, items: items.map(parseItem) }));
   return populated.length ? { version, date: dateLabel.format(date), groups: populated } : null;
 }
 

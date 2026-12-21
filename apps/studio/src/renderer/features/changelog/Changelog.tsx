@@ -1,12 +1,41 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { mdiPlus, mdiPencilOutline, mdiWrenchOutline, mdiMinus } from "@mdi/js";
+import { ScrollArea, Tooltip } from "@kiyotakkkka/zvs-uikit-lib";
+import {
+  mdiPlus,
+  mdiPencilOutline,
+  mdiWrenchOutline,
+  mdiMinus,
+  mdiPaletteOutline,
+  mdiCogOutline,
+} from "@mdi/js";
 import { APP_VERSION } from "../../app/appEnv";
 import { useStore } from "../../stores/useStore";
 import Icon from "../../ui/atoms/Icon";
 import Button from "../../ui/atoms/buttons/Button";
 import { LoadingStatus, PAGE_LOADING, SkeletonLines } from "../../ui/molecules/LoadingSkeleton";
-import { releasesFrom, type Release } from "./releases";
+import { releasesFrom, type ChangeKind, type Release } from "./releases";
+
+const markers = {
+  style: { label: "Изменение оформления", icon: mdiPaletteOutline, tone: "text-accent-light" },
+  func: { label: "Изменение в работе приложения", icon: mdiCogOutline, tone: "text-info" },
+} as const;
+
+function ChangeMarker({ kind }: { readonly kind: ChangeKind | null }) {
+  if (!kind) return <span aria-hidden="true" className="m-auto size-1 rounded-full bg-main-500" />;
+  const { label, icon, tone } = markers[kind];
+  return (
+    <Tooltip label={label} placement="top-center" className="">
+      <span
+        role="img"
+        aria-label={label}
+        tabIndex={0}
+        className={`flex size-6 cursor-help items-center justify-center rounded-control focus-visible:outline-2 focus-visible:outline-accent-line ${tone}`}
+      >
+        <Icon path={icon} size={16} />
+      </span>
+    </Tooltip>
+  );
+}
 
 const styles = {
   added: { label: "Добавлено", icon: mdiPlus, tone: "text-ok bg-ok-soft" },
@@ -160,10 +189,13 @@ export default function Changelog() {
                       <Icon path={icon} size={14} />
                       {styles[category].label}
                     </h3>
-                    <ul className="m-0 list-disc space-y-2 pl-5 text-[14px]/[1.65] text-main-200 marker:text-main-500">
-                      {items.map((item, index) => (
-                        <li key={index} className="pl-1 [overflow-wrap:anywhere]">
-                          {item}
+                    <ul className="m-0 list-none space-y-2 p-0 text-[14px]/[1.65] text-main-200">
+                      {items.map(({ kind, text }, index) => (
+                        <li key={index} className="flex items-start gap-2">
+                          <span className="flex size-6 shrink-0">
+                            <ChangeMarker kind={kind} />
+                          </span>
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
                         </li>
                       ))}
                     </ul>
