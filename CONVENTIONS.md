@@ -95,6 +95,28 @@ exported constant — `expect(error.message).toBe(ACTIVE_TURN)` — never agains
 the prose. A test that greps for `"active turn"` breaks on translation and tells you nothing
 about behaviour.
 
+## Release notes
+
+Use the version, date and section rules in `AGENTS.md`. Each bullet answers one
+reader question. Start with the feature, location or condition, then give the
+observable result in the present tense. Use one sentence, with a second only for
+a useful condition, example or shortcut. End both with a period.
+
+| Section   | Sentence pattern                                      | Example                                                                |
+| --------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `added`   | Where or when + who can do what                       | В форме диалога модель может отметить рекомендуемый вариант ответа.    |
+| `changed` | Feature + current behaviour                           | Цитаты занимают всю ширину диалога и отображаются перед вложениями.    |
+| `fixed`   | Trigger + corrected behaviour or symptom that stopped | При изменении масштаба PDF больше не прокручивается к началу страницы. |
+| `removed` | Feature + what is gone + available replacement        | «…» больше не поддерживается. Вместо «…» можно использовать «…».       |
+
+Use «можно» for a user action. Name the model or agent when the action is
+automatic or available only to that actor. Preserve limits, prerequisites and
+the exact UI label. Avoid opening with «Теперь», «Добавлена возможность»,
+«Улучшена работа» or «Исправлен баг». Within a section put the most useful
+result first and group related entries together. Read the whole version aloud
+once to catch repetition. Verify every example against the release diff before
+using it in an actual changelog.
+
 ## Reviewing a change to user-facing text
 
 - Does every new string follow the locale split above?
