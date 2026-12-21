@@ -1,3 +1,4 @@
+import { mdiCalendarToday, mdiCalendarWeek, mdiChartLine } from "@mdi/js";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useState } from "react";
 import type { ChatActivityDto } from "@zvs/shared";
@@ -8,9 +9,9 @@ const DAY_MS = 86_400_000;
 const MONTH = new Intl.DateTimeFormat("ru-RU", { month: "short", timeZone: "UTC" });
 const DATE = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeZone: "UTC" });
 const VIEWS = [
-  { value: "daily", label: "По дням" },
-  { value: "weekly", label: "По неделям" },
-  { value: "cumulative", label: "Накопительно" },
+  { value: "daily", icon: mdiCalendarToday, label: "По дням" },
+  { value: "weekly", icon: mdiCalendarWeek, label: "По неделям" },
+  { value: "cumulative", icon: mdiChartLine, label: "Накопительно" },
 ] as const;
 type View = (typeof VIEWS)[number]["value"];
 

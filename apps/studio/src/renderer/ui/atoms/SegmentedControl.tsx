@@ -1,18 +1,23 @@
-import { useId, useRef, type KeyboardEvent } from "react";
+import { useId, useRef, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { LayoutGroup, motion } from "motion/react";
+import Icon from "./Icon";
 import { useTransition } from "../motion/fx";
 
-interface SegmentedControlOption<T extends string> {
+export interface SegmentedControlOption<T extends string> {
   readonly value: T;
   readonly label: string;
+  readonly icon: string | ReactElement;
+  readonly suffix?: ReactNode;
+  readonly disabled?: boolean;
 }
 
 export interface SegmentedControlProps<T extends string> {
-  readonly value: T;
+  readonly value: T | null;
   readonly options: readonly SegmentedControlOption<T>[];
   readonly onChange: (value: T) => void;
   readonly label: string;
-  readonly ghost?: boolean;
+  readonly iconOnly?: boolean;
+  readonly compact?: boolean;
 }
 
 const STEPS: Record<string, (index: number, count: number) => number> = {
@@ -29,19 +34,25 @@ export default function SegmentedControl<T extends string>({
   options,
   onChange,
   label,
-  ghost = false,
+  iconOnly = false,
+  compact = false,
 }: SegmentedControlProps<T>) {
   const group = useId();
   const transition = useTransition("layout");
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const found = options.findIndex((option) => option.value === value);
-  const current = found === -1 ? 0 : found;
+  const enabled = options.flatMap((option, index) => (option.disabled ? [] : [index]));
+  const current = Math.max(
+    0,
+    enabled.findIndex((index) => options[index]?.value === value),
+  );
+  const focusable = enabled[current];
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = STEPS[event.key];
-    if (step === undefined || options.length === 0) return;
+    if (step === undefined || enabled.length === 0) return;
     event.preventDefault();
-    const next = step(current, options.length);
+    const next = enabled[step(current, enabled.length)];
+    if (next === undefined) return;
     buttons.current[next]?.focus();
     buttons.current[next]?.click();
   };
@@ -52,7 +63,7 @@ export default function SegmentedControl<T extends string>({
         role="radiogroup"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className={`inline-flex w-fit items-center gap-0.5 rounded-control ${ghost ? "bg-transparent p-0" : "bg-main-700 p-0.75"}`}
+        className="inline-flex w-fit flex-wrap items-center gap-0.5 rounded-control bg-main-700 p-0.75"
       >
         {options.map((option, index) => {
           const checked = option.value === value;
@@ -65,9 +76,10 @@ export default function SegmentedControl<T extends string>({
               type="button"
               role="radio"
               aria-checked={checked}
-              tabIndex={index === current ? 0 : -1}
+              disabled={option.disabled}
+              tabIndex={index === focusable ? 0 : -1}
               onClick={() => onChange(option.value)}
-              className={`relative cursor-pointer rounded-[6px] px-3 py-1 text-[12px] font-medium ${
+              className={`relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${iconOnly ? "h-7 w-8" : compact ? "px-2 py-1" : "px-2.5 py-1"} ${
                 checked ? "text-main-50" : "text-main-300 hover:text-main-100"
               }`}
             >
@@ -79,7 +91,15 @@ export default function SegmentedControl<T extends string>({
                   className="absolute inset-0 rounded-[6px] bg-main-900 fx-on:shadow-[0_1px_2px_rgb(40_25_10/0.1)]"
                 />
               ) : null}
-              <span className="relative">{option.label}</span>
+              <span className="relative inline-flex shrink-0 items-center" aria-hidden="true">
+                {typeof option.icon === "string" ? (
+                  <Icon path={option.icon} size={iconOnly ? 15 : 14} />
+                ) : (
+                  option.icon
+                )}
+              </span>
+              <span className={iconOnly ? "sr-only" : "relative"}>{option.label}</span>
+              {option.suffix}
             </button>
           );
         })}

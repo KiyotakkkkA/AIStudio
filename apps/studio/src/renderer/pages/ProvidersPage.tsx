@@ -1,11 +1,11 @@
 import {
   mdiAccountOutline,
-  mdiImageOutline,
   mdiDatabaseOutline,
-  mdiTextBoxOutline,
+  mdiImageOutline,
   mdiLayersOutline,
   mdiPlus,
   mdiRefresh,
+  mdiTextBoxOutline,
 } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
@@ -64,26 +64,18 @@ function ProvidersPage() {
         <PageTabs
           label="Раздел провайдеров"
           value={providers.tab}
-          onChange={(tab) => {
-            providers.requestTab(tab);
-          }}
+          onChange={(tab) => providers.requestTab(tab)}
           tabs={PROVIDERS_TABS.map((tab) => {
             const source = tab === ACCOUNTS_TAB ? accounts : providers;
-            return {
-              value: tab,
-              icon: {
-                text: mdiTextBoxOutline,
-                image: mdiImageOutline,
-                embedding: mdiDatabaseOutline,
-                accounts: mdiAccountOutline,
-              }[tab],
-              label: TAB_LABELS[tab],
-              count: awaitingData(source)
-                ? null
-                : tab === ACCOUNTS_TAB
-                  ? accounts.accounts.length
-                  : providers.counts[tab],
-            };
+            const label = TAB_LABELS[tab];
+            const icon = {
+              text: mdiTextBoxOutline,
+              embedding: mdiDatabaseOutline,
+              image: mdiImageOutline,
+              accounts: mdiAccountOutline,
+            }[tab];
+            const count = tab === ACCOUNTS_TAB ? accounts.accounts.length : providers.counts[tab];
+            return { value: tab, label, icon, count: awaitingData(source) ? null : count };
           })}
         />
       }

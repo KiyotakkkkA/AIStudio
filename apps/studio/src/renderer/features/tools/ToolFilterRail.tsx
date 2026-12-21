@@ -1,6 +1,8 @@
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import type { ToolTier } from "@zvs/shared";
+import PageTabs from "../../ui/molecules/PageTabs";
+import StatusDot from "../../ui/atoms/StatusDot";
 import FilterRailButton from "../../ui/molecules/FilterRailButton";
 import { ALL_SOURCES } from "./toolFilters";
 import type ToolStore from "./ToolStore";
@@ -50,22 +52,18 @@ export default observer(ToolFilterRail);
 export const ToolFilters = observer(function ToolFilters({ store }: { readonly store: ToolStore }) {
   const tierCounts = store.tierCounts;
   return (
-    <ScrollArea orientation="horizontal" className="mosaic-filters">
-      <p className="mt-4 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-        Разрешение
-      </p>
-      {TIERS.map((tier) => (
-        <FilterRailButton
-          key={tier}
-          active={store.tier === tier}
-          label={TIER_FILTER_LABELS[tier]}
-          count={tierCounts[tier]}
-          tone={TIER_TONES[tier]}
-          onClick={() => {
-            store.setTierFilter(tier);
-          }}
-        />
-      ))}
-    </ScrollArea>
+    <div className="mosaic-filters">
+      <PageTabs
+        label="Разрешение"
+        value={store.tier}
+        tabs={TIERS.map((tier) => ({
+          value: tier,
+          label: TIER_FILTER_LABELS[tier],
+          count: tierCounts[tier],
+          icon: <StatusDot tone={TIER_TONES[tier]} />,
+        }))}
+        onChange={(tier) => store.setTierFilter(tier)}
+      />
+    </div>
   );
 });

@@ -46,7 +46,7 @@ export default function TextComposer({
   };
   const nearLimit = value.length >= max * 0.9;
   return (
-    <div className="flex flex-col rounded-card border border-line bg-main-850 transition-[border-color,box-shadow] focus-within:border-accent-dark focus-within:shadow-[inset_0_0_0_1px_var(--color-accent-dark)]">
+    <div className="flex flex-col rounded-card border border-line bg-main-850 transition-colors focus-within:border-accent-line">
       <TextArea
         noBorder
         aria-label={label}

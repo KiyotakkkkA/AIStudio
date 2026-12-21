@@ -1,3 +1,4 @@
+import { mdiConsole, mdiWeb } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import type { McpStartup, McpTransport } from "@zvs/shared";
 import ServerActionsMenu from "./ServerActionsMenu";
@@ -16,9 +17,9 @@ import Disclosure from "../../ui/molecules/Disclosure";
 import ValueTable from "./ValueTable";
 import Alert from "../../ui/molecules/Alert";
 
-const TRANSPORTS: readonly { value: McpTransport; label: string }[] = [
-  { value: "stdio", label: "stdio" },
-  { value: "http", label: "http" },
+const TRANSPORTS: readonly { value: McpTransport; label: string; icon: string }[] = [
+  { value: "stdio", icon: mdiConsole, label: "stdio" },
+  { value: "http", icon: mdiWeb, label: "http" },
 ];
 
 const STARTUPS: readonly McpStartup[] = ["manual", "launch"];

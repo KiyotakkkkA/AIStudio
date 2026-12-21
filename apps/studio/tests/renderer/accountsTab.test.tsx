@@ -7,6 +7,7 @@ import { contract, type AccountDto, type AccountLinkResult, type Contract } from
 import { createEventRouter } from "../../src/renderer/app/EventRouter.ts";
 import StoreProvider from "../../src/renderer/app/StoreProvider.tsx";
 import { createRootStore } from "../../src/renderer/stores/RootStore.ts";
+import { TAB_LABELS } from "../../src/renderer/features/providers/providerTabs.ts";
 import ProvidersPage from "../../src/renderer/pages/ProvidersPage.tsx";
 import { createFakeBridge } from "../../../../test/helpers/fakeBridge.ts";
 import { ADAPTERS, OLLAMA, provider, SECRETS, summary } from "./providerFixtures.ts";
@@ -47,7 +48,11 @@ function renderTab(accounts: readonly AccountDto[] = []) {
 }
 
 async function openAccountsTab(bridge: ReturnType<typeof createFakeBridge<Contract>>) {
-  fireEvent.click(await screen.findByRole("radio", { name: /Аккаунты/u }));
+  fireEvent.click(
+    await screen.findByRole("radio", {
+      name: (name) => name === TAB_LABELS.accounts || name.startsWith(`${TAB_LABELS.accounts} `),
+    }),
+  );
   return bridge;
 }
 
@@ -64,8 +69,7 @@ test("the tab sits beside the capability filters and counts linked accounts", as
   const bridge = renderTab([account()]);
   await openAccountsTab(bridge);
 
-  const tab = screen.getByRole("radio", { name: /Аккаунты/u, checked: true });
-  assert.equal(within(tab).getByText("1").textContent, "1");
+  assert.ok(await screen.findByRole("radio", { name: `${TAB_LABELS.accounts} 1`, checked: true }));
   assert.ok(screen.getByText("k***@example.com"));
 });
 

@@ -4,10 +4,10 @@ import {
   mdiWeatherNight,
   mdiWhiteBalanceSunny,
 } from "@mdi/js";
-import { Dropdown, ScrollArea, Switcher } from "@kiyotakkkka/zvs-uikit-lib";
+import { Dropdown, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { motion } from "motion/react";
+import SegmentedControl from "../atoms/SegmentedControl";
 import AppLogo from "../atoms/AppLogo";
-import Icon from "../atoms/Icon";
 import ProfileAvatar from "../atoms/ProfileAvatar";
 import { ActionMenu, ActionMenuItem } from "../molecules/ActionMenu";
 import NavRailItem from "../molecules/NavRailItem";
@@ -126,31 +126,13 @@ export default function NavRail({
         </Dropdown>
 
         {collapsed || !themePicker ? null : (
-          <Switcher.Root
-            model={theme}
-            onModelChange={(value) => {
-              const option = THEME_OPTIONS.find((entry) => entry.value === value);
-              if (option) onThemeChange(option.value);
-            }}
+          <SegmentedControl
+            iconOnly
             label="Тема оформления"
-            rounded=""
-            className="shrink-0 gap-0.5 rounded-control border-line bg-main-900 p-0.75"
-          >
-            {THEME_OPTIONS.map((option) => (
-              <Switcher.Option
-                key={option.value}
-                value={option.value}
-                aria-label={option.label}
-                className={`h-7 w-8 rounded-md p-0 ${
-                  theme === option.value
-                    ? "bg-main-700 text-main-50"
-                    : "text-main-400 enabled:hover:bg-main-850 enabled:hover:text-main-100"
-                }`}
-              >
-                <Icon path={option.icon} size={15} />
-              </Switcher.Option>
-            ))}
-          </Switcher.Root>
+            options={THEME_OPTIONS}
+            value={theme}
+            onChange={onThemeChange}
+          />
         )}
       </div>
     </motion.aside>

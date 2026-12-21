@@ -205,6 +205,7 @@ export default class ChatStore {
   private buffer = "";
   private timer: ReturnType<typeof setTimeout> | undefined;
   private unsubscribe: (() => void) | undefined;
+  private backgroundRuns = new Map<ConversationId, { run: RunHandleDto; stop: () => void }>();
   private lastSeq = -1;
   private revision = 0;
   private mounted = false;
@@ -324,6 +325,44 @@ export default class ChatStore {
   get generating() {
     return this.sending || this.run !== null;
   }
+  get otherChatRunning() {
+    return this.backgroundRuns.size > 0;
+  }
+
+  isRunning(id: ConversationId) {
+    return this.backgroundRuns.has(id) || (this.active?.id === id && this.generating);
+  }
+
+  private leaveRunningChat() {
+    const id = this.active?.id;
+    const run = this.run;
+    if (!id || !run) return;
+    this.flush();
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+    const stop = this.events.subscribe(run.streamId, (event) => {
+      if (event.type !== "end") return;
+      runInAction(() => this.forgetBackgroundRun(id));
+    });
+    this.backgroundRuns.set(id, { run, stop });
+    this.run = null;
+    this.runStartedAt = null;
+    this.approvals = [];
+    this.questions = [];
+    this.folderRequests = [];
+    this.stopping = false;
+    this.compacting = false;
+    this.autoCompacting = false;
+    this.followPending = false;
+    this.contiguous = false;
+    this.searchedStoreIds = [];
+  }
+
+  private forgetBackgroundRun(id: ConversationId) {
+    this.backgroundRuns.get(id)?.stop();
+    this.backgroundRuns.delete(id);
+  }
+
   get openaiMode(): "direct" | "codex" {
     return this.provider?.settings.openaiMode ?? "direct";
   }
@@ -601,6 +640,7 @@ export default class ChatStore {
   }
   get canCompact(): boolean {
     return (
+      !this.otherChatRunning &&
       this.available &&
       !this.loading &&
       !this.generating &&
@@ -755,6 +795,7 @@ export default class ChatStore {
     const providerId = this.provider?.id;
     if (
       providerId === undefined ||
+      this.otherChatRunning ||
       this.generating ||
       this.loading ||
       this.importingAttachments ||
@@ -794,6 +835,7 @@ export default class ChatStore {
   }
   get readyForTurn() {
     return (
+      !this.otherChatRunning &&
       this.available &&
       !this.loading &&
       !this.generating &&
@@ -812,6 +854,7 @@ export default class ChatStore {
   }
   get canQueue() {
     return (
+      !this.otherChatRunning &&
       this.available &&
       !this.loading &&
       this.active !== null &&
@@ -1245,7 +1288,7 @@ export default class ChatStore {
   }
 
   async select(id: ConversationId) {
-    if (this.generating) return;
+    if (this.sending || this.attaching || (this.generating && this.active?.id === id)) return;
     const revision = ++this.revision;
     this.loadingOlder = false;
     this.loading = true;
@@ -1255,16 +1298,26 @@ export default class ChatStore {
     this.goals.reset();
     this.queue.reset();
     void this.queue.load(id);
+    // Keep events newer than the host snapshot while switching back to a live dialog.
+    const background = this.backgroundRuns.get(id);
+    const pending: RoutedEvent[] = [];
+    const stopBuffering =
+      background &&
+      this.events.subscribe(background.run.streamId, (event) => {
+        pending.push(event);
+      });
     try {
       const [active, live] = await Promise.all([
         this.ipc.call("chat.conversations.get", { id, limit: HISTORY_PAGE_SIZE }),
-        this.attachment(id),
+        background ? this.ipc.call("chat.attach", { conversationId: id }) : this.attachment(id),
       ]);
       void this.ipc
         .call("notifications.clear", { kind: "conversation", conversationId: id })
         .catch(() => undefined);
       runInAction(() => {
         if (revision !== this.revision) return;
+        this.leaveRunningChat();
+        this.forgetBackgroundRun(id);
         this.active = active;
         this.remember(active.id);
         const activeProvider = this.providers.find((provider) => provider.id === active.providerId);
@@ -1288,9 +1341,10 @@ export default class ChatStore {
         this.retryImages = [];
         this.retryFiles = [];
         this.retrySelections = [];
-        if (live !== null && this.run === null) {
+        if (live !== null) {
           this.restore(live);
           if (this.mounted) this.subscribe();
+          for (const event of pending) this.receive(event);
         }
       });
     } catch (error) {
@@ -1298,6 +1352,7 @@ export default class ChatStore {
         if (revision === this.revision) this.error = errorCopy(error);
       });
     } finally {
+      stopBuffering?.();
       runInAction(() => {
         if (revision === this.revision) this.loading = false;
       });
@@ -1305,7 +1360,9 @@ export default class ChatStore {
   }
 
   newChat() {
-    if (this.generating) return;
+    if (this.sending || this.attaching) return;
+    this.leaveRunningChat();
+    this.subagents.clear();
     ++this.revision;
     this.active = null;
     this.goals.reset();
@@ -1416,7 +1473,7 @@ export default class ChatStore {
   }
 
   async removeConversation(id: ConversationId) {
-    if (this.generating) return;
+    if (this.generating || this.backgroundRuns.has(id)) return;
     const conversation = this.conversations.find((item) => item.id === id);
     if (!conversation) return;
     await this.ipc.call("chat.conversations.remove", { id });
@@ -1427,6 +1484,7 @@ export default class ChatStore {
   }
 
   async send() {
+    if (this.otherChatRunning) return;
     const action = parseAction(this.composer.text);
     if (action !== null && this.composer.commands.length === 0) {
       if (this.canCompact) await this.compact(action.focus);
@@ -1737,6 +1795,7 @@ export default class ChatStore {
   }
 
   async refreshMessage(messageId: MessageId, content: string) {
+    if (this.otherChatRunning) return;
     const message = this.active?.messages.find((item) => item.id === messageId);
     const selections = this.messageSelections(messageId);
     if (!(await this.truncateMessage(messageId))) return;
@@ -1748,6 +1807,7 @@ export default class ChatStore {
   }
 
   async editMessage(messageId: MessageId, content: string): Promise<boolean> {
+    if (this.otherChatRunning) return false;
     const text = content.trim();
     const message = this.active?.messages.find((item) => item.id === messageId);
     const images = message?.images ?? [];
@@ -2189,7 +2249,7 @@ export default class ChatStore {
   }
 
   async continueGoal() {
-    if (this.generating) return;
+    if (this.generating || this.otherChatRunning) return;
     const run = await this.goals.resume();
     if (run === null) return;
     runInAction(() => {
@@ -2258,6 +2318,10 @@ export default class ChatStore {
     this.loading = false;
     this.loadingOlder = false;
     this.flush();
+    if (full) {
+      for (const entry of this.backgroundRuns.values()) entry.stop();
+      this.backgroundRuns.clear();
+    }
     if (full || this.run === null) {
       this.unsubscribe?.();
       this.unsubscribe = undefined;

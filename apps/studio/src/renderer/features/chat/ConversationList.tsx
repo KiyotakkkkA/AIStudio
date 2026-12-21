@@ -132,7 +132,7 @@ export default observer(function ConversationList({ store }: { readonly store: C
           tooltip="bottom-center"
           path={mdiSquareEditOutline}
           iconSize={17}
-          disabled={store.generating}
+          disabled={store.sending}
           onClick={store.newChat}
         />
         <IconButton
@@ -190,9 +190,7 @@ export default observer(function ConversationList({ store }: { readonly store: C
                                 aria-hidden="true"
                                 className="zvs-thread-mark"
                                 data-active={store.active?.id === conversation.id}
-                                data-running={
-                                  store.active?.id === conversation.id && store.generating
-                                }
+                                data-running={store.isRunning(conversation.id)}
                               />
                               <span className="truncate text-[13px]">{conversation.title}</span>
                             </Floating.Trigger>

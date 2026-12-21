@@ -344,9 +344,15 @@ body {
   transition: none;
 }
 
+input:is([type="range"], [type="color"]):focus-visible {
+  outline: 1px solid var(--color-accent-line);
+  outline-offset: 0;
+}
+
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
+.zvs-select-trigger:focus-visible,
 [contenteditable]:focus-visible {
   outline: none;
 }
@@ -357,31 +363,9 @@ select:focus-visible,
   gap: 10px;
 }
 .mosaic-filters {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   flex: none;
+  min-width: 0;
   padding: 2px 20px 12px;
-}
-.mosaic-filters > p {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.mosaic-filters > button {
-  flex: 0 0 auto;
-  background: var(--zvs-tile);
-  height: 35px;
-  padding-inline: 12px;
-  border-radius: 11px;
-}
-.mosaic-filters > button:hover {
-  background: var(--color-main-700);
-}
-.mosaic-filters > button[aria-pressed="true"] {
-  background: var(--color-accent-dark);
 }
 .mosaic-facets {
   display: flex;

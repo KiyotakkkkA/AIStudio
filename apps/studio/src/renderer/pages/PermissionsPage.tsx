@@ -1,4 +1,10 @@
-import { mdiShieldCheckOutline, mdiShieldOutline } from "@mdi/js";
+import {
+  mdiApplicationOutline,
+  mdiFolderOutline,
+  mdiShieldCheckOutline,
+  mdiShieldOutline,
+  mdiWeb,
+} from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -112,6 +118,12 @@ function PermissionsPage() {
           tabs={ACCESS_TAB_ORDER.map((value) => ({
             value,
             label: TAB_LABELS[value],
+            icon: {
+              folders: mdiFolderOutline,
+              sites: mdiWeb,
+              apps: mdiApplicationOutline,
+              rules: mdiShieldCheckOutline,
+            }[value],
             count:
               value === "sites" && browserSites.loaded
                 ? browserSites.sites.sites.length

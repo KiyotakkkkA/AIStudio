@@ -10,6 +10,7 @@ import { VOICE_INPUT } from "../../src/renderer/features/voice/voiceCopy.ts";
 import {
   AUTOSTART_FAILED,
   GENERAL_ROWS,
+  SANDBOX_ROW,
   NOTIFICATION_KIND_ROWS,
   NOTIFICATIONS_ROW,
   PREFERENCE_GROUPS,
@@ -139,7 +140,8 @@ test("the application group lists its sections in order and the extensions group
   expect(PREFERENCE_GROUPS.flatMap((group) => group.sections).sort()).toEqual(
     [...PREFERENCE_SECTIONS].sort(),
   );
-  expect(GENERAL_ROWS.map((row) => row.key)).toEqual(["app.autostart", "app.tray", "app.sandbox"]);
+  expect(GENERAL_ROWS.map((row) => row.key)).toEqual(["app.autostart", "app.tray"]);
+  expect(SANDBOX_ROW.key).toBe("app.sandbox");
   expect(NOTIFICATIONS_ROW.key).toBe("notifications.enabled");
   expect(NOTIFICATION_KIND_ROWS.map((row) => row.key)).toEqual([
     "notifications.approval",

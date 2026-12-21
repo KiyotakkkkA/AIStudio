@@ -1,3 +1,12 @@
+import {
+  mdiBriefcaseOutline,
+  mdiCounter,
+  mdiInfinity,
+  mdiPencilOutline,
+  mdiTextBoxOutline,
+  mdiTextLong,
+  mdiTextShort,
+} from "@mdi/js";
 import { PROFILE_KEYS, type ReplyStyle } from "./ProfileStore";
 
 export const STYLE_ROW = {
@@ -6,12 +15,12 @@ export const STYLE_ROW = {
   hint: "Форма и подробность ответов.",
 } as const;
 
-export const STYLE_OPTIONS: readonly { value: ReplyStyle; label: string }[] = [
-  { value: "standard", label: "Стандартный" },
-  { value: "concise", label: "Краткий" },
-  { value: "detailed", label: "Подробный" },
-  { value: "formal", label: "Деловой" },
-  { value: "custom", label: "Пользовательский" },
+export const STYLE_OPTIONS: readonly { value: ReplyStyle; label: string; icon: string }[] = [
+  { value: "standard", icon: mdiTextBoxOutline, label: "Стандартный" },
+  { value: "concise", icon: mdiTextShort, label: "Краткий" },
+  { value: "detailed", icon: mdiTextLong, label: "Подробный" },
+  { value: "formal", icon: mdiBriefcaseOutline, label: "Деловой" },
+  { value: "custom", icon: mdiPencilOutline, label: "Пользовательский" },
 ];
 
 export const STYLE_DESCRIPTIONS: Record<ReplyStyle, string> = {
@@ -43,9 +52,13 @@ export const TOOL_CALLS_ROW = {
 
 export type ToolCallsMode = "limited" | "unlimited";
 
-export const TOOL_CALLS_MODE_OPTIONS: readonly { value: ToolCallsMode; label: string }[] = [
-  { value: "limited", label: "Ограниченно" },
-  { value: "unlimited", label: "Без ограничений" },
+export const TOOL_CALLS_MODE_OPTIONS: readonly {
+  value: ToolCallsMode;
+  label: string;
+  icon: string;
+}[] = [
+  { value: "limited", icon: mdiCounter, label: "Ограниченно" },
+  { value: "unlimited", icon: mdiInfinity, label: "Без ограничений" },
 ];
 
 export const TOOL_CALLS_COUNT_LABEL = "Число вызовов";

@@ -37,7 +37,7 @@ export default function InstructionEditor({
   return (
     <div
       className={`flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border bg-main-900 ${
-        invalid ? "border-err" : "border-line focus-within:border-accent-dark"
+        invalid ? "border-err" : "border-line focus-within:border-accent-line"
       }`}
     >
       <div className="flex h-7.5 flex-none items-center gap-2 border-b border-line px-2.75">

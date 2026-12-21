@@ -75,6 +75,7 @@ import {
   FX_LABEL,
   FX_MOTION_LABEL,
   GENERAL_ROWS,
+  SANDBOX_ROW,
   NOTIFICATION_KIND_ROWS,
   NOTIFICATIONS_ROW,
   PALETTES_LABEL,
@@ -120,6 +121,7 @@ export function aboutSettingId(group: AboutGroup, label: string): string {
 export const SETTING_ENTRIES: readonly SettingEntry[] = [
   ...GENERAL_ROWS.map((row) => ({ id: row.key, section: "general" as const, label: row.label })),
   { id: TOOL_CALLS_ROW.key, section: "general", label: TOOL_CALLS_ROW.label },
+  { id: SANDBOX_ROW.key, section: "general", label: SANDBOX_ROW.label },
   { id: JUDGE_ROW.key, section: "general", label: JUDGE_ROW.label },
   { id: SUMMARIZER_ROW.key, section: "general", label: SUMMARIZER_ROW.label },
   {

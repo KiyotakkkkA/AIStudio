@@ -27,8 +27,10 @@ export default function SelectInput({
   searchable = false,
 }: SelectInputProps) {
   const trigger = [
-    "h-9 w-full gap-2 rounded-control bg-main-900 px-3 py-0 text-[13px] text-main-100",
-    invalid ? "border-err" : "border-line hover:border-line-strong",
+    "zvs-select-trigger h-9 w-full gap-2 rounded-control bg-main-900 px-3 py-0 text-[13px] text-main-100",
+    invalid
+      ? "border-err"
+      : "border-line hover:border-line-strong focus:border-accent-line aria-expanded:border-accent-line",
   ].join(" ");
 
   return (
@@ -38,6 +40,9 @@ export default function SelectInput({
       onChange={onChange}
       placeholder={placeholder ?? "Выберите значение"}
       searchable={searchable}
+      classNames={{
+        search: "rounded-md focus-within:inset-ring focus-within:inset-ring-accent-line",
+      }}
       searchPlaceholder={SEARCH_PLACEHOLDER}
       emptyMessage={EMPTY_MESSAGE}
       disabled={disabled}

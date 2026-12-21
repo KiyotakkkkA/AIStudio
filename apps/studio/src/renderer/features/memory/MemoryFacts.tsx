@@ -6,6 +6,7 @@ import {
   mdiCreationOutline,
   mdiDeleteOutline,
   mdiForumOutline,
+  mdiMessageOutline,
   mdiPencilOutline,
 } from "@mdi/js";
 import { MEMORY_CONTENT_MAX, type ConversationId, type MemoryDto } from "@zvs/shared";
@@ -284,9 +285,14 @@ function MemoryFacts() {
   const options = [
     {
       value: "account" as const,
+      icon: mdiAccountOutline,
       label: `${ACCOUNT_TAB} · ${memory.account.length.toLocaleString("ru-RU")}`,
     },
-    { value: "dialog" as const, label: `${DIALOG_TAB} · ${dialogCount.toLocaleString("ru-RU")}` },
+    {
+      value: "dialog" as const,
+      icon: mdiMessageOutline,
+      label: `${DIALOG_TAB} · ${dialogCount.toLocaleString("ru-RU")}`,
+    },
   ];
   return (
     <div className="flex flex-col gap-4">

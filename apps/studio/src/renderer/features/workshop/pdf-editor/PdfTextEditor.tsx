@@ -111,7 +111,7 @@ function PdfTextEditor({ mark, zoom }: { mark: TextDraft; zoom: number }) {
         </div>
         <textarea
           rows={multiple ? 5 : 2}
-          className="zvs-scroll-area [field-sizing:content] max-h-[min(36vh,320px)] min-h-14 w-full resize-none rounded-control border border-line bg-main-850 px-3 py-2 text-sm leading-relaxed text-main-100 outline-none focus:border-info-line focus:ring-0"
+          className="zvs-scroll-area [field-sizing:content] max-h-[min(36vh,320px)] min-h-14 w-full resize-none rounded-control border border-line bg-main-850 px-3 py-2 text-sm leading-relaxed text-main-100 outline-none focus:border-accent-line focus:ring-0"
           aria-label="Текст на странице"
           placeholder="Введите текст"
           value={mark.text}

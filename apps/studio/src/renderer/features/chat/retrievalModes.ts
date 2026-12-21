@@ -1,9 +1,10 @@
+import { mdiMagnify, mdiRobotOutline, mdiSetAll } from "@mdi/js";
 import type { RetrievalMode, ToolMode } from "@zvs/shared";
 
-export const RETRIEVAL_MODES: readonly { value: RetrievalMode; label: string }[] = [
-  { value: "auto", label: "Перед ответом" },
-  { value: "hybrid", label: "Гибрид" },
-  { value: "agentic", label: "Решает модель" },
+export const RETRIEVAL_MODES: readonly { value: RetrievalMode; label: string; icon: string }[] = [
+  { value: "auto", icon: mdiMagnify, label: "Перед ответом" },
+  { value: "hybrid", icon: mdiSetAll, label: "Гибрид" },
+  { value: "agentic", icon: mdiRobotOutline, label: "Решает модель" },
 ];
 
 const HINTS: Record<RetrievalMode, string> = {

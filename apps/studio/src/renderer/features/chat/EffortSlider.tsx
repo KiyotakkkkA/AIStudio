@@ -153,7 +153,7 @@ export default function EffortSlider({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className={`relative h-11 touch-none rounded-full border border-line bg-main-800 shadow-[inset_0_2px_5px_rgb(0_0_0/0.2)] outline-none focus-visible:ring-2 focus-visible:ring-accent-line ${
+        className={`relative h-11 touch-none rounded-full border border-line bg-main-800 shadow-[inset_0_2px_5px_rgb(0_0_0/0.2)] outline-none focus-visible:border-accent-line ${
           disabled ? "cursor-default" : "cursor-pointer"
         }`}
       >

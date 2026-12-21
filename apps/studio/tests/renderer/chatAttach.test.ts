@@ -111,6 +111,56 @@ async function reopened(attached: ChatAttachDto | null) {
 
 afterEach(() => vi.useRealTimers());
 
+const other = ConversationDetailDto.parse({
+  ...conversation,
+  id: "0199ff11-4444-7111-8111-000000000009",
+  messages: [],
+});
+
+test.each(["ok", "cancelled", "failed"])(
+  "another dialog unlocks when the run ends with %s",
+  async (status) => {
+    const { store, bridge, events, token, attach } = await reopened(
+      live({ questions: [question] }),
+    );
+    bridge.handle("chat.conversations.get", () => other);
+    attach(null);
+    await store.select(other.id);
+    expect(store.active?.id).toBe(other.id);
+    expect(store.isRunning(conversation.id)).toBe(true);
+    expect(store.isRunning(other.id)).toBe(false);
+    expect(store.questions).toEqual([]);
+    token(5, "more");
+    expect(store.liveText).toBe("");
+    store.composer.setText("Draft");
+    expect(store.otherChatRunning).toBe(true);
+    expect(store.canSend).toBe(false);
+    expect(store.canQueue).toBe(false);
+    await store.send();
+    expect(bridge.calls.some((call) => call.channel === "chat.send")).toBe(false);
+    events.dispatch({ type: "end", ...handle, seq: 6, ts: 1, outcome: { status } });
+    expect(store.otherChatRunning).toBe(false);
+    expect(store.canSend).toBe(true);
+    expect(store.error).toBeNull();
+    store.dispose();
+  },
+);
+
+test("a new dialog stays locked until returning to the running conversation", async () => {
+  const { store, attach, token } = await reopened(live());
+  store.newChat();
+  expect(store.active).toBeNull();
+  expect(store.otherChatRunning).toBe(true);
+  attach(live({ seq: 5, content: "Updated" }));
+  const switching = store.select(conversation.id);
+  token(6, "!");
+  await switching;
+  expect(store.otherChatRunning).toBe(false);
+  expect(store.run).toEqual(handle);
+  await vi.waitFor(() => expect(store.liveText).toBe("Updated!"));
+  store.dispose();
+});
+
 test("a reopened chat restores the live turn and continues its text from the next event", async () => {
   vi.useFakeTimers();
   const { bridge, store, token } = await reopened(live());

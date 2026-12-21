@@ -1,7 +1,14 @@
 import { useState, type PointerEvent } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { mdiArrowLeft, mdiClose, mdiFileAlertOutline, mdiFileOutline } from "@mdi/js";
+import {
+  mdiArrowLeft,
+  mdiClose,
+  mdiCodeTags,
+  mdiEyeOutline,
+  mdiFileAlertOutline,
+  mdiFileOutline,
+} from "@mdi/js";
 import FileIcon from "../../../viewer/FileIcon";
 import IconButton from "../../../ui/atoms/buttons/IconButton";
 import SegmentedControl from "../../../ui/atoms/SegmentedControl";
@@ -33,8 +40,8 @@ import { DocumentSkeleton } from "../../../ui/molecules/LoadingSkeleton";
 type Mode = "preview" | "text";
 
 const MODES = [
-  { value: "preview", label: MODE_PREVIEW },
-  { value: "text", label: MODE_TEXT },
+  { value: "preview", icon: mdiEyeOutline, label: MODE_PREVIEW },
+  { value: "text", icon: mdiCodeTags, label: MODE_TEXT },
 ] as const;
 
 function PlainText({ text }: { readonly text: string }) {

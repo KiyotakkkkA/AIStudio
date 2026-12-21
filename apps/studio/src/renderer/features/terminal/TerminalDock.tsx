@@ -162,7 +162,7 @@ const SessionTab = observer(function SessionTab({
             if (event.key === "Enter") commit();
             if (event.key === "Escape") setEditing(false);
           }}
-          className="w-28 min-w-0 rounded-sm bg-main-900 px-1 text-[12px] text-main-50 outline-none"
+          className="w-28 min-w-0 rounded-sm border border-transparent bg-main-900 px-1 text-[12px] text-main-50 outline-none focus:border-accent-line"
         />
       ) : (
         <span className="truncate">{session.title}</span>

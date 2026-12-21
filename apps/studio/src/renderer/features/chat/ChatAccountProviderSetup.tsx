@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { mdiWeb } from "@mdi/js";
+import { mdiConsole, mdiWeb } from "@mdi/js";
 import { Dropdown } from "@kiyotakkkka/zvs-uikit-lib";
 import IconDropdownButton from "../../ui/atoms/buttons/IconDropdownButton";
 import Icon from "../../ui/atoms/Icon";
@@ -128,8 +128,8 @@ export default observer(function ChatAccountProviderSetup({
                 label="Способ подключения OpenAI"
                 value={store.openaiMode}
                 options={[
-                  { value: "direct", label: "Веб-аккаунт" },
-                  { value: "codex", label: "Codex" },
+                  { value: "direct", icon: mdiWeb, label: "Веб-аккаунт" },
+                  { value: "codex", icon: mdiConsole, label: "Codex" },
                 ]}
                 onChange={(mode) => void store.setOpenaiMode(mode)}
               />

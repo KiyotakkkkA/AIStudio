@@ -4,6 +4,8 @@ import {
   mdiCheckCircleOutline,
   mdiDeleteOutline,
   mdiDotsHorizontal,
+  mdiInboxArrowDownOutline,
+  mdiSendOutline,
   mdiFlashOutline,
   mdiLogin,
   mdiToyBrickOutline,
@@ -57,8 +59,8 @@ const CHOOSE_TYPE_HINT = "Поля формы зависят от выбранн
 
 const MAIL_CONNECTION_HEADING = "Подключение";
 const MAIL_TABS = [
-  { value: "imap", label: "IMAP" },
-  { value: "smtp", label: "SMTP" },
+  { value: "imap", icon: mdiInboxArrowDownOutline, label: "IMAP" },
+  { value: "smtp", icon: mdiSendOutline, label: "SMTP" },
 ] as const;
 
 type MailTab = (typeof MAIL_TABS)[number]["value"];

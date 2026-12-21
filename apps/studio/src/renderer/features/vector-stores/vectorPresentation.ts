@@ -1,3 +1,4 @@
+import { mdiChartBar, mdiFileDocumentOutline, mdiGraphOutline, mdiMagnify } from "@mdi/js";
 import type { StatusTone } from "../../ui/atoms/statusTone";
 import { plural } from "../connections/connectionPresentation";
 import type { VectorHealth } from "@zvs/shared";
@@ -51,10 +52,10 @@ export function formatThroughput(perSecond: number): string {
 }
 
 export const VECTOR_STORE_TABS = [
-  { value: "Documents", label: "Документы" },
-  { value: "Test search", label: "Проверка поиска" },
-  { value: "Quality", label: "Качество" },
-  { value: "Relations", label: "Связи" },
+  { value: "Documents", icon: mdiFileDocumentOutline, label: "Документы" },
+  { value: "Test search", icon: mdiMagnify, label: "Проверка поиска" },
+  { value: "Quality", icon: mdiChartBar, label: "Качество" },
+  { value: "Relations", icon: mdiGraphOutline, label: "Связи" },
 ] as const;
 
 export type PrimaryAction = "stop" | "add" | "reconcile" | "rebuild" | "update";

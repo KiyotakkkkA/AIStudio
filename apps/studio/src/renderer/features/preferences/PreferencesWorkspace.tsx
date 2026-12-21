@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   mdiAccountCircleOutline,
+  mdiAccountMultipleOutline,
   mdiBellOutline,
   mdiBrain,
   mdiChevronDown,
@@ -23,10 +24,10 @@ import {
   mdiFileImportOutline,
   mdiHarddisk,
   mdiInformationOutline,
-  mdiPulse,
   mdiMicrophoneOutline,
   mdiPackageVariantClosed,
   mdiPaletteOutline,
+  mdiPulse,
   mdiRefresh,
   mdiTune,
   mdiWeb,
@@ -81,6 +82,7 @@ import {
   FX_OPTIONS,
   FX_OS_NOTE,
   GENERAL_ROWS,
+  SANDBOX_ROW,
   INSTALLATION_TITLE,
   NOTIFICATION_KIND_ROWS,
   NOTIFICATIONS_ROW,
@@ -486,7 +488,7 @@ const CONCURRENCY_OPTIONS = Array.from(
   { length: SUBAGENT_CONCURRENCY_MAX - SUBAGENT_CONCURRENCY_MIN + 1 },
   (_, index) => {
     const value = String(SUBAGENT_CONCURRENCY_MIN + index);
-    return { value, label: value };
+    return { value, label: value, icon: mdiAccountMultipleOutline };
   },
 );
 
@@ -679,6 +681,7 @@ const GeneralSection = observer(function GeneralSection() {
       </PreferenceContainer>
       <PreferenceContainer title={ASSISTANT_SECTION_TITLE}>
         <ToolCallsRow />
+        <ToggleSettingRow row={SANDBOX_ROW} />
         <SettingRow id={JUDGE_ROW.key} label={JUDGE_ROW.label} hint={JUDGE_ROW.hint}>
           <Button tone="primary" size="sm" onClick={() => setPage("judge")}>
             <Icon path={mdiTune} />

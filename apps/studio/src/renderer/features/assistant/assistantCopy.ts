@@ -3,7 +3,7 @@ export const ASSISTANT_SECTION_TITLE = "Взаимодействие с асси
 export const SUMMARIZER_ROW = {
   key: "assistant.summarizer",
   label: "Модель для сводок",
-  hint: "Формирование сводок диалогов и кратких итогов выполнения запросов.",
+  hint: "Формирует сводки диалогов и создаёт описание итогов генерации при включённой опции «Краткие итоги»",
 } as const;
 
 export const SUMMARIZER_MODELS_ROW = {

@@ -4,6 +4,9 @@ import { RunKind } from "@zvs/shared";
 import type { StatusTone } from "../../ui/atoms/statusTone";
 import { KIND_FILTER_LABELS } from "./runPresentation";
 import type { TaskStatusFilter } from "./runGroups";
+import PageTabs from "../../ui/molecules/PageTabs";
+import StatusDot from "../../ui/atoms/StatusDot";
+import { mdiViewGridOutline } from "@mdi/js";
 import FilterRailButton from "../../ui/molecules/FilterRailButton";
 import type TaskStore from "./TaskStore";
 
@@ -49,20 +52,18 @@ export default observer(function TaskFilterRail({ store }: { readonly store: Tas
 
 export const TaskFilters = observer(function TaskFilters({ store }: { readonly store: TaskStore }) {
   return (
-    <ScrollArea orientation="horizontal" className="mosaic-filters">
-      <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-        Статус
-      </p>
-      {STATUS_FILTERS.map((filter) => (
-        <FilterRailButton
-          key={filter.key}
-          active={store.status === filter.key}
-          label={filter.label}
-          count={store.statusCounts[filter.key]}
-          tone={filter.tone}
-          onClick={() => store.setStatus(filter.key)}
-        />
-      ))}
-    </ScrollArea>
+    <div className="mosaic-filters">
+      <PageTabs
+        label="Статус"
+        value={store.status}
+        tabs={STATUS_FILTERS.map(({ key, label, tone }) => ({
+          value: key,
+          label,
+          count: store.statusCounts[key],
+          icon: tone ? <StatusDot tone={tone} /> : mdiViewGridOutline,
+        }))}
+        onChange={(status) => store.setStatus(status)}
+      />
+    </div>
   );
 });

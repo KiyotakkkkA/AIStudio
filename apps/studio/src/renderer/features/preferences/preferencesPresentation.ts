@@ -1,3 +1,13 @@
+import {
+  mdiCancel,
+  mdiCircleHalfFull,
+  mdiCircleSlice8,
+  mdiFormatSize,
+  mdiMonitor,
+  mdiTune,
+  mdiWeatherNight,
+  mdiWhiteBalanceSunny,
+} from "@mdi/js";
 import { APP_CHANNEL, APP_VERSION } from "../../app/appEnv";
 import type { PaletteMode } from "../../app/palettes";
 import {
@@ -122,12 +132,13 @@ export const GENERAL_ROWS: readonly ToggleRowCopy[] = [
     label: "Значок в области уведомлений",
     hint: "При закрытии окна приложение продолжает работать в области уведомлений.",
   },
-  {
-    key: "app.sandbox",
-    label: "Использовать песочницу при выполнении команд",
-    hint: "Песочница ограничивает доступ команд к файлам и сети. При отключении команды запускаются с правами текущего пользователя.",
-  },
 ];
+
+export const SANDBOX_ROW: ToggleRowCopy = {
+  key: "app.sandbox",
+  label: "Использовать песочницу при выполнении команд",
+  hint: "Когда опция включена, агент исполняет команды в консоли в специальной изолированной среде, что повышает безопасность и уменьшает количество подтверждений действий.",
+};
 
 export const NOTIFICATIONS_ROW: ToggleRowCopy = {
   key: "notifications.enabled",
@@ -158,10 +169,10 @@ export const SETTING_SAVE_FAILED = "Не удалось сохранить на�
 
 export const THEME_LABEL = "Тема";
 export const THEME_HINT = "Цветовой режим интерфейса.";
-export const THEME_OPTIONS: readonly { value: ThemeMode; label: string }[] = [
-  { value: "light", label: "Светлая" },
-  { value: "dark", label: "Тёмная" },
-  { value: "system", label: "Системная" },
+export const THEME_OPTIONS: readonly { value: ThemeMode; label: string; icon: string }[] = [
+  { value: "light", icon: mdiWhiteBalanceSunny, label: "Светлая" },
+  { value: "dark", icon: mdiWeatherNight, label: "Тёмная" },
+  { value: "system", icon: mdiMonitor, label: "Системная" },
 ];
 
 export const PALETTES_LABEL = "Расширенные настройки темы";
@@ -193,17 +204,17 @@ export const BACKGROUND_BLUR_HINT =
 export const FX_LABEL = "Эффекты";
 export const FX_HINT = "Анимации переходов и состояний.";
 export const FX_OS_NOTE = "Уровень выбран по настройке анимаций Windows.";
-export const FX_OPTIONS: readonly { value: FxPreset; label: string }[] = [
-  { value: "none", label: "Нет" },
-  { value: "reduced", label: "Ограниченные" },
-  { value: "full", label: "Полные" },
-  { value: "custom", label: "Пользовательские" },
+export const FX_OPTIONS: readonly { value: FxPreset; label: string; icon: string }[] = [
+  { value: "none", icon: mdiCancel, label: "Нет" },
+  { value: "reduced", icon: mdiCircleHalfFull, label: "Ограниченные" },
+  { value: "full", icon: mdiCircleSlice8, label: "Полные" },
+  { value: "custom", icon: mdiTune, label: "Пользовательские" },
 ];
 
-export const FX_LEVEL_OPTIONS: readonly { value: FxLevel; label: string }[] = [
-  { value: "none", label: "Нет" },
-  { value: "reduced", label: "Ограниченные" },
-  { value: "full", label: "Полные" },
+export const FX_LEVEL_OPTIONS: readonly { value: FxLevel; label: string; icon: string }[] = [
+  { value: "none", icon: mdiCancel, label: "Нет" },
+  { value: "reduced", icon: mdiCircleHalfFull, label: "Ограниченные" },
+  { value: "full", icon: mdiCircleSlice8, label: "Полные" },
 ];
 
 export const FX_MOTION_LABEL = "Анимации";
@@ -234,6 +245,7 @@ export function fontSizeLabel(size: FontSize): string {
 export const FONT_SIZE_OPTIONS = FONT_SIZES.map((size) => ({
   value: String(size),
   label: String(size),
+  icon: mdiFormatSize,
 }));
 
 export interface InfoRow {

@@ -230,8 +230,10 @@ kbd {
   opacity: 0.4;
   cursor: default;
 }
-.chrome-button:focus-visible,
-.composer textarea:focus-visible {
+.composer:has(textarea:focus) {
+  border-color: var(--color-accent-line);
+}
+.chrome-button:focus-visible {
   outline: 2px solid var(--color-accent-line);
   outline-offset: -2px;
 }

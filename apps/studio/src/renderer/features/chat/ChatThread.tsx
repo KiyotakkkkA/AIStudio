@@ -19,6 +19,7 @@ import {
   mdiDatabaseOutline,
   mdiDockLeft,
   mdiFolderOutline,
+  mdiLockOutline,
   mdiNoteTextOutline,
   mdiPinOutline,
   mdiTuneVariant,
@@ -501,7 +502,8 @@ export default observer(function ChatThread({
                                 (!editingText.trim() &&
                                   (message.images?.length ?? 0) === 0 &&
                                   (message.files?.length ?? 0) === 0) ||
-                                store.generating
+                                store.generating ||
+                                store.otherChatRunning
                               }
                               onClick={() => {
                                 void store
@@ -542,11 +544,19 @@ export default observer(function ChatThread({
                         <MessageActions
                           content={message.content}
                           isUser={message.role === "user"}
-                          onEdit={() => {
-                            setEditingId(message.id);
-                            setEditingText(message.content);
-                          }}
-                          onRefresh={() => void store.refreshMessage(message.id, message.content)}
+                          onEdit={
+                            store.otherChatRunning
+                              ? undefined
+                              : () => {
+                                  setEditingId(message.id);
+                                  setEditingText(message.content);
+                                }
+                          }
+                          onRefresh={
+                            store.otherChatRunning
+                              ? undefined
+                              : () => void store.refreshMessage(message.id, message.content)
+                          }
                           onDelete={() => void store.deleteMessage(message.id)}
                         />
                       </div>
@@ -751,21 +761,32 @@ export default observer(function ChatThread({
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-3">
-        <div className="mx-auto flex w-[92%] flex-col divide-y divide-line overflow-clip rounded-t-[18px] border border-b-0 border-line bg-main-850">
-          <ChatApprovals store={store} />
-          <ChatWorkingFolder store={store} />
-          <ChatGoalBar store={store} />
-          <ChatQueueBar store={store} />
+      {store.otherChatRunning ? (
+        <div role="status" className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-3 pb-4">
+          <div className="mx-auto flex w-[92%] items-center justify-center gap-2 rounded-2xl border border-line bg-main-850 px-4 py-5 text-center text-[13px] text-main-300">
+            <Icon path={mdiLockOutline} size={16} className="shrink-0" />
+            <span>В другом диалоге идёт генерация ответа</span>
+          </div>
         </div>
-      </div>
-      <FolderAccessModal store={store} />
-      <ChatComposer
-        onOpenQuote={openQuote}
-        store={store}
-        {...(policy === undefined ? {} : { policy })}
-        {...(voice === undefined ? {} : { voice })}
-      />
+      ) : (
+        <>
+          <div className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-3">
+            <div className="mx-auto flex w-[92%] flex-col divide-y divide-line overflow-clip rounded-t-[18px] border border-b-0 border-line bg-main-850">
+              <ChatApprovals store={store} />
+              <ChatWorkingFolder store={store} />
+              <ChatGoalBar store={store} />
+              <ChatQueueBar store={store} />
+            </div>
+          </div>
+          <FolderAccessModal store={store} />
+          <ChatComposer
+            onOpenQuote={openQuote}
+            store={store}
+            {...(policy === undefined ? {} : { policy })}
+            {...(voice === undefined ? {} : { voice })}
+          />
+        </>
+      )}
     </section>
   );
 });

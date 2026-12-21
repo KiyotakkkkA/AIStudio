@@ -1,5 +1,6 @@
 import { observer } from "mobx-react-lite";
 import type PluginStore from "./PluginStore";
+import SegmentedControl from "../../ui/atoms/SegmentedControl";
 import PluginMark from "./PluginMark";
 
 const SIGN_IN_TYPE_HEADING = "Способ подключения";
@@ -12,30 +13,16 @@ function SignInTypeChoice({ store }: { readonly store: PluginStore }) {
       <h2 className="text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         {SIGN_IN_TYPE_HEADING}
       </h2>
-      <div role="radiogroup" aria-label={SIGN_IN_TYPE_HEADING} className="flex flex-wrap gap-2">
-        {store.signInTypes.map((type) => {
-          const checked = store.draftType === type.id;
-          return (
-            <button
-              key={type.id}
-              type="button"
-              role="radio"
-              aria-checked={checked}
-              onClick={() => {
-                store.chooseType(type.id);
-              }}
-              className={`zvs-press flex h-10 items-center gap-2.5 rounded-full border pr-4 pl-1.5 text-[13px] font-medium ${
-                checked
-                  ? "border-transparent bg-accent-soft text-main-50"
-                  : "border-line bg-main-900 text-main-300 hover:border-line-strong hover:text-main-100"
-              }`}
-            >
-              <PluginMark kind={kind} mark={type.mark} size="sm" className="rounded-full" />
-              {type.label}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedControl
+        label={SIGN_IN_TYPE_HEADING}
+        value={store.draftType}
+        options={store.signInTypes.map((type) => ({
+          value: type.id,
+          label: type.label,
+          icon: <PluginMark kind={kind} mark={type.mark} size="xs" />,
+        }))}
+        onChange={(id) => store.chooseType(id)}
+      />
     </section>
   );
 }

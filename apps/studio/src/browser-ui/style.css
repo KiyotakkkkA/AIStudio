@@ -360,7 +360,7 @@ header {
   border-color: var(--color-line-strong);
 }
 .omnibox:focus-within {
-  border-color: var(--color-accent-dark);
+  border-color: var(--color-accent-line);
   background: var(--color-main-900);
 }
 .omnibox input {
@@ -484,7 +484,7 @@ main {
   color: var(--color-main-500);
 }
 .devtools-search:focus-within {
-  border-color: var(--color-accent-dark);
+  border-color: var(--color-accent-line);
 }
 .devtools-search input {
   flex: 1;
@@ -923,7 +923,7 @@ p {
   border-color: var(--color-line-strong);
 }
 .search:focus-within {
-  border-color: var(--color-accent-dark);
+  border-color: var(--color-accent-line);
 }
 .search input {
   flex: 1;

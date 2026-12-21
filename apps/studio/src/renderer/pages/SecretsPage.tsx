@@ -8,8 +8,8 @@ import PageShell from "../ui/templates/PageShell";
 import PageTabs from "../ui/molecules/PageTabs";
 
 const TABS = [
-  { value: "secrets", label: "Секреты" },
-  { value: "access", label: "Журнал доступа" },
+  { value: "secrets", icon: mdiKeyOutline, label: "Секреты" },
+  { value: "access", icon: mdiHistory, label: "Журнал доступа" },
 ] as const;
 
 type TabValue = (typeof TABS)[number]["value"];

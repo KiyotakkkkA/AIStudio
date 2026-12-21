@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { observer } from "mobx-react-lite";
-import { mdiHistory } from "@mdi/js";
+import { mdiCalendarMonthOutline, mdiCalendarToday, mdiCalendarWeek, mdiHistory } from "@mdi/js";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useSearchParams } from "react-router-dom";
 import { RunId, RunKind, RunStatus } from "@zvs/shared";
@@ -11,6 +11,8 @@ import TextInput from "../../ui/atoms/TextInput";
 import EmptyState from "../../ui/molecules/EmptyState";
 import RunDetailPanel from "./RunDetailPanel";
 import RunHistoryRow from "./RunHistoryRow";
+import PageTabs from "../../ui/molecules/PageTabs";
+
 import FilterRailButton from "../../ui/molecules/FilterRailButton";
 import { KIND_FILTER_LABELS, STATUS_LABELS, STATUS_TONES } from "./runPresentation";
 import type { RunRangeKey } from "./RunHistoryStore";
@@ -18,11 +20,11 @@ import Alert from "../../ui/molecules/Alert";
 import { TableSkeleton } from "../../ui/organisms/PageSkeletons";
 import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
 
-const RANGES: readonly { key: RunRangeKey; label: string }[] = [
-  { key: "all", label: "За всё время" },
-  { key: "today", label: "За сутки" },
-  { key: "week", label: "За 7 дней" },
-  { key: "month", label: "За 30 дней" },
+const RANGES: readonly { key: RunRangeKey; label: string; icon: string }[] = [
+  { key: "all", icon: mdiHistory, label: "За всё время" },
+  { key: "today", icon: mdiCalendarToday, label: "За сутки" },
+  { key: "week", icon: mdiCalendarWeek, label: "За 7 дней" },
+  { key: "month", icon: mdiCalendarMonthOutline, label: "За 30 дней" },
 ];
 
 export default observer(function RunsWorkspace() {
@@ -64,20 +66,17 @@ export default observer(function RunsWorkspace() {
         }
       />
 
-      <ScrollArea orientation="horizontal" className="mosaic-filters">
-        <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-          Период
-        </p>
-        {RANGES.map((range) => (
-          <FilterRailButton
-            key={range.key}
-            active={store.range === range.key}
-            label={range.label}
-            count={range.key === "all" ? store.counts.total : store.runs.length}
-            onClick={() => store.setRange(range.key)}
-          />
-        ))}
-      </ScrollArea>
+      <div className="mosaic-filters">
+<PageTabs
+          label="Период"
+          value={store.range}
+          tabs={RANGES.map(({key, label, icon}) => ({
+            value: key, label, icon,
+            count: key === "all" ? store.counts.total : store.runs.length,
+          }))}
+          onChange={(range) => store.setRange(range)}
+        />
+</div>
       <ScrollArea orientation="horizontal" className="flex min-h-0 flex-1">
         <ScrollArea role="complementary" aria-label="Фильтры истории" className="mosaic-facets">
           <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">

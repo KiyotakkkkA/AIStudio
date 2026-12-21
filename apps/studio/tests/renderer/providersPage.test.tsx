@@ -7,6 +7,7 @@ import { contract, type Contract, type ProviderCapability } from "@zvs/shared";
 import { createEventRouter } from "../../src/renderer/app/EventRouter.ts";
 import StoreProvider from "../../src/renderer/app/StoreProvider.tsx";
 import { createRootStore } from "../../src/renderer/stores/RootStore.ts";
+import { TAB_LABELS } from "../../src/renderer/features/providers/providerTabs.ts";
 import ProvidersPage from "../../src/renderer/pages/ProvidersPage.tsx";
 import { createFakeBridge } from "../../../../test/helpers/fakeBridge.ts";
 import {
@@ -119,8 +120,7 @@ test("the page mounts one form and one list, with the token as a picker over sec
 
   assert.ok(await screen.findByText("Настройка подключения"));
 
-  const tab = screen.getByRole("radio", { name: /Генерация текста/u, checked: true });
-  assert.equal(within(tab).getByText("1").textContent, "1");
+  assert.ok(await screen.findByRole("radio", { name: `${TAB_LABELS.text} 1`, checked: true }));
 
   // The credential never appears as a typed field: no password input anywhere on the page.
   assert.equal(document.querySelectorAll('input[type="password"]').length, 0);

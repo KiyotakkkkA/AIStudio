@@ -1,10 +1,11 @@
 import { useEffect, useState, useMemo } from "react";
 import {
-  mdiSourceBranch,
-  mdiRefresh,
-  mdiMagnify,
   mdiArrowLeft,
   mdiFileDocumentOutline,
+  mdiFolderOutline,
+  mdiMagnify,
+  mdiRefresh,
+  mdiSourceBranch,
 } from "@mdi/js";
 import type { ConversationId, GitChangesDto } from "@zvs/shared";
 import Icon from "../../../ui/atoms/Icon";
@@ -211,8 +212,16 @@ function Review({ data, store, id }: Owner & { data: GitChangesDto }) {
           label="Источник изменений"
           value={mode}
           options={[
-            { value: "local", label: `Локальные ${fmt(data.local.length)}` },
-            { value: "committed", label: `Ветка ${fmt(data.committed.length)}` },
+            {
+              value: "local",
+              icon: mdiFolderOutline,
+              label: `Локальные ${fmt(data.local.length)}`,
+            },
+            {
+              value: "committed",
+              icon: mdiSourceBranch,
+              label: `Ветка ${fmt(data.committed.length)}`,
+            },
           ]}
           onChange={(key) => {
             setMode(key);

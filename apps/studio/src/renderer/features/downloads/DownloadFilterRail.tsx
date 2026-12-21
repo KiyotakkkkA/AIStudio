@@ -1,10 +1,17 @@
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { observer } from "mobx-react-lite";
 import { CatalogueItemState, DownloadItemKind } from "@zvs/shared";
+import PageTabs from "../../ui/molecules/PageTabs";
+import { mdiViewGridOutline } from "@mdi/js";
 import FilterRailButton from "../../ui/molecules/FilterRailButton";
 import DiskBreakdown from "./DiskBreakdown";
 import type DownloadStore from "./DownloadStore";
-import { KIND_FILTER_LABELS, STATE_FILTER_LABELS, STATE_TONES } from "./downloadPresentation";
+import {
+  KIND_ICONS,
+  KIND_FILTER_LABELS,
+  STATE_FILTER_LABELS,
+  STATE_TONES,
+} from "./downloadPresentation";
 
 const STATUS_FILTERS = CatalogueItemState.options.filter((state) => state !== "available");
 
@@ -37,25 +44,21 @@ export const DownloadFilters = observer(function DownloadFilters({
   readonly store: DownloadStore;
 }) {
   return (
-    <ScrollArea orientation="horizontal" className="mosaic-filters">
-      <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-        Каталог
-      </p>
-      <FilterRailButton
-        active={store.kind === "all"}
-        label="Всё"
-        count={store.catalogue.length}
-        onClick={() => store.setKind("all")}
+    <div className="mosaic-filters">
+      <PageTabs
+        label="Каталог"
+        value={store.kind}
+        tabs={[
+          { value: "all", label: "Всё", icon: mdiViewGridOutline, count: store.catalogue.length },
+          ...DownloadItemKind.options.map((kind) => ({
+            value: kind,
+            label: KIND_FILTER_LABELS[kind],
+            icon: KIND_ICONS[kind],
+            count: store.kindCounts[kind],
+          })),
+        ]}
+        onChange={(kind) => store.setKind(kind)}
       />
-      {DownloadItemKind.options.map((kind) => (
-        <FilterRailButton
-          key={kind}
-          active={store.kind === kind}
-          label={KIND_FILTER_LABELS[kind]}
-          count={store.kindCounts[kind]}
-          onClick={() => store.setKind(kind)}
-        />
-      ))}
-    </ScrollArea>
+    </div>
   );
 });

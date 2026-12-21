@@ -1,4 +1,4 @@
-import { mdiWrenchOutline } from "@mdi/js";
+import { mdiCancel, mdiCheckCircleOutline, mdiHelpCircleOutline, mdiWrenchOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import type { ToolTier } from "@zvs/shared";
@@ -11,10 +11,10 @@ import { sourceLabel } from "./toolPresentation";
 import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
 import { RailSkeleton } from "../../ui/organisms/PageSkeletons";
 
-const TIER_OPTIONS: readonly { value: ToolTier; label: string }[] = [
-  { value: "auto", label: "auto" },
-  { value: "ask", label: "ask" },
-  { value: "off", label: "off" },
+const TIER_OPTIONS: readonly { value: ToolTier; label: string; icon: string }[] = [
+  { value: "auto", icon: mdiCheckCircleOutline, label: "auto" },
+  { value: "ask", icon: mdiHelpCircleOutline, label: "ask" },
+  { value: "off", icon: mdiCancel, label: "off" },
 ];
 
 const SECTION = "text-[11px] font-semibold tracking-[0.08em] text-main-400 uppercase";

@@ -1,4 +1,12 @@
-import { mdiAt, mdiEmailOutline, mdiGitlab, mdiGoogle, mdiServerNetworkOutline } from "@mdi/js";
+import {
+  mdiAt,
+  mdiEmailOutline,
+  mdiGitlab,
+  mdiGoogle,
+  mdiLinkVariant,
+  mdiServerNetworkOutline,
+  mdiViewGridOutline,
+} from "@mdi/js";
 import type { IntegrationAccountDto, IntegrationKind } from "@zvs/shared";
 import { ACCOUNT_VENDOR_MARKS, type VendorMarkStyle } from "../providers/accountPresentation";
 import { plural } from "../connections/connectionPresentation";
@@ -59,9 +67,13 @@ export const SEARCH_PLACEHOLDER = "Поиск плагинов";
 
 export type CatalogueTab = "all" | "connected";
 
-export const CATALOGUE_TABS: readonly { readonly value: CatalogueTab; readonly label: string }[] = [
-  { value: "all", label: "Все" },
-  { value: "connected", label: "Подключённые" },
+export const CATALOGUE_TABS: readonly {
+  readonly value: CatalogueTab;
+  readonly label: string;
+  icon: string;
+}[] = [
+  { value: "all", icon: mdiViewGridOutline, label: "Все" },
+  { value: "connected", icon: mdiLinkVariant, label: "Подключённые" },
 ];
 
 export const CONNECT_ACCOUNT = "Подключить аккаунт";
