@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 use serde_json::json;
@@ -21,7 +21,11 @@ pub const PERMISSION_REVOKED: &str = "Permission revoked";
 pub const APPROVAL_GONE: &str = "Подтверждение уже не ожидает ответа";
 const MAX_TIMEOUT_MS: u128 = 2_147_483_647;
 
+type PromptKey = (String, String, Vec<String>);
+type PromptLock = tokio::sync::Mutex<()>;
+
 pub struct ApprovalService {
+    queued_reads: Mutex<HashMap<PromptKey, Weak<PromptLock>>>,
     database: Arc<Database>,
     permissions: Arc<PermissionService>,
     timeout: Duration,
@@ -58,9 +62,29 @@ impl ApprovalService {
             permissions,
             timeout,
             clock,
+            queued_reads: Mutex::new(HashMap::new()),
             waiting: Mutex::new(HashMap::new()),
             reviews: Mutex::new(HashMap::new()),
         })
+    }
+
+    // Serialize only competing prompts. Never share a one-time decision or hold
+    // the map lock across user interaction.
+    pub(crate) fn read_prompt(&self, run: &str, tool: &str, scopes: &[String]) -> Arc<PromptLock> {
+        let mut queued = self
+            .queued_reads
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        queued.retain(|_, lock| lock.strong_count() > 0);
+        let entry = queued
+            .entry((run.to_owned(), tool.to_owned(), scopes.to_vec()))
+            .or_default();
+        if let Some(lock) = entry.upgrade() {
+            return lock;
+        }
+        let lock = Arc::new(PromptLock::new(()));
+        *entry = Arc::downgrade(&lock);
+        lock
     }
 
     pub fn create(

@@ -285,7 +285,11 @@ pub struct KernelServices {
 
 #[async_trait]
 pub trait ExecReview: Send + Sync {
-    fn check_tool(&self, _context: &StepContext, _tool: &str) -> Result<(), AppError> {
+    fn check_tool(
+        &self,
+        _context: &StepContext,
+        _request: &crate::access::AccessRequest,
+    ) -> Result<(), AppError> {
         Ok(())
     }
 

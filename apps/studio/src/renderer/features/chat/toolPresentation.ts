@@ -132,6 +132,7 @@ export const TOOL_PRESENTATION: Readonly<Record<string, ToolPresentation>> = {
   "browser.navigate": { title: "Переход по адресу", icon: mdiWeb, category: "other" },
   "browser.read_page": { title: "Чтение страницы", icon: mdiFileTreeOutline, category: "other" },
   "browser.screenshot": { title: "Снимок страницы", icon: mdiCameraOutline, category: "other" },
+  "browser.wait": { title: "Ожидание на странице", icon: mdiMagnify, category: "other" },
   "browser.find": { title: "Поиск на странице", icon: mdiMagnify, category: "other" },
   "browser.click": {
     title: "Нажатие на элемент",

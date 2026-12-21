@@ -7,6 +7,7 @@ pub const BROWSER_TABS: &str = "browser.tabs";
 pub const BROWSER_SELECT_TAB: &str = "browser.select_tab";
 pub const BROWSER_READ_PAGE: &str = "browser.read_page";
 pub const BROWSER_SCREENSHOT: &str = "browser.screenshot";
+pub const BROWSER_WAIT: &str = "browser.wait";
 pub const BROWSER_FIND: &str = "browser.find";
 pub const BROWSER_CLICK: &str = "browser.click";
 pub const BROWSER_TYPE: &str = "browser.type";
@@ -21,6 +22,7 @@ pub enum BrowserCapability {
     ReadPage,
     Screenshot,
     Find,
+    Wait,
     Click,
     Type,
     Submit,
@@ -35,13 +37,14 @@ pub enum BrowserTier {
 }
 
 impl BrowserCapability {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Navigate,
         Self::Tabs,
         Self::SelectTab,
         Self::ReadPage,
         Self::Screenshot,
         Self::Find,
+        Self::Wait,
         Self::Click,
         Self::Type,
         Self::Submit,
@@ -56,6 +59,7 @@ impl BrowserCapability {
             Self::ReadPage => BROWSER_READ_PAGE,
             Self::Screenshot => BROWSER_SCREENSHOT,
             Self::Find => BROWSER_FIND,
+            Self::Wait => BROWSER_WAIT,
             Self::Click => BROWSER_CLICK,
             Self::Type => BROWSER_TYPE,
             Self::Submit => BROWSER_SUBMIT,
@@ -76,7 +80,8 @@ impl BrowserCapability {
             | Self::SelectTab
             | Self::ReadPage
             | Self::Screenshot
-            | Self::Find => BrowserTier::Auto,
+            | Self::Find
+            | Self::Wait => BrowserTier::Auto,
             Self::Click | Self::Type => BrowserTier::PerSite,
             Self::Submit | Self::Download => BrowserTier::AlwaysAsk,
         }
@@ -89,7 +94,7 @@ impl BrowserCapability {
     pub const fn side_effect(self) -> bool {
         !matches!(
             self,
-            Self::Tabs | Self::ReadPage | Self::Screenshot | Self::Find
+            Self::Tabs | Self::ReadPage | Self::Screenshot | Self::Find | Self::Wait
         )
     }
 }
@@ -141,6 +146,7 @@ mod tests {
                 ("browser.read_page", BrowserTier::Auto),
                 ("browser.screenshot", BrowserTier::Auto),
                 ("browser.find", BrowserTier::Auto),
+                ("browser.wait", BrowserTier::Auto),
                 ("browser.click", BrowserTier::PerSite),
                 ("browser.type", BrowserTier::PerSite),
                 ("browser.submit", BrowserTier::AlwaysAsk),

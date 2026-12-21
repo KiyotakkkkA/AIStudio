@@ -132,6 +132,18 @@ impl AutomationPort for FakePort {
         Ok(())
     }
 
+    async fn observe_location(&self, _: bool) -> Result<Option<PageState>, AppError> {
+        self.verify().await?;
+        Ok(Some(Self::page()))
+    }
+
+    fn document_key(&self) -> Option<(String, String)> {
+        Some((
+            self.selected.clone().unwrap_or_else(|| "shop".to_owned()),
+            self.bound_document?.to_string(),
+        ))
+    }
+
     fn tabs(&self) -> Vec<OpenTab> {
         let active = self.active.lock().expect("active tab");
         [("shop", SHOP), ("other", OTHER)]
@@ -214,6 +226,12 @@ impl AutomationPort for FakePort {
 
     async fn find(&self, query: &str, role: Option<&str>) -> Result<PageMatches, AppError> {
         self.record(format!("find {query} {}", role.unwrap_or_default()));
+        if query == "absent" || (query == "prose" && role.is_none()) {
+            return Ok(PageMatches {
+                page: Self::page(),
+                matches: Vec::new(),
+            });
+        }
         Ok(PageMatches {
             page: Self::page(),
             matches: vec![PageElement {
@@ -485,6 +503,7 @@ fn the_browser_nodes_appear_on_the_tools_page_with_their_tiers() {
             ("browser.submit", ToolTier::Ask, false, true),
             ("browser.tabs", ToolTier::Auto, true, false),
             ("browser.type", ToolTier::Auto, false, false),
+            ("browser.wait", ToolTier::Auto, true, false),
         ]
     );
     for tool in tools.iter().filter(|tool| tool.key.starts_with("browser.")) {
@@ -515,7 +534,7 @@ async fn reading_primitives_run_without_asking_and_fence_the_page() {
     assert_eq!(output["untrusted"], json!(true));
     let text = output["text"].as_str().expect("text");
     assert!(text.starts_with(
-        "<page url=\"https://shop.example/checkout\" title=\"Оформление\" untrusted=\"true\">\n"
+        "snapshotId=1 incremental=false\n<page url=\"https://shop.example/checkout\" title=\"Оформление\" untrusted=\"true\">\n"
     ));
     assert!(text.ends_with("\n</page>"));
     assert_eq!(text.matches("</page>").count(), 1);
@@ -558,6 +577,22 @@ async fn reading_primitives_run_without_asking_and_fence_the_page() {
             "find оплат button",
         ]
     );
+}
+
+#[tokio::test]
+async fn wait_returns_a_matching_element_and_honours_the_browse_floor() {
+    let host = Host::new();
+    let input = json!({"query":"оплат","role":"button"});
+    let (status, output, _) = host.run("browser.wait", input.clone()).await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(output["met"], true);
+    assert_eq!(output["untrusted"], true);
+    host.grants
+        .set_default(BrowserSiteAction::Browse, BrowserSiteDecision::Block)
+        .unwrap();
+    let (status, _, _) = host.run("browser.wait", input).await;
+    assert_ne!(status, RunStatus::Succeeded);
+    assert_eq!(host.port.calls(), ["find оплат button"]);
 }
 
 #[tokio::test]
@@ -1342,5 +1377,96 @@ fn the_sites_view_groups_rules_by_origin_and_put_replaces_a_site() {
             .expect("removes")
             .sites
             .is_empty()
+    );
+}
+
+#[test]
+fn incremental_page_ranges_handle_insertions_deletions_and_replacements() {
+    let head = "A".repeat(120);
+    let before = format!("{head}\nold\nend");
+    let after = format!("{head}\nnew\nend");
+    let short = format!("{head}\nend");
+    assert_eq!(
+        super::nodes::changed_lines(&before, &after).unwrap(),
+        "Replace 1 lines starting at line 2 with:\nnew"
+    );
+    assert_eq!(
+        super::nodes::changed_lines(&before, &short).unwrap(),
+        "Replace 1 lines starting at line 2 with:\n"
+    );
+    assert_eq!(
+        super::nodes::changed_lines(&short, &after).unwrap(),
+        "Replace 0 lines starting at line 2 with:\nnew"
+    );
+    assert_eq!(super::nodes::changed_lines("x", "y"), None);
+}
+
+#[tokio::test]
+async fn unqualified_waits_include_static_text_and_verify_disappearance() {
+    let host = Host::new();
+    for input in [
+        json!({"query":"prose"}),
+        json!({"query":"absent","gone":true}),
+    ] {
+        let (status, output, _) = host.run("browser.wait", input).await;
+        assert_eq!(status, RunStatus::Succeeded);
+        assert_eq!(output["met"], true);
+    }
+    assert_eq!(
+        host.port.calls(),
+        [
+            "find prose ",
+            "find prose StaticText",
+            "find absent ",
+            "find absent StaticText"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn waits_time_out_and_reject_mixed_conditions() {
+    let host = Host::new();
+    let (status, output, _) = host
+        .run(
+            "browser.wait",
+            json!({"loaded":true,"urlContains":"checkout"}),
+        )
+        .await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(output["met"], true);
+    let (status, output, _) = host
+        .run(
+            "browser.wait",
+            json!({"urlContains":"not-present","timeoutMs":5}),
+        )
+        .await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(output["met"], false);
+    let invalid: super::nodes::WaitInput =
+        serde_json::from_value(json!({"query":"x","urlContains":"/"})).unwrap();
+    assert!(zvs_contract::Validate::validate(&invalid).is_err());
+}
+
+#[tokio::test]
+async fn click_checks_the_observation_separately_and_never_replays_the_action() {
+    let host = Host::new();
+    host.grants.grant(SHOP, BrowserCapability::Click).unwrap();
+    let input = json!({"handle":"e1","waitFor":{"query":"оплат","role":"button"}});
+    let (status, output, _) = host.run("browser.click", input.clone()).await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(output["observation"]["met"], true);
+    assert!(
+        output["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("click=completed\nmet=true")
+    );
+    host.set_enabled("browser.wait", false);
+    let (status, output, _) = host.run("browser.click", input).await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(output["observation"]["met"], false);
+    assert_eq!(
+        host.port.calls(),
+        ["click e1", "find оплат button", "click e1"]
     );
 }

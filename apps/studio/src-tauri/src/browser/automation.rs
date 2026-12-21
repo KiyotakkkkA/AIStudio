@@ -26,6 +26,7 @@ use zvs_host::platform::ids::new_id;
 use crate::browser::cdp::{CallFunctionOn, CdpClient, CdpError, RemoteObject};
 
 pub const WORLD: &str = "zvs-automation";
+const LOADED: &str = "function () { return document.readyState === 'complete'; }";
 pub const OBJECT_GROUP: &str = "zvs-automation";
 pub const DOMAINS: [&str; 4] = ["Page", "DOM", "Accessibility", "Overlay"];
 pub const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
@@ -421,6 +422,20 @@ impl Session {
         let mut observed = lock(&self.handles);
         observed.handles.clear();
         observed.document = None;
+    }
+
+    pub async fn loaded(&self, document: &Document) -> Result<bool, AppError> {
+        let world = self
+            .cdp
+            .create_isolated_world(&document.id, WORLD)
+            .await
+            .map_err(|error| broken(&error))?;
+        let state = self
+            .cdp
+            .call_function_on(CallFunctionOn::new(LOADED, world, vec![]))
+            .await
+            .map_err(|error| broken(&error))?;
+        value_of(state)
     }
 
     pub async fn page(&self) -> Result<PageState, AppError> {

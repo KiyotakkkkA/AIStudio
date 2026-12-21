@@ -102,6 +102,14 @@ pub trait AutomationPort: Send + Sync {
         Ok(())
     }
 
+    /// A snapshot can only be compared within the same tab and loader.
+    fn document_key(&self) -> Option<(String, String)> {
+        None
+    }
+
+    /// URL observations can span navigation, but never a change of site or tab.
+    async fn observe_location(&self, require_load: bool) -> Result<Option<PageState>, AppError>;
+
     fn tabs(&self) -> Vec<OpenTab> {
         Vec::new()
     }

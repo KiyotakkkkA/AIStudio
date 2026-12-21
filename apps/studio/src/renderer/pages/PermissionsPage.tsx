@@ -4,6 +4,7 @@ import {
   mdiShieldCheckOutline,
   mdiShieldOutline,
   mdiWeb,
+  mdiWrenchOutline,
 } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
@@ -17,6 +18,7 @@ import {
   requestedAccessTab,
 } from "../features/access/accessNavigation";
 import FolderGrantDetail from "../features/permissions/FolderGrantDetail";
+import ToolAccess from "../features/permissions/ToolAccess";
 import FolderGrantList from "../features/permissions/FolderGrantList";
 import type { AccessTab } from "../features/permissions/PermissionsStore";
 import {
@@ -31,6 +33,7 @@ import {
   TAB_APPS,
   TAB_FOLDERS,
   TAB_RULES,
+  TAB_TOOLS,
   TAB_SITES,
 } from "../features/access/accessCopy";
 import { EXEC_MODE_COPY, JUDGE_NONE } from "../features/execPolicy/execPolicyCopy";
@@ -48,6 +51,7 @@ const TAB_LABELS: Record<AccessTab, string> = {
   sites: TAB_SITES,
   apps: TAB_APPS,
   rules: TAB_RULES,
+  tools: TAB_TOOLS,
 };
 
 const FoldersPane = observer(function FoldersPane() {
@@ -123,6 +127,7 @@ function PermissionsPage() {
               sites: mdiWeb,
               apps: mdiApplicationOutline,
               rules: mdiShieldCheckOutline,
+              tools: mdiWrenchOutline,
             }[value],
             count:
               value === "sites" && browserSites.loaded
@@ -169,6 +174,7 @@ function PermissionsPage() {
           />
         </div>
       ) : null}
+      {tab === "tools" ? <ToolAccess /> : null}
       {tab === "rules" ? (
         <div className="mx-auto w-full max-w-240">
           <RuleList store={execPolicy} />

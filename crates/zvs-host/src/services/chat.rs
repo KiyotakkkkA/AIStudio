@@ -55,7 +55,7 @@ use super::chat_tools::{
     CHAT_TOOL_CALLS, HYBRID_INSTRUCTION, KNOWLEDGE_INSTRUCTION, KnowledgeText, OfferedTool,
     TOOL_PREVIEW_CHARS, TOOL_SEARCH, ToolInputs, ToolPlan, active_commands, cap_text,
     command_tools, deferred_section, knowledge_catalogue, loaded_keys, loaded_tools_text,
-    offered_record, plan_tools, read_result_text, search_result_text, search_tool, search_tools,
+    offered_record, plan_tools, read_result_text, search_result_text, search_tool,
     tool_result_budget, tool_result_text, tool_spec_value, tool_specs, tool_specs_json,
     unoffered_text, wire_names,
 };
@@ -921,6 +921,28 @@ impl Inner {
             )?)
         })?
         .ok_or_else(|| AppError::new(AppErrorCode::NotFound, CONVERSATION_NOT_FOUND))
+    }
+
+    fn eligible_tools(&self, dialog: Option<&str>) -> Result<Vec<ToolDto>, AppError> {
+        let Some(tools) = &self.tools else {
+            return Ok(Vec::new());
+        };
+        let mut registered = tools.list(&ToolListFilter::default())?;
+        let blocked = self.read(|repos| Ok(repos.permissions.globally_blocked()?))?;
+        let limits = self
+            .dialog_settings
+            .as_ref()
+            .zip(dialog)
+            .map(|(settings, id)| settings.restrictions(id))
+            .transpose()?
+            .unwrap_or_default();
+        registered.retain(|tool| {
+            !blocked.contains(&tool.key)
+                && !limits.blocks_tool(&tool.key, true)
+                && (tool.source != zvs_contract::ToolSource::Mcp
+                    || !limits.blocks_server(tool.source_ref.as_deref()))
+        });
+        Ok(registered)
     }
 
     fn plan(
@@ -1815,10 +1837,7 @@ impl PlainNode for PrepareNode {
                 resolve_tool_mode(driver.capabilities().tools, model.supports_tools)
             });
         let tools_usable = tool_mode != ToolMode::None;
-        let registered = match &inner.tools {
-            Some(tools) => tools.list(&ToolListFilter::default())?,
-            None => Vec::new(),
-        };
+        let registered = inner.eligible_tools(Some(&input.conversation_id))?;
         let wants_knowledge = !attached.is_empty() && mode != RetrievalMode::Auto && tools_usable;
         let skill_entries = match (&inner.skills, tools_usable) {
             (Some(skills), true) => skills.catalogue(&user.content, &context.cancel).await,
@@ -2148,6 +2167,7 @@ pub(crate) struct RoundOutput {
 }
 
 struct CallOptions<'a> {
+    results: &'a super::tool_loop::TurnResults,
     images_supported: bool,
     tool: Option<&'a OfferedTool>,
     label: String,
@@ -2328,7 +2348,12 @@ impl GenerateChatNode {
                         } else {
                             cap_text(&result, limit)
                         };
-                        if capped.truncated {
+                        if capped.truncated
+                            && status == ChatToolCallStatus::Succeeded
+                            && let Some(hint) = options.results.keep(index, result, &capped.text)
+                        {
+                            format!("{}\n{hint}", capped.text)
+                        } else if capped.truncated {
                             format!("{}\n[result truncated to {limit} characters]", capped.text)
                         } else {
                             capped.text
@@ -2354,6 +2379,20 @@ impl GenerateChatNode {
                 Some(unoffered_text(&name, options.offered)),
             )));
         };
+        if options.results.is_reader(tool) {
+            let args = calls.lock().unwrap_or_else(PoisonError::into_inner)[index]
+                .arguments
+                .clone();
+            let text = options.results.page(&args, limit);
+            return Ok(plain(match text {
+                Some(text) => settle(ChatToolCallStatus::Succeeded, None, Some(text)),
+                None => settle(
+                    ChatToolCallStatus::Failed,
+                    Some(super::tool_arguments::INVALID_ARGUMENTS),
+                    None,
+                ),
+            }));
+        }
         if options.hook.handles(&tool.key) {
             let arguments = calls.lock().unwrap_or_else(PoisonError::into_inner)[index]
                 .arguments
@@ -2374,7 +2413,28 @@ impl GenerateChatNode {
             let arguments = calls.lock().unwrap_or_else(PoisonError::into_inner)[index]
                 .arguments
                 .clone();
-            let found = search_tools(&arguments, options.deferred);
+            let live = inner
+                .mcp
+                .as_ref()
+                .map(|mcp| mcp.usable())
+                .unwrap_or_default();
+            let successful: HashSet<_> = calls
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .filter(|call| call.status == ChatToolCallStatus::Succeeded)
+                .map(|call| call.key.clone())
+                .collect();
+            let found = super::chat_tools::ranked_tools(
+                &arguments,
+                options.deferred,
+                |tool| {
+                    tool.server
+                        .as_ref()
+                        .is_none_or(|server| live.contains(server))
+                },
+                |tool| successful.contains(&tool.key),
+            );
             let known: HashSet<&str> = options
                 .offered
                 .iter()
@@ -2640,11 +2700,19 @@ impl GenerateChatNode {
                     if tool.key == FS_READ {
                         inner.record_note_sources(context, sink, options.notes, &result.output);
                     }
-                    settle(
+                    let mut content = settle(
                         ChatToolCallStatus::Succeeded,
                         None,
                         Some(presented(&tool.key, text.text, options.offered)),
-                    )
+                    );
+                    if tool.server.is_some()
+                        && let Some(data) = result.output.get("structured")
+                        && let Some(hint) = options.results.keep_structured(index, data, &content)
+                    {
+                        content.push('\n');
+                        content.push_str(&hint);
+                    }
+                    content
                 }))
             }
             Err(error) if context.is_cancelled() => Err(error),
@@ -2892,6 +2960,7 @@ impl LoopHost for ChatLoopHost<'_> {
                     offered: call.offered,
                     deferred: call.deferred,
                     loading: call.loading,
+                    results: call.results,
                     skills: &self.skills,
                     hook: call.hook,
                     delegation: self.delegation,
@@ -3945,10 +4014,9 @@ impl ChatService {
             .clone()
             .or_else(|| details.map(|details| details.system_prompt.clone()))
             .unwrap_or_default();
-        let registered = match &self.inner.tools {
-            Some(tools) => tools.list(&ToolListFilter::default())?,
-            None => Vec::new(),
-        };
+        let registered = self
+            .inner
+            .eligible_tools(details.map(|d| d.id.to_string()).as_deref())?;
         let tool_mode = self
             .runs
             .services()

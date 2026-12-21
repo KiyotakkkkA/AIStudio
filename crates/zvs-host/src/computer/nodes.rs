@@ -524,7 +524,14 @@ impl Act<'_> {
     }
 
     fn grants(&self, computer: &Computer) -> BTreeSet<String> {
-        computer.agent.grants(&self.conversation, &self.run())
+        let mut grants = computer.agent.grants(&self.conversation, &self.run());
+        if let Some(settings) = &computer.settings {
+            let Ok(limits) = settings.restrictions(&self.conversation) else {
+                return BTreeSet::new();
+            };
+            grants.retain(|exe| !limits.blocks_app(exe));
+        }
+        grants
     }
 }
 
@@ -677,6 +684,7 @@ fn grant_resources(apps: &[ComputerAppDto]) -> Vec<Resource> {
 
 #[derive(Clone)]
 pub struct Computer {
+    settings: Option<crate::dialog_settings::DialogSettingsFiles>,
     agent: ComputerAgent,
     images: Option<ImageLoader>,
     clock: SharedClock,
@@ -735,6 +743,15 @@ fn floor_code(code: &str) -> bool {
 }
 
 impl Computer {
+    #[must_use]
+    pub fn with_dialog_settings(
+        mut self,
+        settings: crate::dialog_settings::DialogSettingsFiles,
+    ) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
     pub fn new(
         agent: ComputerAgent,
         images: Option<ImageLoader>,
@@ -746,6 +763,7 @@ impl Computer {
             images,
             clock,
             own_pids: Arc::new(own_pids),
+            settings: None,
         }
     }
 

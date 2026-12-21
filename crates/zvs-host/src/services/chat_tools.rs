@@ -16,6 +16,7 @@ use crate::background::{SHELL_KILL, SHELL_OUTPUT};
 use crate::browser::capability::{
     BROWSER_CLICK, BROWSER_DOWNLOAD, BROWSER_FIND, BROWSER_NAVIGATE, BROWSER_READ_PAGE,
     BROWSER_SCREENSHOT, BROWSER_SELECT_TAB, BROWSER_SUBMIT, BROWSER_TABS, BROWSER_TYPE,
+    BROWSER_WAIT,
 };
 use crate::commands::SHELL_RUN;
 use crate::drivers::ai::ToolSpec;
@@ -48,13 +49,14 @@ pub const CORE_TOOLS: [&str; 8] = [
 ];
 pub use crate::computer::COMPUTER_TOOLS;
 
-pub const BROWSER_TOOLS: [&str; 10] = [
+pub const BROWSER_TOOLS: [&str; 11] = [
     BROWSER_TABS,
     BROWSER_SELECT_TAB,
     BROWSER_NAVIGATE,
     BROWSER_READ_PAGE,
     BROWSER_SCREENSHOT,
     BROWSER_FIND,
+    BROWSER_WAIT,
     BROWSER_CLICK,
     BROWSER_TYPE,
     BROWSER_SUBMIT,
@@ -456,6 +458,15 @@ pub fn deferred_section(deferred: &[OfferedTool], offered: &[OfferedTool]) -> St
 }
 
 pub fn search_tools<'a>(arguments: &Value, deferred: &'a [OfferedTool]) -> Vec<&'a OfferedTool> {
+    ranked_tools(arguments, deferred, |_| true, |_| false)
+}
+
+pub(super) fn ranked_tools<'a>(
+    arguments: &Value,
+    deferred: &'a [OfferedTool],
+    available: impl Fn(&OfferedTool) -> bool,
+    successful: impl Fn(&OfferedTool) -> bool,
+) -> Vec<&'a OfferedTool> {
     let names: Vec<&str> = arguments
         .get("names")
         .and_then(Value::as_array)
@@ -465,20 +476,24 @@ pub fn search_tools<'a>(arguments: &Value, deferred: &'a [OfferedTool]) -> Vec<&
         .map(js_trim)
         .collect();
     let mut named = Vec::new();
+    let mut matched_name = false;
     for name in &names {
         if let Some(tool) = deferred
             .iter()
             .find(|tool| tool.name == *name)
             .or_else(|| deferred.iter().find(|tool| tool.key == *name))
-            && !named.contains(&tool)
         {
+            matched_name = true;
+            if !available(tool) || named.contains(&tool) {
+                continue;
+            }
             named.push(tool);
             if named.len() == TOOL_SEARCH_MATCHES {
                 break;
             }
         }
     }
-    if !named.is_empty() {
+    if matched_name {
         return named;
     }
     let query = arguments
@@ -493,6 +508,7 @@ pub fn search_tools<'a>(arguments: &Value, deferred: &'a [OfferedTool]) -> Vec<&
     };
     let mut scored: Vec<(f64, &OfferedTool)> = deferred
         .iter()
+        .filter(|tool| available(tool))
         .map(|tool| {
             let text = format!(
                 "{} {} {}",
@@ -500,7 +516,10 @@ pub fn search_tools<'a>(arguments: &Value, deferred: &'a [OfferedTool]) -> Vec<&
                 tool.key.replace('.', " "),
                 tool.description
             );
-            (lexical_score(&query, &text), tool)
+            (
+                lexical_score(&query, &text) * if successful(tool) { 1.15 } else { 1.0 },
+                tool,
+            )
         })
         .filter(|(score, _)| *score > 0.0)
         .collect();
@@ -1357,6 +1376,30 @@ mod tests {
             schema,
             json!({"properties":{"title":{"enum":["a"],"default":{"title":"value"}}}})
         );
+    }
+
+    #[test]
+    fn search_prefers_previous_success_and_never_substitutes_for_an_offline_exact_match() {
+        let registered = ["a", "b", "c"].map(|server| {
+            tool(
+                &format!("{server}.search"),
+                json!({ "sourceRef": server, "description": "collection lookup" }),
+            )
+        });
+        let servers = ["a", "b", "c"].map(str::to_owned).into();
+        let tools = plan_tools(&inputs(&registered, &servers)).offered;
+        let search = |args: Value| {
+            ranked_tools(
+                &args,
+                &tools,
+                |tool| tool.server.as_deref() != Some("b"),
+                |tool| tool.key == "c.search",
+            )
+        };
+        let found = search(json!({ "query": "collection" }));
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].key, "c.search");
+        assert!(search(json!({ "names": ["b.search"] })).is_empty());
     }
 
     #[test]

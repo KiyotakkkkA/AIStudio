@@ -51,12 +51,14 @@ fn keys(tools: &[OfferedTool]) -> Vec<&str> {
 
 #[test]
 fn every_preset_drops_the_excluded_tools() {
-    let (offered, deferred) = parent();
+    let (mut offered, deferred) = parent();
+    offered.push(tool(crate::services::tool_loop::RESULT_PAGE, true));
     for preset in [SubagentPreset::Explore, SubagentPreset::General] {
         let (tools, later) = child_tools(preset, &offered, &deferred);
         for key in keys(&tools).into_iter().chain(keys(&later)) {
             assert!(!excluded(key), "{preset:?} kept {key}");
             assert_ne!(key, ASK_TOOL);
+            assert_ne!(key, crate::services::tool_loop::RESULT_PAGE);
             assert_ne!(key, AGENT_DELEGATE);
             assert_ne!(key, GOAL_TOOL);
             assert!(!key.starts_with("browser."), "{key}");
@@ -168,4 +170,73 @@ fn the_delegate_tool_follows_the_subagent_setting() {
     };
     assert!(delegation_offered(&enabled));
     assert!(!delegation_offered(&disabled));
+}
+
+#[test]
+fn delegated_limits_can_only_reduce_access() {
+    let args: DelegateArguments = serde_json::from_value(json!({
+            "task":"audit", "preset":"explore", "allowedTools":[], "maxCalls":2, "maxTokens":999999, "maxMinutes":1,
+        })).unwrap();
+    let mut budget = SubagentBudgetInput {
+        tool_calls: 10,
+        tokens: 3000,
+        minutes: 3,
+    };
+    let mut tools = vec![search_tool(&[], &[])];
+    let mut deferred = vec![delegate_tool(&[])];
+    args.restrict(&mut tools, &mut deferred, &mut budget);
+    assert!(tools.is_empty() && deferred.is_empty());
+    assert_eq!(
+        (budget.tool_calls, budget.tokens, budget.minutes),
+        (2, 3000, 1)
+    );
+    assert!(
+        DelegateArguments {
+            max_calls: Some(0),
+            ..args
+        }
+        .validate()
+        .is_err()
+    );
+}
+
+#[test]
+fn delegated_server_limits_apply_before_discovery_and_to_loaded_tools() {
+    let args: DelegateArguments = serde_json::from_value(json!({
+        "task":"audit", "preset":"general", "allowedMcpServers":["allowed"],
+    }))
+    .unwrap();
+    let mut blocked = tool("crm.read", true);
+    blocked.server = Some("blocked".into());
+    let mut allowed = tool("docs.read", true);
+    allowed.server = Some("allowed".into());
+    let mut tools = vec![
+        blocked.clone(),
+        tool(FS_READ, true),
+        tool(TOOL_SEARCH, true),
+    ];
+    let mut later = vec![allowed, blocked];
+    args.restrict(
+        &mut tools,
+        &mut later,
+        &mut SubagentBudget::default().into(),
+    );
+    assert_eq!(keys(&tools), [FS_READ, TOOL_SEARCH]);
+    assert_eq!(keys(&later), ["docs.read"]);
+}
+
+#[test]
+fn delegated_allowlist_intersects_preset_and_restricts_discovery() {
+    let args: DelegateArguments = serde_json::from_value(json!({
+        "task":"audit", "preset":"explore", "allowedTools":["fs__read","fs__apply","docs__lookup","docs__publish","browser__click"],
+    })).unwrap();
+    let (offered, deferred) = parent();
+    let (mut tools, mut later) = child_tools(args.preset, &offered, &deferred);
+    args.restrict(
+        &mut tools,
+        &mut later,
+        &mut SubagentBudget::default().into(),
+    );
+    assert_eq!(keys(&tools), [FS_READ, TOOL_SEARCH]);
+    assert_eq!(keys(&later), ["docs.lookup"]);
 }

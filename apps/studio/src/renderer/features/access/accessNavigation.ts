@@ -1,7 +1,13 @@
 import { ROUTES } from "../../app/routes";
 import type { AccessTab } from "../permissions/PermissionsStore";
 
-export const ACCESS_TAB_ORDER: readonly AccessTab[] = ["folders", "sites", "apps", "rules"];
+export const ACCESS_TAB_ORDER: readonly AccessTab[] = [
+  "folders",
+  "sites",
+  "apps",
+  "tools",
+  "rules",
+];
 export const BROWSER_SITE_ACCESS_URL = `${ROUTES.permissions}?tab=sites&fromPreference=browser`;
 
 export function requestedAccessTab(params: URLSearchParams): AccessTab | null {

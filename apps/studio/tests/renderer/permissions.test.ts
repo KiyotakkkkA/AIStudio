@@ -12,6 +12,7 @@ import {
 } from "@zvs/shared";
 import { createFakeBridge } from "../../../../test/helpers/fakeBridge.ts";
 import { createFakeClock } from "../../../../test/helpers/fakeClock.ts";
+import { accessRows, accessTier } from "../../src/renderer/features/permissions/toolAccessTier";
 import PermissionsStore from "../../src/renderer/features/permissions/PermissionsStore.ts";
 import {
   ALREADY_REVOKED,
@@ -22,6 +23,27 @@ import {
 } from "../../src/renderer/features/permissions/permissionsPresentation.ts";
 
 const CHAT = "0199dd11-2222-7111-8111-000000000001" as ConversationId;
+
+test("registered tools keep a default row until a global grant exists", () => {
+  const tools = [
+    { key: "docs.read", displayName: "Docs" },
+    { key: "app.open", displayName: "App" },
+  ];
+  const grant = {
+    id: "1",
+    tool: "docs.read",
+    displayName: "Docs",
+    scope: "skill:test",
+    tier: "auto",
+  } as const;
+  const rows = accessRows(tools, [grant]);
+  expect(rows.map(({ tool, tier }) => [tool, tier])).toEqual([
+    ["app.open", "ask"],
+    ["docs.read", "ask"],
+    ["docs.read", "auto"],
+  ]);
+  expect(accessRows(tools, [{ ...grant, scope: "global" }])).toHaveLength(2);
+});
 
 function id(n: number): FolderGrantId {
   return `0199dd11-6666-7111-8111-${String(n).padStart(12, "0")}` as FolderGrantId;
@@ -151,7 +173,7 @@ describe("PermissionsStore", () => {
     const { store } = setup([grant(1)], [APP]);
     expect(store.counts.folders).toBeNull();
     await store.load();
-    expect(store.counts).toEqual({ folders: 1, sites: 1, apps: 1, rules: 0 });
+    expect(store.counts).toEqual({ folders: 1, sites: 1, apps: 1, tools: 1, rules: 0 });
     store.setTab("apps");
     expect(store.tab).toBe("apps");
     expect(store.access?.policy.mode).toBe("always-ask");
@@ -190,4 +212,15 @@ test("the revoke confirmation names the folder and what happens to bound chats",
   expect(revokeConsequence(bound)).toContain(bound.path);
   expect(revokeConsequence(bound)).toContain("Привязанные диалоги сохранят");
   expect(revokeConsequence(grant(3))).toBe(`Доступ к папке ${grant(3).path} будет закрыт.`);
+});
+
+test("tool access reflects the most restrictive applicable tier", () => {
+  const tool = { enabled: true, available: true, tier: "auto" } as const;
+  expect(accessTier(tool, "auto", "auto")).toBe("auto");
+  expect(accessTier(tool, undefined, "auto")).toBe("ask");
+  expect(accessTier(tool, "auto", "off")).toBe("off");
+  expect(accessTier({ ...tool, tier: "ask" }, "auto", "auto")).toBe("ask");
+  expect(accessTier({ ...tool, enabled: false }, "auto", "auto")).toBe("off");
+  expect(accessTier({ ...tool, available: false }, "auto", "auto")).toBe("off");
+  expect(accessTier(undefined, "auto", "auto")).toBeNull();
 });

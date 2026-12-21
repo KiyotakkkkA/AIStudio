@@ -490,6 +490,34 @@ impl Host {
     }
 }
 
+#[tokio::test]
+async fn tier_source_tracks_matching_grants_and_revocation_between_calls() {
+    let host = Host::new(EMPTY_PACK);
+    host.tier("tool", ToolTier::Auto);
+    let id = host
+        .permissions
+        .grant("tool", "skill:test", ToolTier::Auto, "test")
+        .expect("grant");
+    let mut request = plain_request();
+    for (scope, expected) in [
+        ("skill:other", TIER_AUTO),
+        ("skill:test", TIER_GRANTED),
+        ("skill:test", TIER_AUTO),
+    ] {
+        request.actor.scopes = vec![scope.to_owned()];
+        let decision = host
+            .admission
+            .decide(&request, &mut Pass::new(None))
+            .await
+            .expect("resolve");
+        assert_eq!(decision.outcome, Outcome::Allow);
+        assert_eq!(decision.source.as_deref(), Some(expected));
+        if expected == TIER_GRANTED {
+            host.permissions.revoke(&id).expect("revoke");
+        }
+    }
+}
+
 type Row = (
     &'static str,
     ToolTier,
@@ -748,6 +776,52 @@ async fn terminal_input_asks_in_every_mode_but_no_restrictions() {
             assert_eq!(verdict, ReviewVerdict::Ask { reason: None }, "{mode}");
         }
     }
+}
+
+#[tokio::test]
+async fn queued_reads_recheck_persistent_grants_but_required_requests_still_ask() {
+    let host = Host::new(EMPTY_PACK);
+    host.tier("tool", ToolTier::Ask);
+    let approvals = Arc::new(
+        crate::services::approvals::ApprovalService::new(
+            host._database.shared(),
+            host.permissions.clone(),
+            std::time::Duration::from_secs(60),
+            Arc::new(FakeClock::default()),
+        )
+        .unwrap(),
+    );
+    let keeper = super::Gatekeeper::new(&host.permissions, approvals.clone(), None);
+    let link = Arc::new(Answering {
+        requests: Mutex::new(Vec::new()),
+    });
+    let context = StepContext::new(
+        RunId::new(new_id()),
+        CancellationToken::new(),
+        KernelServices::default(),
+        link.clone(),
+    );
+    for always in [false, true] {
+        let lock = approvals.read_prompt("run", "tool", &[]).lock_owned().await;
+        let first = approvals.create("run", "tool", GLOBAL_SCOPE).unwrap();
+        let mut queued = std::pin::pin!(keeper.admit(plain_request(), &context));
+        assert!(futures::poll!(&mut queued).is_pending());
+        approvals
+            .decide(
+                "run",
+                first["id"].as_str().unwrap(),
+                ApprovalDecision::Approved,
+                always,
+            )
+            .unwrap();
+        drop(lock);
+        let _clearance = queued.await.unwrap();
+        assert_eq!(link.requests.lock().unwrap().len(), 1);
+    }
+    let mut required = plain_request();
+    required.always_ask = true;
+    let _clearance = keeper.admit(required, &context).await.unwrap();
+    assert_eq!(link.requests.lock().unwrap().len(), 2);
 }
 
 struct Answering {

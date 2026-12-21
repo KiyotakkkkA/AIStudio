@@ -482,6 +482,36 @@ async fn a_dialog_grant_covers_its_chat_only() {
 }
 
 #[tokio::test]
+async fn dialog_folder_limits_also_apply_to_previously_granted_directories() {
+    let host = Host::new();
+    let folder = temporary_directory("restricted-");
+    let dialog = host.conversation();
+    let handle = host.start(dialog, one(&folder.join("a.txt")));
+    host.answer(&handle.id, 0, FolderAccessAnswer::Always).await;
+    assert_eq!(host.finish(&handle.id).await, (RunStatus::Succeeded, None));
+
+    let config = temporary_directory("settings-");
+    let file = config.join("access.toml");
+    let settings = crate::dialog_settings::DialogSettingsFiles::new(
+        crate::conversations::ConversationFolders::new(config.join("dialogs")),
+        file.clone(),
+    );
+    let service = host.folders().clone().with_dialog_settings(settings);
+    let call = service.call(&dialog.to_string(), NODE);
+    let targets = [FolderTarget::file(folder.join("a.txt"))];
+    assert!(!service.plan(&call, &targets).unwrap().needs_grant());
+    std::fs::write(
+        file,
+        format!("[dialogs.{dialog}]\nallowed_folder_grants = []"),
+    )
+    .unwrap();
+    assert!(matches!(
+        service.plan(&call, &targets),
+        Err(error) if error.code == AppErrorCode::PermissionDenied
+    ));
+}
+
+#[tokio::test]
 async fn an_always_grant_lets_another_chat_bind_without_a_request() {
     let host = Host::new();
     let folder = temporary_directory("always-");

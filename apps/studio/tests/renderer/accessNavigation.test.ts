@@ -33,8 +33,12 @@ describe("access navigation", () => {
     expect(fromBrowserPreferences(params)).toBe(true);
   });
 
+  test("opens tool access", () => {
+    expect(requestedAccessTab(new URLSearchParams("tab=tools"))).toBe("tools");
+  });
+
   test("ignores missing and unsupported tabs and return targets", () => {
-    for (const query of ["", "tab=unknown", "tab=toString", "tab=tools"]) {
+    for (const query of ["", "tab=unknown", "tab=toString", "tab=unsupported"]) {
       expect(requestedAccessTab(new URLSearchParams(query))).toBeNull();
     }
     for (const query of ["", "fromPreference=device", "fromPreference=https://example.com"]) {

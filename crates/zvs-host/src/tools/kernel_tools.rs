@@ -7,6 +7,7 @@ use crate::background::{KILL_DESCRIPTION, OUTPUT_DESCRIPTION, SHELL_KILL, SHELL_
 use crate::browser::capability::{
     BROWSER_CLICK, BROWSER_DOWNLOAD, BROWSER_FIND, BROWSER_NAVIGATE, BROWSER_READ_PAGE,
     BROWSER_SCREENSHOT, BROWSER_SELECT_TAB, BROWSER_SUBMIT, BROWSER_TABS, BROWSER_TYPE,
+    BROWSER_WAIT,
 };
 use crate::browser::nodes::{
     CLICK_DESCRIPTION, DOWNLOAD_DESCRIPTION, FIND_DESCRIPTION, NAVIGATE_DESCRIPTION,
@@ -190,6 +191,14 @@ const BUILTIN: &[(&str, BuiltinToolMeta)] = &[
         BuiltinToolMeta {
             display_name: "Снимок страницы",
             description: SCREENSHOT_DESCRIPTION,
+            destructive: false,
+        },
+    ),
+    (
+        BROWSER_WAIT,
+        BuiltinToolMeta {
+            display_name: "Ожидание на странице",
+            description: "Ожидает появления или исчезновения элемента, загрузки страницы или совпадения адреса в пределах текущего сайта. Возвращает результат проверки.",
             destructive: false,
         },
     ),

@@ -44,6 +44,11 @@ fn id_text() -> String {
     new_id().hyphenated().to_string()
 }
 
+pub(crate) struct Resolution {
+    pub admission: Admission,
+    pub scoped_grant: bool,
+}
+
 pub struct PermissionService {
     database: Arc<Database>,
     registry: Arc<NodeRegistry>,
@@ -154,31 +159,29 @@ impl PermissionService {
         })
     }
 
-    pub fn granted(&self, subject: &str, context: &PermissionContext) -> Result<bool, AppError> {
-        self.database.with_connection(|connection| {
-            Ok(Repositories::new(connection)
-                .permissions
-                .list(subject)?
-                .iter()
-                .any(|row| {
-                    row.tier == ToolTier::Auto
-                        && row.scope != GLOBAL_SCOPE
-                        && context.scopes.contains(&row.scope)
-                }))
-        })
-    }
-
     pub fn admit_subject(
         &self,
         subject: &str,
         context: &PermissionContext,
         minimum: ToolTier,
     ) -> Result<Admission, AppError> {
+        Ok(self.resolve_subject(subject, context, minimum)?.admission)
+    }
+
+    pub(crate) fn resolve_subject(
+        &self,
+        subject: &str,
+        context: &PermissionContext,
+        minimum: ToolTier,
+    ) -> Result<Resolution, AppError> {
         self.database.with_connection(|connection| {
             let repositories = Repositories::new(connection);
             let registered = repositories.permissions.tool_ceiling(subject)?;
             if registered.is_some_and(|tool| !tool.enabled || !tool.available) {
-                return Ok(Admission::Deny);
+                return Ok(Resolution {
+                    admission: Admission::Deny,
+                    scoped_grant: false,
+                });
             }
             let rows = repositories.permissions.list(subject)?;
             let mut tier = rows
@@ -218,10 +221,14 @@ impl PermissionService {
                     })?;
                 }
             }
-            Ok(match tier {
-                ToolTier::Auto => Admission::Allow,
-                ToolTier::Ask => Admission::Ask,
-                ToolTier::Off => Admission::Deny,
+            Ok(Resolution {
+                scoped_grant: tier == ToolTier::Auto
+                    && applicable.iter().any(|row| row.scope != GLOBAL_SCOPE),
+                admission: match tier {
+                    ToolTier::Auto => Admission::Allow,
+                    ToolTier::Ask => Admission::Ask,
+                    ToolTier::Off => Admission::Deny,
+                },
             })
         })
     }

@@ -24,6 +24,46 @@ use crate::drivers::ai::ports::SharedTextDriver;
 use crate::drivers::ai::{ChatMessage, ChatRole, GenerateRequest, ToolCall, TurnUsage};
 use crate::kernel::StepContext;
 
+const MAX_PARALLEL_CALLS: usize = 8;
+const REPEATED_SEQUENCE: &str = "Последовательность вызовов несколько раз завершилась одной и той же ошибкой. Выберите другой способ или сообщите о причине ошибки.";
+
+// A run of failed strategies can vary its arguments on every attempt. Look
+// for three consecutive copies of a short pattern, never across a success.
+#[derive(Default)]
+struct FailureSequence(Vec<(String, ChatToolCallStatus, Option<String>)>);
+
+impl FailureSequence {
+    fn record(&mut self, call: &ChatToolCallDto) {
+        if !matches!(
+            call.status,
+            ChatToolCallStatus::Failed | ChatToolCallStatus::Denied
+        ) {
+            self.0.clear();
+            return;
+        }
+        if self.0.len() == 12 {
+            self.0.remove(0);
+        }
+        self.0
+            .push((call.name.clone(), call.status, call.error.clone()));
+    }
+
+    fn repeats(&self, next: &str) -> bool {
+        (1..=self.0.len() / 3).any(|width| {
+            let tail = &self.0[self.0.len() - width * 3..];
+            tail[0].0 == next && tail[width..] == tail[..width * 2]
+        })
+    }
+}
+
+fn argument_key(raw: &str) -> String {
+    let Ok(mut value) = serde_json::from_str::<Value>(raw) else {
+        return raw.trim().to_owned();
+    };
+    value.sort_all_objects();
+    value.to_string()
+}
+
 pub const RESULTS_SHED: &str = "Older tool results dropped to fit the context";
 pub const REPEATED_FAILURE: &str = "Два вызова с этими аргументами завершились ошибкой. Измените аргументы или сообщите о причине ошибки.";
 pub const SHED_RESULT: &str = "[This older tool result was dropped to fit the context window. Call the tool again if you still need it.]";
@@ -33,6 +73,24 @@ pub(crate) struct PendingCall<'a> {
     pub(crate) tool: Option<&'a OfferedTool>,
     pub(crate) index: usize,
     pub(crate) refuse: Option<&'static str>,
+}
+
+// Browser and desktop calls share mutable focus. Reserve a single slot per surface,
+// and keep a slow MCP server from occupying the entire read-only batch.
+fn resource_available(group: &[PendingCall<'_>], next: &PendingCall<'_>) -> bool {
+    let Some(tool) = next.tool else {
+        return false;
+    };
+    let active = group.iter().filter_map(|entry| entry.tool);
+    if let Some(server) = &tool.server {
+        return active.filter(|t| t.server.as_ref() == Some(server)).count() < 2;
+    }
+    for prefix in ["browser.", "computer."] {
+        if tool.key.starts_with(prefix) {
+            return !active.clone().any(|t| t.key.starts_with(prefix));
+        }
+    }
+    true
 }
 
 pub(crate) struct CallOutcome {
@@ -133,6 +191,9 @@ pub(crate) struct ChatTurn;
 
 impl RoundHook for ChatTurn {}
 
+mod results;
+pub(crate) use results::{KEY as RESULT_PAGE, TurnResults};
+
 pub(crate) struct LoopCall<'a> {
     pub(crate) index: usize,
     pub(crate) tool: Option<&'a OfferedTool>,
@@ -141,6 +202,7 @@ pub(crate) struct LoopCall<'a> {
     pub(crate) offered: &'a [OfferedTool],
     pub(crate) deferred: &'a [OfferedTool],
     pub(crate) loading: &'a Mutex<Vec<String>>,
+    pub(crate) results: &'a TurnResults,
     pub(crate) hook: &'a dyn RoundHook,
 }
 
@@ -193,6 +255,21 @@ pub(crate) struct Compactable {
     pub(crate) compact: String,
 }
 
+fn apply_summary(
+    messages: &mut Vec<ChatMessage>,
+    compactable: &mut Vec<Compactable>,
+    request: usize,
+    keep: usize,
+    summary: String,
+) {
+    let user = messages[request].clone();
+    messages.splice(..keep, [ChatMessage::user(summary), user]);
+    compactable.retain(|entry| entry.index >= keep);
+    for entry in compactable {
+        entry.index = entry.index - keep + 2;
+    }
+}
+
 fn messages_cost(messages: &[ChatMessage]) -> i64 {
     messages
         .iter()
@@ -200,23 +277,44 @@ fn messages_cost(messages: &[ChatMessage]) -> i64 {
             tokens(&message.content)
                 + MESSAGE_OVERHEAD
                 + message.images.len() as i64 * crate::images::IMAGE_TOKEN_ESTIMATE
+                + message
+                    .tool_calls
+                    .iter()
+                    .map(|call| tokens(&call.name) + tokens(&call.arguments))
+                    .sum::<i64>()
         })
         .sum()
 }
 
+#[cfg(test)]
 pub(crate) fn compact_knowledge(
     messages: &mut [ChatMessage],
     pending: &mut Vec<Compactable>,
     round: usize,
     budget: i64,
 ) -> usize {
+    let mut cost = messages_cost(messages);
+    compact_to_budget(messages, pending, round, budget, &mut cost)
+}
+
+fn compact_to_budget(
+    messages: &mut [ChatMessage],
+    pending: &mut Vec<Compactable>,
+    round: usize,
+    budget: i64,
+    cost: &mut i64,
+) -> usize {
     let mut compacted = 0;
-    while messages_cost(messages) > budget {
+    if pending.is_empty() {
+        return 0;
+    }
+    while *cost > budget {
         let Some(position) = pending.iter().position(|entry| entry.round < round) else {
             break;
         };
         let entry = pending.remove(position);
         if let Some(message) = messages.get_mut(entry.index) {
+            *cost += tokens(&entry.compact) - tokens(&message.content);
             message.content = entry.compact;
             compacted += 1;
         }
@@ -224,18 +322,24 @@ pub(crate) fn compact_knowledge(
     compacted
 }
 
-pub(crate) fn shed_tool_results(messages: &mut [ChatMessage], budget: i64, kept: &str) -> usize {
+fn shed_tool_results(
+    messages: &mut [ChatMessage],
+    budget: i64,
+    kept: &str,
+    cost: &mut i64,
+) -> usize {
     let kept = (!kept.is_empty()).then(|| format!("<tool_result name=\"{kept}\""));
     let mut shed = 0;
-    for index in 0..messages.len() {
-        if messages_cost(messages) <= budget {
+    let replacement = tokens(SHED_RESULT);
+    for message in messages {
+        if *cost <= budget {
             break;
         }
-        let message = &mut messages[index];
         let protected = kept
             .as_deref()
             .is_some_and(|prefix| message.content.starts_with(prefix));
         if message.role == ChatRole::Tool && message.content != SHED_RESULT && !protected {
+            *cost += replacement - tokens(&message.content);
             message.content = SHED_RESULT.to_owned();
             shed += 1;
         }
@@ -243,21 +347,8 @@ pub(crate) fn shed_tool_results(messages: &mut [ChatMessage], budget: i64, kept:
     shed
 }
 
-pub(crate) fn request_tokens(request: &GenerateRequest) -> u64 {
+fn fixed_request_tokens(request: &GenerateRequest) -> u64 {
     let system = request.system.as_deref().map_or(0, estimate_tokens);
-    let messages: u64 = request
-        .messages
-        .iter()
-        .map(|message| {
-            estimate_tokens(&message.content)
-                + message.images.len() as u64 * crate::images::IMAGE_TOKEN_ESTIMATE as u64
-                + message
-                    .tool_calls
-                    .iter()
-                    .map(|call| estimate_tokens(&call.name) + estimate_tokens(&call.arguments))
-                    .sum::<u64>()
-        })
-        .sum();
     let tools: u64 = request
         .tools
         .iter()
@@ -267,7 +358,7 @@ pub(crate) fn request_tokens(request: &GenerateRequest) -> u64 {
                 + estimate_tokens(&tool.parameters.to_string())
         })
         .sum();
-    system + messages + tools
+    system + tools
 }
 
 pub(crate) fn round_tokens(round: &RoundOutput) -> u64 {
@@ -280,23 +371,13 @@ pub(crate) fn round_tokens(round: &RoundOutput) -> u64 {
             .sum::<u64>()
 }
 
-pub(crate) fn round_usage(request: &GenerateRequest, round: &RoundOutput) -> (u64, u64, bool) {
+fn round_usage(estimated_input: u64, round: &RoundOutput) -> (u64, u64, bool) {
     let count = |value: Option<i64>| u64::try_from(value.unwrap_or(0)).unwrap_or(0);
     match &round.usage {
         Some(usage) if usage.counted() => {
             (count(usage.input_tokens), count(usage.output_tokens), false)
         }
-        _ => (request_tokens(request), round_tokens(round), true),
-    }
-}
-
-fn spent_tokens(request: &GenerateRequest, round: &RoundOutput) -> u64 {
-    match &round.usage {
-        Some(usage) if usage.counted() => {
-            let count = |value: Option<i64>| u64::try_from(value.unwrap_or(0)).unwrap_or(0);
-            count(usage.input_tokens) + count(usage.output_tokens)
-        }
-        _ => request_tokens(request) + round_tokens(round),
+        _ => (estimated_input, round_tokens(round), true),
     }
 }
 
@@ -355,16 +436,34 @@ impl ToolLoop<'_> {
         let mut specs = tool_specs(&offered);
         let mut schema_tokens = tokens(&tool_specs_json(&offered));
         let metrics = std::env::var_os("ZVS_TOOL_METRICS").is_some();
+        let mut by_name: HashMap<String, usize> = offered
+            .iter()
+            .enumerate()
+            .map(|(i, t)| (t.name.clone(), i))
+            .collect();
+        let deferred_by_name: HashMap<_, _> =
+            deferred.iter().map(|t| (t.name.as_str(), t)).collect();
         let mut failures = HashMap::<String, HashMap<String, usize>>::new();
-        let mut messages = template.messages.clone();
+        let mut sequence = FailureSequence::default();
+        let mut messages = std::mem::take(&mut template.messages);
+        let mut fixed_tokens = fixed_request_tokens(&template);
+        let system_cost = tokens(template.system.as_deref().unwrap_or_default());
         let mut head = messages.len();
+        let mut counted = 0;
+        let mut cost = 0;
         let mut compactable: Vec<Compactable> = Vec::new();
         let loading: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        let results = TurnResults::new(&offered, &deferred);
         let mut executed = 0;
         let mut round = 0;
         let mut wrapped = false;
         loop {
             if let Some((loader, owner, supported)) = host.image_loader() {
+                // Bounding new images may replace earlier pixels with text.
+                if messages.iter().any(|message| !message.images.is_empty()) {
+                    counted = 0;
+                    cost = 0;
+                }
                 if supported {
                     crate::images::bound_images(&mut messages);
                     loader
@@ -378,11 +477,12 @@ impl ToolLoop<'_> {
             if last && !specs.is_empty() {
                 messages.push(ChatMessage::user(TOOL_BUDGET_NOTE));
             }
-            let overhead = tokens(template.system.as_deref().unwrap_or_default()) + schema_tokens;
+            let overhead = system_cost + schema_tokens;
             let room = context_budget.saturating_sub(overhead);
+            cost += messages_cost(&messages[counted..]);
             if round > 0
                 && let Some(compactor) = compactor.filter(|compactor| compactor.enabled())
-                && over_threshold(messages_cost(&messages), room)
+                && over_threshold(cost, room)
                 && let Some(keep) = loop_split(&messages, head)
             {
                 let request = head - 1;
@@ -393,19 +493,13 @@ impl ToolLoop<'_> {
                     .collect();
                 if let Some(summary) = compactor.compact(context, &earlier).await {
                     context.check_cancelled()?;
-                    let mut rebuilt = Vec::with_capacity(messages.len() - keep + 2);
-                    rebuilt.push(ChatMessage::user(summary));
-                    rebuilt.push(messages[request].clone());
-                    rebuilt.extend(messages[keep..].iter().cloned());
-                    compactable.retain(|entry| entry.index >= keep);
-                    for entry in &mut compactable {
-                        entry.index = entry.index - keep + 2;
-                    }
-                    messages = rebuilt;
+                    apply_summary(&mut messages, &mut compactable, request, keep, summary);
+                    cost = messages_cost(&messages);
                     head = 2;
                 }
             }
-            let compacted = compact_knowledge(&mut messages, &mut compactable, round, room);
+            let compacted =
+                compact_to_budget(&mut messages, &mut compactable, round, room, &mut cost);
             if compacted > 0 {
                 context.emit(HostEventDraft::Log {
                     line: log_line(&[
@@ -420,7 +514,7 @@ impl ToolLoop<'_> {
                     .iter()
                     .find(|tool| tool.key == crate::skills::SKILL_LOAD)
                     .map_or("", |tool| tool.name.as_str());
-                let shed = shed_tool_results(&mut messages, room, kept);
+                let shed = shed_tool_results(&mut messages, room, kept, &mut cost);
                 if shed > 0 {
                     context.emit(HostEventDraft::Log {
                         line: log_line(&[
@@ -431,8 +525,9 @@ impl ToolLoop<'_> {
                     })?;
                 }
             }
+            counted = messages.len();
             let request = GenerateRequest {
-                messages: messages.clone(),
+                messages,
                 ..template.clone()
             };
             let output = GenerateChatNode::generate_round(
@@ -443,7 +538,12 @@ impl ToolLoop<'_> {
                 &mut reconnect,
             )
             .await?;
-            let spent = spent_tokens(&request, &output);
+            // The historical usage estimate excludes per-message framing.
+            let payload = cost - MESSAGE_OVERHEAD * counted as i64;
+            let (round_in, round_out, estimated) =
+                round_usage(fixed_tokens + payload as u64, &output);
+            messages = request.messages;
+            let spent = round_in.saturating_add(round_out);
             if metrics {
                 context.emit(HostEventDraft::Log {
                     line: log_line(&[
@@ -459,7 +559,6 @@ impl ToolLoop<'_> {
             out.text.push_str(&output.text);
             out.reasoning.push_str(&output.reasoning);
             out.web_sources.extend(output.web_sources.iter().cloned());
-            let (round_in, round_out, estimated) = round_usage(&request, &output);
             out.rounds.push(ChatRoundDto {
                 text: output.text.clone(),
                 reasoning: output.reasoning.clone(),
@@ -479,17 +578,15 @@ impl ToolLoop<'_> {
                     ChatMessage::assistant(output.text.clone())
                         .with_tool_calls(output.tool_calls.clone()),
                 );
-                let mut by_name: HashMap<&str, &OfferedTool> = deferred
-                    .iter()
-                    .map(|tool| (tool.name.as_str(), tool))
-                    .collect();
-                by_name.extend(offered.iter().map(|tool| (tool.name.as_str(), tool)));
                 let mut pending = Vec::with_capacity(output.tool_calls.len());
                 let mut asked = false;
                 for call in output.tool_calls {
-                    let tool = by_name.get(call.name.as_str()).copied();
+                    let tool = by_name
+                        .get(&call.name)
+                        .map(|&i| &offered[i])
+                        .or_else(|| deferred_by_name.get(call.name.as_str()).copied());
                     if let Some(tool) = tool
-                        && !offered.iter().any(|known| known.key == tool.key)
+                        && !by_name.contains_key(&call.name)
                     {
                         loading
                             .lock()
@@ -506,10 +603,12 @@ impl ToolLoop<'_> {
                         Some(BUDGET_EXHAUSTED)
                     } else if failures
                         .get(&call.name)
-                        .and_then(|entries| entries.get(&call.arguments))
+                        .and_then(|entries| entries.get(&argument_key(&call.arguments)))
                         .is_some_and(|n| *n >= 2)
                     {
                         Some(REPEATED_FAILURE)
+                    } else if sequence.repeats(&call.name) {
+                        Some(REPEATED_SEQUENCE)
                     } else if asking && asked {
                         Some(ASK_ONCE)
                     } else {
@@ -536,12 +635,16 @@ impl ToolLoop<'_> {
                 while position < pending.len() {
                     let mut end = position + 1;
                     if concurrent(&pending[position]) {
-                        while end < pending.len() && concurrent(&pending[end]) {
+                        while end < pending.len()
+                            && end - position < MAX_PARALLEL_CALLS
+                            && concurrent(&pending[end])
+                            && resource_available(&pending[position..end], &pending[end])
+                        {
                             end += 1;
                         }
                     }
                     let group = &pending[position..end];
-                    let outcomes = join_all(group.iter().map(|entry| {
+                    let executing = join_all(group.iter().map(|entry| {
                         host.call(
                             context,
                             calls,
@@ -553,11 +656,44 @@ impl ToolLoop<'_> {
                                 offered: &offered,
                                 deferred: &deferred,
                                 loading: &loading,
+                                results: &results,
                                 hook,
                             },
                         )
-                    }))
-                    .await;
+                    }));
+                    // The prefix is immutable while tools run. Join both futures here so
+                    // cancellation cannot leave a detached summary or a stale transcript.
+                    let outcomes = if position == 0
+                        && !last
+                        && let Some(compactor) = compactor.filter(|c| c.enabled())
+                        && over_threshold(i64::try_from(spent).unwrap_or(i64::MAX), context_budget)
+                        && let Some(keep) = loop_split(&messages, head)
+                    {
+                        let request_index = head - 1;
+                        let earlier: Vec<_> = messages[..request_index]
+                            .iter()
+                            .chain(&messages[head..keep])
+                            .cloned()
+                            .collect();
+                        let (outcomes, summary) =
+                            tokio::join!(executing, compactor.compact(context, &earlier));
+                        context.check_cancelled()?;
+                        if let Some(summary) = summary {
+                            apply_summary(
+                                &mut messages,
+                                &mut compactable,
+                                request_index,
+                                keep,
+                                summary,
+                            );
+                            head = 2;
+                            counted = 0;
+                            cost = 0;
+                        }
+                        outcomes
+                    } else {
+                        executing.await
+                    };
                     for (entry, outcome) in group.iter().zip(outcomes) {
                         let outcome = outcome?;
                         if outcome.refund {
@@ -569,6 +705,7 @@ impl ToolLoop<'_> {
                         let (status, duration, invalid, repaired) = {
                             let records = calls.lock().unwrap_or_else(PoisonError::into_inner);
                             let record = &records[entry.index];
+                            sequence.record(record);
                             let invalid = record.error.as_deref()
                                 == Some(super::tool_arguments::INVALID_ARGUMENTS);
                             let repaired = metrics
@@ -586,14 +723,14 @@ impl ToolLoop<'_> {
                                 let count = failures
                                     .entry(entry.call.name.clone())
                                     .or_default()
-                                    .entry(entry.call.arguments.clone())
+                                    .entry(argument_key(&entry.call.arguments))
                                     .or_default();
                                 *count += 1;
                                 *count
                             }
                             _ => {
                                 if let Some(entries) = failures.get_mut(&entry.call.name) {
-                                    entries.remove(&entry.call.arguments);
+                                    entries.remove(&argument_key(&entry.call.arguments));
                                 }
                                 0
                             }
@@ -670,11 +807,17 @@ impl ToolLoop<'_> {
                     );
                 }
                 let mut grew = false;
+                if results.available() && !by_name.contains_key(results.name()) {
+                    by_name.insert(results.name().to_owned(), offered.len());
+                    offered.push(results.reader());
+                    grew = true;
+                }
                 for key in loaded {
                     if offered.iter().any(|tool| tool.key == key) {
                         continue;
                     }
                     if let Some(tool) = deferred.iter().find(|tool| tool.key == key) {
+                        by_name.insert(tool.name.clone(), offered.len());
                         offered.push(OfferedTool {
                             source: OfferedToolSource::Loaded,
                             ..tool.clone()
@@ -686,6 +829,7 @@ impl ToolLoop<'_> {
                     schema_tokens = tokens(&tool_specs_json(&offered));
                     specs = tool_specs(&offered);
                     template.tools = specs.clone();
+                    fixed_tokens = fixed_request_tokens(&template);
                     host.offered_saved(context, &offered);
                 }
             }
@@ -738,10 +882,101 @@ mod tests {
             ),
         ];
         let budget = messages_cost(&messages[..2]);
-        assert_eq!(shed_tool_results(&mut messages, budget, "skill_load"), 2);
+        let mut cost = messages_cost(&messages);
+        assert_eq!(
+            shed_tool_results(&mut messages, budget, "skill_load", &mut cost),
+            2
+        );
+        assert_eq!(cost, messages_cost(&messages));
         assert_eq!(messages[0].content, skill);
         assert_eq!(messages[1].content, SHED_RESULT);
         assert_eq!(messages[2].content, SHED_RESULT);
+    }
+
+    #[test]
+    fn reads_share_slots_by_server_and_serialize_each_focus_surface() {
+        let mut browser = TurnResults::new(&[], &[]).reader();
+        browser.key = "browser.find".into();
+        let mut desktop = browser.clone();
+        desktop.key = "computer.observe".into();
+        let mut first = browser.clone();
+        first.key = "mcp.lookup".into();
+        first.server = Some("one".into());
+        let mut second = first.clone();
+        second.server = Some("two".into());
+        fn pending(tool: &OfferedTool) -> PendingCall<'_> {
+            PendingCall {
+                call: called("a").tool_calls.remove(0),
+                tool: Some(tool),
+                index: 0,
+                refuse: None,
+            }
+        }
+        let group = [pending(&browser), pending(&first)];
+        assert!(!resource_available(&group, &pending(&browser)));
+        assert!(resource_available(&group, &pending(&desktop)));
+        assert!(resource_available(&group, &pending(&first)));
+        let busy = [pending(&first), pending(&first)];
+        assert!(!resource_available(&busy, &pending(&first)));
+        assert!(resource_available(&busy, &pending(&second)));
+    }
+
+    #[test]
+    fn failed_sequences_stop_at_success_or_a_different_outcome() {
+        let mut sequence = FailureSequence::default();
+        let mut call = record(&called("a").tool_calls[0], None, 0);
+        call.status = ChatToolCallStatus::Failed;
+        for i in 0..3 {
+            for name in ["lookup", "fetch"] {
+                call.name = name.into();
+                call.arguments = json!({"attempt": i});
+                sequence.record(&call);
+            }
+        }
+        assert!(sequence.repeats("lookup"));
+        assert!(!sequence.repeats("fetch"));
+        call.status = ChatToolCallStatus::Succeeded;
+        sequence.record(&call);
+        assert!(!sequence.repeats("lookup"));
+    }
+
+    #[test]
+    fn overlapping_compaction_preserves_the_user_and_live_tool_offsets() {
+        let mut history = vec![
+            ChatMessage::user("old"),
+            ChatMessage::user("question"),
+            called("a"),
+            ChatMessage::tool("a", "data"),
+            called("b"),
+        ];
+        let mut entries = vec![
+            Compactable {
+                index: 3,
+                round: 0,
+                compact: "short".into(),
+            },
+            Compactable {
+                index: 5,
+                round: 1,
+                compact: "new".into(),
+            },
+        ];
+        history.push(ChatMessage::tool("b", "data"));
+        apply_summary(&mut history, &mut entries, 1, 4, "summary".into());
+        assert_eq!(history[0].content, "summary");
+        assert_eq!(history[1].content, "question");
+        assert_eq!(history[2], called("b"));
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].index, 3);
+    }
+
+    #[test]
+    fn failure_keys_ignore_json_formatting_but_preserve_array_order() {
+        assert_eq!(
+            argument_key(r#"{"b":[{"d":2,"c":1}],"a":0}"#),
+            argument_key(r#" { "a": 0, "b":[{"c":1,"d":2}] } "#)
+        );
+        assert_ne!(argument_key("[1,2]"), argument_key("[2,1]"));
     }
 
     fn called(id: &str) -> ChatMessage {

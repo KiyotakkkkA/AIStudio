@@ -1307,6 +1307,31 @@ impl AutomationPort for BrowserWorkspace {
         Ok(())
     }
 
+    fn document_key(&self) -> Option<(String, String)> {
+        self.1
+            .as_ref()
+            .map(|tab| (tab.id.clone(), tab.document.loader_id.clone()))
+    }
+
+    async fn observe_location(&self, require_load: bool) -> Result<Option<PageState>, AppError> {
+        let tab = self.1.as_ref().ok_or_else(|| conflict(NO_BROWSER_TAB))?;
+        let origin = self
+            .origin()
+            .ok_or_else(|| conflict(BROWSER_TARGET_CHANGED))?;
+        let document = tab.session.document().await?;
+        if site_origin(&document.url).as_deref() != Some(&origin) {
+            return Err(conflict(BROWSER_TARGET_CHANGED));
+        }
+        let ready = !require_load || tab.session.loaded(&document).await?;
+        let page = tab.session.page().await?;
+        if self.active_label().as_deref() != Some(&tab.label)
+            || site_origin(&page.url).as_deref() != Some(&origin)
+        {
+            return Err(conflict(BROWSER_TARGET_CHANGED));
+        }
+        Ok((ready && document == tab.session.document().await?).then_some(page))
+    }
+
     fn tabs(&self) -> Vec<OpenTab> {
         let state = lock(&self.0.model).state();
         state

@@ -173,7 +173,7 @@ fn fixture() -> Fixture {
                     json!(page.focused)
                 } else if declaration == SUBMIT {
                     json!(node == 17 || node == 16 || node == 10)
-                } else if declaration == *PRESENCE {
+                } else if declaration == *PRESENCE || declaration == LOADED {
                     json!(true)
                 } else {
                     return Some(Err("unexpected function".to_owned()));
@@ -273,6 +273,16 @@ impl Fixture {
             assert!(params["objectId"].is_string());
         }
     }
+}
+
+#[tokio::test]
+async fn navigation_completion_uses_a_fixed_check_in_an_isolated_world() {
+    let fixture = fixture();
+    let doc = fixture.session.document().await.unwrap();
+    assert!(fixture.session.loaded(&doc).await.unwrap());
+    let params = fixture.params("Runtime.callFunctionOn");
+    assert_eq!(params[0]["executionContextId"], 7);
+    assert_eq!(params[0]["functionDeclaration"], LOADED);
 }
 
 #[tokio::test]

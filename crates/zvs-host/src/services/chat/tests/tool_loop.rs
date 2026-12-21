@@ -2543,3 +2543,32 @@ async fn an_array_sent_as_a_json_string_reaches_the_tool_as_an_array() {
     assert_eq!(record.status, ChatToolCallStatus::Succeeded);
     assert_eq!(record.arguments, json!({ "tags": ["a", "b"] }));
 }
+
+#[tokio::test]
+async fn a_truncated_result_can_be_paged_without_executing_the_tool_again() {
+    let test = Loop::new();
+    test.driver.round(|_| {
+        vec![call(
+            "demo__lookup",
+            &json!({"query":format!("{}END_MARKER", "a".repeat(9000))}),
+        )]
+    });
+    test.driver
+        .round(|_| vec![call("tool_result_page", &json!({"result":1,"offset":9000}))]);
+    test.driver.fallback(|_| vec![text("Done")]);
+    let created = test.conversation(&["demo.lookup"]);
+    let handle = test.turn(created, "Question").await;
+    assert_eq!(test.harness.status(&handle), RunStatus::Succeeded);
+    assert_eq!(test.calls.lookups().len(), 1);
+    let requests = test.driver.requests();
+    assert!(!names(&requests[0]).contains(&"tool_result_page"));
+    assert!(names(&requests[1]).contains(&"tool_result_page"));
+    assert!(
+        requests[2]
+            .messages
+            .last()
+            .unwrap()
+            .content
+            .contains("END_MARKER")
+    );
+}

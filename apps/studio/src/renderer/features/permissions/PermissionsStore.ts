@@ -12,7 +12,7 @@ import type {
 import { CHANGE_FAILED } from "../access/accessCopy";
 import { LOAD_ERROR, revokeErrorCopy } from "./permissionsPresentation";
 
-export type AccessTab = "folders" | "sites" | "apps" | "rules";
+export type AccessTab = "folders" | "sites" | "apps" | "tools" | "rules";
 
 export interface PermissionsStoreOptions {
   readonly clock?: () => number;
@@ -86,11 +86,13 @@ export default class PermissionsStore {
   }
 
   get counts(): Record<AccessTab, number | null> {
-    if (this.access === null) return { folders: null, sites: null, apps: null, rules: null };
+    if (this.access === null)
+      return { folders: null, sites: null, apps: null, tools: null, rules: null };
     return {
       folders: this.grants.length,
       sites: this.sites.length,
       apps: this.apps.length,
+      tools: this.access.tools.length,
       rules: this.rules.length,
     };
   }

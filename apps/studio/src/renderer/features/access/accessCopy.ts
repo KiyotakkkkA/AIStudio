@@ -6,6 +6,7 @@ export const ACCESS_TABS_LABEL = "Вид доступа";
 export const TAB_FOLDERS = "Папки";
 export const TAB_SITES = "Сайты";
 export const TAB_APPS = "Приложения";
+export const TAB_TOOLS = "Инструменты";
 export const TAB_RULES = "Правила";
 
 export const MODE_LABEL = "Режим";

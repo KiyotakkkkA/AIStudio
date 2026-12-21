@@ -1300,3 +1300,94 @@ async fn server_instructions_are_kept_and_resources_are_read_through_the_reader_
     assert_eq!(unknown.message, RESOURCE_NOT_FOUND);
     host.mcp.dispose().await;
 }
+
+#[test]
+fn timeout_cooldown_admits_just_one_probe_and_recovers_after_a_response() {
+    let mut circuit = Circuit::default();
+    for i in 0..3 {
+        assert!(circuit.enter(i).unwrap().is_none());
+        assert_eq!(circuit.record(i, false, true), i == 2);
+    }
+    assert!(!circuit.available(30_001));
+    assert_eq!(
+        circuit.enter(30_001).unwrap_err().code,
+        AppErrorCode::McpUnavailable
+    );
+    let probe = circuit.enter(30_002).unwrap().unwrap();
+    assert!(!circuit.available(30_002));
+    drop(probe);
+    let _next = circuit.enter(30_003).unwrap().unwrap();
+    assert!(!circuit.record(30_004, true, false));
+    assert!(circuit.enter(30_005).unwrap().is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn repeated_timeouts_isolate_only_the_affected_server_from_discovery_and_calls() {
+    let host = host();
+    let slow = host.stdio_server("slow");
+    let healthy = host.stdio_server("healthy");
+    host.mcp.start(&healthy).await.unwrap();
+    for _ in 0..3 {
+        let error = host
+            .call_with(&slow, "hang", json!({}), Some(Duration::from_millis(100)))
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, AppErrorCode::McpTimeout);
+    }
+    assert_eq!(host.mcp.usable(), HashSet::from([healthy.clone()]));
+    let error = host.call(&slow, "search", json!({})).await.unwrap_err();
+    assert_eq!(error.message, TEMPORARILY_ISOLATED);
+    assert!(
+        !host
+            .call(&healthy, "search", json!({}))
+            .await
+            .unwrap()
+            .is_error
+    );
+    host.mcp.dispose().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn discovery_has_its_own_deadline_and_never_publishes_a_partial_catalog() {
+    let mut host = host();
+    host.mcp = McpService::new(McpServiceOptions {
+        catalog_timeout: Duration::from_millis(100),
+        ..options(&host)
+    });
+    let id = host.create(&stdio(
+        "stalled",
+        &[("FAKE_MCP_HANG_CATALOG", McpValue::literal("1"))],
+        &[],
+    ));
+    let error = host.mcp.start(&id).await.unwrap_err();
+    assert_eq!(error.code, AppErrorCode::McpTimeout);
+    assert_eq!(host.status(&id), McpServerStatus::Failed);
+    assert!(host.available_mcp().is_empty());
+    host.mcp.dispose().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn changed_tools_refresh_on_the_live_connection_without_losing_other_catalogs() {
+    let host = host();
+    let id = host.create(&stdio(
+        "qdrant",
+        &[
+            ("FAKE_MCP_PARALLEL", McpValue::literal("1")),
+            ("FAKE_MCP_FAIL_REFRESH", McpValue::literal("1")),
+        ],
+        &[],
+    ));
+    host.mcp.start(&id).await.unwrap();
+    assert!(!host.available_mcp().contains(&"qdrant.added".to_owned()));
+    host.call(&id, "changeCatalog", json!({})).await.unwrap();
+    eventually("tools refresh", Duration::from_secs(5), || {
+        host.available_mcp().contains(&"qdrant.added".to_owned())
+    })
+    .await;
+    let detail = host.mcp.get(&id).unwrap();
+    for kind in [McpCapabilityKind::Prompt, McpCapabilityKind::Resource] {
+        assert!(detail.capabilities.iter().any(|row| row.kind == kind));
+    }
+    assert_eq!(host.mcp.health(&id).unwrap().restarts, 0);
+    host.mcp.dispose().await;
+}

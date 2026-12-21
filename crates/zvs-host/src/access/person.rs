@@ -252,6 +252,9 @@ pub async fn grant(
     mut request: AccessRequest,
 ) -> Result<(), AppError> {
     context.check_cancelled()?;
+    if let Some(policy) = &context.services.policy {
+        policy.check_tool(context, &request)?;
+    }
     if request.actor.run_id.is_empty() {
         request.actor.run_id = context.run_id.to_string();
     }

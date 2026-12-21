@@ -9,7 +9,7 @@ use rmcp::model::{
     PaginatedRequestParams, ProtocolVersion, ReadResourceRequest, ReadResourceRequestParams,
     ResourceContents, ServerResult,
 };
-use rmcp::service::ClientInitializeError;
+use rmcp::service::{ClientInitializeError, NotificationContext};
 use rmcp::service::{PeerRequestOptions, RunningService, ServiceError};
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
@@ -17,7 +17,7 @@ use rmcp::{Peer, RoleClient, serve_client};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
 use zvs_contract::validate::invalid;
 use zvs_contract::{AppError, AppErrorCode, McpLogLevel};
 
@@ -48,6 +48,7 @@ pub enum McpEndpoint {
 pub struct McpClientOptions {
     pub client_version: String,
     pub request_timeout: Duration,
+    pub catalog_timeout: Duration,
     pub clock: SharedClock,
 }
 
@@ -63,12 +64,45 @@ pub struct McpHandshake {
 
 pub type FailureSlot = Arc<SyncMutex<Option<AppError>>>;
 
+// Counters coalesce bursts without losing invalidations during discovery or refresh.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Revisions {
+    tools: u64,
+    resources: u64,
+    prompts: u64,
+}
+
+struct Handler {
+    config: ClientConfig,
+    changes: watch::Sender<Revisions>,
+}
+
+impl rmcp::ClientHandler for Handler {
+    fn get_info(&self) -> ClientConfig {
+        self.config.clone()
+    }
+
+    async fn on_tool_list_changed(&self, _: NotificationContext<RoleClient>) {
+        self.changes
+            .send_modify(|v| v.tools = v.tools.wrapping_add(1));
+    }
+    async fn on_resource_list_changed(&self, _: NotificationContext<RoleClient>) {
+        self.changes
+            .send_modify(|v| v.resources = v.resources.wrapping_add(1));
+    }
+    async fn on_prompt_list_changed(&self, _: NotificationContext<RoleClient>) {
+        self.changes
+            .send_modify(|v| v.prompts = v.prompts.wrapping_add(1));
+    }
+}
+
 pub struct McpClient {
-    service: Mutex<Option<RunningService<RoleClient, ClientConfig>>>,
+    service: Mutex<Option<RunningService<RoleClient, Handler>>>,
+    pub(crate) changes: watch::Receiver<Revisions>,
     peer: Peer<RoleClient>,
     hooks: TransportHooks,
     failures: FailureSlot,
-    request_timeout: Duration,
+    catalog_timeout: Duration,
 }
 
 #[derive(Deserialize)]
@@ -171,6 +205,11 @@ impl McpClient {
             Implementation::new(CLIENT_NAME, options.client_version.clone()),
         )
         .with_protocol_version(ProtocolVersion::V_2025_06_18);
+        let (tx, changes) = watch::channel(Revisions::default());
+        let config = Handler {
+            config,
+            changes: tx,
+        };
         let failures: FailureSlot = Arc::new(SyncMutex::new(None));
         let timeout = options.request_timeout;
         let started_at = options.clock.now();
@@ -215,7 +254,8 @@ impl McpClient {
             service: Mutex::new(Some(service)),
             hooks,
             failures,
-            request_timeout: timeout,
+            changes,
+            catalog_timeout: options.catalog_timeout,
         };
         if !SUPPORTED_PROTOCOL_VERSIONS.contains(&protocol_version.as_str()) {
             client.close().await;
@@ -364,11 +404,14 @@ impl McpClient {
     ) -> Result<Vec<T>, AppError> {
         let mut items = Vec::new();
         let mut cursor: Option<String> = None;
+        let started = tokio::time::Instant::now();
         for _ in 0..MAX_PAGES {
+            let remaining = self
+                .catalog_timeout
+                .checked_sub(started.elapsed())
+                .ok_or_else(|| timed_out(method, self.catalog_timeout))?;
             let params = PaginatedRequestParams::default().with_cursor(cursor.clone());
-            let result = self
-                .request(build(params), method, self.request_timeout)
-                .await?;
+            let result = self.request(build(params), method, remaining).await?;
             let page: Page<T> = page_of(&result, method, &self.hooks)?;
             items.extend(page.items);
             match page.next_cursor.filter(|next| !next.is_empty()) {
@@ -388,35 +431,81 @@ impl McpClient {
         capabilities: &Map<String, Value>,
     ) -> Result<McpDiscovery, AppError> {
         let has = |name: &str| capabilities.is_empty() || capabilities.contains_key(name);
-        let tools: Vec<McpToolDescriptor> = if has("tools") {
-            self.pages("tools/list", |params| {
-                ClientRequest::ListToolsRequest(ListToolsRequest::with_param(params))
-            })
-            .await?
-        } else {
-            Vec::new()
+        let tools = async {
+            if has("tools") {
+                self.pages::<McpToolDescriptor>("tools/list", |params| {
+                    ClientRequest::ListToolsRequest(ListToolsRequest::with_param(params))
+                })
+                .await
+            } else {
+                Ok(Vec::new())
+            }
         };
-        let resources: Vec<McpResourceDescriptor> = if has("resources") {
-            self.pages("resources/list", |params| {
-                ClientRequest::ListResourcesRequest(ListResourcesRequest::with_param(params))
-            })
-            .await?
-        } else {
-            Vec::new()
+        let resources = async {
+            if has("resources") {
+                self.pages::<McpResourceDescriptor>("resources/list", |params| {
+                    ClientRequest::ListResourcesRequest(ListResourcesRequest::with_param(params))
+                })
+                .await
+            } else {
+                Ok(Vec::new())
+            }
         };
-        let prompts: Vec<McpPromptDescriptor> = if has("prompts") {
-            self.pages("prompts/list", |params| {
-                ClientRequest::ListPromptsRequest(ListPromptsRequest::with_param(params))
-            })
-            .await?
-        } else {
-            Vec::new()
+        let prompts = async {
+            if has("prompts") {
+                self.pages::<McpPromptDescriptor>("prompts/list", |params| {
+                    ClientRequest::ListPromptsRequest(ListPromptsRequest::with_param(params))
+                })
+                .await
+            } else {
+                Ok(Vec::new())
+            }
         };
+        let (tools, resources, prompts) = tokio::try_join!(tools, resources, prompts)?;
         Ok(McpDiscovery {
             tools,
             resources,
             prompts,
         })
+    }
+
+    pub(crate) async fn refresh(
+        &self,
+        capabilities: &Map<String, Value>,
+        old: Revisions,
+        new: Revisions,
+        previous: &McpDiscovery,
+    ) -> Result<Option<McpDiscovery>, AppError> {
+        let mut changed = Map::new();
+        for (key, dirty) in [
+            ("tools", old.tools != new.tools),
+            ("resources", old.resources != new.resources),
+            ("prompts", old.prompts != new.prompts),
+        ] {
+            if dirty
+                && capabilities
+                    .get(key)
+                    .and_then(|v| v.get("listChanged"))
+                    .and_then(Value::as_bool)
+                    == Some(true)
+            {
+                changed.insert(key.to_owned(), Value::Null);
+            }
+        }
+        if changed.is_empty() {
+            return Ok(None);
+        }
+        let mut fresh = self.discover(&changed).await?;
+        if !changed.contains_key("tools") {
+            fresh.tools.clone_from(&previous.tools);
+        }
+        if !changed.contains_key("resources") {
+            fresh.resources.clone_from(&previous.resources);
+        }
+        if !changed.contains_key("prompts") {
+            fresh.prompts.clone_from(&previous.prompts);
+        }
+        Ok(Some(fresh))
     }
 
     pub async fn call_tool(

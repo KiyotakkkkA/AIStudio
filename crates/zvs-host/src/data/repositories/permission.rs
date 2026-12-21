@@ -14,6 +14,12 @@ impl<'c> PermissionRepository<'c> {
         Self { connection }
     }
 
+    pub fn globally_blocked(&self) -> rusqlite::Result<std::collections::HashSet<String>> {
+        self.connection.prepare_cached(
+            "SELECT resource FROM access_grant WHERE resource_kind = 'tool' AND action = 'global' AND decision = 'block' AND owner IS NULL",
+        )?.query_map([], |row| row.get(0))?.collect()
+    }
+
     pub fn list(&self, subject: &str) -> rusqlite::Result<Vec<ToolPermissionRow>> {
         self.connection
             .prepare_cached(&format!(

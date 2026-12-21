@@ -47,6 +47,8 @@ pub const CALL_SAMPLES: usize = 500;
 pub const SERVER_NOT_FOUND: &str = "MCP-сервер не найден";
 pub const SERVICE_STOPPED: &str = "Сервис MCP остановлен";
 pub const SERVER_DISABLED: &str = "MCP-сервер выключен";
+pub const TEMPORARILY_ISOLATED: &str =
+    "MCP-сервер временно недоступен после нескольких превышений времени ожидания";
 pub const NOT_CONNECTED: &str = "MCP-сервер не подключён";
 pub const CANCELLED: &str = "Операция отменена";
 pub const OAUTH_HTTP_ONLY: &str = "Вход через браузер доступен только для http-серверов";
@@ -67,6 +69,7 @@ pub struct McpServiceOptions {
     pub clock: SharedClock,
     pub spawn: Option<SpawnServer>,
     pub request_timeout: Duration,
+    pub catalog_timeout: Duration,
     pub call_timeout: Duration,
     pub backoff: Duration,
     pub max_backoff: Duration,
@@ -98,6 +101,7 @@ impl McpServiceOptions {
             clock: Arc::new(SystemClock),
             spawn: None,
             request_timeout: Duration::from_secs(30),
+            catalog_timeout: Duration::from_secs(20),
             call_timeout: Duration::from_secs(60),
             backoff: Duration::from_secs(1),
             max_backoff: Duration::from_secs(60),
@@ -122,8 +126,55 @@ struct CallSample {
     failed: bool,
 }
 
+// Only transport timeouts count. A tool's domain errors never disable unrelated calls.
+#[derive(Default)]
+struct Circuit {
+    timeouts: u8,
+    until: Option<Timestamp>,
+    probe: Weak<()>,
+}
+
+impl Circuit {
+    fn available(&self, now: Timestamp) -> bool {
+        self.until
+            .is_none_or(|until| until <= now && self.probe.strong_count() == 0)
+    }
+
+    // A dropped future releases its probe slot automatically.
+    fn enter(&mut self, now: Timestamp) -> Result<Option<Arc<()>>, AppError> {
+        if !self.available(now) {
+            return Err(AppError::new(
+                AppErrorCode::McpUnavailable,
+                TEMPORARILY_ISOLATED,
+            ));
+        }
+        Ok(self.until.map(|_| {
+            let permit = Arc::new(());
+            self.probe = Arc::downgrade(&permit);
+            permit
+        }))
+    }
+
+    fn record(&mut self, now: Timestamp, probe: bool, timeout: bool) -> bool {
+        if self.until.is_some() && !probe {
+            return false;
+        }
+        if timeout {
+            self.timeouts = self.timeouts.saturating_add(1);
+            if self.timeouts >= 3 {
+                self.until = Some(now.saturating_add(30_000));
+                return true;
+            }
+        } else {
+            *self = Self::default();
+        }
+        false
+    }
+}
+
 #[derive(Default)]
 struct Supervisor {
+    circuit: Circuit,
     client: Option<Arc<McpClient>>,
     starting: Option<Starting>,
     started_at: Option<Timestamp>,
@@ -641,15 +692,15 @@ impl McpService {
             if let Some(retry) = supervisor.retry.take() {
                 retry.abort();
             }
+            if let Some(starting) = &supervisor.starting {
+                return Some(starting.clone());
+            }
             if supervisor
                 .client
                 .as_ref()
                 .is_some_and(|client| client.connected())
             {
                 return None;
-            }
-            if let Some(starting) = &supervisor.starting {
-                return Some(starting.clone());
             }
             let service = self.clone();
             let id = row.id.clone();
@@ -785,6 +836,7 @@ impl McpService {
                     .with_detail("serverId", target.server_id.clone())
             })?;
         let started_at = self.now();
+        let probe = self.with_supervisor(&target.server_id, |s| s.circuit.enter(started_at))?;
         let timeout = target.timeout.unwrap_or(self.inner.options.call_timeout);
         let outcome = tokio::select! {
             result = self.invoke(&client, target, &arguments, timeout) => result,
@@ -808,7 +860,21 @@ impl McpService {
             }
             outcome => outcome,
         };
-        let elapsed = self.now() - started_at;
+        let finished = self.now();
+        let elapsed = finished - started_at;
+        let timed_out = outcome
+            .as_ref()
+            .is_err_and(|e| e.code == AppErrorCode::McpTimeout);
+        if (outcome.is_ok() || timed_out)
+            && self.with_supervisor(&target.server_id, |s| {
+                s.client
+                    .as_ref()
+                    .is_some_and(|live| Arc::ptr_eq(live, &client))
+                    && s.circuit.record(finished, probe.is_some(), timed_out)
+            })
+        {
+            self.append(&target.server_id, McpLogLevel::Warn, TEMPORARILY_ISOLATED);
+        }
         match outcome {
             Ok(value) => {
                 let dto = call_result(&value);
@@ -1312,7 +1378,7 @@ impl McpService {
     }
 
     async fn launch(&self, id: &str) -> Result<(), AppError> {
-        let row = self.require(id)?;
+        let mut row = self.require(id)?;
         self.set_status(id, McpServerStatus::Starting)?;
         let generation = self.with_supervisor(id, |supervisor| {
             supervisor.generation += 1;
@@ -1321,6 +1387,7 @@ impl McpService {
         let options = McpClientOptions {
             client_version: self.inner.options.client_version.clone(),
             request_timeout: self.inner.options.request_timeout,
+            catalog_timeout: self.inner.options.catalog_timeout,
             clock: self.inner.options.clock.clone(),
         };
         let connected = async {
@@ -1334,10 +1401,18 @@ impl McpService {
                 attempt => attempt?,
             };
             let client = Arc::new(client);
+            row.server_name = Some(handshake.server_name.clone()).filter(|name| !name.is_empty());
             self.with_supervisor(id, |supervisor| {
                 supervisor.client = Some(Arc::clone(&client));
             });
-            match client.discover(&handshake.capabilities).await {
+            let discovery = client
+                .discover(&handshake.capabilities)
+                .await
+                .and_then(|catalog| {
+                    self.adopt(&row, &catalog, None)?;
+                    Ok(catalog)
+                });
+            match discovery {
                 Ok(discovery) => Ok((client, handshake, discovery)),
                 Err(error) => {
                     client.close().await;
@@ -1380,6 +1455,7 @@ impl McpService {
         let now = self.now();
         self.with_supervisor(id, |supervisor| {
             supervisor.failures = 0;
+            supervisor.circuit = Circuit::default();
             supervisor.started_at = Some(now);
             supervisor.client = Some(Arc::clone(&client));
         });
@@ -1402,14 +1478,12 @@ impl McpService {
                 discovery.resources.len()
             ),
         );
-        let connected = self.patch(
+        self.patch(
             id,
             &McpServerPatch {
                 status: Some(McpServerStatus::Connected),
                 protocol_version: Some(Some(handshake.protocol_version.clone())),
-                server_name: Some(
-                    Some(handshake.server_name.clone()).filter(|name| !name.is_empty()),
-                ),
+                server_name: Some(row.server_name),
                 server_version: Some(
                     Some(handshake.server_version.clone()).filter(|version| !version.is_empty()),
                 ),
@@ -1425,7 +1499,6 @@ impl McpService {
                 ..McpServerPatch::default()
             },
         )?;
-        self.adopt(&connected, &discovery)?;
         self.log(
             LogLevel::Info,
             "An MCP server is connected",
@@ -1435,7 +1508,90 @@ impl McpService {
                 ("tools", json!(discovery.tools.len())),
             ],
         );
+        self.watch_catalog(&client, id, generation, handshake.capabilities, discovery);
         Ok(())
+    }
+
+    fn watch_catalog(
+        &self,
+        client: &Arc<McpClient>,
+        id: &str,
+        generation: u64,
+        capabilities: Map<String, Value>,
+        mut discovery: McpDiscovery,
+    ) {
+        let mut changes = client.changes.clone();
+        let client = Arc::downgrade(client);
+        let service = Arc::downgrade(&self.inner);
+        let id = id.to_owned();
+        tokio::spawn(async move {
+            let mut seen = Default::default();
+            let mut retries = 0;
+            loop {
+                if retries == 0 {
+                    if changes.changed().await.is_err() {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                } else {
+                    tokio::time::sleep(Duration::from_secs(retries)).await;
+                }
+                let current = *changes.borrow_and_update();
+                let Some(client) = client.upgrade() else {
+                    break;
+                };
+                let refreshed = client
+                    .refresh(&capabilities, seen, current, &discovery)
+                    .await;
+                let Some(inner) = service.upgrade() else {
+                    break;
+                };
+                let host = Self { inner };
+                if host.inner.closed.load(Ordering::SeqCst) {
+                    break;
+                }
+                // Serialize publication with stop/death. Never hold the lock over network I/O.
+                let result = {
+                    let supervisors = host.supervisors();
+                    let Some(active) = supervisors.get(&id) else {
+                        break;
+                    };
+                    if active.generation != generation
+                        || active.intentional
+                        || !active
+                            .client
+                            .as_ref()
+                            .is_some_and(|live| Arc::ptr_eq(live, &client))
+                    {
+                        break;
+                    }
+                    refreshed.and_then(|fresh| {
+                        if let Some(next) = fresh
+                            && next != discovery
+                        {
+                            let row = host.require(&id)?;
+                            if row.enabled && row.status == McpServerStatus::Connected {
+                                host.adopt(&row, &next, Some(&discovery))?;
+                                discovery = next;
+                            }
+                        }
+                        Ok(())
+                    })
+                };
+                match result {
+                    Ok(()) => {
+                        seen = current;
+                        retries = 0;
+                    }
+                    Err(error) => {
+                        host.append(&id, McpLogLevel::Warn, &error.message);
+                        // Servers may only notify once. Retry twice without discarding
+                        // revisions that arrived during the unsuccessful request.
+                        retries = if retries < 2 { retries + 1 } else { 0 };
+                    }
+                }
+            }
+        });
     }
 
     fn caller(&self) -> McpToolCaller {
@@ -1452,10 +1608,50 @@ impl McpService {
         })
     }
 
-    fn adopt(&self, row: &McpServerRow, discovery: &McpDiscovery) -> Result<(), AppError> {
+    fn adopt(
+        &self,
+        row: &McpServerRow,
+        discovery: &McpDiscovery,
+        previous: Option<&McpDiscovery>,
+    ) -> Result<(), AppError> {
+        let reader = tool_key(&row.namespace, RESOURCE_READER);
+        let mut live = HashSet::new();
+        for tool in &discovery.tools {
+            if !live.insert(tool_key(&row.namespace, &tool.name)) {
+                return Err(invalid("tools", "duplicate"));
+            }
+        }
+        // A server must never claim another source's permission or node via a name collision.
+        for key in live.iter().chain(std::iter::once(&reader)) {
+            if let Some(tool) = self.inner.options.tools.find_by_key(key)?
+                && (tool.source != ToolSource::Mcp
+                    || tool.source_ref.as_deref() != Some(row.id.as_str()))
+            {
+                return Err(invalid("tools", "conflict"));
+            }
+        }
+        let update_tools = previous.is_none_or(|old| old.tools != discovery.tools);
+        let update_resources = previous.is_none_or(|old| old.resources != discovery.resources);
+        let update_prompts = previous.is_none_or(|old| old.prompts != discovery.prompts);
         let now = self.now();
         let mut kept: Vec<String> = Vec::new();
-        let mut live: Vec<String> = Vec::new();
+        if previous.is_some() {
+            let unchanged = self.database().with_connection(|connection| {
+                Ok(Repositories::new(connection)
+                    .mcp_servers
+                    .capabilities(&row.id)?)
+            })?;
+            kept.extend(
+                unchanged
+                    .into_iter()
+                    .filter(|item| match item.kind {
+                        McpCapabilityKind::Tool => !update_tools,
+                        McpCapabilityKind::Resource => !update_resources,
+                        McpCapabilityKind::Prompt => !update_prompts,
+                    })
+                    .map(|item| item.id),
+            );
+        }
         let upsert = |capability: McpCapabilityRow| {
             self.database().with_connection(|connection| {
                 Ok(Repositories::new(connection)
@@ -1463,101 +1659,105 @@ impl McpService {
                     .upsert_capability(&capability)?)
             })
         };
-        for tool in &discovery.tools {
-            let key = tool_key(&row.namespace, &tool.name);
-            let read_only = infer_read_only(tool);
-            let destructive = infer_destructive(tool);
-            let schema = tool.input_schema.clone().unwrap_or(Value::Null);
-            let tool_title = title(tool.title.as_deref());
-            kept.push(
-                upsert(McpCapabilityRow {
-                    id: id_text(),
-                    server_id: row.id.clone(),
-                    kind: McpCapabilityKind::Tool,
-                    name: tool.name.clone(),
-                    title: tool_title.clone(),
+        if update_tools {
+            for tool in &discovery.tools {
+                let key = tool_key(&row.namespace, &tool.name);
+                let read_only = infer_read_only(tool);
+                let destructive = infer_destructive(tool);
+                let schema = tool.input_schema.clone().unwrap_or(Value::Null);
+                let tool_title = title(tool.title.as_deref());
+                kept.push(
+                    upsert(McpCapabilityRow {
+                        id: id_text(),
+                        server_id: row.id.clone(),
+                        kind: McpCapabilityKind::Tool,
+                        name: tool.name.clone(),
+                        title: tool_title.clone(),
+                        description: description(tool.description.as_deref()),
+                        tool_key: Some(key.clone()),
+                        uri: None,
+                        mime_type: None,
+                        schema: schema.clone(),
+                        read_only,
+                        destructive,
+                        discovered_at: now,
+                    })?
+                    .id,
+                );
+                self.inner.options.tools.register(&ToolDescriptor {
+                    source_ref: Some(row.id.clone()),
+                    display_name: Some(tool_title.unwrap_or_else(|| key.clone())),
                     description: description(tool.description.as_deref()),
-                    tool_key: Some(key.clone()),
-                    uri: None,
-                    mime_type: None,
-                    schema: schema.clone(),
+                    input_schema: schema,
                     read_only,
                     destructive,
-                    discovered_at: now,
-                })?
-                .id,
-            );
-            live.push(key.clone());
-            self.inner.options.tools.register(&ToolDescriptor {
-                source_ref: Some(row.id.clone()),
-                display_name: Some(tool_title.unwrap_or_else(|| key.clone())),
-                description: description(tool.description.as_deref()),
-                input_schema: schema,
-                read_only,
-                destructive,
-                ..ToolDescriptor::new(key.clone(), ToolSource::Mcp)
-            })?;
-            register_mcp_tool_node(
-                &self.inner.options.nodes,
-                McpNodeTarget {
-                    key,
-                    server_id: row.id.clone(),
-                    tool: tool.name.clone(),
-                    read_only,
-                    destructive,
-                    timeout: None,
-                    read_resource: false,
-                },
-                self.caller(),
-            )?;
+                    ..ToolDescriptor::new(key.clone(), ToolSource::Mcp)
+                })?;
+                register_mcp_tool_node(
+                    &self.inner.options.nodes,
+                    McpNodeTarget {
+                        key,
+                        server_id: row.id.clone(),
+                        tool: tool.name.clone(),
+                        read_only,
+                        destructive,
+                        timeout: None,
+                        read_resource: false,
+                    },
+                    self.caller(),
+                )?;
+            }
         }
-        for resource in &discovery.resources {
-            let name = resource
-                .name
-                .clone()
-                .filter(|name| !name.is_empty())
-                .unwrap_or_else(|| resource.uri.clone());
-            kept.push(
-                upsert(McpCapabilityRow {
-                    id: id_text(),
-                    server_id: row.id.clone(),
-                    kind: McpCapabilityKind::Resource,
-                    name: js_slice(&name, 200).to_owned(),
-                    title: title(resource.title.as_deref()),
-                    description: description(resource.description.as_deref()),
-                    tool_key: None,
-                    uri: Some(resource.uri.clone()),
-                    mime_type: resource.mime_type.clone(),
-                    schema: Value::Null,
-                    read_only: true,
-                    destructive: false,
-                    discovered_at: now,
-                })?
-                .id,
-            );
+        if update_resources {
+            for resource in &discovery.resources {
+                let name = resource
+                    .name
+                    .clone()
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| resource.uri.clone());
+                kept.push(
+                    upsert(McpCapabilityRow {
+                        id: id_text(),
+                        server_id: row.id.clone(),
+                        kind: McpCapabilityKind::Resource,
+                        name: js_slice(&name, 200).to_owned(),
+                        title: title(resource.title.as_deref()),
+                        description: description(resource.description.as_deref()),
+                        tool_key: None,
+                        uri: Some(resource.uri.clone()),
+                        mime_type: resource.mime_type.clone(),
+                        schema: Value::Null,
+                        read_only: true,
+                        destructive: false,
+                        discovered_at: now,
+                    })?
+                    .id,
+                );
+            }
         }
-        for prompt in &discovery.prompts {
-            kept.push(
-                upsert(McpCapabilityRow {
-                    id: id_text(),
-                    server_id: row.id.clone(),
-                    kind: McpCapabilityKind::Prompt,
-                    name: prompt.name.clone(),
-                    title: title(prompt.title.as_deref()),
-                    description: description(prompt.description.as_deref()),
-                    tool_key: None,
-                    uri: None,
-                    mime_type: None,
-                    schema: Value::Array(prompt.arguments.clone().unwrap_or_default()),
-                    read_only: true,
-                    destructive: false,
-                    discovered_at: now,
-                })?
-                .id,
-            );
+        if update_prompts {
+            for prompt in &discovery.prompts {
+                kept.push(
+                    upsert(McpCapabilityRow {
+                        id: id_text(),
+                        server_id: row.id.clone(),
+                        kind: McpCapabilityKind::Prompt,
+                        name: prompt.name.clone(),
+                        title: title(prompt.title.as_deref()),
+                        description: description(prompt.description.as_deref()),
+                        tool_key: None,
+                        uri: None,
+                        mime_type: None,
+                        schema: Value::Array(prompt.arguments.clone().unwrap_or_default()),
+                        read_only: true,
+                        destructive: false,
+                        discovered_at: now,
+                    })?
+                    .id,
+                );
+            }
         }
-        let reader = tool_key(&row.namespace, RESOURCE_READER);
-        if !live.contains(&reader) {
+        if (update_resources || update_tools) && !live.contains(&reader) {
             if discovery.resources.is_empty() {
                 self.inner.options.tools.deregister(&reader)?;
                 self.inner.options.nodes.unregister(&reader);
@@ -1574,7 +1774,7 @@ impl McpService {
             })?
             .into_iter()
             .filter_map(|capability| capability.tool_key)
-            .filter(|key| !live.contains(key))
+            .filter(|key| !live.contains(key) && (key != &reader || discovery.resources.is_empty()))
             .collect();
         for key in stale {
             self.inner.options.tools.deregister(&key)?;
@@ -1793,14 +1993,16 @@ impl McpService {
 
 impl McpServers for McpService {
     fn usable(&self) -> HashSet<String> {
+        let now = self.now();
         let live: HashSet<String> = self
             .supervisors()
             .iter()
             .filter(|(_, supervisor)| {
-                supervisor
-                    .client
-                    .as_ref()
-                    .is_some_and(|client| client.connected())
+                supervisor.circuit.available(now)
+                    && supervisor
+                        .client
+                        .as_ref()
+                        .is_some_and(|client| client.connected())
             })
             .map(|(id, _)| id.clone())
             .collect();

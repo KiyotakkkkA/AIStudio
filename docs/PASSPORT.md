@@ -354,7 +354,11 @@ contract order. Each entry records its effect (`read`, `act`, or `loosen`).
 Desktop projects its dialog history into SQLite from local JSONL checkpoints.
 It reads portable chat overrides from the dialog's `.settings` and tool
 restrictions from `metadata/dialog-access.toml`. The restrictions deny tools
-before admission.
+before admission. Under `[dialogs.<id>]`, `blocked_tools` wins over
+`allowed_model_tools`. Optional `allowed_mcp_servers` (server IDs),
+`allowed_folder_grants` (folder roots), `allowed_app_grants` (executable names)
+and `browser_origins` (exact web origins) narrow existing access. An omitted
+list imposes no extra limit. An empty list permits none of that category.
 
 ---
 
@@ -616,7 +620,13 @@ Core concepts:
   to every tool-capable turn but is not a registry tool: no admission, no step row, no budget.
 - **Concurrent tool calls** — in the chat loop, consecutive side-effect-free calls of one
   round run concurrently; a call with side effects is a barrier and keeps its place. Results
-  go back to the model in the original call order.
+  go back to the model in the original call order. A batch holds up to eight calls,
+  at most two per MCP server and one each for the browser and desktop. Failure
+  detection normalises JSON object keys and tracks repeated failed sequences.
+- **Retained outputs.** A turn can expose `tool.result_page` for truncated results
+  and structured MCP data. Each loop owns a separate FIFO (32 results, 4 MiB total)
+  and drops it at turn end. Pages are fenced like other tool output. Child loops
+  cannot resolve parent references. Offsets count Unicode characters or array rows.
 - **What a later turn sees** (`services/chat_carry.rs`, TASK_048_EXTRA_6, DECISION: option a).
   Besides each earlier message's final `content` and selections, every kept assistant answer
   carries (1) its tool calls: name, arguments and the result cut to `RESULT_CAP_TOKENS` =
@@ -999,7 +1009,8 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
     of the parent's, and the child graph's `allowedTools` holds exactly those keys, so
     admission refuses anything else; tiers are the same global tiers, so a child is never
     above its parent and anything `off` does not exist for it. A child never asks the user;
-    it reports what it could not resolve.
+    it reports what it could not resolve. Optional `allowedTools`, `allowedMcpServers`,
+    `maxCalls`, `maxTokens` and `maxMinutes` can only narrow the preset and budget.
   - *Policy and judge.* The same global execution mode applies. Judge calls are counted
     against the root run (`ExecPolicyService` walks `parentRunId`), so subagents cannot
     multiply `JUDGE_CALLS_PER_RUN`. Audit is per call, as for any admitted call.
@@ -1055,7 +1066,9 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
     `AUTO_COMPACT_PERCENT` (80) of the window minus the reserved output, the prepare step
     compacts everything before the request (`trigger: auto`). Between tool-loop rounds the
     same threshold summarises the earlier messages of the request in memory, keeping the
-    request and the latest round. A failed automatic compaction is logged and the turn falls
+    request and the latest round. A summary of an immutable prefix may run alongside
+    the first tool batch. Both finish before the next model request.
+    A failed automatic compaction is logged and the turn falls
     back to trimming. Both emit `ChatCompactionStepDto` (`started`, `finished`, `failed`).
   - *Recaps.* After a turn ends `ok`, a turn with tool calls (or a goal turn) starts a
     `chat.recap` `job` run that writes `MessageDto.recap` (Russian, at most `RECAP_MAX`) and
@@ -1883,8 +1896,9 @@ absent.
 | `browser.navigate` | browse | allow | Blocked schemes: `file:`, `data:`, `javascript:` |
 | `browser.tabs` | browse | allow | Lists open Studio tabs with an effective `allow` rule for browsing |
 | `browser.select_tab` | browse | allow | Selects an existing Studio tab by its ID and continues from its live page |
-| `browser.read_page` | browse | allow | Accessibility tree, not raw DOM — smaller and less injectable |
+| `browser.read_page` | browse | allow | Accessibility tree with a snapshot ID. A matching `since` can return an incremental replacement |
 | `browser.screenshot` | browse | allow | Saves JPEG to the owner's attachments/browser folder and returns its path; pixels require a separate fs.read call |
+| `browser.wait` | browse | allow | Bounded, cancellable wait for text, element presence or disappearance, URL fragment or document readiness (`loaded`). Click, type and submit accept `waitFor` with a separate browse check |
 | `browser.find` | browse | allow | Locates an element, returns a handle |
 | `browser.click` · `browser.type` | click · type | ask | «Всегда на этом сайте» in the agent panel writes `allow` for the origin |
 | `browser.submit` · `browser.download` | submit · download | ask | Changed only in Preferences, never from the agent panel |

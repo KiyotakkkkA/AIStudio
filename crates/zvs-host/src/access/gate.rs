@@ -39,10 +39,12 @@ pub async fn review(context: &StepContext, effect: &Effect) -> Result<ReviewVerd
 }
 
 fn check_tool(context: &StepContext, request: &AccessRequest) -> Result<(), AppError> {
-    if request.gating != Gating::Open
+    if (request.gating != Gating::Open
+        || !request.resources.is_empty()
+        || matches!(request.effect, Effect::Desktop { .. }))
         && let Some(policy) = &context.services.policy
     {
-        policy.check_tool(context, &request.tool)?;
+        policy.check_tool(context, request)?;
     }
     Ok(())
 }
@@ -196,6 +198,47 @@ impl Gatekeeper {
                 .any(|resource| matches!(resource, Resource::Folder { .. }));
         ask_grant(&self.approvals, context, &request, merged).await?;
         if asking && !merged {
+            // A parallel read may have persisted its grant while this one was waiting.
+            // Only a fresh, explicit Allow can replace the queued prompt.
+            let _prompt = if !request.always_ask
+                && matches!(request.effect, Effect::Read | Effect::Plain)
+                && request.prompt.scope.is_none()
+                && request.prompt.attendant.is_none()
+                && request.prompt.kind.is_none()
+                && request.resources.is_empty()
+                && request.minimum == zvs_contract::ToolTier::Auto
+            {
+                let lock = self.approvals.read_prompt(
+                    &request.actor.run_id,
+                    &request.tool,
+                    &request.actor.scopes,
+                );
+                let guard = tokio::select! {
+                    guard = lock.lock_owned() => guard,
+                    () = context.cancel.cancelled() => return Err(crate::kernel::types::cancelled()),
+                };
+                context.check_cancelled()?;
+                check_tool(context, &request)?;
+                let latest = self
+                    .admission
+                    .decide(&request, &mut Pass::new(Some(context)))
+                    .await?;
+                match latest.outcome {
+                    Outcome::Deny => return Err(latest.refusal(&request.tool)),
+                    Outcome::Allow => {
+                        hard_rules(context, &request.effect).await?;
+                        if let Some(authorisation) = latest.authorisation() {
+                            context.authorise(authorisation)?;
+                        }
+                        Self::cleared(&request, Cleared::Admission);
+                        return Ok(Clearance::new());
+                    }
+                    Outcome::Ask => {}
+                }
+                Some(guard)
+            } else {
+                None
+            };
             ask_tool(&self.approvals, context, &request).await?;
             let recheck = self
                 .admission

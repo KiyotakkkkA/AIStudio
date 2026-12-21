@@ -41,7 +41,8 @@ pub const fn site_action(capability: BrowserCapability) -> BrowserSiteAction {
         | BrowserCapability::SelectTab
         | BrowserCapability::ReadPage
         | BrowserCapability::Screenshot
-        | BrowserCapability::Find => BrowserSiteAction::Browse,
+        | BrowserCapability::Find
+        | BrowserCapability::Wait => BrowserSiteAction::Browse,
         BrowserCapability::Click => BrowserSiteAction::Click,
         BrowserCapability::Type => BrowserSiteAction::Type,
         BrowserCapability::Submit => BrowserSiteAction::Submit,
@@ -99,13 +100,44 @@ fn grant_of(row: &BrowserSiteRuleRow) -> Option<BrowserGrant> {
 
 #[derive(Clone)]
 pub struct BrowserGrants {
+    settings: Option<crate::dialog_settings::DialogSettingsFiles>,
     database: Arc<Database>,
     clock: SharedClock,
 }
 
 impl BrowserGrants {
     pub fn new(database: Arc<Database>, clock: SharedClock) -> Self {
-        Self { database, clock }
+        Self {
+            database,
+            clock,
+            settings: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_dialog_settings(
+        mut self,
+        settings: crate::dialog_settings::DialogSettingsFiles,
+    ) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
+    pub(super) fn allowed_origins(
+        &self,
+        run: zvs_contract::RunId,
+    ) -> Result<Option<Vec<String>>, AppError> {
+        let Some(settings) = &self.settings else {
+            return Ok(None);
+        };
+        settings.browser_origins(|| {
+            self.database.with_connection(|connection| {
+                Ok(Repositories::new(connection)
+                    .runs
+                    .get(&run.to_string())?
+                    .and_then(|row| row.subject_id))
+            })
+        })
     }
 
     fn rows(&self) -> Result<Vec<BrowserSiteRuleRow>, AppError> {
@@ -189,7 +221,11 @@ impl BrowserGrants {
                 Some(origin) => repository.find(origin, action.as_str())?,
                 None => None,
             };
-            let fallback = repository.find(DEFAULT_ORIGIN, action.as_str())?;
+            let fallback = if site.as_ref().and_then(parsed).is_none() {
+                repository.find(DEFAULT_ORIGIN, action.as_str())?
+            } else {
+                None
+            };
             Ok((site, fallback))
         });
         let (site, fallback) = rules.unwrap_or((None, None));

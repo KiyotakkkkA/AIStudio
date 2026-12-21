@@ -138,22 +138,21 @@ impl Stage for TierStage {
 
     async fn check(&self, request: &AccessRequest, _pass: &mut Pass<'_>) -> Result<Step, AppError> {
         let context = permission_context(request);
-        let decision =
-            match self
-                .permissions
-                .admit_subject(&request.tool, &context, request.minimum)?
-            {
-                Admission::Allow => {
-                    let source = if self.permissions.granted(&request.tool, &context)? {
-                        TIER_GRANTED
-                    } else {
-                        TIER_AUTO
-                    };
-                    Decision::allow(StageName::Tier).from_source(source)
-                }
-                Admission::Ask => Decision::ask(StageName::Tier),
-                Admission::Deny => Decision::deny(StageName::Tier),
-            };
+        let resolution =
+            self.permissions
+                .resolve_subject(&request.tool, &context, request.minimum)?;
+        let decision = match resolution.admission {
+            Admission::Allow => {
+                let source = if resolution.scoped_grant {
+                    TIER_GRANTED
+                } else {
+                    TIER_AUTO
+                };
+                Decision::allow(StageName::Tier).from_source(source)
+            }
+            Admission::Ask => Decision::ask(StageName::Tier),
+            Admission::Deny => Decision::deny(StageName::Tier),
+        };
         Ok(Step::Decide(decision))
     }
 }

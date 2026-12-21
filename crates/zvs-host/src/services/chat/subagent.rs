@@ -86,6 +86,16 @@ impl SubagentPreset {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DelegateArguments {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_tools: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_mcp_servers: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_calls: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_minutes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<u64>,
     pub task: String,
     pub preset: SubagentPreset,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -94,6 +104,9 @@ pub struct DelegateArguments {
 
 impl Validate for DelegateArguments {
     fn validate(&self) -> Result<(), AppError> {
+        if [self.max_calls, self.max_minutes, self.max_tokens].contains(&Some(0)) {
+            return Err(zvs_contract::validate::invalid("budget", "positive"));
+        }
         check::non_empty("task", js_trim(&self.task))
     }
 }
@@ -104,6 +117,45 @@ pub struct SubagentBudgetInput {
     pub tool_calls: u64,
     pub tokens: u64,
     pub minutes: u64,
+}
+
+impl DelegateArguments {
+    fn restrict(
+        &self,
+        tools: &mut Vec<OfferedTool>,
+        deferred: &mut Vec<OfferedTool>,
+        budget: &mut SubagentBudgetInput,
+    ) {
+        if self.allowed_tools.is_some() || self.allowed_mcp_servers.is_some() {
+            let keep = |tool: &OfferedTool| {
+                self.allowed_tools
+                    .as_ref()
+                    .is_none_or(|names| names.contains(&tool.name))
+                    && tool.server.as_ref().is_none_or(|server| {
+                        self.allowed_mcp_servers
+                            .as_ref()
+                            .is_none_or(|ids| ids.contains(server))
+                    })
+            };
+            deferred.retain(keep);
+            tools.retain(|tool| {
+                if tool.key == TOOL_SEARCH {
+                    !deferred.is_empty()
+                } else {
+                    keep(tool)
+                }
+            });
+        }
+        if let Some(max) = self.max_calls {
+            budget.tool_calls = budget.tool_calls.min(max);
+        }
+        if let Some(max) = self.max_minutes {
+            budget.minutes = budget.minutes.min(max);
+        }
+        if let Some(max) = self.max_tokens {
+            budget.tokens = budget.tokens.min(max);
+        }
+    }
 }
 
 impl From<SubagentBudget> for SubagentBudgetInput {
@@ -205,6 +257,7 @@ impl Delegation {
 
 pub fn excluded(key: &str) -> bool {
     key == ASK_TOOL
+        || key == crate::services::tool_loop::RESULT_PAGE
         || key == AGENT_DELEGATE
         || GOAL_TOOLS.contains(&key)
         || BROWSER_TOOLS.contains(&key)
@@ -267,6 +320,11 @@ pub fn delegate_parameters() -> Value {
     json!({
         "type": "object",
         "properties": {
+            "allowedMcpServers": {"type":"array", "items":{"type":"string"}, "description":"Идентификаторы доступных серверов MCP. Пустой список отключает все серверы MCP."},
+            "allowedTools": {"type":"array", "items":{"type":"string"}, "description":"Только перечисленные инструменты из доступных в этом режиме. Пустой список отключает инструменты."},
+            "maxCalls": {"type":"integer","minimum":1, "description":"Максимум вызовов инструментов в пределах общего лимита"},
+            "maxMinutes": {"type":"integer","minimum":1, "description":"Лимит времени в минутах"},
+            "maxTokens": {"type":"integer","minimum":1, "description":"Лимит токенов"},
             "task": { "type": "string", "description": "Задача со всем нужным для неё" },
             "preset": { "type": "string", "enum": ["explore", "general"] },
             "context": { "type": "string", "description": "Сведения из диалога" }
@@ -468,10 +526,11 @@ impl GenerateChatNode {
         };
         let preset = arguments.preset;
         let label = task_label(&arguments.task);
-        let (tools, deferred) = child_tools(preset, options.offered, options.deferred);
+        let (mut tools, mut deferred) = child_tools(preset, options.offered, options.deferred);
+        let mut budget = SubagentBudgetInput::from(inner.subagents.budget());
+        arguments.restrict(&mut tools, &mut deferred, &mut budget);
         let row = inner.conversation(options.conversation)?;
         let system = child_system(preset, row.working_folder.as_deref(), &tools);
-        let budget = inner.subagents.budget();
         let message = task_message(&arguments.task, arguments.context.as_deref());
         let free = chosen.model.context_window
             - chosen.model.max_output_tokens
@@ -494,7 +553,7 @@ impl GenerateChatNode {
             tools: tools.clone(),
             deferred: deferred.clone(),
             store_ids: options.scope.to_vec(),
-            budget: budget.into(),
+            budget,
         };
         let mut allowed: Vec<String> = tools
             .iter()

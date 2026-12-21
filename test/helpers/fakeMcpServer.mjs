@@ -44,6 +44,10 @@ function reply(id, result) {
 
 function callTool(id, params) {
   const name = params?.name;
+  if (name === "changeCatalog") {
+    TOOLS.push({ name: "added", inputSchema: { type: "object" } });
+    write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+  }
   if (name === "hang") return;
   if (name === "crash") {
     process.exit(7);
@@ -74,19 +78,39 @@ function callTool(id, params) {
   });
 }
 
+// This fixture refuses to answer any initial listing until all three have arrived.
+const listings = new Map();
+let waitingForCatalog = process.env.FAKE_MCP_PARALLEL === "1";
+let failRefresh = process.env.FAKE_MCP_FAIL_REFRESH === "1";
+
 function handle(message) {
   const { id, method, params } = message;
   if (method === "initialize") {
     reply(id, {
       protocolVersion: PROTOCOL,
-      capabilities: { tools: {}, resources: {}, prompts: {} },
+      capabilities: { tools: { listChanged: true }, resources: {}, prompts: {} },
       serverInfo: { name: "fake-qdrant", version: "0.8.1" },
       instructions: "Read qdrant://collections before searching.",
     });
     return;
   }
   if (method === "notifications/initialized" || method?.startsWith("notifications/")) return;
+  if (waitingForCatalog && method?.endsWith("/list")) {
+    listings.set(method, message);
+    if (listings.size === 3) {
+      waitingForCatalog = false;
+      for (const request of listings.values()) handle(request);
+      listings.clear();
+    }
+    return;
+  }
   if (method === "tools/list") {
+    if (process.env.FAKE_MCP_HANG_CATALOG === "1") return;
+    if (failRefresh && TOOLS.some((tool) => tool.name === "added")) {
+      failRefresh = false;
+      write({ jsonrpc: "2.0", id, error: { code: -32000, message: "retry" } });
+      return;
+    }
     reply(id, { tools: TOOLS });
     return;
   }

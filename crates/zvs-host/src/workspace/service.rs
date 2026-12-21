@@ -229,6 +229,7 @@ struct Inner {
 #[derive(Clone)]
 pub struct FolderAccessService {
     inner: Arc<Inner>,
+    settings: Option<crate::dialog_settings::DialogSettingsFiles>,
 }
 
 fn path_text(path: &Path) -> String {
@@ -280,6 +281,15 @@ fn minimal(folders: Vec<PathBuf>) -> Vec<PathBuf> {
 }
 
 impl FolderAccessService {
+    #[must_use]
+    pub fn with_dialog_settings(
+        mut self,
+        settings: crate::dialog_settings::DialogSettingsFiles,
+    ) -> Self {
+        self.settings = Some(settings);
+        self
+    }
+
     pub fn new(
         database: Arc<Database>,
         approvals: Arc<ApprovalService>,
@@ -287,6 +297,7 @@ impl FolderAccessService {
         clock: SharedClock,
     ) -> Self {
         Self {
+            settings: None,
             inner: Arc::new(Inner {
                 grants: AccessGrants::new(Arc::clone(&database), clock.clone()),
                 database,
@@ -536,6 +547,15 @@ impl FolderAccessService {
     ) -> Result<AccessPlan, AppError> {
         let base = self.conversation_folder(&call.conversation_id)?;
         let resolved = self.targets(base.as_deref(), targets)?;
+        if let Some(settings) = &self.settings {
+            let limits = settings.restrictions(&call.conversation_id)?;
+            if let Some(target) = resolved
+                .iter()
+                .find(|target| limits.blocks_folder(&target.folder))
+            {
+                return Err(denied(crate::dialog_settings::BLOCKED_TOOL, &target.folder));
+            }
+        }
         let grants = self.read(|repositories| {
             Ok(repositories
                 .folder_grants

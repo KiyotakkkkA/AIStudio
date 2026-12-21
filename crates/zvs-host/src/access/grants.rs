@@ -189,13 +189,17 @@ impl AccessGrants {
                 repositories.tools.list()?,
             ))
         })?;
+        let labels: HashMap<_, _> = tools
+            .into_iter()
+            .map(|tool| (tool.key, tool.display_name))
+            .collect();
         Ok(rows
             .into_iter()
             .map(|row| ToolGrantDto {
-                display_name: tools
-                    .iter()
-                    .find(|tool| tool.key == row.resource)
-                    .map_or_else(|| row.resource.clone(), |tool| tool.display_name.clone()),
+                display_name: labels
+                    .get(&row.resource)
+                    .cloned()
+                    .unwrap_or_else(|| row.resource.clone()),
                 tier: match row.decision {
                     GrantDecision::Allow => ToolTier::Auto,
                     GrantDecision::Ask => ToolTier::Ask,

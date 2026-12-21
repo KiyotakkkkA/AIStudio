@@ -19,6 +19,10 @@ Use the built-in browser tools for this task. The profile contains the user's se
 
 ## Read and act
 
+- Use `browser.wait` with `query` and/or `role` for an accessible element (`gone: true` for disappearance). For same-origin navigation use `urlContains` with `loaded: true` to require a fully loaded document at the expected URL. By itself, `loaded` checks the current document. The default timeout is 10 seconds, with a maximum `timeoutMs` of 30000.
+- Pass `waitFor` with the same conditions to `browser.click`, `browser.type` or `browser.submit` for an independently authorized observation. A timeout does not prove success or failure. Never repeat a write just because its observation failed.
+- For subsequent `browser.read_page` calls on the same document, pass `since` set to the last `snapshotId`. Apply the replacement to the page body only when `incremental=true`. Otherwise use the full snapshot. If a handle expires, locate the target again and verify it before acting.
+
 1. For a known target use `browser.find` with a query, role or both, e.g. `{"role":"textbox","query":"Адрес"}`. Up to 20 matches include handles, values and states. Check for disabled, checked, selected or focused controls. Use `role: "StaticText"` with a query for prose. Use `browser.read_page` for structure, context or ambiguous matches.
 2. Act on one observed control using the complete `handle`, including its tab suffix. Use `browser.click` for controls and `browser.type` with `text` and `replace: true` to replace a field value. Pick suggestions and options from fresh results. Use `browser.submit` for form submission and `browser.download` for file links. Each submission and download requires approval.
 3. Verify the expected change with a focused search or a fresh page read. Refresh handles after changes. For lazy content, check again once. If a control is covered, resolve the overlay first. Prefer essential-only cookies unless instructed otherwise. Change approach after two failures. If rate-limited, wait for the user to resume.

@@ -58,6 +58,7 @@ const TOOL_ACTIONS: Readonly<Record<string, string>> = {
   "browser.select_tab": "переключение вкладки",
   "browser.read_page": "чтение страницы",
   "browser.screenshot": "снимок страницы",
+  "browser.wait": "ожидание на странице",
   "browser.find": "поиск на странице",
   "browser.click": "нажатие",
   "browser.type": "ввод текста",

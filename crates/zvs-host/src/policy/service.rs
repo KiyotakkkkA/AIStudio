@@ -459,7 +459,12 @@ impl ExecPolicyService {
 
 #[async_trait]
 impl ExecReview for ExecPolicyService {
-    fn check_tool(&self, context: &StepContext, tool: &str) -> Result<(), AppError> {
+    fn check_tool(
+        &self,
+        context: &StepContext,
+        request: &crate::access::AccessRequest,
+    ) -> Result<(), AppError> {
+        let tool = request.tool.as_str();
         let Some(scopes) = &self.inner.dialog_settings else {
             return Ok(());
         };
@@ -474,8 +479,30 @@ impl ExecReview for ExecPolicyService {
             };
             Ok(repositories.chat.get(&subject)?)
         })?;
-        if let Some(dialog) = dialog
-            && scopes.blocks(&dialog.id, tool)?
+        let Some(dialog) = dialog else {
+            return Ok(());
+        };
+        let limits = scopes.restrictions(&dialog.id)?;
+        let server_blocked = limits.limits_servers()
+            && self.inner.database.with_connection(|connection| {
+                Ok(Repositories::new(connection)
+                    .tools
+                    .find_by_key(tool)?
+                    .is_some_and(|row| {
+                        row.source == zvs_contract::ToolSource::Mcp
+                            && limits.blocks_server(row.source_ref.as_deref())
+                    }))
+            })?;
+        let app_blocked = matches!(&request.effect, Effect::Desktop { apps, .. } if apps.iter().any(|app| limits.blocks_app(app)));
+        if limits.blocks_tool(
+            tool,
+            request.actor.origin == crate::kernel::AdmissionOrigin::Model,
+        ) || server_blocked
+            || app_blocked
+            || request
+                .resources
+                .iter()
+                .any(|resource| limits.blocks_grant(resource))
         {
             return Err(AppError::new(
                 AppErrorCode::PermissionDenied,

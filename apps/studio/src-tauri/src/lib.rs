@@ -1175,7 +1175,8 @@ fn compose(
         runs.approvals(),
         forbidden.clone(),
         clock.clone(),
-    );
+    )
+    .with_dialog_settings(scopes.clone());
     let documents = DocumentService::new(DocumentServiceOptions {
         forbidden: Some(forbidden),
         artifacts: Some(artifacts.clone()),
@@ -1208,7 +1209,8 @@ fn compose(
             ..CommandToolOptions::new(Some(Arc::new(toolchain.clone())), paths.runs_dir.clone())
         },
     )?;
-    let grants = BrowserGrants::new(Arc::clone(&database), clock.clone());
+    let grants = BrowserGrants::new(Arc::clone(&database), clock.clone())
+        .with_dialog_settings(scopes.clone());
     agent.attach(AgentControls {
         runs: Arc::new(runs.clone()),
         grants: grants.clone(),
@@ -1281,7 +1283,8 @@ fn compose(
             Some(zvs_host::images::ImageLoader::new(artifacts.clone())),
             clock.clone(),
             vec![std::process::id()],
-        ),
+        )
+        .with_dialog_settings(scopes.clone()),
     )?;
     register_kernel_tools(&nodes, &tools)?;
     let subagents = SubagentService::new(Arc::clone(&database), clock.clone())
