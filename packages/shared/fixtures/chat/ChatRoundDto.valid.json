@@ -3,7 +3,8 @@
     "name": "text and reasoning",
     "value": {
       "text": "Ответ",
-      "reasoning": "Размышления"
+      "reasoning": "Размышления",
+      "reasoningMs": 1250
     }
   },
   {

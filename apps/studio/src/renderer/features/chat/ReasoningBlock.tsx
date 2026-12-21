@@ -3,6 +3,7 @@ import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { mdiChevronDown, mdiThoughtBubbleOutline } from "@mdi/js";
 import Icon from "../../ui/atoms/Icon";
 import Collapse from "../../ui/motion/Collapse";
+import { durationLabel } from "./processCopy";
 import { PipelineItem } from "./Pipeline";
 
 const REASONING_TITLE = "Размышления";
@@ -14,9 +15,11 @@ function reasoningWords(reasoning: string): number {
 export default function ReasoningBlock({
   reasoning,
   thinking,
+  durationMs,
 }: {
   readonly reasoning: string;
   readonly thinking: boolean;
+  readonly durationMs?: number;
 }) {
   const bodyId = useId();
   const [open, setOpen] = useState(false);
@@ -39,6 +42,11 @@ export default function ReasoningBlock({
         <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-main-500 tabular-nums">
           {reasoningWords(reasoning)} сл.
         </span>
+        {durationMs !== undefined && (
+          <span className="shrink-0 font-mono text-[11px] text-main-500 tabular-nums">
+            {durationLabel(durationMs)}
+          </span>
+        )}
         <Icon
           path={mdiChevronDown}
           size={15}

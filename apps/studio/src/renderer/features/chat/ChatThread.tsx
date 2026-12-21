@@ -561,7 +561,6 @@ export default observer(function ChatThread({
                           ? (text) => store.sendAnswers(message.id, text)
                           : undefined
                       }
-                      durationMs={message.durationMs}
                       completedAt={message.createdAt + message.durationMs}
                       content={message.content}
                       recap={message.recap}

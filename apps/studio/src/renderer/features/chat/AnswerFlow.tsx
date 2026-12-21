@@ -12,7 +12,6 @@ export default function AnswerFlow({
   rounds,
   toolCalls,
   generating,
-  durationMs = 0,
   renderToolItems,
   renderText,
 }: {
@@ -21,7 +20,6 @@ export default function AnswerFlow({
   readonly rounds: readonly ChatRoundDto[];
   readonly toolCalls: readonly ChatToolCallDto[];
   readonly generating: boolean;
-  readonly durationMs?: number;
   readonly renderToolItems: (calls: readonly ChatToolCallDto[]) => ReactNode;
   readonly renderText: (text: string, last: boolean) => ReactNode;
 }) {
@@ -31,6 +29,7 @@ export default function AnswerFlow({
   let pipelineKey = "";
   let pipelineReasoning = false;
   let pipelineCalls = 0;
+  let pipelineDurationMs = 0;
   const flushPipeline = () => {
     if (pipelineItems.length === 0) return;
     const list = (
@@ -40,7 +39,7 @@ export default function AnswerFlow({
     );
     units.push(
       !generating && pipelineCalls > 0 ? (
-        <ToolWorkGroup key={pipelineKey} label={workGroupLabel(durationMs, pipelineCalls)}>
+        <ToolWorkGroup key={pipelineKey} label={workGroupLabel(pipelineDurationMs, pipelineCalls)}>
           {list}
         </ToolWorkGroup>
       ) : (
@@ -50,11 +49,13 @@ export default function AnswerFlow({
     pipelineItems = [];
     pipelineReasoning = false;
     pipelineCalls = 0;
+    pipelineDurationMs = 0;
   };
   blocks.forEach((block, index) => {
     if (block.kind === "tools") {
       if (pipelineItems.length === 0) pipelineKey = block.key;
       pipelineCalls += block.calls.length;
+      for (const call of block.calls) pipelineDurationMs += call.durationMs;
       pipelineItems.push(<Fragment key={block.key}>{renderToolItems(block.calls)}</Fragment>);
       return;
     }
@@ -62,10 +63,12 @@ export default function AnswerFlow({
     if (block.reasoning.trim().length > 0) {
       if (pipelineItems.length === 0) pipelineKey = block.key;
       pipelineReasoning = true;
+      pipelineDurationMs += block.reasoningMs ?? 0;
       pipelineItems.push(
         <ReasoningBlock
           key={`${block.key}-reasoning`}
           reasoning={block.reasoning}
+          durationMs={block.reasoningMs}
           thinking={last && block.text === ""}
         />,
       );

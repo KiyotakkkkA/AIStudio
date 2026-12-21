@@ -6,6 +6,7 @@ export type AnswerBlock =
       readonly key: string;
       readonly text: string;
       readonly reasoning: string;
+      readonly reasoningMs?: number;
     }
   | { readonly kind: "tools"; readonly key: string; readonly calls: readonly ChatToolCallDto[] };
 
@@ -35,10 +36,15 @@ function joined(rounds: readonly ChatRoundDto[], field: RoundText): string {
   return rounds.map((round) => round[field]).join("");
 }
 
-function textBlock(key: string, text: string, reasoning: string): AnswerBlock[] {
+function textBlock(
+  key: string,
+  text: string,
+  reasoning: string,
+  reasoningMs?: number,
+): AnswerBlock[] {
   return text.trim().length === 0 && reasoning.trim().length === 0
     ? []
-    : [{ kind: "text", key, text, reasoning }];
+    : [{ kind: "text", key, text, reasoning, reasoningMs }];
 }
 
 function toolsBlock(key: string, calls: readonly ChatToolCallDto[]): AnswerBlock[] {
@@ -69,7 +75,7 @@ export function answerBlocks(
     },
   ];
   return all.flatMap((round, index) => [
-    ...textBlock(`text-${String(index)}`, round.text, round.reasoning),
+    ...textBlock(`text-${String(index)}`, round.text, round.reasoning, round.reasoningMs),
     ...toolsBlock(
       `tools-${String(index)}`,
       calls.filter((call) =>

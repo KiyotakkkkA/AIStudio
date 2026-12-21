@@ -2213,7 +2213,9 @@ async fn a_recorded_turn_with_tool_calls_replays_to_the_live_state_from_a_lean_l
     assert_eq!(assistant.rounds.len(), 2);
     assert_eq!(assistant.rounds[0].text, "Поиск.");
     assert!(assistant.rounds[0].reasoning.starts_with("мысль0 "));
+    assert!(assistant.rounds[0].reasoning_ms.is_some());
     assert!(assistant.rounds[1].reasoning.is_empty());
+    assert_eq!(assistant.rounds[1].reasoning_ms, None);
     assert_eq!(
         assistant
             .rounds

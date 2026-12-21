@@ -56,6 +56,7 @@ export const CHAT_TOOL_CALL_STATUSES = [
 export const ChatToolCallStatus = z.enum(CHAT_TOOL_CALL_STATUSES);
 export type ChatToolCallStatus = z.infer<typeof ChatToolCallStatus>;
 export const ChatRoundDto = z.object({
+  reasoningMs: z.number().int().nonnegative().optional(),
   text: z.string(),
   reasoning: z.string(),
   tokensIn: z.number().int().nonnegative().optional(),

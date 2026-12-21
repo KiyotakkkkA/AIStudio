@@ -79,7 +79,6 @@ export default function ChatMessage({
   status = "Обработка запроса",
   since = null,
   usage,
-  durationMs = 0,
   completedAt,
   toolCalls = [],
   renderToolItems,
@@ -105,7 +104,6 @@ export default function ChatMessage({
   readonly status?: string;
   readonly since?: number | null;
   readonly usage?: string;
-  readonly durationMs?: number;
   readonly completedAt?: number;
   readonly toolCalls?: readonly ChatToolCallDto[];
   readonly renderToolItems: (calls: readonly ChatToolCallDto[]) => ReactNode;
@@ -185,7 +183,6 @@ export default function ChatMessage({
       rounds={rounds}
       toolCalls={toolCalls}
       generating={generating}
-      durationMs={durationMs}
       renderToolItems={renderToolItems}
       renderText={(text, last) =>
         messageId === undefined || generating ? (

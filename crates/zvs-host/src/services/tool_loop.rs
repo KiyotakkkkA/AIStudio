@@ -463,6 +463,7 @@ impl ToolLoop<'_> {
             out.rounds.push(ChatRoundDto {
                 text: output.text.clone(),
                 reasoning: output.reasoning.clone(),
+                reasoning_ms: output.reasoning_ms,
                 tokens_in: Some(round_in),
                 tokens_out: Some(round_out),
                 estimated,

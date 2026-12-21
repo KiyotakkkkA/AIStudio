@@ -2124,7 +2124,22 @@ impl PlainNode for PrepareNode {
     }
 }
 
+#[derive(Default)]
+struct ReasoningTimer {
+    start: Option<std::time::Instant>,
+    elapsed: std::time::Duration,
+}
+
+impl ReasoningTimer {
+    fn stop(&mut self) {
+        if let Some(start) = self.start.take() {
+            self.elapsed += start.elapsed();
+        }
+    }
+}
+
 pub(crate) struct RoundOutput {
+    pub(crate) reasoning_ms: Option<u64>,
     pub(crate) text: String,
     pub(crate) reasoning: String,
     pub(crate) tool_calls: Vec<ToolCall>,
@@ -2166,7 +2181,9 @@ impl GenerateChatNode {
         before: &str,
         reconnect: &mut Option<(&super::AccountService, &str)>,
     ) -> Result<RoundOutput, AppError> {
+        let mut timer = ReasoningTimer::default();
         let mut output = RoundOutput {
+            reasoning_ms: None,
             text: String::new(),
             reasoning: String::new(),
             tool_calls: Vec::new(),
@@ -2203,6 +2220,7 @@ impl GenerateChatNode {
                     if excluded.contains(&call.name.as_str())
                         && !request.tools.iter().any(|tool| tool.name == call.name) =>
                 {
+                    timer.stop();
                     context.emit(HostEventDraft::Log {
                         line: log_line(&[
                             ("message", json!(VENDOR_TOOL_SKIPPED)),
@@ -2211,6 +2229,7 @@ impl GenerateChatNode {
                     })?;
                 }
                 TextDelta::ToolCall(call) => {
+                    timer.stop();
                     let id = if call.id.is_empty() {
                         format!("call_{}", output.tool_calls.len() + 1)
                     } else {
@@ -2225,6 +2244,7 @@ impl GenerateChatNode {
                     text,
                     kind: DeltaKind::Reasoning,
                 } => {
+                    timer.start.get_or_insert_with(std::time::Instant::now);
                     output.reasoning.push_str(&text);
                     context.emit(HostEventDraft::Token {
                         delta: text,
@@ -2235,6 +2255,7 @@ impl GenerateChatNode {
                     text,
                     kind: DeltaKind::Text,
                 } => {
+                    timer.stop();
                     if output.text.is_empty() && !before.is_empty() && !before.ends_with('\n') {
                         output.text.push_str("\n\n");
                         context.emit(HostEventDraft::Token {
@@ -2249,6 +2270,11 @@ impl GenerateChatNode {
                     })?;
                 }
             }
+        }
+        timer.stop();
+        if !output.reasoning.trim().is_empty() {
+            output.reasoning_ms =
+                Some(u64::try_from(timer.elapsed.as_millis()).unwrap_or(u64::MAX));
         }
         Ok(output)
     }

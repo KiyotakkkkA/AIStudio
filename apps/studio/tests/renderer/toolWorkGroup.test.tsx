@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { ChatToolCallDto } from "@zvs/shared";
+import { type ChatRoundDto, ChatToolCallDto } from "@zvs/shared";
 import { StoreContext } from "../../src/renderer/stores/StoreContext";
 import type { RootStore } from "../../src/renderer/stores/RootStore";
+import { PIPELINE_LABEL } from "../../src/renderer/features/chat/Pipeline";
+import { durationLabel } from "../../src/renderer/features/chat/processCopy";
 import ChatMessage from "../../src/renderer/features/chat/ChatMessage";
 import { ToolCallItems } from "../../src/renderer/features/chat/ChatToolCalls";
 import { TOOL_CALLS_LABEL } from "../../src/renderer/features/chat/toolCallCopy";
@@ -31,7 +33,7 @@ const call = (extra: Partial<ChatToolCallDto> = {}) =>
 
 function renderMessage(props: {
   readonly generating?: boolean;
-  readonly durationMs?: number;
+  readonly rounds?: ChatRoundDto[];
   readonly toolCalls?: ChatToolCallDto[];
   readonly completedAt?: number;
 }) {
@@ -41,7 +43,8 @@ function renderMessage(props: {
         content="Готово."
         stores={[]}
         toolCalls={props.toolCalls ?? [call()]}
-        durationMs={props.durationMs ?? 240_000}
+        rounds={props.rounds}
+        reasoning={props.rounds?.map((round) => round.reasoning).join("")}
         completedAt={props.completedAt}
         renderToolItems={(calls) => <ToolCallItems calls={calls} />}
         generating={props.generating ?? false}
@@ -62,7 +65,7 @@ test("worked duration formats milliseconds, seconds and minutes", () => {
 
 test("a finished answer folds its tool calls into a collapsed work group", () => {
   renderMessage({});
-  const toggle = screen.getByRole("button", { name: workGroupLabel(240_000, 1) });
+  const toggle = screen.getByRole("button", { name: workGroupLabel(200_000, 1) });
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByRole("list", { name: TOOL_CALLS_LABEL })).toBeNull();
 
@@ -71,17 +74,33 @@ test("a finished answer folds its tool calls into a collapsed work group", () =>
   expect(screen.getByRole("list", { name: TOOL_CALLS_LABEL })).toBeTruthy();
 });
 
-test("work duration uses elapsed generation time rather than summed tool execution", () => {
+test("each group includes its own reasoning and calls up to the next visible text", () => {
   renderMessage({
-    durationMs: 250_000,
-    toolCalls: [call(), call({ id: "call_2" })],
+    rounds: [
+      { text: "", reasoning: "A", reasoningMs: 1500, estimated: false },
+      { text: "", reasoning: "", estimated: false },
+      { text: "Готово", reasoning: "B", reasoningMs: 2500, estimated: false },
+      { text: ".", reasoning: "C", reasoningMs: 300, estimated: false },
+    ],
+    toolCalls: [
+      call(),
+      call({ id: "call_2", round: 1, durationMs: 50_000 }),
+      call({ id: "call_3", round: 2, durationMs: 500 }),
+    ],
   });
-  expect(screen.getByRole("button", { name: workGroupLabel(250_000, 2) })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: workGroupLabel(400_000, 2) })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: workGroupLabel(254_000, 2) }));
+  const first = within(screen.getByRole("list", { name: PIPELINE_LABEL }));
+  expect(first.getByText(durationLabel(1500))).toBeTruthy();
+  expect(first.getByText(durationLabel(2500))).toBeTruthy();
+  expect(first.queryByText(durationLabel(300))).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: workGroupLabel(254_000, 2) }));
+  fireEvent.click(screen.getByRole("button", { name: workGroupLabel(800, 1) }));
+  const second = within(screen.getByRole("list", { name: PIPELINE_LABEL }));
+  expect(second.getByText(durationLabel(300))).toBeTruthy();
 });
 
-test("missing generation timing does not fall back to tool execution time", () => {
-  renderMessage({ durationMs: 0 });
+test("a group without tool timing shows its call count", () => {
+  renderMessage({ toolCalls: [call({ durationMs: 0 })] });
   expect(screen.getByRole("button", { name: workGroupLabel(0, 1) })).toBeTruthy();
 });
 
