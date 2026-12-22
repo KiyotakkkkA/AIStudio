@@ -52,7 +52,13 @@ export default function PreviewLightbox({
           >
             {children}
             <span className="absolute -top-2.5 -right-2.5">
-              <IconButton size="sm" path={mdiClose} label={closeLabel} onClick={close} />
+              <IconButton
+                size="sm"
+                tooltip="top-right"
+                path={mdiClose}
+                label={closeLabel}
+                onClick={close}
+              />
             </span>
           </motion.div>
         </motion.div>

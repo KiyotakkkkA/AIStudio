@@ -1,5 +1,5 @@
 import { mdiCheck, mdiContentCopy, mdiCodeTags, mdiGraphOutline, mdiArrowExpandAll } from "@mdi/js";
-import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
+import { ScrollArea, Tooltip } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   CodeView as KitCodeView,
   type CodeViewProps,
@@ -48,19 +48,25 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
   }
 
   const diagram = mermaid && !showCode;
+  const copyLabel = copied ? "Скопировано" : "Копировать код";
+  const copyButton = (
+    <Button tone="ghost" size="sm" aria-label={copyLabel} onClick={() => void copy()}>
+      <Icon path={copied ? mdiCheck : mdiContentCopy} size={15} />
+      <span className="hidden sm:inline">{copied ? "Скопировано" : "Копировать"}</span>
+    </Button>
+  );
   const actions = (
     <div className="flex shrink-0 items-center gap-1">
-      <Button
-        tone="ghost"
-        size="sm"
-        aria-label={copied ? "Скопировано" : "Копировать код"}
-        onClick={() => void copy()}
-      >
-        <Icon path={copied ? mdiCheck : mdiContentCopy} size={15} />
-        <span className="hidden sm:inline">{copied ? "Скопировано" : "Копировать"}</span>
-      </Button>
+      {expanded ? (
+        <Tooltip placement="top-right" label={copyLabel}>
+          {copyButton}
+        </Tooltip>
+      ) : (
+        copyButton
+      )}
       {mermaid && (
         <IconButton
+          tooltip={expanded ? "top-right" : "top-center"}
           label={diagram ? "Показать код" : "Показать диаграмму"}
           path={diagram ? mdiCodeTags : mdiGraphOutline}
           onClick={() => setShowCode(!showCode)}
