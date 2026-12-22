@@ -59,6 +59,7 @@ function FolderGrantList() {
   return (
     <EntityListPanel
       heading={FOLDERS_TAB}
+      scroll={false}
       search={{
         value: permissions.query,
         label: "Поиск папок",

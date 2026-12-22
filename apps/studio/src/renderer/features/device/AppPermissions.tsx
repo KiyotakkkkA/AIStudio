@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea, InputCheckBox } from "@kiyotakkkka/zvs-uikit-lib";
 import {
-  mdiArrowLeft,
   mdiApplicationOutline,
   mdiCalendarOutline,
   mdiClockOutline,
@@ -47,8 +46,6 @@ import {
   REVOKE_TITLE,
   appRevokeConsequence,
 } from "./deviceCopy";
-
-import { BACK } from "../browser/browserDataCopy";
 
 const RevokeButton = observer(function RevokeButton({ grant }: { readonly grant: AppGrantDto }) {
   const { devicePermissions: store } = useStore();
@@ -231,11 +228,7 @@ const AppDetail = observer(function AppDetail({ group }: { readonly group: AppPe
   );
 });
 
-export default observer(function AppPermissions({
-  onBack,
-}: {
-  readonly onBack?: (() => void) | undefined;
-}) {
+export default observer(function AppPermissions({ onBack }: { readonly onBack: () => void }) {
   const { devicePermissions: store } = useStore();
   useEffect(() => {
     void store.load();
@@ -246,28 +239,20 @@ export default observer(function AppPermissions({
       {store.selectedGroup !== null ? (
         <AppDetail group={store.selectedGroup} />
       ) : (
-        <PreferenceContainer
+        <SettingsSubPage
           title={APP_PERMISSIONS_TITLE}
           hint={APP_PERMISSIONS_HINT}
-          bare
-          action={
-            <div className="flex items-center gap-2">
-              <Button
-                tone="secondary"
-                size="sm"
-                disabled={store.busy || store.draftPath !== null}
-                onClick={() => void store.pickApp()}
-              >
-                <Icon path={mdiPlus} size={14} />
-                {APP_ADD}
-              </Button>
-              {onBack === undefined ? null : (
-                <Button tone="secondary" size="sm" onClick={onBack}>
-                  <Icon path={mdiArrowLeft} size={14} />
-                  {BACK}
-                </Button>
-              )}
-            </div>
+          onBack={onBack}
+          actions={
+            <Button
+              tone="secondary"
+              size="sm"
+              disabled={store.busy || store.draftPath !== null}
+              onClick={() => void store.pickApp()}
+            >
+              <Icon path={mdiPlus} size={14} />
+              {APP_ADD}
+            </Button>
           }
         >
           <AddPermission />
@@ -328,7 +313,7 @@ export default observer(function AppPermissions({
               </ScrollArea>
             </PreferenceContainer>
           ))}
-        </PreferenceContainer>
+        </SettingsSubPage>
       )}
     </>
   );

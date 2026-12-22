@@ -7,12 +7,14 @@ export default function SettingsSubPage({
   hint,
   onBack,
   backDisabled = false,
+  actions,
   children,
 }: {
   readonly title: string;
   readonly hint: string;
   readonly onBack: () => void;
   readonly backDisabled?: boolean;
+  readonly actions?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
@@ -29,6 +31,7 @@ export default function SettingsSubPage({
           <h3 className="m-0 text-[14px] font-semibold text-main-50">{title}</h3>
           <p className="m-0 text-[12px] text-main-500">{hint}</p>
         </div>
+        {actions === undefined ? null : <div className="flex flex-none gap-2">{actions}</div>}
       </div>
       {children}
     </section>

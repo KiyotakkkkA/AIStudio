@@ -36,7 +36,8 @@ import {
   PASSWORDS_LABEL,
 } from "./browserDataCopy";
 
-export type BrowserPage = "main" | "downloads" | "history" | "bookmarks" | "import" | "extensions";
+export type BrowserPage =
+  "main" | "sites" | "downloads" | "history" | "bookmarks" | "import" | "extensions";
 
 export const ClearDataRow = observer(function ClearDataRow() {
   const { browserSettings } = useStore();

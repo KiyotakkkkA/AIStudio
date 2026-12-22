@@ -108,6 +108,12 @@ import SettingRow from "./SettingRow";
 import StorageResetRow from "./StorageResetRow";
 import SettingsSubPage from "./SettingsSubPage";
 import DevicePreferences from "../device/DevicePreferences";
+import FolderPermissions from "../permissions/FolderPermissions";
+import {
+  FOLDER_PERMISSIONS_HINT,
+  FOLDER_PERMISSIONS_ID,
+  FOLDER_PERMISSIONS_TITLE,
+} from "../permissions/permissionsPresentation";
 import BrowserPreferences from "../browser/BrowserPreferences";
 import ThemePalettes from "./ThemePalettes";
 import ComponentsTab from "../toolchain/ComponentsTab";
@@ -619,7 +625,9 @@ const AssistantRows = observer(function AssistantRows({
 });
 
 const GeneralSection = observer(function GeneralSection() {
-  const [page, setPage] = useState<"main" | "judge" | "subagents" | "summarizer">("main");
+  const [page, setPage] = useState<
+    "main" | "folders" | "rules" | "judge" | "subagents" | "summarizer"
+  >("main");
   const { appSettings, profile, execPolicy, subagents, assistant } = useStore();
   useEffect(() => {
     void appSettings.load();
@@ -628,6 +636,13 @@ const GeneralSection = observer(function GeneralSection() {
     void subagents.load();
     void assistant.load();
   }, [appSettings, profile, execPolicy, subagents, assistant]);
+  if (page === "folders") return <FolderPermissions onBack={() => setPage("main")} />;
+  if (page === "rules")
+    return (
+      <SettingsSubPage title={RULES_ROW.label} hint={RULES_ROW.hint} onBack={() => setPage("main")}>
+        <RuleList store={execPolicy} />
+      </SettingsSubPage>
+    );
   if (page === "summarizer")
     return (
       <SettingsSubPage
@@ -665,11 +680,6 @@ const GeneralSection = observer(function GeneralSection() {
         <PreferenceContainer title={JUDGE_ROW.label}>
           <JudgeModelRow />
         </PreferenceContainer>
-        <PreferenceContainer title={RULES_ROW.label}>
-          <SettingRow id={RULES_ROW.key} label={RULES_ROW.label} hint={RULES_ROW.hint} stacked>
-            <RuleList store={execPolicy} />
-          </SettingRow>
-        </PreferenceContainer>
       </SettingsSubPage>
     );
   return (
@@ -682,6 +692,22 @@ const GeneralSection = observer(function GeneralSection() {
       <PreferenceContainer title={ASSISTANT_SECTION_TITLE}>
         <ToolCallsRow />
         <ToggleSettingRow row={SANDBOX_ROW} />
+        <SettingRow
+          id={FOLDER_PERMISSIONS_ID}
+          label={FOLDER_PERMISSIONS_TITLE}
+          hint={FOLDER_PERMISSIONS_HINT}
+        >
+          <Button tone="primary" size="sm" onClick={() => setPage("folders")}>
+            <Icon path={mdiTune} />
+            {SETTINGS_MANAGE}
+          </Button>
+        </SettingRow>
+        <SettingRow id={RULES_ROW.key} label={RULES_ROW.label} hint={RULES_ROW.hint}>
+          <Button tone="primary" size="sm" onClick={() => setPage("rules")}>
+            <Icon path={mdiTune} />
+            {SETTINGS_MANAGE}
+          </Button>
+        </SettingRow>
         <SettingRow id={JUDGE_ROW.key} label={JUDGE_ROW.label} hint={JUDGE_ROW.hint}>
           <Button tone="primary" size="sm" onClick={() => setPage("judge")}>
             <Icon path={mdiTune} />

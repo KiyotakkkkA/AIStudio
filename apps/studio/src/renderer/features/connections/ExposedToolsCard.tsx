@@ -5,7 +5,7 @@ import Toggle from "../../ui/atoms/Toggle";
 import Icon from "../../ui/atoms/Icon";
 import type ConnectionStore from "./ConnectionStore";
 import Disclosure from "../../ui/molecules/Disclosure";
-import TierPicker from "./TierPicker";
+import ToolTierButton from "../permissions/ToolTierButton";
 
 function ExposedToolsCard({ store }: { readonly store: ConnectionStore }) {
   const rows = store.toolRows;
@@ -68,8 +68,9 @@ function ExposedToolsCard({ store }: { readonly store: ConnectionStore }) {
                   {tool === null ? (
                     <Chip>не в реестре</Chip>
                   ) : (
-                    <TierPicker
+                    <ToolTierButton
                       tier={tool.tier}
+                      toolName={tool.key}
                       disabled={busy}
                       onChange={(tier) => {
                         void store.setToolTier(tool.id, tier);

@@ -9,7 +9,6 @@ import {
   mdiKeyOutline,
   mdiLayersOutline,
   mdiPowerPlugOutline,
-  mdiShieldCheckOutline,
   mdiToyBrickOutline,
   mdiTrayArrowDown,
   mdiCogOutline,
@@ -66,12 +65,6 @@ const NAV_GROUPS: readonly NavGroupModel[] = [
     label: "Система",
     items: [
       { id: "downloads", label: "Загрузки", icon: mdiTrayArrowDown, path: ROUTES.downloads },
-      {
-        id: "permissions",
-        label: "Доступ",
-        icon: mdiShieldCheckOutline,
-        path: ROUTES.permissions,
-      },
       { id: "settings", label: "Параметры", icon: mdiCogOutline, path: ROUTES.settings },
     ],
   },

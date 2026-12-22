@@ -9,8 +9,8 @@ export const ALWAYS_THESE_FILES = `${SCOPE_ALWAYS} для этих файлов`
 
 export const RULES_ROW = {
   key: "execPolicy.rules",
-  label: "Правила",
-  hint: "Постоянные разрешения, данные в ходе работы в приложении",
+  label: "Разрешения на действия",
+  hint: "Сохранённые правила для запуска команд и изменения файлов.",
 } as const;
 
 export const RULES_EMPTY = `Правил нет. Постоянные разрешения создаются при выборе «${SCOPE_ALWAYS}».`;

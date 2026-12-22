@@ -1,7 +1,7 @@
 import { observer } from "mobx-react-lite";
 import { mdiDevices, mdiTune } from "@mdi/js";
 import { useStore } from "../../stores/useStore";
-import { useAppNavigation } from "../../hooks/useAppNavigation";
+import { useState } from "react";
 import Button from "../../ui/atoms/buttons/Button";
 import Icon from "../../ui/atoms/Icon";
 import Toggle from "../../ui/atoms/Toggle";
@@ -9,7 +9,7 @@ import Alert from "../../ui/molecules/Alert";
 import PreferenceContainer from "../../ui/molecules/PreferenceContainer";
 import SettingRow from "../preferences/SettingRow";
 import { SETTINGS_MANAGE, TOGGLE_OFF, TOGGLE_ON } from "../preferences/preferencesPresentation";
-import { DEVICE_APP_ACCESS_URL } from "../access/accessNavigation";
+import AppPermissions from "./AppPermissions";
 import {
   APP_PERMISSIONS_HINT,
   APP_PERMISSIONS_ID,
@@ -22,8 +22,18 @@ import {
 
 function DevicePreferences() {
   const { appSettings, devicePermissions } = useStore();
-  const navigation = useAppNavigation();
+  const [managingApps, setManagingApps] = useState(false);
   const enabled = appSettings.values[DEVICE_ENABLED_ID];
+  if (managingApps) {
+    return (
+      <AppPermissions
+        onBack={() => {
+          devicePermissions.cancelAdding();
+          setManagingApps(false);
+        }}
+      />
+    );
+  }
   return (
     <div className="flex flex-col gap-4">
       <PreferenceContainer title={DEVICE_MAIN_TITLE}>
@@ -59,7 +69,7 @@ function DevicePreferences() {
             onClick={() => {
               devicePermissions.select(null);
               devicePermissions.cancelAdding();
-              navigation.go(DEVICE_APP_ACCESS_URL);
+              setManagingApps(true);
             }}
           >
             <Icon path={mdiTune} />

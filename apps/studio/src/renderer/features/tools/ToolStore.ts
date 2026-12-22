@@ -59,6 +59,11 @@ export default class ToolStore {
     );
   }
 
+  async listAccess() {
+    const access = await this.ipc.call("access.list", undefined);
+    return access.tools;
+  }
+
   get filter(): ToolFilter {
     return { source: this.source, tier: this.tier, query: this.query };
   }

@@ -64,7 +64,12 @@ import {
   HISTORY_ID,
   HISTORY_LABEL,
 } from "../browser/browserLibraryCopy";
+import { RULES_ROW } from "../execPolicy/rulesCopy";
 import { EXTENSIONS_ID, EXTENSIONS_LABEL } from "../browser/browserExtensionsCopy";
+import {
+  FOLDER_PERMISSIONS_ID,
+  FOLDER_PERMISSIONS_TITLE,
+} from "../permissions/permissionsPresentation";
 import {
   APP_ROW_LABELS,
   BACKGROUND_BLUR_LABEL,
@@ -122,6 +127,8 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   ...GENERAL_ROWS.map((row) => ({ id: row.key, section: "general" as const, label: row.label })),
   { id: TOOL_CALLS_ROW.key, section: "general", label: TOOL_CALLS_ROW.label },
   { id: SANDBOX_ROW.key, section: "general", label: SANDBOX_ROW.label },
+  { id: FOLDER_PERMISSIONS_ID, section: "general", label: FOLDER_PERMISSIONS_TITLE },
+  { id: RULES_ROW.key, section: "general", label: RULES_ROW.label },
   { id: JUDGE_ROW.key, section: "general", label: JUDGE_ROW.label },
   { id: SUMMARIZER_ROW.key, section: "general", label: SUMMARIZER_ROW.label },
   {

@@ -4,7 +4,9 @@ import { plural } from "../connections/connectionPresentation";
 import { formatLastUsed } from "../tools/toolPresentation";
 import { SCOPE_ALWAYS, SCOPE_CONVERSATION } from "../access/accessCopy";
 
-export const PAGE_TITLE = "Доступ";
+export const FOLDER_PERMISSIONS_ID = "assistant.folderPermissions";
+export const FOLDER_PERMISSIONS_TITLE = "Разрешения рабочих папок";
+export const FOLDER_PERMISSIONS_HINT = "Просмотр и отзыв разрешений на доступ к рабочим папкам.";
 export const FOLDERS_TAB = "Папки";
 export const ALWAYS_SECTION = "Постоянные";
 export const DIALOG_SECTION = "В диалогах";

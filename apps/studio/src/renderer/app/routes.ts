@@ -14,7 +14,6 @@ export const ROUTES = {
   tasks: "/tasks",
   downloads: "/downloads",
   runs: "/runs",
-  permissions: "/permissions",
   settings: "/settings",
   profile: "/profile",
 } as const;

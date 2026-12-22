@@ -245,7 +245,6 @@ export function fontSizeLabel(size: FontSize): string {
 export const FONT_SIZE_OPTIONS = FONT_SIZES.map((size) => ({
   value: String(size),
   label: String(size),
-  icon: mdiFormatSize,
 }));
 
 export interface InfoRow {

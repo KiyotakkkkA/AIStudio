@@ -8,9 +8,8 @@ import Alert from "../../ui/molecules/Alert";
 import PreferenceContainer from "../../ui/molecules/PreferenceContainer";
 import { useStore } from "../../stores/useStore";
 import SettingRow from "../preferences/SettingRow";
-import { useAppNavigation } from "../../hooks/useAppNavigation";
 import { SITES_HINT, SITES_ID, SITES_TITLE } from "./browserSitesCopy";
-import { BROWSER_SITE_ACCESS_URL } from "../access/accessNavigation";
+import SitePermissions from "./SitePermissions";
 import DownloadHistory from "./DownloadHistory";
 import BrowserExtensionsPage, { ExtensionsBlock } from "./BrowserExtensionsPage";
 import { BookmarksPage, HistoryPage, ImportPage } from "./BrowserLibraryPages";
@@ -46,10 +45,13 @@ import {
   WEB_LINKS_LABEL,
 } from "./browserSettingsCopy";
 
-const BrowserSwitch = observer(function BrowserSwitch() {
+const BrowserSwitch = observer(function BrowserSwitch({
+  onManageSites,
+}: {
+  readonly onManageSites: () => void;
+}) {
   const { browserSettings, ui } = useStore();
   const enabled = browserSettings.enabled;
-  const navigation = useAppNavigation();
   return (
     <PreferenceContainer title={BROWSER_MAIN_TITLE}>
       <div
@@ -74,7 +76,7 @@ const BrowserSwitch = observer(function BrowserSwitch() {
         />
       </div>
       <SettingRow id={SITES_ID} label={SITES_TITLE} hint={SITES_HINT}>
-        <Button tone="primary" size="sm" onClick={() => navigation.go(BROWSER_SITE_ACCESS_URL)}>
+        <Button tone="primary" size="sm" onClick={onManageSites}>
           <Icon path={mdiTune} />
           {MANAGE}
         </Button>
@@ -161,6 +163,7 @@ export default observer(function BrowserPreferences() {
     void browserSettings.load();
   }, [browserSettings]);
   const back = () => setPage("main");
+  if (page === "sites") return <SitePermissions onBack={back} />;
   if (page === "downloads") return <DownloadHistory onBack={back} />;
   if (page === "history") return <HistoryPage onBack={back} />;
   if (page === "bookmarks") return <BookmarksPage onBack={back} />;
@@ -171,7 +174,7 @@ export default observer(function BrowserPreferences() {
       {browserSettings.error === null ? null : (
         <Alert onDismiss={browserSettings.dismissError}>{browserSettings.error}</Alert>
       )}
-      <BrowserSwitch />
+      <BrowserSwitch onManageSites={() => setPage("sites")} />
       <GeneralBlock onManage={setPage} />
       <AutofillBlock />
       <ExtensionsBlock onManage={setPage} />

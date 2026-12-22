@@ -5,7 +5,6 @@ import { useEffect } from "react";
 import TextInput from "../../ui/atoms/TextInput";
 import PageHeader from "../../ui/organisms/PageHeader";
 import { useStore } from "../../stores/useStore";
-import ToolDetailRail from "./ToolDetailRail";
 import ToolFilterRail, { ToolFilters } from "./ToolFilterRail";
 import ToolTable from "./ToolTable";
 import Alert from "../../ui/molecules/Alert";
@@ -49,7 +48,6 @@ function ToolsWorkspace() {
       <ScrollArea orientation="horizontal" className="flex min-h-0 flex-1">
         <ToolFilterRail store={store} />
         <ToolTable store={store} />
-        <ToolDetailRail store={store} />
       </ScrollArea>
     </div>
   );

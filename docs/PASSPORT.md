@@ -1088,8 +1088,8 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   `kind: "folder"` approval per call for all uncovered folders, answered «Один раз», «В этом
   диалоге», «Всегда» or «Запретить»; a timeout or a closed modal denies and the call fails
   with `PermissionDenied`. Binding an uncovered folder asks with the two stored scopes only.
-  Revoking a grant on the «Доступ» page keeps bindings; the chat then reports
-  `workingFolderAccess: "missing"`.
+  Revoking a grant in «Взаимодействие с ассистентом → Разрешения рабочих папок» keeps bindings;
+  the chat then reports `workingFolderAccess: "missing"`.
 - **One grant store** (TASK_082). Stored grants of every kind live in `access_grant`
   (`resource_kind` `folder | site | app | tool`, `resource`, `action`, `decision`
   `allow | ask | block`, `scope` `conversation | always`, `owner`, `granted_by`
@@ -1103,11 +1103,11 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   views over the table, so `folders.*`, `browserSites.*`, `computer.grants` and
   `computer.revoke` keep their DTOs. Every approval uses one scope vocabulary, «Один раз», «В этом диалоге», «Всегда»
   (`features/access/accessCopy.ts`).
-- **«Доступ» page** (System group, replaces «Разрешения»). `access.list` returns the mode and
-  the judge, folder, site and app grants, tool tier rows and user rules in one `AccessListDto`.
-  Tabs «Папки», «Сайты», «Приложения», «Инструменты», «Правила»; folders, sites, apps and rules
-  are revoked there through their own channels. Tool tiers are shown read-only with a link to
-  «Инструменты», which stays the place that edits them.
+- **Permission views.** Folder, site, app and action permissions are managed in their respective
+  settings subpages. The «Инструменты» page edits tool settings and shows effective tiers by
+  scope in the popover attached to each tool row. The permission button cycles through tiers
+  without opening the popover. The summary reads the tool tier rows from `access.list`, whose
+  `AccessListDto` also includes the mode, judge, folder, site and app grants and user rules.
 - **Forbidden folders** are refused outright, with no request, both as targets and as
   working folders: drive roots, `%WINDIR%`, `Program Files`, `Program Files (x86)`,
   `%ProgramData%`, the bare user profile root (its subfolders are allowed), every app folder
@@ -1459,7 +1459,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   the host writes gets a keyed BLAKE3 MAC beside it (`<pack>.mac`); the key is generated once
   and kept sealed by the OS keychain in the `exec.policy.packKey` setting. A pack whose MAC is
   missing or does not match loads without its `allow` rules (its `deny`, `ask` and `review`
-  still apply), is logged, and is flagged in the «Правила» list under the judge settings,
+  still apply), is logged, and is flagged in «Взаимодействие с ассистентом → Разрешения на действия»,
   where the person may confirm it (which writes the MAC) or remove single rules. Removing a
   rule from a signed pack re-signs it; from an unsigned pack it does not. A new rule never
   signs an unconfirmed `user.json`: the old file is set aside as `user.unconfirmed.json`
@@ -1919,7 +1919,7 @@ exceed what Tools allows, only narrow it.
 > Implementation (TASK_046, 2026-10-26; site rules 2026-11-06). `zvs-host/src/browser/`:
 > `grants.rs` stores site rules (origin × action × decision; the default row's origin is `*`)
 > and is the one place a decision is made. Since TASK_082 they are `site` rows of
-> `access_grant` (§14, *One grant store*) and are also listed on the «Доступ» page. Migration
+> `access_grant` (§14, *One grant store*). Migration
 > 0040 turned every `browser_grant` row into an `allow` rule and dropped that table. The agent
 > panel can grant only click and type. A node's requirement takes the origin of the element, of
 > the address being opened, or of the current page. A node's `permission_for` passes the resolved tier as the minimum to
@@ -2113,8 +2113,8 @@ resolution.
   front. It is answered through `computer.answer` with `once` (this generation: kept in memory
   for the run, held by `AccessGrants`), `conversation` or `always` (`app` rows of
   `access_grant`, §14 *One grant store*; the path and icon are in `detail`), or `deny`.
-  «Параметры → Устройство → Разрешения приложений» and the «Доступ» page list and revoke stored
-  grants (`computer.grants`, `computer.revoke`).
+  The «Параметры → Устройство → Разрешения приложений» subpage lists and revokes stored grants
+  (`computer.grants`, `computer.revoke`).
 - **Floor, refused in every mode:** windows of the app itself (by process id), credential
   prompts and password managers (`policy::FORBIDDEN_APPS`), typing into a password field
   (checked by the sidecar against the focused element just before input).
