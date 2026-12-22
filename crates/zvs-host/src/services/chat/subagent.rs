@@ -42,7 +42,7 @@ use crate::skills::SkillTurn;
 
 pub const AGENT_DELEGATE: &str = "agent.delegate";
 pub const DELEGATE_NAME: &str = "delegate_task";
-pub const DELEGATE_DESCRIPTION: &str = "Поручить задачу субагенту: он работает в своём контексте с инструментами диалога и возвращает отчёт. explore — чтение и поиск, параллельно; general — также правка файлов и команды, по одному.";
+pub const DELEGATE_DESCRIPTION: &str = "Delegate a task to a subagent that works in its own context with conversation tools and returns a report. explore supports reading and searching in parallel; general also supports file editing and commands, one at a time.";
 pub const SUBAGENT_NODE: &str = "subagent.run";
 pub const SUBAGENT_NODE_ID: &str = "agent";
 pub const REPORT_TAG: &str = "subagent-report";
@@ -320,14 +320,14 @@ pub fn delegate_parameters() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "allowedMcpServers": {"type":"array", "items":{"type":"string"}, "description":"Идентификаторы доступных серверов MCP. Пустой список отключает все серверы MCP."},
-            "allowedTools": {"type":"array", "items":{"type":"string"}, "description":"Только перечисленные инструменты из доступных в этом режиме. Пустой список отключает инструменты."},
-            "maxCalls": {"type":"integer","minimum":1, "description":"Максимум вызовов инструментов в пределах общего лимита"},
-            "maxMinutes": {"type":"integer","minimum":1, "description":"Лимит времени в минутах"},
-            "maxTokens": {"type":"integer","minimum":1, "description":"Лимит токенов"},
-            "task": { "type": "string", "description": "Задача со всем нужным для неё" },
+            "allowedMcpServers": {"type":"array", "items":{"type":"string"}, "description":"IDs of available MCP servers. An empty list disables all MCP servers."},
+            "allowedTools": {"type":"array", "items":{"type":"string"}, "description":"Only the listed tools available in this mode. An empty list disables tools."},
+            "maxCalls": {"type":"integer","minimum":1, "description":"Maximum tool calls within the overall limit"},
+            "maxMinutes": {"type":"integer","minimum":1, "description":"Time limit in minutes"},
+            "maxTokens": {"type":"integer","minimum":1, "description":"Token limit"},
+            "task": { "type": "string", "description": "Task with everything needed to complete it" },
             "preset": { "type": "string", "enum": ["explore", "general"] },
-            "context": { "type": "string", "description": "Сведения из диалога" }
+            "context": { "type": "string", "description": "Context from the conversation" }
         },
         "required": ["task", "preset"]
     })

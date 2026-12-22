@@ -105,13 +105,13 @@ pub struct SkillSaveFile {
 #[serde(rename_all = "camelCase")]
 pub struct SkillSaveInput {
     #[schemars(
-        description = "Идентификатор: строчные латинские буквы, цифры и дефисы, например release-notes"
+        description = "Identifier: lowercase Latin letters, digits and hyphens, for example release-notes"
     )]
     pub key: String,
     #[schemars(description = "Skill name shown to the user")]
     pub name: String,
     #[schemars(
-        description = "Что делает навык и в каких запросах он нужен; по этому тексту навык выбирается"
+        description = "What the skill does and which requests need it; this text is used to select the skill"
     )]
     pub description: String,
     #[schemars(description = "Skill instructions in Markdown, without the frontmatter block")]
@@ -124,18 +124,16 @@ pub struct SkillSaveInput {
     pub version: Option<String>,
     #[serde(default)]
     #[schemars(
-        description = "Файлы из references/ или assets/, которые нужны при каждом запросе: их текст передаётся вместе с инструкциями"
+        description = "Files in references/ or assets/ needed for every request; their text is sent with the instructions"
     )]
     pub read_first: Vec<String>,
     #[serde(default)]
     #[schemars(
-        description = "Скрипты и файлы, которые нужно прочитать до их запуска, например {\"scripts/build.py\": [\"references/format.md\"]}"
+        description = "Scripts and files to read before running them, for example {\"scripts/build.py\": [\"references/format.md\"]}"
     )]
     pub requires: BTreeMap<String, Vec<String>>,
     #[serde(default)]
-    #[schemars(
-        description = "true — перезаписать навык пользователя с тем же идентификатором целиком"
-    )]
+    #[schemars(description = "true replaces the entire user skill with the same identifier")]
     pub replace: bool,
 }
 

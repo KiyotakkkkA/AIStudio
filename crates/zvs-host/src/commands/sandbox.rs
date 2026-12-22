@@ -6,13 +6,54 @@ use crate::services::SettingService;
 use crate::toolchain::LaunchSpec;
 
 pub const SETTING: &str = "app.sandbox";
+pub const READ_ONLY_MODE: &str = "read-only";
+pub const WORKSPACE_WRITE_MODE: &str = "workspace-write";
+pub const NATIVE_MODE: &str = "native";
 pub const OUTSIDE: &str = "Разовый запуск вне песочницы с правами пользователя Windows";
 const UNAVAILABLE: &str = "Не удалось запустить команду в песочнице. Для запуска вне песочницы требуется отдельное разрешение.";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ShellRecoveryOutcome {
+    SandboxUnavailable,
+    SandboxLaunchFailed,
+    Denied,
+}
+
+impl ShellRecoveryOutcome {
+    pub fn guidance(self) -> &'static str {
+        match self {
+            Self::SandboxUnavailable | Self::SandboxLaunchFailed => {
+                "The sandbox could not start. Do not retry unchanged or run outside it automatically; use another permitted tool or explain the limitation to the user."
+            }
+            Self::Denied => {
+                "The request was denied. Do not retry unchanged or seek to bypass the denial; explain the limitation to the user."
+            }
+        }
+    }
+
+    pub fn attach(self, error: AppError) -> AppError {
+        error.with_detail("shellRecovery", serde_json::json!({ "outcome": self }))
+    }
+
+    pub fn from_error(error: &AppError) -> Option<Self> {
+        serde_json::from_value(
+            error
+                .details
+                .as_ref()?
+                .get("shellRecovery")?
+                .get("outcome")?
+                .clone(),
+        )
+        .ok()
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Isolation {
     Native,
     Sandbox,
+    WorkspaceWrite,
     Escalated,
 }
 
@@ -21,18 +62,17 @@ impl Isolation {
         let Some(settings) = settings else {
             return Ok(Self::Native);
         };
-        let disabled = settings.get(SETTING)?.is_some_and(|row| row.value == false);
-        Ok(if disabled {
-            Self::Native
-        } else if outside {
-            Self::Escalated
-        } else {
-            Self::Sandbox
+        let mode = settings.get(SETTING)?.map(|row| row.value);
+        Ok(match mode.as_ref() {
+            Some(mode) if mode == false || mode.as_str() == Some(NATIVE_MODE) => Self::Native,
+            _ if outside => Self::Escalated,
+            Some(mode) if mode.as_str() == Some(WORKSPACE_WRITE_MODE) => Self::WorkspaceWrite,
+            _ => Self::Sandbox,
         })
     }
 
     pub fn sandboxed(self) -> bool {
-        self == Self::Sandbox
+        matches!(self, Self::Sandbox | Self::WorkspaceWrite)
     }
     pub fn escalated(self) -> bool {
         self == Self::Escalated
@@ -53,13 +93,24 @@ impl Isolation {
         run: &str,
         work: Option<PathBuf>,
         skill: Option<&PathBuf>,
+        workspace: Option<PathBuf>,
     ) -> Result<LaunchSpec, AppError> {
         if !self.sandboxed() {
             return Ok(spec.clone());
         }
-        let failed = || AppError::new(zvs_contract::AppErrorCode::NativeError, UNAVAILABLE);
+        let failed = || {
+            ShellRecoveryOutcome::SandboxLaunchFailed.attach(AppError::new(
+                zvs_contract::AppErrorCode::NativeError,
+                UNAVAILABLE,
+            ))
+        };
         if !cfg!(windows) {
-            return Err(failed());
+            return Err(
+                ShellRecoveryOutcome::SandboxUnavailable.attach(AppError::new(
+                    zvs_contract::AppErrorCode::NativeError,
+                    UNAVAILABLE,
+                )),
+            );
         }
         let temp = crate::toolchain::process::prepare_scratch(scratch, run)?;
         let data = WorkerRequest {
@@ -67,6 +118,9 @@ impl Isolation {
             temp,
             work,
             skill: skill.cloned(),
+            workspace: (self == Self::WorkspaceWrite)
+                .then_some(workspace)
+                .flatten(),
         };
         let exe = std::env::current_exe().map_err(|_| failed())?;
         Ok(LaunchSpec {
@@ -82,6 +136,34 @@ impl Isolation {
     }
 }
 
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+    use zvs_contract::AppErrorCode;
+
+    #[test]
+    fn recovery_outcomes_round_trip_without_changing_error() {
+        for outcome in [
+            ShellRecoveryOutcome::SandboxUnavailable,
+            ShellRecoveryOutcome::SandboxLaunchFailed,
+            ShellRecoveryOutcome::Denied,
+        ] {
+            let error = outcome.attach(AppError::new(AppErrorCode::NativeError, UNAVAILABLE));
+            assert_eq!(ShellRecoveryOutcome::from_error(&error), Some(outcome));
+            assert_eq!(error.code, AppErrorCode::NativeError);
+            assert_eq!(error.message, UNAVAILABLE);
+            assert!(!outcome.guidance().is_empty());
+        }
+        assert_eq!(
+            ShellRecoveryOutcome::from_error(&AppError::new(
+                AppErrorCode::PermissionDenied,
+                "denied"
+            )),
+            None
+        );
+    }
+}
+
 const FLAG: &str = "--zvs-isolated-command";
 const REQUEST: &str = "ZVS_MXC_REQUEST";
 
@@ -91,6 +173,7 @@ struct WorkerRequest {
     temp: PathBuf,
     work: Option<PathBuf>,
     skill: Option<PathBuf>,
+    workspace: Option<PathBuf>,
 }
 
 #[cfg(windows)]

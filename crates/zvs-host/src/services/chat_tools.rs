@@ -747,6 +747,42 @@ pub fn cap_result(text: &str, limit: usize) -> Capped {
     }
 }
 
+#[test]
+fn process_preview_keeps_status_and_final_diagnostic() {
+    let text = format!("exit code: 1\n{}\nerror: broken 🧪", "noise ".repeat(1000));
+    let capped = cap_process_result(&text, 500);
+    assert!(capped.truncated);
+    assert!(capped.text.starts_with("exit code: 1\n"));
+    assert!(capped.text.ends_with("error: broken 🧪"));
+    assert!(capped.text.encode_utf16().count() <= 500);
+}
+
+pub fn cap_process_result(text: &str, limit: usize) -> Capped {
+    let limit = limit.min(2400);
+    let capped = cap_text(text, limit);
+    if !capped.truncated {
+        return capped;
+    }
+    let (header, body) = text.split_once('\n').unwrap_or(("", text));
+    let marker = "[earlier output omitted]";
+    let Some(room) = limit.checked_sub(header.encode_utf16().count() + marker.len() + 2) else {
+        return capped;
+    };
+    let mut start = body.len();
+    let mut used = 0;
+    for (offset, ch) in body.char_indices().rev() {
+        used += ch.len_utf16();
+        if used > room {
+            break;
+        }
+        start = offset;
+    }
+    Capped {
+        text: format!("{header}\n{marker}\n{}", &body[start..]),
+        truncated: true,
+    }
+}
+
 pub fn cap_text(text: &str, limit: usize) -> Capped {
     let sliced = js_slice(text, limit);
     if sliced.len() == text.len() {

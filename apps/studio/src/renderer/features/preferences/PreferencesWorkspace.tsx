@@ -404,6 +404,24 @@ const ToggleSettingRow = observer(function ToggleSettingRow({
   );
 });
 
+const SandboxSettingRow = observer(function SandboxSettingRow() {
+  const { appSettings } = useStore();
+  const { key, label, hint, options } = SANDBOX_ROW;
+  return (
+    <SettingRow id={key} label={label} hint={hint} error={appSettings.sandboxError}>
+      <SegmentedControl
+        label={label}
+        value={appSettings.sandbox}
+        options={options.map((option) => ({
+          ...option,
+          disabled: !appSettings.loaded || appSettings.sandboxPending,
+        }))}
+        onChange={(mode) => void appSettings.setSandbox(mode)}
+      />
+    </SettingRow>
+  );
+});
+
 const ToolCallsRow = observer(function ToolCallsRow() {
   const { profile } = useStore();
   return (
@@ -691,7 +709,7 @@ const GeneralSection = observer(function GeneralSection() {
       </PreferenceContainer>
       <PreferenceContainer title={ASSISTANT_SECTION_TITLE}>
         <ToolCallsRow />
-        <ToggleSettingRow row={SANDBOX_ROW} />
+        <SandboxSettingRow />
         <SettingRow
           id={FOLDER_PERMISSIONS_ID}
           label={FOLDER_PERMISSIONS_TITLE}

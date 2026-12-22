@@ -174,6 +174,47 @@ async fn a_background_shell_keeps_its_output_and_reports_its_exit_code() {
 }
 
 #[tokio::test]
+async fn a_brief_wait_returns_completed_output_or_leaves_the_same_job_running() {
+    let fixture = fixture(ShellLimits::default());
+    let cancel = tokio_util::sync::CancellationToken::new();
+    for (mode, wait) in [("lines", Duration::from_secs(5)), ("hang", Duration::ZERO)] {
+        let shell = fixture
+            .shells
+            .start(
+                OWNER,
+                &spec(mode),
+                &argv(mode),
+                NOT_STARTED,
+                ShellStart::default(),
+            )
+            .expect("starts");
+        let result = fixture
+            .shells
+            .wait_briefly(OWNER, &shell.id, wait, &cancel)
+            .await
+            .unwrap();
+        if mode == "lines" {
+            let output = result.expect("completed");
+            assert_eq!(output.shell.id, shell.id);
+            assert_eq!(output.shell.exit_code, Some(2));
+            assert!(output.text.contains("one\ntwo\nthree"));
+        } else {
+            assert!(result.is_none());
+            assert!(
+                fixture
+                    .shells
+                    .output(Some(OWNER), &shell.id, None)
+                    .unwrap()
+                    .shell
+                    .status
+                    .running()
+            );
+            fixture.shells.kill(Some(OWNER), &shell.id).await.unwrap();
+        }
+    }
+}
+
+#[tokio::test]
 async fn stopping_a_shell_kills_it_and_reports_stopped() {
     let fixture = fixture(ShellLimits::default());
     let shell = fixture
@@ -361,7 +402,12 @@ async fn output_is_paged_by_sequence_and_the_buffer_is_capped() {
         .expect("from the start");
     assert!(early.truncated);
     assert_eq!(early.text, all.text);
-    let (_, tail, cut) = fixture.shells.tail(None, &shell.id, 3).expect("a tail");
+    let (tail_shell, tail, cut, next) = fixture
+        .shells
+        .tail_snapshot(None, &shell.id, 3)
+        .expect("a tail snapshot");
+    assert_eq!(tail_shell, all.shell);
+    assert_eq!(next, all.next_seq);
     assert_eq!(tail.lines().count(), 3);
     assert!(cut);
 }

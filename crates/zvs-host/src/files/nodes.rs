@@ -892,7 +892,7 @@ impl PlainNode for FsSearchNode {
 #[serde(rename_all = "camelCase")]
 pub struct FsEdit {
     #[schemars(
-        description = "Точный фрагмент текущего содержимого файла; должен встречаться ровно один раз"
+        description = "Exact fragment of the current file content; it must occur exactly once"
     )]
     pub old: String,
     #[schemars(description = "Text that replaces the fragment")]

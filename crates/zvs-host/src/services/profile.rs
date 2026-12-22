@@ -131,7 +131,23 @@ pub fn check_setting(key: &str, value: &Value) -> Result<(), AppError> {
             .filter(|count| (TOOL_CALLS_MIN..=TOOL_CALLS_MAX).contains(count))
             .map(|_| ())
             .ok_or_else(|| invalid("value", "range")),
-        TOOL_CALLS_UNLIMITED_KEY | crate::commands::sandbox::SETTING => value
+        crate::commands::sandbox::SETTING => {
+            use crate::commands::sandbox::{NATIVE_MODE, READ_ONLY_MODE, WORKSPACE_WRITE_MODE};
+            match value {
+                Value::Bool(_) => Ok(()),
+                Value::String(mode)
+                    if matches!(
+                        mode.as_str(),
+                        READ_ONLY_MODE | WORKSPACE_WRITE_MODE | NATIVE_MODE
+                    ) =>
+                {
+                    Ok(())
+                }
+                Value::String(_) => Err(invalid("value", "enum")),
+                _ => Err(invalid("value", "type")),
+            }
+        }
+        TOOL_CALLS_UNLIMITED_KEY => value
             .as_bool()
             .map(|_| ())
             .ok_or_else(|| invalid("value", "type")),

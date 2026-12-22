@@ -133,11 +133,16 @@ export const GENERAL_ROWS: readonly ToggleRowCopy[] = [
   },
 ];
 
-export const SANDBOX_ROW: ToggleRowCopy = {
+export const SANDBOX_ROW = {
   key: "app.sandbox",
-  label: "Использовать песочницу при выполнении команд",
-  hint: "Когда опция включена, агент исполняет команды в консоли в специальной изолированной среде, что повышает безопасность и уменьшает количество подтверждений действий.",
-};
+  label: "Использование песочницы при выполнении команд.",
+  hint: "Определяет режим работы ассистента при выполнении команд, при полном отключении песочницы команды выполняются под правами текущего пользователя.",
+  options: [
+    { value: "read-only", label: "Только чтение" },
+    { value: "workspace-write", label: "Запись в проект" },
+    { value: "native", label: "Без песочницы" },
+  ],
+} as const;
 
 export const NOTIFICATIONS_ROW: ToggleRowCopy = {
   key: "notifications.enabled",

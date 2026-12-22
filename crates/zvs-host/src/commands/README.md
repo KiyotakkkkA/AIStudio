@@ -23,7 +23,10 @@ An unavailable backend fails the call. A new `outsideSandbox` request asks the p
 for this invocation only. Disabling the setting selects the original native path.
 
 The worker allows writes to the conversation's work directory and run scratch space.
-The project cwd, attachments and selected skill are read-only. Win32k is enabled for
+The `app.sandbox` modes are `read-only` (default), `workspace-write`, and `native`.
+Legacy booleans still work. `workspace-write` permits writes to the approved workspace
+root bound to the conversation for non-skill commands running inside that root. Attachments and selected skills remain read-only. The network
+remains disabled. Win32k is enabled for
 console runtime compatibility, with clipboard access and input injection disabled.
 For Python skills with simple pinned manifests, the worker can use a matching existing
 uv environment read-only. It does not install packages or grant writes to shared

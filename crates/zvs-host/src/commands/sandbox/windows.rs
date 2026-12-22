@@ -163,6 +163,7 @@ fn request(data: WorkerRequest) -> io::Result<ContainerRequest> {
         temp,
         work,
         skill,
+        workspace,
     } = data;
     let mut fs = FilesystemPolicy::default();
     if skill.is_some()
@@ -224,12 +225,22 @@ fn request(data: WorkerRequest) -> io::Result<ContainerRequest> {
         "UV_CACHE_DIR".into(),
         temp.join("uv-cache").to_string_lossy().into_owned(),
     );
+    env.insert(
+        "npm_config_cache".into(),
+        temp.join("npm-cache").to_string_lossy().into_owned(),
+    );
     env.insert("UV_OFFLINE".into(), "1".into());
     env.insert("PYTHONDONTWRITEBYTECODE".into(), "1".into());
-    if !cwd.starts_with(&temp) && !work.as_ref().is_some_and(|dir| cwd.starts_with(dir)) {
+    if !cwd.starts_with(&temp)
+        && !work.as_ref().is_some_and(|dir| cwd.starts_with(dir))
+        && !workspace.as_ref().is_some_and(|dir| cwd.starts_with(dir))
+    {
         fs.readonly_paths.push(cwd.to_string_lossy().into_owned());
     }
     fs.readwrite_paths.push(temp.to_string_lossy().into_owned());
+    if let Some(dir) = workspace {
+        fs.readwrite_paths.push(dir.to_string_lossy().into_owned());
+    }
     if let Some(dir) = work {
         fs.readwrite_paths.push(dir.to_string_lossy().into_owned());
         if let Some(parent) = dir.parent() {
@@ -284,6 +295,53 @@ mod tests {
     }
 
     #[test]
+    fn workspace_policy_uses_bound_root_not_cwd() {
+        let root = temporary_directory("mxc-policy-");
+        let temp = root.join("scratch");
+        let workspace = root.join("workspace");
+        let cwd = root.join("other");
+        let spec = LaunchSpec {
+            command: "test.exe".into(),
+            args: Vec::new(),
+            cwd: Some(cwd.clone()),
+            env: Default::default(),
+        };
+        for bound in [None, Some(workspace.clone())] {
+            let plan = request(WorkerRequest {
+                spec: spec.clone(),
+                temp: temp.clone(),
+                work: None,
+                skill: None,
+                workspace: bound.clone(),
+            })
+            .expect("request");
+            let fs = plan.filesystem.expect("filesystem");
+            assert!(
+                fs.readonly_paths
+                    .contains(&cwd.to_string_lossy().into_owned())
+            );
+            assert!(
+                !fs.readwrite_paths
+                    .contains(&cwd.to_string_lossy().into_owned())
+            );
+            assert_eq!(
+                fs.readwrite_paths
+                    .contains(&workspace.to_string_lossy().into_owned()),
+                bound.is_some()
+            );
+            let network = plan.network.expect("network");
+            assert!(matches!(
+                network.egress.expect("egress").default,
+                Some(NetworkAction::Deny)
+            ));
+            assert!(matches!(
+                network.ingress.expect("ingress").default,
+                Some(NetworkAction::Deny)
+            ));
+        }
+    }
+
+    #[test]
     #[ignore = "requires native Windows MXC and the Windows Python install manager"]
     fn sandbox_runs_python_in_nested_chat_directory() {
         let root = temporary_directory("mxc-python-");
@@ -325,6 +383,7 @@ mod tests {
             temp,
             work: Some(work),
             skill: None,
+            workspace: None,
         })
         .expect("request");
         let isolated = v1::run(plan, Default::default()).expect("MXC starts");
@@ -359,6 +418,7 @@ mod tests {
             temp,
             work: Some(work.clone()),
             skill: None,
+            workspace: None,
         })
         .expect("request");
         let output = v1::run(request, Default::default()).expect("MXC starts");

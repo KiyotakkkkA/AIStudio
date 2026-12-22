@@ -99,13 +99,13 @@ pub fn memory_parameters() -> Value {
             "scope": {
                 "type": "string",
                 "enum": ["account", "conversation"],
-                "description": "Только для save"
+                "description": "Only for save"
             },
-            "ref": { "type": "string", "description": "Ссылка на факт из раздела Memory, например a1 или d2" },
+            "ref": { "type": "string", "description": "Reference to a fact from Memory, for example a1 or d2" },
             "content": {
                 "type": "string",
                 "maxLength": MEMORY_CONTENT_MAX,
-                "description": "Текст факта для save и update"
+                "description": "Fact text for save and update"
             }
         },
         "required": ["action"]

@@ -165,7 +165,7 @@ pub const WORKING_FOLDER_RULES: &str = "Relative paths resolve against the worki
 pub const WORKING_FOLDER_CHANGED: &str = "The working folder changed since the previous turn";
 pub const FILE_TOOLS_HEADING: &str = "File tools";
 pub const PROCESS_TOOLS_HEADING: &str = "Process tools";
-pub const PROCESS_TOOLS_RULES: &str = "Use fs.apply for chat:_work/ scripts, then shell.run (cwd chat:, argv e.g. [\"uv\",\"run\",\"_work/main.py\"] or [\"node\",\"_work/main.mjs\"]). Verify builds and tests. Runs are timed, noninteractive, without shell expansion. For finite background jobs set notify and end the turn without polling. For servers/watchers omit notify, inspect via shell.output and stop via shell.kill.";
+pub const PROCESS_TOOLS_RULES: &str = "Use fs.apply for scripts and shell.run with separate argv entries. For more output, follow the result-page hint instead of rerunning. Request native approval only for a known missing sandbox capability, not a generic failure. Use waitMs to wait briefly before returning a live handle. For finite background jobs use notify and end the turn; for servers/watchers use shell.output and shell.kill.";
 pub const FILE_TOOLS_RULES: &str = "Read external files this turn before editing. Group changes in one apply call. Relative paths use the working folder. This dialog’s files (chat: or absolute) need no grant, prior read or diff approval. Other dialogs and app data are inaccessible. skill:<key>/ is read-only.";
 
 pub struct ChatServiceOptions {
@@ -443,6 +443,28 @@ impl Inner {
     ) -> Result<T, AppError> {
         self.database
             .with_connection(|connection| work(&Repositories::new(connection)))
+    }
+
+    fn shell_capability(&self, workspace: bool) -> Result<&'static str, AppError> {
+        use crate::commands::sandbox::{NATIVE_MODE, SETTING, WORKSPACE_WRITE_MODE};
+        self.read(|repositories| {
+            let mode = repositories
+                .settings
+                .get(SETTING)?
+                .and_then(|row| serde_json::from_str::<Value>(&row.value).ok());
+            let name = mode.as_ref().and_then(Value::as_str);
+            Ok(
+                if mode == Some(Value::Bool(false)) || name == Some(NATIVE_MODE) {
+                    "Shell: native execution with user rights; access policy applies."
+                } else if !cfg!(windows) {
+                    "Shell: the Windows sandbox is unavailable on this platform."
+                } else if workspace && name == Some(WORKSPACE_WRITE_MODE) {
+                    "Shell: sandboxed; granted workspace writable, network off."
+                } else {
+                    "Shell: sandboxed; project read-only, scratch writable, network off."
+                },
+            )
+        })
     }
 
     fn ended_shells_note(&self, conversation: &str, consume: bool) -> String {
@@ -1931,7 +1953,14 @@ impl PlainNode for PrepareNode {
         };
         let row = inner.conversation(&input.conversation_id)?;
         let previous = (position > 0).then_some(row.turn_folder.as_deref());
-        let workspace = working_folder_section(row.working_folder.as_deref(), previous);
+        let mut workspace = working_folder_section(row.working_folder.as_deref(), previous);
+        if offered
+            .iter()
+            .any(|tool| tool.key == crate::commands::SHELL_RUN)
+        {
+            workspace.push('\n');
+            workspace.push_str(inner.shell_capability(row.working_folder.is_some())?);
+        }
         if row.turn_folder != row.working_folder {
             inner.read(|repositories| {
                 Ok(repositories.chat.update(
@@ -2318,49 +2347,64 @@ impl GenerateChatNode {
         let limit = options
             .tool
             .map_or(options.limit, |tool| result_limit(&tool.key, options.limit));
-        let settle =
-            |status: ChatToolCallStatus, error: Option<&str>, result: Option<String>| -> String {
-                {
-                    let mut guard = calls.lock().unwrap_or_else(PoisonError::into_inner);
-                    let record = &mut guard[index];
-                    let preview = result
-                        .as_deref()
-                        .map(|text| cap_text(text, TOOL_PREVIEW_CHARS));
-                    record.status = status;
-                    record.error = error.map(str::to_owned);
-                    record.truncated = preview.as_ref().is_some_and(|preview| preview.truncated);
-                    record.result = preview.map(|preview| preview.text);
-                    record.duration_ms = u64::try_from(inner.now() - started).unwrap_or(0);
-                }
-                inner.save_tool_calls(context, sink, calls, &[index]);
-                match result {
-                    None => format!(
-                        "Tool call {}: {}",
-                        status.as_str(),
-                        error.unwrap_or("no result")
-                    ),
-                    Some(result) => {
-                        let capped = if options
+        let settle = |status: ChatToolCallStatus,
+                      error: Option<&str>,
+                      result: Option<String>|
+         -> String {
+            {
+                let mut guard = calls.lock().unwrap_or_else(PoisonError::into_inner);
+                let record = &mut guard[index];
+                let preview = result
+                    .as_deref()
+                    .map(|text| cap_text(text, TOOL_PREVIEW_CHARS));
+                record.status = status;
+                record.error = error.map(str::to_owned);
+                record.truncated = preview.as_ref().is_some_and(|preview| preview.truncated);
+                record.result = preview.map(|preview| preview.text);
+                record.duration_ms = u64::try_from(inner.now() - started).unwrap_or(0);
+            }
+            inner.save_tool_calls(context, sink, calls, &[index]);
+            match result {
+                None => format!(
+                    "Tool call {}: {}",
+                    status.as_str(),
+                    error.unwrap_or("no result")
+                ),
+                Some(result) => {
+                    let shell = options
+                        .tool
+                        .is_some_and(|tool| tool.key == crate::commands::SHELL_RUN);
+                    let capped = if shell {
+                        super::chat_tools::cap_process_result(&result, limit)
+                    } else if options
+                        .tool
+                        .is_some_and(|t| t.plugin.is_some() || t.key == crate::files::FS_LIST)
+                    {
+                        super::chat_tools::cap_result(&result, limit)
+                    } else {
+                        cap_text(&result, limit)
+                    };
+                    if capped.truncated
+                        && (shell || status == ChatToolCallStatus::Succeeded)
+                        && let Some(hint) = options.results.keep(index, result, &capped.text)
+                    {
+                        let read_first = if options
                             .tool
-                            .is_some_and(|t| t.plugin.is_some() || t.key == crate::files::FS_LIST)
+                            .is_some_and(|tool| tool.key == crate::background::SHELL_OUTPUT)
                         {
-                            super::chat_tools::cap_result(&result, limit)
+                            "\nRead the saved page before using nextSeq to avoid skipping output."
                         } else {
-                            cap_text(&result, limit)
+                            ""
                         };
-                        if capped.truncated
-                            && status == ChatToolCallStatus::Succeeded
-                            && let Some(hint) = options.results.keep(index, result, &capped.text)
-                        {
-                            format!("{}\n{hint}", capped.text)
-                        } else if capped.truncated {
-                            format!("{}\n[result truncated to {limit} characters]", capped.text)
-                        } else {
-                            capped.text
-                        }
+                        format!("{}\n{hint}{read_first}", capped.text)
+                    } else if capped.truncated {
+                        format!("{}\n[result truncated to {limit} characters]", capped.text)
+                    } else {
+                        capped.text
                     }
                 }
-            };
+            }
+        };
         inner.save_tool_calls(context, sink, calls, &[index]);
         if let Some(reason) = options.refuse {
             return Ok(plain(settle(
@@ -2716,11 +2760,16 @@ impl GenerateChatNode {
                 }))
             }
             Err(error) if context.is_cancelled() => Err(error),
-            Err(error) if error.code == AppErrorCode::ApprovalDenied => Ok(plain(settle(
-                ChatToolCallStatus::Denied,
-                Some(CALL_DENIED),
-                None,
-            ))),
+            Err(error) if error.code == AppErrorCode::ApprovalDenied => {
+                let mut content = settle(ChatToolCallStatus::Denied, Some(CALL_DENIED), None);
+                if tool.key == crate::commands::SHELL_RUN {
+                    content.push('\n');
+                    content.push_str(
+                        crate::commands::sandbox::ShellRecoveryOutcome::Denied.guidance(),
+                    );
+                }
+                Ok(plain(content))
+            }
             Err(error) if error.code == AppErrorCode::PermissionDenied && !knowledge => {
                 Ok(plain(settle(
                     ChatToolCallStatus::Refused,
@@ -2730,7 +2779,7 @@ impl GenerateChatNode {
             }
             Err(error) => {
                 let failure = arguments_failure(&error, &tool.parameters, &observed);
-                Ok(plain(settle(
+                let mut content = settle(
                     ChatToolCallStatus::Failed,
                     Some(if failure.is_some() {
                         INVALID_ARGUMENTS
@@ -2738,7 +2787,15 @@ impl GenerateChatNode {
                         &error.message
                     }),
                     failure,
-                )))
+                );
+                if tool.key == crate::commands::SHELL_RUN
+                    && let Some(outcome) =
+                        crate::commands::sandbox::ShellRecoveryOutcome::from_error(&error)
+                {
+                    content.push('\n');
+                    content.push_str(outcome.guidance());
+                }
+                Ok(plain(content))
             }
         }
     }
@@ -4105,7 +4162,14 @@ impl ChatService {
             .as_ref()
             .filter(|_| !messages.is_empty())
             .map(|row| row.turn_folder.as_deref());
-        let workspace = working_folder_section(folder, previous);
+        let mut workspace = working_folder_section(folder, previous);
+        if offered
+            .iter()
+            .any(|tool| tool.key == crate::commands::SHELL_RUN)
+        {
+            workspace.push('\n');
+            workspace.push_str(self.inner.shell_capability(folder.is_some())?);
+        }
         if tools_usable {
             offered.push(ask_tool(&offered));
             if delegation_offered(&self.inner.subagents.preferences()) {

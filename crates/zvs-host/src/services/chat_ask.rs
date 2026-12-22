@@ -60,7 +60,7 @@ pub fn ask_parameters() -> Value {
                 "items": {
                     "type": "object",
                     "properties": {
-                        "title": { "type": "string", "description": "Вопрос одной фразой" },
+                        "title": { "type": "string", "description": "Question in one sentence" },
                         "kind": { "type": "string", "enum": ["text", "single", "multiple"] },
                         "options": {
                             "type": "array",

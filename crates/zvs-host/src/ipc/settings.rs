@@ -169,6 +169,48 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sandbox_modes_round_trip_through_settings_ipc() {
+        use crate::commands::sandbox::{
+            NATIVE_MODE, READ_ONLY_MODE, SETTING, WORKSPACE_WRITE_MODE,
+        };
+        let (_host, server) = server();
+        for value in [
+            json!(READ_ONLY_MODE),
+            json!(WORKSPACE_WRITE_MODE),
+            json!(NATIVE_MODE),
+            json!(true),
+            json!(false),
+        ] {
+            let saved = server
+                .dispatch(
+                    crate::ipc::Caller::Studio,
+                    "settings.set",
+                    json!({"key": SETTING, "value": value}),
+                )
+                .await;
+            assert_eq!(saved["ok"], true, "{saved}");
+            let loaded = server
+                .dispatch(
+                    crate::ipc::Caller::Studio,
+                    "settings.get",
+                    json!({"key": SETTING}),
+                )
+                .await;
+            assert_eq!(loaded["data"]["value"], value, "{loaded}");
+        }
+        for value in [json!("unknown"), json!({})] {
+            let rejected = server
+                .dispatch(
+                    crate::ipc::Caller::Studio,
+                    "settings.set",
+                    json!({"key": SETTING, "value": value}),
+                )
+                .await;
+            assert_eq!(rejected["ok"], false, "{rejected}");
+        }
+    }
+
+    #[tokio::test]
     async fn settings_channels_carry_json_values_through_the_whole_chain() {
         let (_host, server) = server();
         let geometry = json!({ "bounds": { "x": 10, "y": 20, "width": 1600, "height": 1000 }, "maximized": false });

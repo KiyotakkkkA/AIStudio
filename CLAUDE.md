@@ -8,7 +8,6 @@ ZVS AI Studio: a Tauri desktop app with a Rust host. The renderer is React + Mob
 Tailwind; the host owns all I/O, state and policy.
 
 ```
-apps/cli                   Standalone Ratatui CLI application
 apps/studio/src/renderer   React renderer: features/, ui/, app/, pages/, stores/
 apps/studio/src-tauri      the shell: Tauri commands, ports, webviews
 crates/zvs-contract        DTOs and AppError, mirrored by packages/shared
@@ -52,8 +51,8 @@ One locale, no `t()` shim (PASSPORT §18.6). **Every label, hint, empty state, c
 user-visible error message is Russian; code identifiers, logs, system prompts and developer
 communication are English.** Host `AppError` messages that the renderer shows verbatim — the
 `HOST_WORDED` sets, and stores that render `error.message` — are user-facing copy and are
-Russian too. Built-in tool descriptions in `kernel_tools.rs` are Russian: they appear on the
-«Инструменты» page and go to the model.
+Russian too. Tool descriptions and model-facing tool schema field descriptions are English,
+even when tool descriptions also appear on the «Инструменты» page.
 
 Tone is neutral and formal. No `мы` about what the app is doing (`Проверка…`, not
 `Проверяем…`), no anthropomorphised model (`Обработка запроса`, not `Думает`), no

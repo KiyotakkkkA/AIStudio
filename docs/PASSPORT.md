@@ -1151,9 +1151,12 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   `ZVS_SKILL_DIR`, in `chat:` by default). The tool is destructive with a minimum
   tier of `ask` through `permission_for`, so `auto` still asks and `off` denies; it raises one
   `kind: "process"` approval showing the program, the cwd and argv.
-  In 1.5.0 the desktop host snapshots `app.sandbox` (default true) during preparation.
+  The desktop host snapshots `app.sandbox` during preparation: `read-only` (default),
+  `workspace-write`, or `native`. Existing `true` and `false` settings retain their meaning.
   The Windows MXC worker runs foreground, background and skill commands with no network,
-  read-only project cwd and write access to run scratch and conversation work. In safety
+  a read-only project cwd and write access to scratch and conversation work. In
+  `workspace-write`, a non-skill command running inside the approved workspace can write to
+  that root, never an arbitrary cwd. In safety
   and automatic modes an isolated unmatched or vendor-review command can run without
   a judge. Manual mode, denials and resource checks still apply. Failure never retries
   natively. A separate `outsideSandbox` request requires explicit one-time confirmation
@@ -1164,7 +1167,10 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   fenced output.
 - **Background processes** (`zvs-host/src/background/`, TASK_048_EXTRA_2, 2026-11-01).
   `shell.run` with `background: true` starts the process and returns its id at once instead of
-  waiting. Approval is unchanged in kind: the same `permission_for`, the same execution policy
+  waiting. Alternatively `waitMs` (1–10,000) waits briefly for the same process and
+  returns a live id if it is still running. This option uses background limits and
+  is unavailable with `stdin`, `notify`, explicit background mode, or skill scripts.
+  Approval is unchanged in kind: the same `permission_for`, the same execution policy
   row and the same `kind: "process"` approval, whose plan carries `background: true` so the
   person and the judge see that the process stays running. A call with `stdin` cannot go to
   the background, and a call outside a dialog is refused.
@@ -1173,7 +1179,9 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   60-minute lifetime after which its tree is killed (`timed-out`), stdout and stderr merged into
   a 256 KiB buffer addressed by a monotonic byte `seq`, the last 8 ended processes per owner
   kept for reading. `shell.output` (side-effect free) and `shell.kill` are core tools at tier
-  `auto` and reach only the caller's own processes; there is no model-facing list tool, because
+  `auto` and reach only the caller's own processes. Output, status and cursor are read
+  from one snapshot; incremental reads advance only past the returned page. There
+  is no model-facing list tool, because
   the start result carries the id and ended processes reach the next turn (the chat tool
   catalogue stays under its 15 000-character budget). Each process has its own
   event stream: output as `token` events, status as a `step` with `domain: "shell"`

@@ -6,7 +6,6 @@ import { AUTOSTART_FAILED, SETTING_SAVE_FAILED } from "./preferencesPresentation
 const APP_SETTING_KEYS = [
   "app.autostart",
   "app.tray",
-  "app.sandbox",
   "notifications.enabled",
   "notifications.approval",
   "notifications.turn",
@@ -21,7 +20,6 @@ export type AppSettingKey = (typeof APP_SETTING_KEYS)[number];
 const APP_SETTING_DEFAULTS: Record<AppSettingKey, boolean> = {
   "app.autostart": false,
   "app.tray": false,
-  "app.sandbox": true,
   "notifications.enabled": true,
   "notifications.approval": true,
   "notifications.turn": true,
@@ -47,7 +45,19 @@ function failureCopy(key: AppSettingKey, error: unknown): string {
   return SETTING_SAVE_FAILED;
 }
 
+export type SandboxMode = "read-only" | "workspace-write" | "native";
+export const SANDBOX_KEY = "app.sandbox";
+
+function sandboxMode(value: unknown): SandboxMode {
+  if (value === false || value === "native") return "native";
+  if (value === "workspace-write") return value;
+  return "read-only";
+}
+
 export default class AppSettingsStore {
+  sandbox: SandboxMode = "read-only";
+  sandboxPending = false;
+  sandboxError: string | undefined;
   values: Record<AppSettingKey, boolean> = { ...APP_SETTING_DEFAULTS };
   errors: Partial<Record<AppSettingKey, string>> = {};
   pending: Partial<Record<AppSettingKey, boolean>> = {};
@@ -58,8 +68,8 @@ export default class AppSettingsStore {
   }
 
   async load() {
-    const stored = await Promise.all(
-      APP_SETTING_KEYS.map(async (key) => {
+    const [sandbox, ...stored] = await Promise.all(
+      ([SANDBOX_KEY, ...APP_SETTING_KEYS] as const).map(async (key) => {
         try {
           return [key, (await this.ipc.call("settings.get", { key })).value] as const;
         } catch {
@@ -68,8 +78,10 @@ export default class AppSettingsStore {
       }),
     );
     runInAction(() => {
+      if (!this.sandboxPending) this.sandbox = sandboxMode(sandbox?.[1]);
       for (const [key, value] of stored) {
-        if (typeof value === "boolean" && this.pending[key] === undefined) this.values[key] = value;
+        if (key !== SANDBOX_KEY && typeof value === "boolean" && this.pending[key] === undefined)
+          this.values[key] = value;
       }
       this.loaded = true;
     });
@@ -78,6 +90,26 @@ export default class AppSettingsStore {
       for (const dependent of APP_SETTING_DEPENDENTS[parent] ?? []) {
         await this.set(dependent, false);
       }
+    }
+  }
+
+  async setSandbox(mode: SandboxMode) {
+    if (this.sandboxPending || this.sandbox === mode) return;
+    this.sandboxPending = true;
+    this.sandboxError = undefined;
+    try {
+      await this.ipc.call("settings.set", { key: SANDBOX_KEY, value: mode });
+      runInAction(() => {
+        this.sandbox = mode;
+      });
+    } catch {
+      runInAction(() => {
+        this.sandboxError = SETTING_SAVE_FAILED;
+      });
+    } finally {
+      runInAction(() => {
+        this.sandboxPending = false;
+      });
     }
   }
 

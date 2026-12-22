@@ -36,10 +36,8 @@ pub fn status_line(shell: &BackgroundShellDto) -> String {
         .exit_code
         .map_or_else(|| "none".to_owned(), |code| code.to_string());
     format!(
-        "id: {}\ncommand: {}\ncwd: {}\nstatus: {}\nexit code: {code}",
+        "id: {}\nstatus: {}\nexit code: {code}",
         shell.id,
-        shell.argv.join(" "),
-        shell.cwd,
         shell.status.as_str(),
     )
 }
@@ -107,15 +105,13 @@ impl Validate for ShellKillInput {
     }
 }
 
-fn clipped(text: &str) -> (&str, bool) {
-    if text.len() <= SINCE_TEXT_MAX {
-        return (text, false);
+fn page(text: &str, next_seq: u64) -> (&str, u64) {
+    let mut end = text.len().min(SINCE_TEXT_MAX);
+    while !text.is_char_boundary(end) {
+        end -= 1;
     }
-    let mut cut = text.len() - SINCE_TEXT_MAX;
-    while !text.is_char_boundary(cut) {
-        cut += 1;
-    }
-    (&text[cut..], true)
+    let remaining = (text.len() - end) as u64;
+    (&text[..end], next_seq - remaining)
 }
 
 pub struct ShellOutputNode(BackgroundShells);
@@ -147,17 +143,17 @@ impl PlainNode for ShellOutputNode {
         let (shell, body, notes) = match input.since_seq {
             Some(since) => {
                 let output = self.0.output(Some(owner), &input.id, Some(since))?;
-                let (text, clipped) = clipped(&output.text);
-                let mut notes = vec![format!("nextSeq: {}", output.next_seq)];
-                if output.truncated || clipped {
+                let (text, next_seq) = page(&output.text, output.next_seq);
+                let mut notes = vec![format!("nextSeq: {next_seq}")];
+                if output.truncated {
                     notes.push("[earlier output is no longer kept]".to_owned());
                 }
                 (output.shell, text.to_owned(), notes)
             }
             None => {
                 let lines = input.tail.unwrap_or(TAIL_DEFAULT);
-                let (shell, tail, cut) = self.0.tail(Some(owner), &input.id, lines)?;
-                let next = self.0.output(Some(owner), &input.id, None)?.next_seq;
+                let (shell, tail, cut, next) =
+                    self.0.tail_snapshot(Some(owner), &input.id, lines)?;
                 let mut notes = vec![format!("nextSeq: {next}")];
                 if cut {
                     notes.push(format!("[last {lines} lines shown]"));
@@ -228,4 +224,22 @@ pub fn register_background_nodes(
 ) -> Result<(), AppError> {
     nodes.register(ShellOutputNode(shells.clone()))?;
     nodes.register(ShellKillNode(shells.clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SINCE_TEXT_MAX, page};
+
+    #[test]
+    fn pages_preserve_utf8_and_advance_only_past_returned_bytes() {
+        let text = format!("{}я{}", "x".repeat(SINCE_TEXT_MAX - 1), "z".repeat(100));
+        let base = 47_u64;
+        let end = base + text.len() as u64;
+        let (first, next) = page(&text, end);
+        assert_eq!(first.len(), SINCE_TEXT_MAX - 1);
+        assert_eq!(next, base + first.len() as u64);
+        let (second, last) = page(&text[first.len()..], end);
+        assert_eq!(format!("{first}{second}"), text);
+        assert_eq!(last, end);
+    }
 }

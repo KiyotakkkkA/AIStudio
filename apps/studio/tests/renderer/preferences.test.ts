@@ -142,6 +142,11 @@ test("the application group lists its sections in order and the extensions group
   );
   expect(GENERAL_ROWS.map((row) => row.key)).toEqual(["app.autostart", "app.tray"]);
   expect(SANDBOX_ROW.key).toBe("app.sandbox");
+  expect(SANDBOX_ROW.options.map(({ value }) => value)).toEqual([
+    "read-only",
+    "workspace-write",
+    "native",
+  ]);
   expect(NOTIFICATIONS_ROW.key).toBe("notifications.enabled");
   expect(NOTIFICATION_KIND_ROWS.map((row) => row.key)).toEqual([
     "notifications.approval",
@@ -156,7 +161,6 @@ test("application settings load with their defaults and persist each toggle", as
   expect(store.values).toEqual({
     "app.autostart": false,
     "app.tray": true,
-    "app.sandbox": true,
     "notifications.enabled": true,
     "notifications.approval": true,
     "notifications.turn": true,
@@ -168,15 +172,27 @@ test("application settings load with their defaults and persist each toggle", as
   });
   await store.set("notifications.enabled", false);
   await store.set("app.autostart", true);
-  await store.set("app.sandbox", false);
   await store.set("diagnostics.extended", true);
   expect(stored.get("notifications.enabled")).toBe(false);
   expect(stored.get("app.autostart")).toBe(true);
-  expect(stored.get("app.sandbox")).toBe(false);
   expect(stored.get("diagnostics.extended")).toBe(true);
   const restored = appSettings(Object.fromEntries(stored)).store;
   await restored.load();
   expect(restored.values["diagnostics.extended"]).toBe(true);
+});
+
+test("sandbox modes use one setting and preserve legacy booleans", async () => {
+  const legacyOn = appSettings({ "app.sandbox": true }).store;
+  await legacyOn.load();
+  expect(legacyOn.sandbox).toBe("read-only");
+  const { store, stored } = appSettings({ "app.sandbox": false });
+  await store.load();
+  expect(store.sandbox).toBe("native");
+  for (const mode of ["workspace-write", "read-only", "native"] as const) {
+    await store.setSandbox(mode);
+    expect(store.sandbox).toBe(mode);
+    expect(stored.get("app.sandbox")).toBe(mode);
+  }
 });
 
 test("notification kinds keep their values while notifications are off", async () => {

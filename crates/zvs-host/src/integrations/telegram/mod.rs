@@ -153,24 +153,24 @@ pub fn chat_allowed(allowed: &[String], chat_id: &str, username: Option<&str>) -
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SendMessageInput {
-    #[schemars(description = "Идентификатор чата или @username канала")]
+    #[schemars(description = "Chat ID or channel @username")]
     pub chat_id: String,
-    #[schemars(length(min = 1, max = 4096), description = "Текст сообщения")]
+    #[schemars(length(min = 1, max = 4096), description = "Message text")]
     pub text: String,
     #[serde(default)]
-    #[schemars(description = "messageId сообщения, на которое отправляется ответ")]
+    #[schemars(description = "messageId of the message being replied to")]
     pub reply_to_message_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SendFileInput {
-    #[schemars(description = "Идентификатор чата или @username канала")]
+    #[schemars(description = "Chat ID or channel @username")]
     pub chat_id: String,
-    #[schemars(description = "Абсолютный путь к локальному файлу")]
+    #[schemars(description = "Absolute path to the local file")]
     pub path: String,
     #[serde(default)]
-    #[schemars(description = "Подпись к файлу")]
+    #[schemars(description = "File caption")]
     pub caption: Option<String>,
 }
 
@@ -178,12 +178,12 @@ pub struct SendFileInput {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RecentInput {
     #[serde(default)]
-    #[schemars(description = "Только сообщения из этого чата")]
+    #[schemars(description = "Only messages from this chat")]
     pub chat_id: Option<String>,
     #[serde(default)]
     #[schemars(
         range(min = 1, max = 50),
-        description = "Сколько сообщений вернуть, по умолчанию 20"
+        description = "Number of messages to return, defaults to 20"
     )]
     pub limit: Option<usize>,
 }

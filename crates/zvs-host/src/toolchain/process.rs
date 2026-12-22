@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -101,8 +101,18 @@ impl ProcessRun {
 
 #[derive(Default)]
 struct Capture {
-    bytes: Vec<u8>,
+    bytes: VecDeque<u8>,
     truncated: bool,
+}
+
+impl Capture {
+    fn append(&mut self, chunk: &[u8], limit: usize) {
+        let discard = (self.bytes.len() + chunk.len()).saturating_sub(limit);
+        self.truncated |= discard > 0;
+        let buffered = discard.min(self.bytes.len());
+        self.bytes.drain(..buffered);
+        self.bytes.extend(&chunk[discard - buffered..]);
+    }
 }
 
 type SharedCapture = Arc<Mutex<Capture>>;
@@ -115,19 +125,17 @@ async fn drain(mut stream: impl AsyncRead + Unpin, capture: SharedCapture, limit
             Ok(read) => read,
         };
         let mut capture = capture.lock().unwrap_or_else(PoisonError::into_inner);
-        let room = limit.saturating_sub(capture.bytes.len());
-        if read > room {
-            capture.truncated = true;
-        }
-        capture.bytes.extend_from_slice(&buffer[..read.min(room)]);
+        capture.append(&buffer[..read], limit);
     }
 }
 
 fn taken(capture: &SharedCapture) -> (String, bool) {
-    let capture = capture.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut capture = capture.lock().unwrap_or_else(PoisonError::into_inner);
+    let truncated = capture.truncated;
+    let bytes = capture.bytes.make_contiguous();
     (
-        crate::platform::console_text::console_text(&capture.bytes),
-        capture.truncated,
+        crate::platform::console_text::console_text(bytes),
+        truncated,
     )
 }
 

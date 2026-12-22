@@ -113,6 +113,7 @@ fn process_stub() {
             for _ in 0..512 {
                 let _ = writeln!(stdout, "{line}");
             }
+            let _ = writeln!(stdout, "last diagnostic");
         }
         "hang" => {
             let _ = writeln!(stdout, "started");
@@ -206,6 +207,7 @@ fn shell(argv: &[&str]) -> ShellRunInput {
         cwd: None,
         stdin: None,
         background: false,
+        wait_ms: None,
         notify: false,
         outside_sandbox: false,
         conversation_id: String::new(),
@@ -218,15 +220,27 @@ fn stub_argv() -> Vec<String> {
 
 #[test]
 fn sandbox_defaults_on_and_escalation_is_per_call() {
-    use super::sandbox::{Isolation, OUTSIDE, SETTING};
+    use super::sandbox::{Isolation, NATIVE_MODE, OUTSIDE, SETTING, WORKSPACE_WRITE_MODE};
     let host = Host::new();
     let settings = &host.services.settings;
     let plan = |outside| Isolation::prepare(Some(settings), outside).expect("policy");
-    assert!(plan(false).sandboxed());
+    assert!(matches!(plan(false), Isolation::Sandbox));
+    settings
+        .set(SETTING, &json!("true"))
+        .expect("invalid value");
+    assert!(matches!(plan(false), Isolation::Sandbox));
+    settings
+        .set(SETTING, &json!(WORKSPACE_WRITE_MODE))
+        .expect("enable workspace writes");
+    assert!(matches!(plan(false), Isolation::WorkspaceWrite));
     assert!(plan(true).escalated());
     assert!(plan(true).reason("test").starts_with(OUTSIDE));
     assert!(plan(false).sandboxed());
-    settings.set(SETTING, &json!(false)).expect("disable");
+    settings.set(SETTING, &json!(NATIVE_MODE)).expect("native");
+    assert!(matches!(plan(false), Isolation::Native));
+    settings
+        .set(SETTING, &json!(false))
+        .expect("legacy disable");
     assert!(!plan(false).sandboxed());
     settings.set(SETTING, &json!(true)).expect("enable");
     assert!(plan(false).sandboxed());
@@ -688,6 +702,7 @@ async fn output_is_capped_and_fenced_through_the_shared_runner() {
         .expect("runs");
     assert!(output.truncated);
     assert_eq!(output.stdout.len(), 4096);
+    assert!(output.stdout.contains("last diagnostic"));
     assert!(
         output
             .text

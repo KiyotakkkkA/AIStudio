@@ -19,7 +19,8 @@ identifiers stay English.
 | Empty states, hints, confirmation dialogs                     | Log lines and diagnostic payloads (`logger.log`, step `line`) |
 | Error copy the renderer maps from `AppErrorCode`              | System prompts and instructions sent to a model               |
 | Host `AppError` messages shown verbatim (see below)           | Commit messages, PR descriptions, comments, this file         |
-| Built-in tool `description` and `display_name`                | Enum values and tier tokens (`auto`, `ask`, `off`)            |
+| Built-in tool `display_name`                                  | Tool descriptions and model-facing schema field descriptions  |
+|                                                               | Enum values and tier tokens (`auto`, `ask`, `off`)            |
 
 A host message reaches the user unchanged when its code is in a renderer `HOST_WORDED` set
 (`features/tools/toolPresentation.ts`, `features/connections/connectionErrors.ts`) or when a
@@ -27,9 +28,8 @@ store shows `error.message` directly (`ChatStore`, `VectorStoreStore`). **Those 
 user-facing copy and must be Russian.** Everything else a host service logs is diagnostics and
 stays English. Never parse an error string in the renderer — map the code (PASSPORT §7).
 
-Built-in tool descriptions are both: the «Инструменты» page shows them and
-`chat_tools::offered_tools` sends them to the model. They are Russian, like every other
-built-in tool description in `kernel_tools.rs`.
+Built-in tool descriptions are shown on the «Инструменты» page and sent to the model.
+They and model-facing tool schema field descriptions are English; tool display names remain Russian.
 
 ## Tone
 

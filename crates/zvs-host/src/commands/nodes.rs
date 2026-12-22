@@ -35,7 +35,7 @@ use crate::workspace::{FolderAccess, FolderAccessService, FolderTarget};
 pub const SHELL_RUN: &str = "shell.run";
 pub const PROCESS_TOOLS: [&str; 1] = [SHELL_RUN];
 
-pub const SHELL_DESCRIPTION: &str = r#"Запускает программу или скрипт навыка. В argv передаются имя программы и каждый аргумент отдельно, без разбора командной строки. В reason указывается цель запуска на языке пользователя. Для скрипта навыка первый аргумент имеет вид skill:<key>/scripts/<file>. Рабочая папка cwd по умолчанию совпадает с папкой диалога, для скриптов навыков используется chat:. В песочнице папка проекта доступна только для чтения, сеть отключена. Для новых документов подходит cwd «chat:» и относительный путь к результату. Если необходимы сеть, установка зависимостей или запись в проект, параметр outsideSandbox: true запрашивает разовый запуск с правами пользователя Windows. После отказа повторный запрос не требуется. Ввод передаётся через stdin. Для фонового запуска используется background: true. Для продолжения диалога после завершения конечной задачи добавляется notify: true. Результат содержит код выхода, stdout и stderr. Пример запуска: {"argv":["npm","test"],"reason":"Проверка проекта"}. Открытие файла в Windows: {"argv":["cmd.exe","/c","start","","C:\\work\\report.pdf"],"outsideSandbox":true,"reason":"Открытие отчёта"}."#;
+pub const SHELL_DESCRIPTION: &str = r#"Runs a program without shell expansion. Defaults to the dialog folder, or chat: for skill:<key>/scripts/<file>. The sandbox blocks network access; writes depend on the selected mode. outsideSandbox requests one-time approval. Example arguments: {"argv":["cargo","test"],"reason":"Run tests"}. Brief wait arguments: {"argv":["pnpm","test"],"reason":"Run tests","waitMs":2000}."#;
 
 pub const SHELL_ACTION: &str = "запуск команды";
 
@@ -273,20 +273,16 @@ impl Tools {
 pub struct ShellRunInput {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[schemars(
-        description = "Запросить разовый запуск вне песочницы с правами пользователя Windows. Укажите причину в reason. Только при необходимости доступа к сети или файлам вне песочницы."
+        description = "Request one-time approval to run with Windows user rights. Use only for a known missing sandbox capability and explain why in reason."
     )]
     pub outside_sandbox: bool,
-    #[schemars(
-        description = "Программа и аргументы по отдельности, например [\"npm\", \"test\"] или [\"skill:dashboard/scripts/build_dashboard.py\", \"_spec.json\"]"
-    )]
+    #[schemars(description = "Program followed by separate arguments; no shell parsing.")]
     pub argv: Vec<String>,
-    #[schemars(
-        description = "Зачем нужен запуск: одна короткая фраза для пользователя, например «Запустить тесты после изменения парсера»"
-    )]
+    #[schemars(description = "Short reason shown to the user. Use the user's language.")]
     pub reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(
-        description = "Рабочая папка процесса: абсолютный путь, путь относительно рабочей папки диалога или chat:"
+        description = "Working directory: an absolute path, a path relative to the dialog folder, or chat:."
     )]
     pub cwd: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -297,6 +293,11 @@ pub struct ShellRunInput {
         description = "Keep running after the call returns; read with shell.output, stop with shell.kill"
     )]
     pub background: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        description = "Wait 1-10000 ms for completion, then return the same live process ID if needed. Incompatible with stdin, background, notify, or skill scripts."
+    )]
+    pub wait_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[schemars(
         description = "With background: continue the conversation when the process ends; not for servers or watchers"
@@ -322,6 +323,16 @@ impl Validate for ShellRunInput {
         }
         if self.background && self.stdin.is_some() {
             return Err(invalid("stdin", "background"));
+        }
+        if let Some(wait) = self.wait_ms {
+            check::int_range("waitMs", wait, 1, 10_000)?;
+            if self.background
+                || self.stdin.is_some()
+                || self.notify
+                || program.starts_with("skill:")
+            {
+                return Err(invalid("waitMs", "incompatible"));
+            }
         }
         check_notify(self.background, self.notify)?;
         if self.notify && server_like(&self.argv) {
@@ -626,7 +637,8 @@ impl NodeDef for ShellRunNode {
             }
             _ => None,
         };
-        let shells = tools.shells(input.background, &input.conversation_id)?;
+        let may_continue = input.background || input.wait_ms.is_some();
+        let shells = tools.shells(may_continue, &input.conversation_id)?;
         let (cwd, folder) = self.cwd(context, &input, skill.is_some())?;
         let isolation = super::sandbox::Isolation::prepare(
             tools.options.settings.as_ref(),
@@ -667,7 +679,7 @@ impl NodeDef for ShellRunNode {
             cwd: path_text(&cwd),
             source: script.map(|script| script.source),
             packages: Vec::new(),
-            background: input.background,
+            background: may_continue,
             script_string: skill.is_none() && super::script::script_string(&input.argv),
             reason: Some(isolation.reason(input.reason.trim())),
         };
@@ -728,6 +740,25 @@ impl NodeDef for ShellRunNode {
             .sandboxed()
             .then(|| self.chat_folder(&input.conversation_id))
             .flatten();
+        let workspace = if isolation == super::sandbox::Isolation::WorkspaceWrite && skill.is_none()
+        {
+            match tools.working_folder(&input.conversation_id)? {
+                Some(root) => {
+                    let root = tools.folders.working_folder(&root)?;
+                    let resolved_cwd = crate::workspace::canonical(&cwd).ok();
+                    if resolved_cwd.is_some_and(|path| crate::workspace::covers(&root, &path))
+                        && tools.folders.covered(&input.conversation_id, &root)?
+                    {
+                        Some(root)
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            }
+        } else {
+            None
+        };
         let output_dir = work.as_deref().unwrap_or(&cwd);
         let wrap = |spec: &LaunchSpec| {
             isolation.wrap(
@@ -736,6 +767,7 @@ impl NodeDef for ShellRunNode {
                 &context.run_id.to_string(),
                 work.clone(),
                 skill.as_ref().map(|script| &script.dir),
+                workspace.clone(),
             )
         };
         if let Some(shells) = shells {
@@ -765,6 +797,7 @@ impl NodeDef for ShellRunNode {
             if isolation.sandboxed() {
                 launch.worker = Some(wrap(&spec)?);
             }
+            context.check_cancelled()?;
             let shell = shells.start(
                 &input.conversation_id,
                 &spec,
@@ -772,6 +805,41 @@ impl NodeDef for ShellRunNode {
                 not_started,
                 launch,
             )?;
+            if let Some(wait) = input.wait_ms
+                && let Some(output) = shells
+                    .wait_briefly(
+                        &input.conversation_id,
+                        &shell.id,
+                        std::time::Duration::from_millis(wait),
+                        &context.cancel,
+                    )
+                    .await?
+            {
+                let mut result = ProcessToolOutput::background(&output.shell, process, false);
+                result.text = format!(
+                    "exit code: {}\nstatus: {}{}\n{}",
+                    output
+                        .shell
+                        .exit_code
+                        .map_or_else(|| "none".to_owned(), |code| code.to_string()),
+                    output.shell.status.as_str(),
+                    if output.truncated {
+                        " (output truncated)"
+                    } else {
+                        ""
+                    },
+                    crate::toolchain::process::fenced("output", &output.text),
+                );
+                result.is_error = output.shell.exit_code != Some(0);
+                result.exit_code = output.shell.exit_code;
+                result.timed_out =
+                    output.shell.status == zvs_contract::BackgroundShellStatus::TimedOut;
+                result.truncated = output.truncated;
+                result.duration_ms = output.shell.ended_at.map_or(0, |ended| {
+                    u64::try_from(ended.saturating_sub(output.shell.started_at)).unwrap_or(0)
+                });
+                return Ok(result);
+            }
             return Ok(ProcessToolOutput::background(&shell, process, input.notify));
         }
         let Some(script) = &skill else {

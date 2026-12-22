@@ -50,18 +50,18 @@ pub const SEARCH_LIMIT_MAX: u64 = 50;
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SendInput {
-    #[schemars(description = "Список адресов получателей, например [\"user@example.org\"]")]
+    #[schemars(description = "List of recipient addresses, for example [\"user@example.org\"]")]
     pub to: Vec<String>,
     #[serde(default)]
-    #[schemars(description = "Адреса получателей копии")]
+    #[schemars(description = "CC recipient addresses")]
     pub cc: Vec<String>,
     #[serde(default)]
-    #[schemars(description = "Тема; для ответа можно не указывать — подставится «Re: …»")]
+    #[schemars(description = "Subject; omit for replies to automatically use Re: …")]
     pub subject: Option<String>,
-    #[schemars(description = "Текст письма")]
+    #[schemars(description = "Message body")]
     pub text: String,
     #[serde(default)]
-    #[schemars(description = "ref письма, на которое отправляется ответ")]
+    #[schemars(description = "ref of the message being replied to")]
     pub reply_to: Option<MailRefDto>,
 }
 
@@ -69,30 +69,30 @@ pub struct SendInput {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SearchInput {
     #[serde(default)]
-    #[schemars(description = "Папка; по умолчанию INBOX")]
+    #[schemars(description = "Folder; defaults to INBOX")]
     pub folder: Option<String>,
     #[serde(default)]
     #[schemars(
         regex(pattern = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
-        description = "Письма начиная с этой даты, ГГГГ-ММ-ДД"
+        description = "Messages on or after this date, YYYY-MM-DD"
     )]
     pub since: Option<String>,
     #[serde(default)]
     #[schemars(
         regex(pattern = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
-        description = "Письма до этой даты, ГГГГ-ММ-ДД, не включая её"
+        description = "Messages before this date, YYYY-MM-DD, exclusive"
     )]
     pub before: Option<String>,
     #[serde(default)]
-    #[schemars(description = "Адрес или имя отправителя")]
+    #[schemars(description = "Sender address or name")]
     pub from: Option<String>,
     #[serde(default)]
-    #[schemars(description = "Текст в заголовках или теле письма")]
+    #[schemars(description = "Text in message headers or body")]
     pub text: Option<String>,
     #[serde(default)]
     #[schemars(
         range(min = 1, max = 50),
-        description = "Сколько писем вернуть, по умолчанию 20"
+        description = "Number of messages to return, defaults to 20"
     )]
     pub limit: Option<u64>,
 }
@@ -103,7 +103,7 @@ pub struct ReadInput {
     #[serde(rename = "ref")]
     #[schemars(
         rename = "ref",
-        description = "ref письма из mail.search или mail.received"
+        description = "Message ref from mail.search or mail.received"
     )]
     pub reference: MailRefDto,
 }

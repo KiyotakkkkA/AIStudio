@@ -121,6 +121,7 @@ struct Shell {
     started_at: Timestamp,
     stream: StreamHandle,
     stop: CancellationToken,
+    done: CancellationToken,
     state: Mutex<ShellState>,
     task: Mutex<Option<JoinHandle<()>>>,
     finish: Mutex<Option<ShellFinish>>,
@@ -258,8 +259,7 @@ impl Shell {
         self.emit_status(&mut state);
     }
 
-    fn read(&self, since: Option<u64>) -> (String, u64, bool, u64) {
-        let state = lock(&self.state);
+    fn read(state: &ShellState, since: Option<u64>) -> (String, u64, bool, u64) {
         let since = since.unwrap_or(0);
         if since >= state.total {
             return (String::new(), state.total, false, state.events);
@@ -364,6 +364,7 @@ async fn supervise(
         None => Vec::new(),
     };
     shell.finish(&ending, clock.now(), artifacts);
+    shell.done.cancel();
     let notify = lock(&shell.state).notify;
     let listeners = lock(&listeners).clone();
     for listener in listeners {
@@ -453,6 +454,7 @@ impl BackgroundShells {
             started_at: self.inner.options.clock.now(),
             stream,
             stop: CancellationToken::new(),
+            done: CancellationToken::new(),
             state: Mutex::new(ShellState {
                 status: BackgroundShellStatus::Running,
                 exit_code: None,
@@ -489,6 +491,32 @@ impl BackgroundShells {
             shell.close();
         }
         Ok(dto)
+    }
+
+    pub(crate) async fn wait_briefly(
+        &self,
+        owner: &str,
+        id: &BackgroundShellId,
+        wait: Duration,
+        cancel: &CancellationToken,
+    ) -> Result<Option<ShellOutputDto>, AppError> {
+        let shell = self.find(Some(owner), id)?;
+        let guard = shell.stop.clone().drop_guard();
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => {
+                shell.halt().await;
+                return Err(crate::kernel::types::cancelled());
+            }
+            () = shell.done.cancelled() => {}
+            () = tokio::time::sleep(wait) => {
+                guard.disarm();
+                return Ok(None);
+            }
+        }
+        guard.disarm();
+        lock(&shell.state).reported = true;
+        self.output(Some(owner), id, None).map(Some)
     }
 
     fn evict(shells: &mut Vec<Arc<Shell>>, owner: &str, kept: usize) -> Vec<Arc<Shell>> {
@@ -536,8 +564,9 @@ impl BackgroundShells {
         since: Option<u64>,
     ) -> Result<ShellOutputDto, AppError> {
         let shell = self.find(owner, id)?;
-        let (text, next_seq, truncated, event_seq) = shell.read(since);
-        let dto = shell.dto(&lock(&shell.state));
+        let state = lock(&shell.state);
+        let (text, next_seq, truncated, event_seq) = Shell::read(&state, since);
+        let dto = shell.dto(&state);
         Ok(ShellOutputDto {
             shell: dto,
             text,
@@ -553,10 +582,20 @@ impl BackgroundShells {
         id: &BackgroundShellId,
         lines: usize,
     ) -> Result<(BackgroundShellDto, String, bool), AppError> {
+        let (shell, tail, cut, _) = self.tail_snapshot(owner, id, lines)?;
+        Ok((shell, tail, cut))
+    }
+
+    pub fn tail_snapshot(
+        &self,
+        owner: Option<&str>,
+        id: &BackgroundShellId,
+        lines: usize,
+    ) -> Result<(BackgroundShellDto, String, bool, u64), AppError> {
         let output = self.output(owner, id, None)?;
         let tail = last_lines(&output.text, lines).to_owned();
         let cut = output.truncated || tail.len() < output.text.trim_end_matches('\n').len();
-        Ok((output.shell, tail, cut))
+        Ok((output.shell, tail, cut, output.next_seq))
     }
 
     pub async fn kill(
@@ -621,8 +660,8 @@ impl BackgroundShells {
             .collect();
         let mut ended = Vec::new();
         for shell in shells {
-            let (text, _, _, _) = shell.read(None);
             let mut state = lock(&shell.state);
+            let (text, _, _, _) = Shell::read(&state, None);
             if state.status.running() || state.reported || state.notify != notified {
                 continue;
             }

@@ -66,32 +66,32 @@ const GITLAB_INSTRUCTIONS: &str = "GitLab account. Address projects by their ful
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ReadFileInput {
-    #[schemars(description = "Репозиторий: owner/repo или group/project")]
+    #[schemars(description = "Repository: owner/repo or group/project")]
     pub repository: String,
     #[serde(default)]
-    #[schemars(description = "Путь к файлу или папке; пусто — корень репозитория")]
+    #[schemars(description = "File or directory path; empty means the repository root")]
     pub path: String,
     #[serde(default, rename = "ref")]
-    #[schemars(rename = "ref", description = "Ветка, тег или коммит")]
+    #[schemars(rename = "ref", description = "Branch, tag or commit")]
     pub reference: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ListIssuesInput {
-    #[schemars(description = "Репозиторий: owner/repo или group/project")]
+    #[schemars(description = "Repository: owner/repo or group/project")]
     pub repository: String,
     #[serde(default)]
-    #[schemars(description = "По умолчанию open")]
+    #[schemars(description = "Defaults to open")]
     pub state: Option<IssueState>,
     #[serde(default)]
     #[serde(deserialize_with = "issue_labels")]
-    #[schemars(with = "Vec<String>", description = "Метки")]
+    #[schemars(with = "Vec<String>", description = "Labels")]
     pub labels: Option<String>,
     #[serde(default)]
     #[schemars(
         range(min = 1, max = 50),
-        description = "Сколько задач вернуть, по умолчанию 20"
+        description = "Number of issues to return, defaults to 20"
     )]
     pub limit: Option<u64>,
 }
@@ -99,15 +99,15 @@ pub struct ListIssuesInput {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreateIssueInput {
-    #[schemars(description = "Репозиторий: owner/repo или group/project")]
+    #[schemars(description = "Repository: owner/repo or group/project")]
     pub repository: String,
-    #[schemars(description = "Заголовок задачи")]
+    #[schemars(description = "Issue title")]
     pub title: String,
     #[serde(default)]
-    #[schemars(description = "Текст задачи в Markdown")]
+    #[schemars(description = "Issue body in Markdown")]
     pub body: Option<String>,
     #[serde(default)]
-    #[schemars(description = "Метки")]
+    #[schemars(description = "Labels")]
     pub labels: Vec<String>,
 }
 
@@ -147,33 +147,33 @@ pub enum CommentTarget {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CommentInput {
-    #[schemars(description = "Репозиторий: owner/repo или group/project")]
+    #[schemars(description = "Repository: owner/repo or group/project")]
     pub repository: String,
-    #[schemars(description = "Номер задачи или запроса на слияние")]
+    #[schemars(description = "Issue or pull request number")]
     pub number: u64,
-    #[schemars(description = "Текст комментария в Markdown")]
+    #[schemars(description = "Comment text in Markdown")]
     pub body: String,
     #[serde(default)]
-    #[schemars(description = "issue или pullRequest; по умолчанию issue")]
+    #[schemars(description = "issue or pullRequest; defaults to issue")]
     pub target: CommentTarget,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreatePullRequestInput {
-    #[schemars(description = "Репозиторий: owner/repo или group/project")]
+    #[schemars(description = "Repository: owner/repo or group/project")]
     pub repository: String,
-    #[schemars(description = "Заголовок")]
+    #[schemars(description = "Title")]
     pub title: String,
-    #[schemars(description = "Ветка с изменениями")]
+    #[schemars(description = "Branch containing the changes")]
     pub head: String,
-    #[schemars(description = "Ветка, в которую предлагается слияние")]
+    #[schemars(description = "Target branch for the merge")]
     pub base: String,
     #[serde(default)]
-    #[schemars(description = "Описание в Markdown")]
+    #[schemars(description = "Description in Markdown")]
     pub body: Option<String>,
     #[serde(default)]
-    #[schemars(description = "Создать черновик")]
+    #[schemars(description = "Create a draft")]
     pub draft: bool,
 }
 
