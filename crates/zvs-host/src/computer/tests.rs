@@ -484,7 +484,7 @@ impl Host {
 }
 
 fn click() -> Value {
-    json!({ "actions": [{ "type": "click", "x": 100, "y": 200 }] })
+    json!({ "actions": [{ "type": "click", "target": { "x": 100, "y": 200 } }] })
 }
 
 #[test]
@@ -589,7 +589,7 @@ async fn a_granted_app_runs_the_batch_without_asking_and_returns_a_screenshot() 
     assert_eq!(act["deniedPids"], json!([OWN_PID]));
     assert_eq!(
         act["actions"][0],
-        json!({ "type": "click", "x": 100.0, "y": 200.0 })
+        json!({ "type": "click", "target": { "x": 100.0, "y": 200.0 } })
     );
     let text = output["text"].as_str().expect("text");
     assert!(text.starts_with("Completed 1 of 1 actions."));
@@ -599,11 +599,11 @@ async fn a_granted_app_runs_the_batch_without_asking_and_returns_a_screenshot() 
 #[test]
 fn batch_steps_are_labelled_for_the_panel() {
     let steps: Vec<ActStep> = serde_json::from_value(json!([
-        { "type": "click", "x": 100.4, "y": 200 },
-        { "type": "click", "ref": "e3", "count": 2 },
+        { "type": "click", "target": { "x": 100.4, "y": 200 } },
+        { "type": "click", "target": { "ref": "e3" }, "count": 2 },
         { "type": "type", "text": "Отчёт за   октябрь" },
         { "type": "key", "keys": "ctrl+s" },
-        { "type": "wait" }
+        { "type": "wait", "ms": 1000 }
     ]))
     .expect("steps");
     let labels: Vec<String> = steps.iter().map(ActStep::label).collect();
@@ -612,7 +612,7 @@ fn batch_steps_are_labelled_for_the_panel() {
         [
             "Нажатие (100, 200)",
             "Двойное нажатие e3",
-            "Ввод «Отчёт за октябрь»",
+            "Ввод текста",
             "Клавиши ctrl+s",
             "Ожидание 1000 мс"
         ]
@@ -677,8 +677,8 @@ async fn a_refusal_from_the_desktop_fails_the_call_and_a_partial_batch_reports_w
         "done": [{ "type": "click" }], "failed": 1, "error": "bad_ref", "message": "unknown", "window": {}
     }));
     let batch = json!({ "actions": [
-        { "type": "click", "x": 1, "y": 2 },
-        { "type": "click", "ref": "e9" }
+        { "type": "click", "target": { "x": 1, "y": 2 } },
+        { "type": "click", "target": { "ref": "e9" } }
     ] });
     let (status, output, _) = host.run("computer.act", batch).await;
     assert_eq!(status, RunStatus::Succeeded);
@@ -801,8 +801,8 @@ async fn invalid_batches_are_rejected_before_the_desktop_is_touched() {
     for actions in [
         json!([]),
         json!([{ "type": "click" }]),
-        json!([{ "type": "click", "x": 1, "y": 2, "ref": "e1" }]),
-        json!([{ "type": "scroll", "x": 1, "y": 2 }]),
+        json!([{ "type": "click", "target": { "x": 1, "y": 2, "ref": "e1" } }]),
+        json!([{ "type": "scroll", "target": { "x": 1, "y": 2 } }]),
         json!([{ "type": "drag", "path": [[1, 2]] }]),
         json!([{ "type": "key", "keys": "" }]),
         json!([{ "type": "wait", "ms": 60000 }]),

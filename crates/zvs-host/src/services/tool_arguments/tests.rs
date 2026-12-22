@@ -172,7 +172,7 @@ fn computer_actions_expect_an_array_and_show_an_executable_example() {
     assert_eq!(actions["maxItems"], ACTIONS_MAX);
 
     let expected = json!({"actions": [
-        {"type": "click", "x": 32, "y": 288},
+        {"type": "click", "target": { "x": 32, "y": 288 }},
         {"type": "wait", "ms": 500}
     ]});
     assert_eq!(shape(&schema), expected);
@@ -188,6 +188,48 @@ fn computer_actions_expect_an_array_and_show_an_executable_example() {
 
     let text = arguments_failure(&validation(), &schema, &arguments).expect("a failure text");
     assert!(text.contains(&format!("{SHAPE_LEAD} {expected}")));
+}
+
+#[test]
+fn computer_actions_accept_only_the_fields_for_their_variant() {
+    use crate::computer::nodes::ActInput;
+
+    let schema = input_schema::<ActInput>();
+    for action in [
+        json!({"type":"click","target":{"ref":"e12"},"modifiers":["ctrl"]}),
+        json!({"type":"move","target":{"x":32,"y":288}}),
+        json!({"type":"drag","path":[[1,2],[3,4]],"button":"right"}),
+        json!({"type":"scroll","target":{"ref":"e12"},"scrollY":-2}),
+        json!({"type":"type","text":"Report"}),
+        json!({"type":"key","keys":"ctrl+s"}),
+        json!({"type":"wait","ms":250}),
+    ] {
+        let input = json!({"actions":[action]});
+        assert_eq!(check(&schema, &input), Vec::new(), "{input}");
+        assert!(
+            zvs_contract::parse::<ActInput>(input.clone()).is_ok(),
+            "{input}"
+        );
+    }
+    for action in [
+        json!({"type":"click","x":32,"y":288}),
+        json!({"type":"click","target":{"x":32}}),
+        json!({"type":"click","target":{"x":32,"y":288,"ref":"e12"}}),
+        json!({"type":"click","target":{"ref":"e12"},"button":"other"}),
+        json!({"type":"click","target":{"ref":"e12"},"modifiers":["win"]}),
+        json!({"type":"click","target":{"ref":"e12"},"count":4}),
+        json!({"type":"type","text":"Report","target":{"ref":"e12"}}),
+        json!({"type":"scroll","target":{"ref":"e12"},"scrollY":i32::MIN}),
+        json!({"type":"wait"}),
+        json!({"type":"wait","ms":0}),
+    ] {
+        let input = json!({"actions":[action]});
+        assert!(!check(&schema, &input).is_empty(), "{input}");
+        assert!(
+            zvs_contract::parse::<ActInput>(input.clone()).is_err(),
+            "{input}"
+        );
+    }
 }
 
 #[test]
@@ -375,7 +417,8 @@ fn computer_actions_sent_as_a_string_are_repaired() {
     use crate::computer::nodes::ActInput;
 
     let schema = input_schema::<ActInput>();
-    let actions = json!([{"type": "click", "x": 32, "y": 288}, {"type": "wait", "ms": 500}]);
+    let actions =
+        json!([{"type": "click", "target": { "x": 32, "y": 288 }}, {"type": "wait", "ms": 500}]);
 
     let repaired = repair(&schema, json!({ "actions": actions.to_string() }));
 

@@ -103,17 +103,17 @@ class Desktop:
             and rect.top < display["top"] + display["height"]
         )
 
-    def point(self, action: dict) -> tuple[int, int]:
-        ref = action.get("ref")
+    def point(self, target: dict) -> tuple[int, int]:
+        ref = target.get("ref")
         if ref:
-            target = self.refs.get(ref)
-            if target is None:
+            element = self.refs.get(ref)
+            if element is None:
                 raise Refused("bad_ref", f"unknown element reference {ref}; call inspect again")
-            hwnd, center = target
+            hwnd, center = element
             if _win.foreground_window() != hwnd or _win.window_at(*center) != hwnd:
                 raise Refused("bad_ref", f"element {ref} is no longer in front; call inspect again")
             return center
-        return self.physical(action["x"], action["y"])
+        return self.physical(target["x"], target["y"])
 
     def cursor(self):
         px, py = _win.cursor_position()
@@ -209,13 +209,13 @@ class Desktop:
         targets = []
         for action in params["actions"]:
             kind = action["type"]
-            if kind in {"click", "scroll", "drag"}:
+            if kind in {"click", "move", "scroll", "drag"}:
                 if kind == "drag":
                     window = self.target_at(*self.physical(*action["path"][0]))
                     end = self.physical(*action["path"][-1])
                     targets.append({"kind": "pointer", "window": window, "end": self.target_at(*end)})
                 else:
-                    window = self.target_at(*self.point(action))
+                    window = self.target_at(*self.point(action["target"]))
                     targets.append({"kind": "pointer", "window": window})
                 if kind == "click" or kind == "drag":
                     predicted = window
@@ -246,13 +246,15 @@ class Desktop:
     def perform(self, action: dict, params: dict) -> dict:
         kind = action["type"]
         if kind == "wait":
-            time.sleep(min(int(action.get("ms", 1000)), 10_000) / 1000)
+            time.sleep(min(int(action["ms"]), 10_000) / 1000)
             return {"type": kind}
         if kind == "move":
-            _win.move_to(*self.point(action))
+            px, py = self.point(action["target"])
+            self.check(self.target_at(px, py), params)
+            _win.move_to(px, py)
             return {"type": kind}
         if kind == "click":
-            px, py = self.point(action)
+            px, py = self.point(action["target"])
             self.check(self.target_at(px, py), params)
             modifiers = [_win.virtual_key(name) for name in action.get("modifiers", [])]
             _win.move_to(px, py)
@@ -265,7 +267,7 @@ class Desktop:
                     _win._send([_win._key(vk, True, vk in _win.EXTENDED) for vk in reversed(modifiers)])
             return {"type": kind}
         if kind == "scroll":
-            px, py = self.point(action)
+            px, py = self.point(action["target"])
             self.check(self.target_at(px, py), params)
             _win.move_to(px, py, steps=2)
             _win.wheel(int(action.get("scrollY", 0)), int(action.get("scrollX", 0)))

@@ -3,7 +3,7 @@ name: browser-use
 description: "Use /browser-use to work in the built-in browser. Open and read pages, locate and click elements, enter text, submit forms, and download files."
 metadata:
   display-name: Браузер
-  version: "1.2.2"
+  version: "1.3.0"
   author: ZVS AI Studio
 ---
 

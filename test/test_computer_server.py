@@ -43,13 +43,22 @@ class DesktopTest(unittest.TestCase):
         with self.assertRaises(self.refused):
             self.desktop.point({"ref": ref})
 
-    def test_drag_probes_both_scaled_endpoints_even_if_xy_is_supplied(self):
-        self.win.window_at.side_effect = [10, 11, 10, 11]
-        for extra in ({}, {"x": 99, "y": 99}):
-            drag = {"type": "drag", "path": [[1, 2], [3, 4], [5, 6]], **extra}
-            target = self.desktop.probe({"actions": [drag]})["targets"][0]
-            self.assertEqual((target["window"]["hwnd"], target["end"]["hwnd"]), (10, 11))
-        self.assertEqual([c.args for c in self.win.window_at.call_args_list], [(2, 4), (10, 12)] * 2)
+    def test_drag_probes_both_scaled_endpoints(self):
+        self.win.window_at.side_effect = [10, 11]
+        drag = {"type": "drag", "path": [[1, 2], [3, 4], [5, 6]]}
+        target = self.desktop.probe({"actions": [drag]})["targets"][0]
+        self.assertEqual((target["window"]["hwnd"], target["end"]["hwnd"]), (10, 11))
+        self.assertEqual([c.args for c in self.win.window_at.call_args_list], [(2, 4), (10, 12)])
+
+    def test_move_checks_hover_window_before_sending_input(self):
+        move = {"type": "move", "target": {"x": 1, "y": 2}}
+        target = self.desktop.probe({"actions": [move]})["targets"][0]
+        self.assertEqual(target["window"]["hwnd"], 10)
+        with self.assertRaises(self.refused):
+            self.desktop.perform(move, {"allowed": []})
+        self.win.move_to.assert_not_called()
+        self.desktop.perform(move, {"allowed": ["test.exe"]})
+        self.win.move_to.assert_called_once_with(2, 4)
 
 
 if __name__ == "__main__":

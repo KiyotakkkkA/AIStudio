@@ -2100,8 +2100,8 @@ mid-batch. The session ends with its run; the sidecar is closed then.
 
 Coordinates are pixels of the last screenshot of the selected display; the sidecar maps them to
 physical pixels (per-monitor DPI aware). `computer.inspect` lists UI Automation elements of the
-foreground window with refs and centre coordinates; `computer.act` accepts a `ref` instead of
-`x`/`y`. Every action returns a fresh screenshot; `computer.zoom` returns a region at full
+foreground window with refs and centre coordinates; `computer.act` takes a tagged action batch. Pointer actions require a `target`
+with either a `ref` or an `x`/`y` pair. Unknown and action-inapplicable fields are refused. Every action returns a fresh screenshot; `computer.zoom` returns a region at full
 resolution.
 
 ### Access and policy

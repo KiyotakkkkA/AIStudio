@@ -3,7 +3,7 @@ name: computer-use
 description: "Use /computer-use to control Windows applications the user has authorized. Capture screenshots, click with the mouse, type text, and use keyboard shortcuts."
 metadata:
   display-name: Управление компьютером
-  version: "1.1.2"
+  version: "1.1.3"
   author: ZVS AI Studio
 ---
 
@@ -19,17 +19,19 @@ Use the Windows desktop tools for this task. The user can interrupt with LShift+
 
 ### Actions in `computer.act`
 
-| `type`   | Fields                                                                                                  | Notes                                                          |
-| -------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `click`  | `x`, `y` or `ref`; `button` (`left`, `right`, `middle`); `count` 1 to 3; `modifiers` such as `["ctrl"]` | `count: 2` opens files, `count: 3` selects a line or paragraph |
-| `move`   | `x`, `y` or `ref`                                                                                       | Reveals hover menus and tooltips                               |
-| `drag`   | `path`: at least two `[x, y]` points                                                                    | Sliders, selections, moving items                              |
-| `scroll` | `x`, `y` or `ref`; `scrollY`, `scrollX` in wheel notches, positive is down and right                    | Scroll where the content is, not over the toolbar              |
-| `type`   | `text`                                                                                                  | Types into whatever has focus                                  |
-| `key`    | `keys` such as `enter`, `ctrl+s`, `alt+tab`, `ctrl+shift+t`                                             | One key or one combination per action                          |
-| `wait`   | `ms`                                                                                                    | Counts towards the 12 actions                                  |
+| `type`   | Fields                                                                                               | Notes                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `click`  | `target`; `button` (`left`, `right`, `middle`); `count` 1 to 3; `modifiers` (`ctrl`, `shift`, `alt`) | `count: 2` opens files, `count: 3` selects a line or paragraph |
+| `move`   | `target`                                                                                             | Reveals hover menus and tooltips                               |
+| `drag`   | `path`: at least two `[x, y]` points                                                                 | Sliders, selections, moving items                              |
+| `scroll` | `target`; `scrollY`, `scrollX` in wheel notches, positive is down and right                          | Scroll where the content is, not over the toolbar              |
+| `type`   | `text`                                                                                               | Types into whatever has focus                                  |
+| `key`    | `keys` such as `enter`, `ctrl+s`, `alt+tab`, `ctrl+shift+t`                                          | One key or one combination per action                          |
+| `wait`   | `ms`                                                                                                 | Counts towards the 12 actions                                  |
 
-Batch 1–12 predictable actions as an array in `computer.act`. For example, after inspecting an edit field: `{"actions":[{"type":"click","ref":"e12"},{"type":"key","keys":"ctrl+a"},{"type":"type","text":"Отчёт за май"}]}`.
+For pointer actions use `target: {"ref":"e12"}` or `target: {"x":32,"y":288}`, never both.
+
+Batch 1–12 predictable actions as an array in `computer.act`. For example, after inspecting an edit field: `{"actions":[{"type":"click","target":{"ref":"e12"}},{"type":"key","keys":"ctrl+a"},{"type":"type","text":"Отчёт за май"}]}`.
 
 Stop a batch before an unpredictable focus change, menu, dialog or consequential action. Check the returned screenshot before continuing. Use a short wait only for a pending transition. If a step fails, check focus and inspect again before changing approach.
 
