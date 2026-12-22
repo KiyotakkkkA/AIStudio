@@ -5,14 +5,12 @@ use zvs_contract::{AppError, ToolDto, ToolSource, ToolTier};
 use super::registry::{ToolDescriptor, ToolRegistry};
 use crate::background::{KILL_DESCRIPTION, OUTPUT_DESCRIPTION, SHELL_KILL, SHELL_OUTPUT};
 use crate::browser::capability::{
-    BROWSER_CLICK, BROWSER_DOWNLOAD, BROWSER_FIND, BROWSER_NAVIGATE, BROWSER_READ_PAGE,
-    BROWSER_SCREENSHOT, BROWSER_SELECT_TAB, BROWSER_SUBMIT, BROWSER_TABS, BROWSER_TYPE,
-    BROWSER_WAIT,
+    BROWSER_CLICK, BROWSER_DOWNLOAD, BROWSER_NAVIGATE, BROWSER_READ_PAGE, BROWSER_SCREENSHOT,
+    BROWSER_SUBMIT, BROWSER_TABS, BROWSER_TYPE,
 };
 use crate::browser::nodes::{
-    CLICK_DESCRIPTION, DOWNLOAD_DESCRIPTION, FIND_DESCRIPTION, NAVIGATE_DESCRIPTION,
-    READ_PAGE_DESCRIPTION, SCREENSHOT_DESCRIPTION, SELECT_TAB_DESCRIPTION, SUBMIT_DESCRIPTION,
-    TABS_DESCRIPTION, TYPE_DESCRIPTION,
+    CLICK_DESCRIPTION, DOWNLOAD_DESCRIPTION, NAVIGATE_DESCRIPTION, READ_PAGE_DESCRIPTION,
+    SCREENSHOT_DESCRIPTION, SUBMIT_DESCRIPTION, TABS_DESCRIPTION, TYPE_DESCRIPTION,
 };
 use crate::commands::nodes::{SHELL_DESCRIPTION, SHELL_RUN};
 use crate::computer::nodes::{
@@ -37,7 +35,8 @@ pub(super) const RETIRED_BUILTINS: &[&str] = &["code.run", AGENT_DELEGATE];
 const ASK_BY_DEFAULT: &[&str] = &[FS_APPLY];
 const AUTO_BY_DEFAULT: &[&str] = &[
     BROWSER_NAVIGATE,
-    BROWSER_SELECT_TAB,
+    BROWSER_TABS,
+    BROWSER_READ_PAGE,
     BROWSER_CLICK,
     BROWSER_TYPE,
     SHELL_OUTPUT,
@@ -61,16 +60,8 @@ const BUILTIN: &[(&str, BuiltinToolMeta)] = &[
     (
         BROWSER_TABS,
         BuiltinToolMeta {
-            display_name: "Открытые вкладки",
+            display_name: "Вкладки браузера",
             description: TABS_DESCRIPTION,
-            destructive: false,
-        },
-    ),
-    (
-        BROWSER_SELECT_TAB,
-        BuiltinToolMeta {
-            display_name: "Переключение вкладки",
-            description: SELECT_TAB_DESCRIPTION,
             destructive: false,
         },
     ),
@@ -191,22 +182,6 @@ const BUILTIN: &[(&str, BuiltinToolMeta)] = &[
         BuiltinToolMeta {
             display_name: "Снимок страницы",
             description: SCREENSHOT_DESCRIPTION,
-            destructive: false,
-        },
-    ),
-    (
-        BROWSER_WAIT,
-        BuiltinToolMeta {
-            display_name: "Ожидание на странице",
-            description: "Ожидает появления или исчезновения элемента, загрузки страницы или совпадения адреса в пределах текущего сайта. Возвращает результат проверки.",
-            destructive: false,
-        },
-    ),
-    (
-        BROWSER_FIND,
-        BuiltinToolMeta {
-            display_name: "Поиск на странице",
-            description: FIND_DESCRIPTION,
             destructive: false,
         },
     ),

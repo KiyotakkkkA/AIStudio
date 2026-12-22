@@ -397,6 +397,33 @@ async fn reading_returns_the_accessibility_tree_with_site_scoped_handles() {
 }
 
 #[tokio::test]
+async fn scrolling_sends_one_bounded_wheel_event_to_the_pinned_document() {
+    use zvs_host::browser::automation::{BROWSER_TARGET_CHANGED, ScrollDirection};
+
+    let fixture = fixture();
+    let document = fixture.session.document().await.unwrap();
+    fixture
+        .session
+        .scroll(ScrollDirection::Up, &document)
+        .await
+        .unwrap();
+    let events = fixture.params("Input.dispatchMouseEvent");
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["type"], "mouseWheel");
+    let delta = events[0]["deltaY"].as_f64().unwrap();
+    assert!((-720.0..0.0).contains(&delta));
+
+    lock(&fixture.page).url = "https://other.example/".to_owned();
+    let error = fixture
+        .session
+        .scroll(ScrollDirection::Down, &document)
+        .await
+        .unwrap_err();
+    assert_eq!(error.message, BROWSER_TARGET_CHANGED);
+    assert_eq!(fixture.count("Input.dispatchMouseEvent"), 1);
+}
+
+#[tokio::test]
 async fn a_blank_tab_yields_no_handles() {
     let fixture = fixture();
     lock(&fixture.page).url = "about:blank".to_owned();

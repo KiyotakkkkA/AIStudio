@@ -896,7 +896,7 @@ mod tests {
     #[test]
     fn reads_share_slots_by_server_and_serialize_each_focus_surface() {
         let mut browser = TurnResults::new(&[], &[]).reader();
-        browser.key = "browser.find".into();
+        browser.key = "browser.read_page".into();
         let mut desktop = browser.clone();
         desktop.key = "computer.observe".into();
         let mut first = browser.clone();

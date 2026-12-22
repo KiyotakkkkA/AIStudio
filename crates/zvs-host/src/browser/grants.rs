@@ -38,11 +38,8 @@ pub const fn site_action(capability: BrowserCapability) -> BrowserSiteAction {
     match capability {
         BrowserCapability::Navigate
         | BrowserCapability::Tabs
-        | BrowserCapability::SelectTab
         | BrowserCapability::ReadPage
-        | BrowserCapability::Screenshot
-        | BrowserCapability::Find
-        | BrowserCapability::Wait => BrowserSiteAction::Browse,
+        | BrowserCapability::Screenshot => BrowserSiteAction::Browse,
         BrowserCapability::Click => BrowserSiteAction::Click,
         BrowserCapability::Type => BrowserSiteAction::Type,
         BrowserCapability::Submit => BrowserSiteAction::Submit,

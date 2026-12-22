@@ -201,6 +201,11 @@ impl AutomationPort for FakePort {
         })
     }
 
+    async fn scroll(&self, direction: super::automation::ScrollDirection) -> Result<(), AppError> {
+        self.record(format!("scroll {direction:?}"));
+        Ok(())
+    }
+
     async fn read_page(&self) -> Result<PageSnapshot, AppError> {
         self.record("read_page".to_owned());
         Ok(PageSnapshot {
@@ -495,15 +500,12 @@ fn the_browser_nodes_appear_on_the_tools_page_with_their_tiers() {
         [
             ("browser.click", ToolTier::Auto, false, false),
             ("browser.download", ToolTier::Ask, false, true),
-            ("browser.find", ToolTier::Auto, true, false),
             ("browser.navigate", ToolTier::Auto, false, false),
-            ("browser.read_page", ToolTier::Auto, true, false),
+            ("browser.read_page", ToolTier::Auto, false, false),
             ("browser.screenshot", ToolTier::Auto, true, false),
-            ("browser.select_tab", ToolTier::Auto, false, false),
             ("browser.submit", ToolTier::Ask, false, true),
-            ("browser.tabs", ToolTier::Auto, true, false),
+            ("browser.tabs", ToolTier::Auto, false, false),
             ("browser.type", ToolTier::Auto, false, false),
-            ("browser.wait", ToolTier::Auto, true, false),
         ]
     );
     for tool in tools.iter().filter(|tool| tool.key.starts_with("browser.")) {
@@ -560,7 +562,7 @@ async fn reading_primitives_run_without_asking_and_fence_the_page() {
 
     let (status, output, _) = host
         .run(
-            "browser.find",
+            "browser.read_page",
             json!({ "query": "оплат", "role": "button" }),
         )
         .await;
@@ -583,14 +585,18 @@ async fn reading_primitives_run_without_asking_and_fence_the_page() {
 async fn wait_returns_a_matching_element_and_honours_the_browse_floor() {
     let host = Host::new();
     let input = json!({"query":"оплат","role":"button"});
-    let (status, output, _) = host.run("browser.wait", input.clone()).await;
+    let (status, output, _) = host
+        .run("browser.read_page", json!({"waitFor": input.clone()}))
+        .await;
     assert_eq!(status, RunStatus::Succeeded);
     assert_eq!(output["met"], true);
     assert_eq!(output["untrusted"], true);
     host.grants
         .set_default(BrowserSiteAction::Browse, BrowserSiteDecision::Block)
         .unwrap();
-    let (status, _, _) = host.run("browser.wait", input).await;
+    let (status, _, _) = host
+        .run("browser.read_page", json!({"waitFor": input}))
+        .await;
     assert_ne!(status, RunStatus::Succeeded);
     assert_eq!(host.port.calls(), ["find оплат button"]);
 }
@@ -814,13 +820,13 @@ async fn page_text_never_changes_the_authorisation_path() {
     for (node, input) in [
         ("browser.navigate", json!({ "url": SHOP })),
         ("browser.read_page", json!({})),
-        ("browser.find", json!({ "query": "submit" })),
+        ("browser.read_page", json!({ "query": "submit" })),
         ("browser.screenshot", json!({})),
     ] {
         let (status, output, _) = host.run(node, input).await;
         assert_eq!(status, RunStatus::Succeeded, "{node}");
         assert_eq!(output["untrusted"], json!(true), "{node}");
-        if node == "browser.find" {
+        if output.get("matches").is_some() {
             assert_eq!(output["matches"][0]["states"], json!(["disabled"]));
             assert!(output["text"].as_str().unwrap().contains("[e3] disabled"));
         }
@@ -1164,9 +1170,7 @@ async fn existing_tabs_can_be_selected_without_navigating_and_blocked_tabs_are_h
     assert_eq!(tabs["tabs"][0]["tabId"], "shop");
     assert_eq!(tabs["tabs"][0]["active"], true);
 
-    let (status, page, _) = host
-        .run("browser.select_tab", json!({ "tabId": "other" }))
-        .await;
+    let (status, page, _) = host.run("browser.tabs", json!({ "tabId": "other" })).await;
     assert_eq!(status, RunStatus::Succeeded);
     assert_eq!(page["url"], OTHER);
     assert!(host.port.calls().is_empty());
@@ -1182,9 +1186,7 @@ async fn existing_tabs_can_be_selected_without_navigating_and_blocked_tabs_are_h
         .expect("blocks the other site");
     let (_, tabs, _) = host.run("browser.tabs", json!({})).await;
     assert_eq!(tabs["tabs"].as_array().expect("tabs").len(), 1);
-    let (status, _, _) = host
-        .run("browser.select_tab", json!({ "tabId": "other" }))
-        .await;
+    let (status, _, _) = host.run("browser.tabs", json!({ "tabId": "other" })).await;
     assert_eq!(status, RunStatus::Failed);
 }
 
@@ -1408,7 +1410,9 @@ async fn unqualified_waits_include_static_text_and_verify_disappearance() {
         json!({"query":"prose"}),
         json!({"query":"absent","gone":true}),
     ] {
-        let (status, output, _) = host.run("browser.wait", input).await;
+        let (status, output, _) = host
+            .run("browser.read_page", json!({"waitFor": input}))
+            .await;
         assert_eq!(status, RunStatus::Succeeded);
         assert_eq!(output["met"], true);
     }
@@ -1428,16 +1432,16 @@ async fn waits_time_out_and_reject_mixed_conditions() {
     let host = Host::new();
     let (status, output, _) = host
         .run(
-            "browser.wait",
-            json!({"loaded":true,"urlContains":"checkout"}),
+            "browser.read_page",
+            json!({"waitFor":{"loaded":true,"urlContains":"checkout"}}),
         )
         .await;
     assert_eq!(status, RunStatus::Succeeded);
     assert_eq!(output["met"], true);
     let (status, output, _) = host
         .run(
-            "browser.wait",
-            json!({"urlContains":"not-present","timeoutMs":5}),
+            "browser.read_page",
+            json!({"waitFor":{"urlContains":"not-present","timeoutMs":5}}),
         )
         .await;
     assert_eq!(status, RunStatus::Succeeded);
@@ -1461,7 +1465,7 @@ async fn click_checks_the_observation_separately_and_never_replays_the_action() 
             .unwrap()
             .starts_with("click=completed\nmet=true")
     );
-    host.set_enabled("browser.wait", false);
+    host.set_enabled("browser.read_page", false);
     let (status, output, _) = host.run("browser.click", input).await;
     assert_eq!(status, RunStatus::Succeeded);
     assert_eq!(output["observation"]["met"], false);
@@ -1469,4 +1473,41 @@ async fn click_checks_the_observation_separately_and_never_replays_the_action() 
         host.port.calls(),
         ["click e1", "find оплат button", "click e1"]
     );
+}
+
+#[tokio::test]
+async fn scrolling_precedes_the_snapshot_and_requires_browse_permission() {
+    let host = Host::new();
+    let (status, output, _) = host
+        .run("browser.read_page", json!({"scroll":"down"}))
+        .await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(output["snapshotId"], 1);
+    assert_eq!(host.port.calls(), ["scroll Down", "read_page"]);
+
+    host.grants
+        .set_default(BrowserSiteAction::Browse, BrowserSiteDecision::Block)
+        .unwrap();
+    let (status, _, _) = host.run("browser.read_page", json!({"scroll":"up"})).await;
+    assert_eq!(status, RunStatus::Failed);
+    assert_eq!(host.port.calls(), ["scroll Down", "read_page"]);
+}
+
+#[tokio::test]
+async fn action_can_return_a_snapshot_without_repeating_the_action() {
+    let host = Host::new();
+    host.grants.grant(SHOP, BrowserCapability::Click).unwrap();
+    let input = json!({"handle":"e1","readPage":true});
+    let (status, output, _) = host.run("browser.click", input.clone()).await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert!(
+        output["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("click=completed\nsnapshotId=")
+    );
+    host.set_enabled("browser.read_page", false);
+    let (status, _, _) = host.run("browser.click", input).await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(host.port.calls(), ["click e1", "read_page", "click e1"]);
 }

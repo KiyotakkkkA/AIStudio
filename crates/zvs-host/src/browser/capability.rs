@@ -4,11 +4,8 @@ use super::policy::is_web_url;
 
 pub const BROWSER_NAVIGATE: &str = "browser.navigate";
 pub const BROWSER_TABS: &str = "browser.tabs";
-pub const BROWSER_SELECT_TAB: &str = "browser.select_tab";
 pub const BROWSER_READ_PAGE: &str = "browser.read_page";
 pub const BROWSER_SCREENSHOT: &str = "browser.screenshot";
-pub const BROWSER_WAIT: &str = "browser.wait";
-pub const BROWSER_FIND: &str = "browser.find";
 pub const BROWSER_CLICK: &str = "browser.click";
 pub const BROWSER_TYPE: &str = "browser.type";
 pub const BROWSER_SUBMIT: &str = "browser.submit";
@@ -18,11 +15,8 @@ pub const BROWSER_DOWNLOAD: &str = "browser.download";
 pub enum BrowserCapability {
     Navigate,
     Tabs,
-    SelectTab,
     ReadPage,
     Screenshot,
-    Find,
-    Wait,
     Click,
     Type,
     Submit,
@@ -37,14 +31,11 @@ pub enum BrowserTier {
 }
 
 impl BrowserCapability {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 8] = [
         Self::Navigate,
         Self::Tabs,
-        Self::SelectTab,
         Self::ReadPage,
         Self::Screenshot,
-        Self::Find,
-        Self::Wait,
         Self::Click,
         Self::Type,
         Self::Submit,
@@ -55,11 +46,8 @@ impl BrowserCapability {
         match self {
             Self::Navigate => BROWSER_NAVIGATE,
             Self::Tabs => BROWSER_TABS,
-            Self::SelectTab => BROWSER_SELECT_TAB,
             Self::ReadPage => BROWSER_READ_PAGE,
             Self::Screenshot => BROWSER_SCREENSHOT,
-            Self::Find => BROWSER_FIND,
-            Self::Wait => BROWSER_WAIT,
             Self::Click => BROWSER_CLICK,
             Self::Type => BROWSER_TYPE,
             Self::Submit => BROWSER_SUBMIT,
@@ -75,13 +63,7 @@ impl BrowserCapability {
 
     pub const fn tier(self) -> BrowserTier {
         match self {
-            Self::Navigate
-            | Self::Tabs
-            | Self::SelectTab
-            | Self::ReadPage
-            | Self::Screenshot
-            | Self::Find
-            | Self::Wait => BrowserTier::Auto,
+            Self::Navigate | Self::Tabs | Self::ReadPage | Self::Screenshot => BrowserTier::Auto,
             Self::Click | Self::Type => BrowserTier::PerSite,
             Self::Submit | Self::Download => BrowserTier::AlwaysAsk,
         }
@@ -92,10 +74,7 @@ impl BrowserCapability {
     }
 
     pub const fn side_effect(self) -> bool {
-        !matches!(
-            self,
-            Self::Tabs | Self::ReadPage | Self::Screenshot | Self::Find | Self::Wait
-        )
+        !matches!(self, Self::Screenshot)
     }
 }
 
@@ -142,11 +121,8 @@ mod tests {
             [
                 ("browser.navigate", BrowserTier::Auto),
                 ("browser.tabs", BrowserTier::Auto),
-                ("browser.select_tab", BrowserTier::Auto),
                 ("browser.read_page", BrowserTier::Auto),
                 ("browser.screenshot", BrowserTier::Auto),
-                ("browser.find", BrowserTier::Auto),
-                ("browser.wait", BrowserTier::Auto),
                 ("browser.click", BrowserTier::PerSite),
                 ("browser.type", BrowserTier::PerSite),
                 ("browser.submit", BrowserTier::AlwaysAsk),

@@ -1398,6 +1398,15 @@ impl AutomationPort for BrowserWorkspace {
         session.read_page().await
     }
 
+    async fn scroll(
+        &self,
+        direction: zvs_host::browser::automation::ScrollDirection,
+    ) -> Result<(), AppError> {
+        let tab = self.1.as_ref().ok_or_else(|| conflict(NO_BROWSER_TAB))?;
+        let (_, session) = self.engaged().await?;
+        session.scroll(direction, &tab.document).await
+    }
+
     async fn screenshot(&self) -> Result<PageScreenshot, AppError> {
         let (_, session) = self.engaged().await?;
         session.screenshot().await

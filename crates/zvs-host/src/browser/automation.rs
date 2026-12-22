@@ -9,10 +9,9 @@ use super::page::PageElement;
 pub const NO_BROWSER_TAB: &str = "Нет открытой вкладки браузера";
 pub const BROWSER_TARGET_CHANGED: &str =
     "Вкладка или страница изменилась. Выберите вкладку снова и повторите действие";
-pub const UNKNOWN_HANDLE: &str =
-    "Элемент не найден: получите его заново через browser.find или browser.read_page";
+pub const UNKNOWN_HANDLE: &str = "Элемент не найден: получите его заново через browser.read_page";
 pub const STALE_HANDLE: &str =
-    "Страница изменилась: получите элемент заново через browser.find или browser.read_page";
+    "Страница изменилась: получите элемент заново через browser.read_page";
 pub const BLOCKED_ADDRESS: &str = "Адрес заблокирован: разрешены только адреса HTTP и HTTPS";
 pub const SUBMITS_FORM: &str = "Элемент отправляет форму: для этого служит browser.submit";
 pub const NOT_EDITABLE: &str = "Элемент не принимает ввод текста";
@@ -90,6 +89,13 @@ pub struct ElementTarget {
     pub name: String,
 }
 
+#[derive(Debug, Clone, Copy, serde::Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ScrollDirection {
+    Up,
+    Down,
+}
+
 #[async_trait]
 pub trait AutomationPort: Send + Sync {
     async fn bind(
@@ -127,6 +133,8 @@ pub trait AutomationPort: Send + Sync {
     async fn navigate(&self, url: &str) -> Result<PageState, AppError>;
 
     async fn read_page(&self) -> Result<PageSnapshot, AppError>;
+
+    async fn scroll(&self, direction: ScrollDirection) -> Result<(), AppError>;
 
     async fn screenshot(&self) -> Result<PageScreenshot, AppError>;
 

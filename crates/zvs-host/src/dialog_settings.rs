@@ -76,12 +76,18 @@ impl Restrictions {
     }
 
     pub(crate) fn blocks_tool(&self, key: &str, model: bool) -> bool {
-        self.blocked_tools.iter().any(|k| k == key)
-            || (model
-                && self
-                    .allowed_model_tools
-                    .as_ref()
-                    .is_some_and(|tools| !tools.iter().any(|item| item == key)))
+        self.blocked_tools.iter().any(|blocked| {
+            blocked == key
+                || matches!(
+                    (key, blocked.as_str()),
+                    ("browser.read_page", "browser.find" | "browser.wait")
+                        | ("browser.tabs", "browser.select_tab")
+                )
+        }) || (model
+            && self
+                .allowed_model_tools
+                .as_ref()
+                .is_some_and(|tools| !tools.iter().any(|item| item == key)))
     }
 
     pub(crate) fn blocks_grant(&self, resource: &crate::access::Resource) -> bool {
@@ -211,6 +217,20 @@ mod tests {
             path: String::new(),
             icon: None
         }));
+    }
+
+    #[test]
+    fn retired_browser_ids_keep_portable_blocks_without_granting_access() {
+        let rules: Restrictions = toml::from_str(
+            r#"blocked_tools = ["browser.wait", "browser.select_tab"]
+               allowed_model_tools = ["browser.read_page", "browser.tabs", "browser.find"]"#,
+        )
+        .unwrap();
+        assert!(rules.blocks_tool("browser.read_page", true));
+        assert!(rules.blocks_tool("browser.tabs", false));
+        let rules: Restrictions =
+            toml::from_str(r#"allowed_model_tools = ["browser.find"]"#).unwrap();
+        assert!(rules.blocks_tool("browser.read_page", true));
     }
 
     const ID: &str = "0199aa11-2222-7111-8111-000000000001";

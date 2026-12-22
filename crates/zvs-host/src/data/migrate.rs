@@ -306,6 +306,11 @@ pub const MIGRATIONS: &[Migration<'static>] = &[
         name: "0050_message_files",
         sql: MESSAGE_FILES_SQL,
     },
+    Migration {
+        id: 51,
+        name: "0051_consolidate_browser_tools",
+        sql: include_str!("../../migrations/0051_consolidate_browser_tools.sql"),
+    },
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -1608,6 +1613,48 @@ mod tests {
     }
 
     #[test]
+    fn merged_browser_tools_keep_the_stricter_permissions() {
+        let (database, clock) = fresh();
+        let backups = database.backups_dir();
+        let options = options(&backups, &clock);
+        let before = MIGRATIONS.partition_point(|migration| migration.id < 51);
+        migrate(&database, &MIGRATIONS[..before], &options).unwrap();
+        database.with_connection(|connection| {
+            connection.execute_batch(
+                "INSERT INTO tool (id, key, source, display_name, tier, enabled, registered_at, updated_at) VALUES
+                 ('r', 'browser.read_page', 'builtin', 'read', 'auto', 1, 1, 1),
+                 ('f', 'browser.find', 'builtin', 'find', 'auto', 0, 1, 1),
+                 ('w', 'browser.wait', 'builtin', 'wait', 'auto', 1, 1, 1),
+                 ('t', 'browser.tabs', 'builtin', 'tabs', 'auto', 1, 1, 1),
+                 ('s', 'browser.select_tab', 'builtin', 'select', 'auto', 1, 1, 1);
+                 INSERT INTO access_grant (id, resource_kind, resource, action, decision, scope, granted_by, granted_at) VALUES
+                 ('gr', 'tool', 'browser.read_page', 'skill:notes', 'allow', 'always', 'user', 1),
+                 ('gw', 'tool', 'browser.wait', 'skill:notes', 'block', 'always', 'user', 1),
+                 ('gs', 'tool', 'browser.select_tab', 'global', 'ask', 'always', 'user', 1);",
+            )?;
+            Ok(())
+        }).unwrap();
+        migrate(&database, MIGRATIONS, &options).unwrap();
+        assert_eq!(
+            query(
+                &database,
+                "SELECT key || ':' || tier FROM tool ORDER BY key"
+            ),
+            ["browser.read_page:off", "browser.tabs:ask"]
+        );
+        assert_eq!(
+            query(
+                &database,
+                "SELECT resource || ':' || action || ':' || decision FROM access_grant ORDER BY resource"
+            ),
+            [
+                "browser.read_page:skill:notes:block",
+                "browser.tabs:global:ask"
+            ]
+        );
+    }
+
+    #[test]
     fn retired_feature_tables_are_removed_after_a_backup() {
         let (database, clock) = fresh();
         let backups = database.backups_dir();
@@ -1629,7 +1676,8 @@ mod tests {
             [
                 "0048_remove_retired_feature_tables",
                 "0049_simplify_connections",
-                "0050_message_files"
+                "0050_message_files",
+                "0051_consolidate_browser_tools"
             ]
         );
         let backup = rusqlite::Connection::open(report.backup.expect("upgrade backup"))

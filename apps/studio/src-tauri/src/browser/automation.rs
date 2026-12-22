@@ -524,6 +524,40 @@ impl Session {
         Ok(PageMatches { page, matches })
     }
 
+    pub async fn scroll(
+        &self,
+        direction: zvs_host::browser::automation::ScrollDirection,
+        expected: &Document,
+    ) -> Result<(), AppError> {
+        use zvs_host::browser::automation::{BROWSER_TARGET_CHANGED, ScrollDirection};
+
+        self.ensure_enabled().await?;
+        let metrics: LayoutMetrics = decode(self.send("Page.getLayoutMetrics", json!({})).await?)?;
+        let viewport = metrics.css_visual_viewport;
+        if viewport.client_width <= 0.0 || viewport.client_height <= 0.0 {
+            return Err(conflict(NOT_VISIBLE));
+        }
+        if self.document().await? != *expected {
+            return Err(conflict(BROWSER_TARGET_CHANGED));
+        }
+        let sign = match direction {
+            ScrollDirection::Up => -1.0,
+            ScrollDirection::Down => 1.0,
+        };
+        self.send(
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mouseWheel",
+                "x": viewport.client_width / 2.0,
+                "y": viewport.client_height / 2.0,
+                "deltaX": 0,
+                "deltaY": sign * viewport.client_height * 0.8,
+            }),
+        )
+        .await?;
+        Ok(())
+    }
+
     pub async fn screenshot(&self) -> Result<PageScreenshot, AppError> {
         self.ensure_enabled().await?;
         let page = self.page().await?;

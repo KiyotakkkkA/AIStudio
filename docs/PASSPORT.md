@@ -1894,12 +1894,9 @@ absent.
 | Node | Site action | Default | Notes |
 | --- | --- | --- | --- |
 | `browser.navigate` | browse | allow | Blocked schemes: `file:`, `data:`, `javascript:` |
-| `browser.tabs` | browse | allow | Lists open Studio tabs with an effective `allow` rule for browsing |
-| `browser.select_tab` | browse | allow | Selects an existing Studio tab by its ID and continues from its live page |
-| `browser.read_page` | browse | allow | Accessibility tree with a snapshot ID. A matching `since` can return an incremental replacement |
+| `browser.tabs` | browse | allow | Lists open Studio tabs with an effective `allow` rule for browsing; `tabId` selects an existing tab after a site check |
+| `browser.read_page` | browse | allow | Accessibility tree with a snapshot ID; `since` requests an incremental update, `query` or `role` finds handles, `waitFor` waits for a bounded condition, and `scroll` moves less than one viewport before reading |
 | `browser.screenshot` | browse | allow | Saves JPEG to the owner's attachments/browser folder and returns its path; pixels require a separate fs.read call |
-| `browser.wait` | browse | allow | Bounded, cancellable wait for text, element presence or disappearance, URL fragment or document readiness (`loaded`). Click, type and submit accept `waitFor` with a separate browse check |
-| `browser.find` | browse | allow | Locates an element, returns a handle |
 | `browser.click` · `browser.type` | click · type | ask | «Всегда на этом сайте» in the agent panel writes `allow` for the origin |
 | `browser.submit` · `browser.download` | submit · download | ask | Changed only in Preferences, never from the agent panel |
 | Credential and payment fields | — | **never** | The driver refuses, by input type and field heuristics; no rule reaches them |
@@ -1911,6 +1908,8 @@ absent.
 > «Браузер» → «Разрешения сайтов» (`browserSites.get` · `setDefault` · `put` · `remove`), which
 > replaced the Permissions page's «Браузер» tab and `browserGrants.*`. The agent panel lists and
 > revokes the origin's `allow` rules for click and type.
+
+Click, type and submit accept `waitFor` and `readPage` for separately admitted page observations. An observation failure does not undo the action.
 
 Rules are stored per origin, not per session. A chat reaches the `browser.*` tools only through the `/browser-use` command
 (§14, *Chat tool set*). The tiers compose with the global tool ceiling (§14): the browser can never

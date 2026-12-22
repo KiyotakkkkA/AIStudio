@@ -14,9 +14,8 @@ use zvs_contract::{
 use super::chat_history::{attribute, defang_sources, source_label, to_fixed_2, tokens};
 use crate::background::{SHELL_KILL, SHELL_OUTPUT};
 use crate::browser::capability::{
-    BROWSER_CLICK, BROWSER_DOWNLOAD, BROWSER_FIND, BROWSER_NAVIGATE, BROWSER_READ_PAGE,
-    BROWSER_SCREENSHOT, BROWSER_SELECT_TAB, BROWSER_SUBMIT, BROWSER_TABS, BROWSER_TYPE,
-    BROWSER_WAIT,
+    BROWSER_CLICK, BROWSER_DOWNLOAD, BROWSER_NAVIGATE, BROWSER_READ_PAGE, BROWSER_SCREENSHOT,
+    BROWSER_SUBMIT, BROWSER_TABS, BROWSER_TYPE,
 };
 use crate::commands::SHELL_RUN;
 use crate::drivers::ai::ToolSpec;
@@ -49,14 +48,11 @@ pub const CORE_TOOLS: [&str; 8] = [
 ];
 pub use crate::computer::COMPUTER_TOOLS;
 
-pub const BROWSER_TOOLS: [&str; 11] = [
+pub const BROWSER_TOOLS: [&str; 8] = [
     BROWSER_TABS,
-    BROWSER_SELECT_TAB,
     BROWSER_NAVIGATE,
     BROWSER_READ_PAGE,
     BROWSER_SCREENSHOT,
-    BROWSER_FIND,
-    BROWSER_WAIT,
     BROWSER_CLICK,
     BROWSER_TYPE,
     BROWSER_SUBMIT,
