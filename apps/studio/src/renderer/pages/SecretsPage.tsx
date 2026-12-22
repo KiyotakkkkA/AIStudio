@@ -1,6 +1,6 @@
 import { mdiHistory, mdiKeyOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
-import { useState } from "react";
+import { useStore } from "../stores/useStore";
 import SecretsHeaderActions from "../features/secrets/SecretsHeaderActions";
 import SecretsWorkspace from "../features/secrets/SecretsWorkspace";
 import EmptyState from "../ui/molecules/EmptyState";
@@ -12,10 +12,9 @@ const TABS = [
   { value: "access", icon: mdiHistory, label: "Журнал доступа" },
 ] as const;
 
-type TabValue = (typeof TABS)[number]["value"];
-
 function SecretsPage() {
-  const [tab, setTab] = useState<TabValue>("secrets");
+  const { secrets } = useStore();
+  const { tab, setTab } = secrets;
 
   return (
     <PageShell

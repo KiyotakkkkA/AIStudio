@@ -46,6 +46,17 @@ function storeWith(summaries: SecretSummaryDto[]) {
   return { bridge, store: new SecretStore(createIpcClient(contract, bridge)) };
 }
 
+test("creation requested during initial load opens the form on the secrets tab", async () => {
+  const { store } = storeWith([]);
+  store.setTab("access");
+  const loading = store.load();
+  store.requestCreate();
+  await loading;
+  assert.equal(store.tab, "secrets");
+  assert.ok(store.form);
+  assert.equal(store.selectedId, null);
+});
+
 test("load fetches the list", async () => {
   const rows = [summary({ id: OLLAMA }), summary({ id: OPENROUTER, name: "OpenRouter" })];
   const { bridge, store } = storeWith(rows);

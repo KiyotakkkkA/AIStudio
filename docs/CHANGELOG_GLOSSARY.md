@@ -14,11 +14,16 @@ and the component that renders the affected control.
    Confirm whether a change affects the whole page, a panel or one message.
 3. If the term is ambiguous, follow the component's caller or the host action.
    If two interpretations remain, ask which object changed and name both choices.
+
    Never guess from a filename. When names change, record the new name and
    version here. Keep historical names in the releases that used them.
 4. Group changes by task, then select the section and marker. Use the glossary
    internally. Keep source paths, internal identifiers and glossary links out of
    the reader's release notes.
+
+## Command palette
+
+«Палитра команд» is the title-bar search (Ctrl + K). «Быстрые действия» opens creation forms or a new dialog. «Недавние переходы» lists recent selections. The `>` and `@` prefixes filter commands and working-folder files respectively. See `../app/StudioSearch.tsx`.
 
 ## Chat and panels
 

@@ -3,6 +3,8 @@ import {
   createContext,
   isValidElement,
   useContext,
+  useLayoutEffect,
+  useRef,
   useMemo,
   type ComponentProps,
   type ReactNode,
@@ -13,6 +15,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import CodeView from "../../ui/molecules/CodeView";
+import { useFx } from "../../ui/motion/fx";
 import type { ChatCitationDto, WebSourceDto } from "@zvs/shared";
 import { citationNumber, linkCitations, linkWebSources, webSourceNumber } from "./citationMarkers";
 import { webSourceDetail } from "./webSources";
@@ -193,24 +196,57 @@ export default function ChatMarkdown({
   readonly onOpenWeb?: (source: WebSourceDto) => void;
 }) {
   const text = linkCitations(linkWebSources(content, webSources.length), citations.length);
+  const block = useRef<HTMLDivElement>(null);
+  const { motion } = useFx();
+  useLayoutEffect(() => {
+    const inner = block.current;
+    const outer = inner?.parentElement;
+    if (
+      !inner ||
+      !outer ||
+      !streaming ||
+      motion !== "full" ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+    const sync = () => {
+      outer.style.height = inner.offsetHeight + "px";
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(inner);
+    return () => {
+      observer.disconnect();
+      outer.style.removeProperty("height");
+    };
+  }, [streaming, motion]);
   const source = useMemo(
     () => ({ text, streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers }),
     [text, streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers],
   );
   return (
     <div
-      className={`zvs-chat-markdown ${streaming ? "*:animate-zvs-rise " : ""}min-w-0 space-y-3 text-[13.5px] leading-relaxed wrap-break-word text-main-100 [&_a]:text-accent-medium [&_a]:underline [&_a]:decoration-accent-line [&_a]:underline-offset-2 [&_h1]:text-[20px] [&_h1]:font-semibold [&_h1]:tracking-[-0.02em] [&_h2]:text-[17px] [&_h2]:font-semibold [&_h2]:tracking-[-0.01em] [&_h3]:font-semibold [&_hr]:border-line [&_li]:my-1 [&_li]:marker:text-main-500 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-accent-dark [&_blockquote]:pl-3.5 [&_blockquote]:text-main-300 [&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:bg-main-850 [&_th]:text-[12px] [&_th]:font-semibold [&_th]:text-main-300 [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-[13px] [&_tr:last-child_td]:border-b-0`}
+      className={
+        streaming && motion === "full"
+          ? "min-w-0 overflow-clip transition-[height] duration-150 ease-out"
+          : "min-w-0"
+      }
     >
-      <SourceContext.Provider value={source}>
-        <ReactMarkdown
-          skipHtml
-          remarkPlugins={REMARK_PLUGINS}
-          rehypePlugins={REHYPE_PLUGINS}
-          components={COMPONENTS}
-        >
-          {text}
-        </ReactMarkdown>
-      </SourceContext.Provider>
+      <div
+        ref={block}
+        className={`zvs-chat-markdown ${streaming ? "*:animate-zvs-rise " : ""}min-w-0 space-y-3 text-[13.5px] leading-relaxed wrap-break-word text-main-100 [&_a]:text-accent-medium [&_a]:underline [&_a]:decoration-accent-line [&_a]:underline-offset-2 [&_h1]:text-[20px] [&_h1]:font-semibold [&_h1]:tracking-[-0.02em] [&_h2]:text-[17px] [&_h2]:font-semibold [&_h2]:tracking-[-0.01em] [&_h3]:font-semibold [&_hr]:border-line [&_li]:my-1 [&_li]:marker:text-main-500 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-accent-dark [&_blockquote]:pl-3.5 [&_blockquote]:text-main-300 [&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:bg-main-850 [&_th]:text-[12px] [&_th]:font-semibold [&_th]:text-main-300 [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-[13px] [&_tr:last-child_td]:border-b-0`}
+      >
+        <SourceContext.Provider value={source}>
+          <ReactMarkdown
+            skipHtml
+            remarkPlugins={REMARK_PLUGINS}
+            rehypePlugins={REHYPE_PLUGINS}
+            components={COMPONENTS}
+          >
+            {text}
+          </ReactMarkdown>
+        </SourceContext.Provider>
+      </div>
     </div>
   );
 }

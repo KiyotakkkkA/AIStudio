@@ -15,7 +15,7 @@ import {
   mdiSquareEditOutline,
 } from "@mdi/js";
 import { ContextMenu, Dropdown, Floating, Modal, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { Fragment, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useFx, useTransition } from "../../ui/motion/fx";
 import Button from "../../ui/atoms/buttons/Button";
@@ -62,6 +62,12 @@ function select(action: ConversationAction) {
 }
 
 export default observer(function ConversationList({ store }: { readonly store: ChatStore }) {
+  const [undo, setUndo] = useState<ConversationDto | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = window.setTimeout(() => setUndo(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [undo]);
   const [renameTarget, setRenameTarget] = useState<ConversationDto | null>(null);
   const [renameTitle, setRenameTitle] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<ConversationDto | null>(null);
@@ -97,7 +103,10 @@ export default observer(function ConversationList({ store }: { readonly store: C
       key: "pin",
       icon: conversation.pinned ? mdiPinOffOutline : mdiPinOutline,
       label: conversation.pinned ? UNPIN_CONVERSATION : PIN_CONVERSATION,
-      run: () => void store.pinConversation(conversation.id, !conversation.pinned),
+      run: () =>
+        void store.pinConversation(conversation.id, !conversation.pinned).then((ok) => {
+          if (ok) setUndo(conversation);
+        }),
     },
     {
       key: "remove",
@@ -349,6 +358,25 @@ export default observer(function ConversationList({ store }: { readonly store: C
           </p>
         )}
       </ScrollArea>
+      {undo &&
+        store.conversations.some((item) => item.id === undo.id && item.pinned !== undo.pinned) && (
+          <div
+            role="status"
+            className="mx-2 mb-2 flex animate-zvs-rise items-center justify-between rounded-control bg-main-800 px-2 py-1 text-xs text-main-100"
+          >
+            <span>{undo.pinned ? "Диалог откреплён" : "Диалог закреплён"}</span>
+            <Button
+              size="sm"
+              tone="ghost"
+              onClick={() => {
+                setUndo(null);
+                void store.pinConversation(undo.id, undo.pinned);
+              }}
+            >
+              Отменить
+            </Button>
+          </div>
+        )}
       <Modal
         open={renameTarget !== null}
         onClose={() => setRenameTarget(null)}

@@ -99,6 +99,7 @@ export default observer(function ChatThread({
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const activeId = store.active?.id;
   const openQuote = useQuoteNavigation(store, viewport, pinned);
   const [jump, setJump] = useState(false);
   const answerSelections = questionSelections(store.active?.messages ?? []);
@@ -123,14 +124,16 @@ export default observer(function ChatThread({
     if (element) element.scrollTop = element.scrollHeight;
   };
   useLayoutEffect(() => {
-    pinned.current = true;
-    setJump(false);
+    const top = activeId ? store.readingPositions.get(activeId) : undefined;
+    pinned.current = top === undefined;
+    setJump(!pinned.current);
     setPreview(null);
-    scrollLatest();
+    if (top !== undefined && viewport.current) viewport.current.scrollTop = top;
+    else scrollLatest();
     return () => {
       pinJump.current = null;
     };
-  }, [store.active?.id, store.revealed]);
+  }, [store, activeId, store.revealed, store.loading]);
   useLayoutEffect(() => {
     if (pinned.current) scrollLatest();
   }, [
@@ -423,6 +426,10 @@ export default observer(function ChatThread({
           showScrollbar={false}
           onScroll={(event) => {
             updateBottomFollowing(event.currentTarget);
+            if (activeId && !store.loading && event.currentTarget.clientHeight > 0) {
+              if (pinned.current) store.readingPositions.delete(activeId);
+              else store.readingPositions.set(activeId, event.currentTarget.scrollTop);
+            }
             trackPin();
           }}
           onScrollEnd={(event) => {

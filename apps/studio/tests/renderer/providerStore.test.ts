@@ -26,6 +26,17 @@ import {
 
 const TEXT_ROW = summary({ id: OLLAMA });
 
+test("creation requested during initial load takes precedence over the first provider", async () => {
+  const { store } = storeWith();
+  const loading = store.load();
+  store.requestCreate();
+  await loading;
+  assert.equal(store.form?.isNew, true);
+  assert.equal(store.selectedId, null);
+  await store.load();
+  assert.equal(store.form?.isNew, true);
+});
+
 test("revealing a provider in another tab preserves edits until confirmed", async () => {
   const { store } = storeWith();
   await store.load();

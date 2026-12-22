@@ -43,6 +43,7 @@ export class ProviderStore {
   freeModelsOnly = false;
   noTrainingOnly = false;
   loading = false;
+  private createOnLoad = false;
   loaded = false;
   saving = false;
   removing = false;
@@ -154,11 +155,16 @@ export class ProviderStore {
         this.applyLists(lists);
         this.loaded = true;
         this.loading = false;
+        if (this.createOnLoad) {
+          this.createOnLoad = false;
+          this.requestCreate();
+        }
       });
       await this.restoreSelection();
     } catch (error: unknown) {
       runInAction(() => {
         this.error = providerErrorCopy(error);
+        this.createOnLoad = false;
         this.loaded = true;
         this.loading = false;
       });
@@ -256,6 +262,15 @@ export class ProviderStore {
   }
 
   requestCreate(): void {
+    if (this.loaded && !this.capabilitySupported && !this.form?.dirty) {
+      void this.setCapability("text");
+    }
+    this.tab = this.capability;
+    if (!this.loaded) {
+      this.createOnLoad = true;
+      void this.load();
+      return;
+    }
     if (this.form?.dirty === true) {
       this.pending = { kind: "create" };
       return;
@@ -468,6 +483,7 @@ export class ProviderStore {
   }
 
   private async restoreSelection(): Promise<void> {
+    if (this.form?.isNew) return;
     if (this.selectedId !== null) {
       if (this.detail === null && this.form === null) await this.select(this.selectedId);
       return;

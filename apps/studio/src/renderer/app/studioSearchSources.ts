@@ -1,4 +1,5 @@
 import { PROVIDER_CAPABILITIES } from "@zvs/shared";
+import { openEntry } from "../features/chat/explorer/openEntry";
 import { accountPath, pluginPath } from "../features/plugins/pluginRoutes";
 import type { RootStore } from "../stores/RootStore";
 import { visibleNavGroups } from "./navigation";
@@ -91,4 +92,75 @@ export function studioSearchSources(store: RootStore): SearchSource[] {
         }),
       ),
   ];
+}
+
+export function quickActions(store: RootStore): SearchEntry[] {
+  const action = (key: string, label: string, path: string, select: () => void): SearchEntry => ({
+    key: "action:" + key,
+    kind: "action",
+    label,
+    target: { type: "entity", path, select },
+  });
+  return [
+    action("chat", "Создать диалог", ROUTES.chat, () => store.chat.requestNewChat()),
+    action("provider", "Создать провайдера", ROUTES.providers, () =>
+      store.providers.requestCreate(),
+    ),
+    action("secret", "Создать секрет", ROUTES.secrets, () => store.secrets.requestCreate()),
+  ];
+}
+
+// Only enumerate on explicit @ searches. Stop immediately when the palette closes.
+export async function listWorkspaceFiles(
+  store: RootStore,
+  signal: AbortSignal,
+  publish: (files: SearchEntry[], partial: boolean) => void,
+) {
+  const { chat, viewer, ipc } = store;
+  const id = chat.explorerOwner,
+    folder = chat.workingFolder;
+  if (!id || !folder) return;
+  const paths = [""];
+  const visited = new Set(paths);
+  const files: SearchEntry[] = [];
+  let partial = false;
+  for (let i = 0; i < paths.length && !signal.aborted; i++) {
+    const path = paths[i]!;
+    const listing = await ipc.call("workspace.list", { id, path }).catch(() => null);
+    if (signal.aborted || chat.explorerOwner !== id || chat.workingFolder !== folder) return;
+    if (!listing || listing.truncated) partial = true;
+    for (const entry of listing?.entries ?? []) {
+      if (entry.kind === "folder") {
+        if (!entry.ignored && entry.name !== ".git" && !visited.has(entry.path)) {
+          visited.add(entry.path);
+          paths.push(entry.path);
+        }
+        continue;
+      }
+      files.push({
+        key: "file:" + entry.path,
+        kind: "file",
+        label: entry.name,
+        detail: entry.path,
+        aliases: [entry.path],
+        target: {
+          type: "action",
+          run: () => {
+            if (chat.explorerOwner !== id || chat.workingFolder !== folder) return;
+            chat.openPanel("files");
+            void chat.explorer.show(id).then(() => {
+              if (
+                chat.explorerOwner === id &&
+                chat.workingFolder === folder &&
+                chat.isPanelShown("files")
+              )
+                return openEntry(chat.explorer, viewer, folder, entry);
+            });
+          },
+        },
+      });
+    }
+    if (i === 0 || i % 25 === 0) publish([...files], partial);
+  }
+  if (!signal.aborted) publish(files, partial);
 }

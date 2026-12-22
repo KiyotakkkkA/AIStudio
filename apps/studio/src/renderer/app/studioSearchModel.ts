@@ -1,9 +1,11 @@
 import { SECTION_LABELS } from "../features/preferences/preferencesPresentation";
-import { searchSettings } from "../features/preferences/settingsIndex";
+import { SETTING_ENTRIES } from "../features/preferences/settingsIndex";
 import type { PreferenceSection } from "../stores/UiStore";
 import type { ConversationId } from "@zvs/shared";
 
 export type SearchKind =
+  | "action"
+  | "file"
   | "setting"
   | "tool"
   | "secret"
@@ -15,6 +17,7 @@ export type SearchKind =
   | "page";
 
 export type SearchTarget =
+  | { readonly type: "action"; readonly run: () => void }
   | { readonly type: "setting"; readonly section: PreferenceSection; readonly id: string }
   | { readonly type: "conversation"; readonly id: ConversationId }
   | { readonly type: "route"; readonly path: string }
@@ -39,42 +42,83 @@ function normalize(value: string) {
   return value.toLocaleLowerCase("ru-RU").replaceAll("ё", "е");
 }
 
-export function findStudioResults(query: string, entries: readonly SearchEntry[]): SearchMatch[] {
+const settings: SearchEntry[] = SETTING_ENTRIES.map(({ id, label, section }) => ({
+  key: "setting:" + id,
+  kind: "setting",
+  label,
+  detail: SECTION_LABELS[section],
+  target: { type: "setting", section, id },
+}));
+
+export function recentResults(
+  keys: readonly string[],
+  entries: readonly SearchEntry[],
+): SearchEntry[] {
+  const byKey = new Map([...settings, ...entries].map((item) => [item.key, item]));
+  return keys
+    .flatMap((key) => {
+      const item = byKey.get(key);
+      return item ? [item] : [];
+    })
+    .slice(0, 5);
+}
+
+// Allow one insertion, deletion, replacement or adjacent transposition.
+function near(word: string, term: string) {
+  if (term.length < 4 || Math.abs(word.length - term.length) > 1) return false;
+  let i = 0;
+  while (i < word.length && word[i] === term[i]) i++;
+  if (word.length !== term.length)
+    return (
+      word.slice(i + Number(word.length > term.length)) ===
+      term.slice(i + Number(term.length > word.length))
+    );
+  return (
+    word.slice(i + 1) === term.slice(i + 1) ||
+    (word[i] === term[i + 1] && word[i + 1] === term[i] && word.slice(i + 2) === term.slice(i + 2))
+  );
+}
+
+export function findStudioResults(
+  query: string,
+  entries: readonly SearchEntry[],
+  history: ReadonlySet<string> = new Set(),
+): SearchMatch[] {
   const text = query.trim();
-  if (text.length === 0) return [];
-  const needle = normalize(text);
+  const mode = text.startsWith(">") ? "action" : text.startsWith("@") ? "file" : null;
+  const needle = normalize(mode ? text.slice(1).trim() : text);
+  if (!mode && !needle) return [];
   const terms = needle.split(/\s+/);
-  const settings = searchSettings(text).map(({ entry, start, end }) => ({
-    score: normalize(entry.label) === needle ? 0 : start === 0 ? 1 : 2,
-    match: {
-      key: `setting:${entry.id}`,
-      kind: "setting" as const,
-      label: entry.label,
-      detail: SECTION_LABELS[entry.section],
-      target: { type: "setting" as const, section: entry.section, id: entry.id },
-      highlight: [start, end] as const,
-    },
-  }));
-  const matches = entries.flatMap((entry) => {
+  const matches: { score: number; match: SearchMatch }[] = [];
+  for (const entry of mode ? entries : [...settings, ...entries]) {
+    if (mode ? entry.kind !== mode : entry.kind === "file") continue;
     const label = normalize(entry.label);
     const start = label.indexOf(needle);
-    if (start !== -1) {
-      return [
-        {
-          score: label === needle ? 0 : start === 0 ? 1 : 2,
-          match: { ...entry, highlight: [start, start + needle.length] as const },
-        },
-      ];
+    if (!needle) matches.push({ score: 0, match: entry });
+    else if (start !== -1)
+      matches.push({
+        score: label === needle ? 0 : start === 0 ? 1 : 2,
+        match: { ...entry, highlight: [start, start + needle.length] },
+      });
+    else if (entry.target.type === "conversation" && history.has(entry.target.id))
+      matches.push({ score: 3, match: { ...entry, detail: "В сообщениях" } });
+    else {
+      const fields = [label, ...(entry.aliases ?? []).map(normalize)];
+      if (terms.every((term) => fields.some((field) => field.includes(term))))
+        matches.push({ score: 3, match: entry });
+      else if (
+        terms.every(
+          (term) =>
+            label.includes(term) || label.split(/[^\p{L}\p{N}]+/u).some((word) => near(word, term)),
+        )
+      )
+        matches.push({ score: 4, match: entry });
     }
-    const haystack = [label, ...(entry.aliases ?? []).map(normalize)];
-    return terms.every((term) => haystack.some((field) => field.includes(term)))
-      ? [{ score: 3, match: entry }]
-      : [];
-  });
-  return [...settings, ...matches]
-    .sort((left, right) => left.score - right.score)
+  }
+  return matches
+    .sort((a, b) => a.score - b.score)
     .slice(0, RESULT_LIMIT)
-    .map(({ match }) => match);
+    .map((item) => item.match);
 }
 
 export type SearchSource = () => Promise<readonly SearchEntry[]>;

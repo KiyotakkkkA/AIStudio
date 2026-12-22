@@ -12,7 +12,8 @@ import NotesPanel from "./notes/NotesPanel";
 import RunContext from "./RunContext";
 import SidePanelFrame from "./SidePanelFrame";
 import { PanelContext, type Command } from "./PanelControls";
-import { clamp, panelLayout, type Tool, type Rect, type Placement } from "./panelLayout";
+import { clamp, panelLayout, type Tool, type Rect } from "./panelLayout";
+import { usePanelLayout } from "./usePanelLayout";
 
 function drag(event: PointerEvent, move: (x: number, y: number) => void) {
   if (event.button !== 0) return;
@@ -55,9 +56,7 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
   const { chat, viewer, browserSettings } = useStore();
   const root = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ left: 0, top: 0, width: 0, height: 0 });
-  const [placements, setPlacements] = useState<Placement[]>([]);
-  const [floats, setFloats] = useState<Partial<Record<Tool, Rect>>>({});
-  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const { placements, setPlacements, floats, setFloats, sizes, setSizes } = usePanelLayout();
   const [filled, setFilled] = useState<Tool | null>(null);
   const [menu, setMenu] = useState<Tool | null>(null);
   useLayoutEffect(() => {
@@ -111,6 +110,7 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
     if (command === "fill") return;
     if (command === "reset") {
       setPlacements([]);
+      setFloats({});
       setSizes({});
       return;
     }

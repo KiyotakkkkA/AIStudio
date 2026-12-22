@@ -30,6 +30,12 @@ export class SecretStore {
   pending: PendingIntent | null = null;
   query = "";
   loading = false;
+  private createOnLoad = false;
+  tab: "secrets" | "access" = "secrets";
+
+  setTab(tab: "secrets" | "access") {
+    this.tab = tab;
+  }
   loaded = false;
   saving = false;
   removing = false;
@@ -72,10 +78,15 @@ export class SecretStore {
         this.summaries = [...summaries];
         this.loaded = true;
         this.loading = false;
+        if (this.createOnLoad) {
+          this.createOnLoad = false;
+          this.requestCreate();
+        }
       });
     } catch (error: unknown) {
       runInAction(() => {
         this.error = errorCopy(error);
+        this.createOnLoad = false;
         this.loaded = true;
         this.loading = false;
       });
@@ -109,6 +120,12 @@ export class SecretStore {
   }
 
   requestCreate(): void {
+    this.tab = "secrets";
+    if (!this.ready) {
+      this.createOnLoad = true;
+      void this.load();
+      return;
+    }
     if (this.form?.dirty === true) {
       this.pending = { kind: "create" };
       return;
@@ -134,6 +151,7 @@ export class SecretStore {
   }
 
   requestSelect(id: SecretId): void {
+    this.tab = "secrets";
     if (id === this.selectedId) return;
     if (this.form?.dirty === true) {
       this.pending = { kind: "select", id };

@@ -209,9 +209,10 @@ export default class ChatStore {
   private lastSeq = -1;
   private revision = 0;
   private mounted = false;
-  private pendingOpen: ConversationId | null = null;
+  private pendingOpen: ConversationId | null | "new" = null;
   private remembered: ConversationId | null | undefined;
   private ready = false;
+  readonly readingPositions = new Map<string, number>();
   private retryText = "";
   private retryForm = false;
   private contextRevision = 0;
@@ -283,6 +284,7 @@ export default class ChatStore {
       this,
       {
         ipc: false,
+        readingPositions: false,
         events: false,
         explorer: false,
         notes: false,
@@ -1234,7 +1236,8 @@ export default class ChatStore {
       this.ready = true;
       const pending = this.pendingOpen;
       this.pendingOpen = null;
-      if (this.run) this.subscribe();
+      if (pending === "new") this.newChat();
+      else if (this.run) this.subscribe();
       else if (pending !== null) {
         if (this.listed(pending)) await this.select(pending);
         else this.newChat();
@@ -1248,6 +1251,11 @@ export default class ChatStore {
         }
       });
     }
+  }
+
+  requestNewChat() {
+    if (!this.ready) this.pendingOpen = "new";
+    else this.newChat();
   }
 
   async open(id: ConversationId) {
@@ -1415,10 +1423,12 @@ export default class ChatStore {
         this.conversations = this.conversations.map((item) => (item.id === id ? updated : item));
         if (this.active?.id === id) this.active = { ...this.active, ...updated };
       });
+      return true;
     } catch (error) {
       runInAction(() => {
         this.error = errorCopy(error);
       });
+      return false;
     }
   }
 

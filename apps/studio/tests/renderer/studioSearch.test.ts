@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   findStudioResults,
+  recentResults,
   loadSearchSources,
   type SearchEntry,
 } from "../../src/renderer/app/studioSearchModel";
@@ -25,6 +26,15 @@ function deferred<T>() {
 }
 
 describe("studio search", () => {
+  it("keeps files and commands in their own modes and tolerates transposed letters", () => {
+    const file: SearchEntry = { ...tool("file", "example.ts"), kind: "file" };
+    const action: SearchEntry = { ...tool("action", "Example"), kind: "action" };
+    const entries = [file, action];
+    expect(findStudioResults(">", entries)).toEqual([action]);
+    expect(findStudioResults("@exampel", entries)).toEqual([file]);
+    expect(findStudioResults("example", entries).some((item) => item.kind === "file")).toBe(false);
+    expect(recentResults(["missing", "file"], entries)).toEqual([file]);
+  });
   it("ranks exact names before prefixes, substrings and aliases", () => {
     const entries = [
       tool("alias", "Вызов", ["перенос"]),
