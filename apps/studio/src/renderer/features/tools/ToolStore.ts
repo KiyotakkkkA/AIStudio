@@ -193,6 +193,13 @@ export default class ToolStore {
     this.query = query;
   }
 
+  reveal(id: ToolId, key: string): void {
+    this.source = ALL_SOURCES;
+    this.tier = "all";
+    this.query = key;
+    void this.select(id);
+  }
+
   async select(id: ToolId): Promise<void> {
     if (this.selectedId === id && this.detail?.id === id) return;
     this.selectedId = id;

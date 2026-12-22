@@ -1,11 +1,6 @@
 import Icon from "../ui/atoms/Icon";
 import { ROUTES } from "./routes";
-import {
-  mdiArrowLeft,
-  mdiArrowRight,
-  mdiDockLeft,
-  mdiBullhornOutline,
-} from "@mdi/js";
+import { mdiArrowLeft, mdiArrowRight, mdiDockLeft, mdiBullhornOutline } from "@mdi/js";
 import { useEffect, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import IconButton from "../ui/atoms/buttons/IconButton";
@@ -24,6 +19,7 @@ import {
   CHANGELOG_TITLE,
 } from "./titleBarCopy";
 import WindowControls, { useWindowFrame } from "./WindowControls";
+import StudioSearch from "./StudioSearch";
 
 interface StudioTitleBarProps {
   readonly railCollapsed: boolean;
@@ -31,7 +27,8 @@ interface StudioTitleBarProps {
 }
 
 const BAR_ICON_TONE = "text-main-400 hover:bg-main-800 hover:text-main-50";
-const INTERACTIVE = "button, a, input, [role='menu'], [role='menuitem'], [role='dialog']";
+const INTERACTIVE =
+  "button, a, input, [role='menu'], [role='menuitem'], [role='dialog'], [data-titlebar-interactive]";
 
 function useHistoryPosition() {
   const location = useLocation();
@@ -43,10 +40,7 @@ function useHistoryPosition() {
   return position;
 }
 
-export default function StudioTitleBar({
-  railCollapsed,
-  onToggleRail,
-}: StudioTitleBarProps) {
+export default function StudioTitleBar({ railCollapsed, onToggleRail }: StudioTitleBarProps) {
   const navigate = useNavigate();
   const position = useHistoryPosition();
   const { pathname } = useLocation();
@@ -104,6 +98,7 @@ export default function StudioTitleBar({
         </button>
       </div>
       <div className="h-full min-w-0 flex-1" />
+      <StudioSearch />
       <WindowControls maximized={maximized} send={send} />
     </header>
   );

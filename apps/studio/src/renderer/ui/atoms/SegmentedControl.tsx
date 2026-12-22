@@ -6,7 +6,7 @@ import { useTransition } from "../motion/fx";
 export interface SegmentedControlOption<T extends string> {
   readonly value: T;
   readonly label: string;
-  readonly icon: string | ReactElement;
+  readonly icon?: string | ReactElement;
   readonly suffix?: ReactNode;
   readonly disabled?: boolean;
 }
@@ -67,6 +67,7 @@ export default function SegmentedControl<T extends string>({
       >
         {options.map((option, index) => {
           const checked = option.value === value;
+          const showIconOnly = iconOnly && option.icon !== undefined;
           return (
             <button
               key={option.value}
@@ -79,7 +80,7 @@ export default function SegmentedControl<T extends string>({
               disabled={option.disabled}
               tabIndex={index === focusable ? 0 : -1}
               onClick={() => onChange(option.value)}
-              className={`relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${iconOnly ? "h-7 w-8" : compact ? "px-2 py-1" : "px-2.5 py-1"} ${
+              className={`relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${showIconOnly ? "h-7 w-8" : compact ? "px-2 py-1" : "px-2.5 py-1"} ${
                 checked ? "text-main-50" : "text-main-300 hover:text-main-100"
               }`}
             >
@@ -91,14 +92,16 @@ export default function SegmentedControl<T extends string>({
                   className="absolute inset-0 rounded-[6px] bg-main-900 fx-on:shadow-[0_1px_2px_rgb(40_25_10/0.1)]"
                 />
               ) : null}
-              <span className="relative inline-flex shrink-0 items-center" aria-hidden="true">
-                {typeof option.icon === "string" ? (
-                  <Icon path={option.icon} size={iconOnly ? 15 : 14} />
-                ) : (
-                  option.icon
-                )}
-              </span>
-              <span className={iconOnly ? "sr-only" : "relative"}>{option.label}</span>
+              {option.icon !== undefined ? (
+                <span className="relative inline-flex shrink-0 items-center" aria-hidden="true">
+                  {typeof option.icon === "string" ? (
+                    <Icon path={option.icon} size={showIconOnly ? 15 : 14} />
+                  ) : (
+                    option.icon
+                  )}
+                </span>
+              ) : null}
+              <span className={showIconOnly ? "sr-only" : "relative"}>{option.label}</span>
               {option.suffix}
             </button>
           );

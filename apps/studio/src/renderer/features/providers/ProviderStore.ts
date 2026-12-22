@@ -22,7 +22,8 @@ import { ACCOUNTS_TAB, type ProvidersTab } from "./providerTabs";
 export type PendingIntent =
   | { readonly kind: "create" }
   | { readonly kind: "select"; readonly id: ProviderId }
-  | { readonly kind: "capability"; readonly capability: ProviderCapability };
+  | { readonly kind: "capability"; readonly capability: ProviderCapability }
+  | { readonly kind: "reveal"; readonly id: ProviderId; readonly capability: ProviderCapability };
 
 export class ProviderStore {
   capability: ProviderCapability = "text";
@@ -214,6 +215,31 @@ export class ProviderStore {
     }
   }
 
+  reveal(id: ProviderId, capability: ProviderCapability): void {
+    if (this.form?.dirty === true && (id !== this.selectedId || capability !== this.capability)) {
+      this.pending = { kind: "reveal", id, capability };
+      return;
+    }
+    this.showProvider(id, capability);
+  }
+
+  private showProvider(id: ProviderId, capability: ProviderCapability): void {
+    const changed = capability !== this.capability;
+    this.capability = capability;
+    this.tab = capability;
+    this.listQuery = "";
+    if (id !== this.selectedId || changed) {
+      if (!changed && this.loaded && !this.loading) {
+        void this.select(id);
+        return;
+      }
+      this.selectedId = id;
+      this.detail = null;
+      this.form = null;
+      void this.load();
+    }
+  }
+
   requestSelect(id: ProviderId): void {
     if (id === this.selectedId) return;
     if (this.form?.dirty === true) {
@@ -243,6 +269,7 @@ export class ProviderStore {
     if (intent === null) return;
     if (intent.kind === "create") this.startCreate();
     else if (intent.kind === "select") void this.select(intent.id);
+    else if (intent.kind === "reveal") this.showProvider(intent.id, intent.capability);
     else void this.setCapability(intent.capability);
   }
 
@@ -441,7 +468,10 @@ export class ProviderStore {
   }
 
   private async restoreSelection(): Promise<void> {
-    if (this.selectedId !== null) return;
+    if (this.selectedId !== null) {
+      if (this.detail === null && this.form === null) await this.select(this.selectedId);
+      return;
+    }
     const first = this.summaries[0];
     if (first === undefined) return;
     await this.select(first.id);

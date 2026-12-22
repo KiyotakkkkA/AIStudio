@@ -101,14 +101,7 @@ function AppFrame() {
     <FxContext value={fx}>
       <MotionConfig reducedMotion={ui.motion === "none" ? "always" : "never"}>
         <AppShell
-          header={
-            <StudioTitleBar
-              railCollapsed={ui.railCollapsed}
-              onToggleRail={ui.toggleRail}
-              onAbout={() => ui.openPreferences("about")}
-              onLogs={() => navigation.go(ROUTES.runs)}
-            />
-          }
+          header={<StudioTitleBar railCollapsed={ui.railCollapsed} onToggleRail={ui.toggleRail} />}
           rail={
             <NavRail
               groups={visibleNavGroups(browserSettings.enabled)}

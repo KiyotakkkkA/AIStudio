@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { createIpcClient } from "@zvs/ipc";
 import {
   AppError,
@@ -25,6 +25,26 @@ import {
 } from "./providerFixtures.ts";
 
 const TEXT_ROW = summary({ id: OLLAMA });
+
+test("revealing a provider in another tab preserves edits until confirmed", async () => {
+  const { store } = storeWith();
+  await store.load();
+  store.form?.setName("Изменено");
+  store.setListQuery("Ollama");
+
+  store.reveal(EMBEDDER, "embedding");
+
+  assert.equal(store.form?.dirty, true);
+  assert.equal(store.tab, "text");
+  assert.deepEqual(store.pending, { kind: "reveal", id: EMBEDDER, capability: "embedding" });
+
+  store.confirmPending();
+
+  await vi.waitFor(() => assert.equal(store.detail?.id, EMBEDDER));
+  assert.equal(store.tab, "embedding");
+  assert.equal(store.visibleSummaries[0]?.id, EMBEDDER);
+  assert.equal(store.listQuery, "");
+});
 
 test("OpenRouter filters intersect with search without dropping hidden selections", async () => {
   const saved = provider({ baseUrl: "https://openrouter.ai/api/v1" });

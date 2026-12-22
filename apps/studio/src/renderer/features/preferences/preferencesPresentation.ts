@@ -2,7 +2,6 @@ import {
   mdiCancel,
   mdiCircleHalfFull,
   mdiCircleSlice8,
-  mdiFormatSize,
   mdiMonitor,
   mdiTune,
   mdiWeatherNight,
