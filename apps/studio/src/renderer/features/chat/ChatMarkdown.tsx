@@ -102,6 +102,15 @@ function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
         );
     }
   }
+  if (language.toLowerCase() === "mermaid")
+    return (
+      <CodeView
+        code={code}
+        language="mermaid"
+        streaming={open}
+        loadingFallback={<PlainCode code={code} />}
+      />
+    );
   return (
     <ScrollArea orientation="horizontal" className="min-w-0 max-w-full">
       {open ? (

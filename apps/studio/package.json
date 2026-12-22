@@ -39,6 +39,7 @@
     "docx-preview": "0.4.1",
     "jszip": "3.10.2",
     "katex": "0.16.47",
+    "mermaid": "13.0.0",
     "mobx": "7.0.3",
     "mobx-react-lite": "5.0.3",
     "motion": "14.6.0",

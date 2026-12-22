@@ -7,11 +7,14 @@ import {
 import { useEffect, useState } from "react";
 import Button from "../atoms/buttons/Button";
 import Icon from "../atoms/Icon";
+import MermaidPreview from "./MermaidPreview";
 
 type Props = Pick<CodeViewProps, "code" | "language" | "fileName"> &
-  Pick<CodeViewContentProps, "loadingFallback">;
+  Pick<CodeViewContentProps, "loadingFallback"> & { streaming?: boolean };
 
-export default function CodeView({ loadingFallback, ...props }: Props) {
+export default function CodeView({ loadingFallback, streaming = false, ...props }: Props) {
+  const mermaid = props.language?.toLowerCase() === "mermaid";
+  const [showCode, setShowCode] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -40,22 +43,36 @@ export default function CodeView({ loadingFallback, ...props }: Props) {
     }
   }
 
+  const content = <KitCodeView.Content loadingFallback={loadingFallback} />;
   return (
     <KitCodeView {...props} downloadable={false}>
       <KitCodeView.Header
         actions={
-          <Button
-            tone="ghost"
-            size="sm"
-            aria-label={copied ? "Скопировано" : "Копировать код"}
-            onClick={() => void copy()}
-          >
-            <Icon path={copied ? mdiCheck : mdiContentCopy} size={15} />
-            <span className="hidden sm:inline">{copied ? "Скопировано" : "Копировать"}</span>
-          </Button>
+          <>
+            {mermaid && (
+              <Button tone="ghost" size="sm" onClick={() => setShowCode(!showCode)}>
+                {showCode ? "Диаграмма" : "Код"}
+              </Button>
+            )}
+            <Button
+              tone="ghost"
+              size="sm"
+              aria-label={copied ? "Скопировано" : "Копировать код"}
+              onClick={() => void copy()}
+            >
+              <Icon path={copied ? mdiCheck : mdiContentCopy} size={15} />
+              <span className="hidden sm:inline">{copied ? "Скопировано" : "Копировать"}</span>
+            </Button>
+          </>
         }
       />
-      <KitCodeView.Content loadingFallback={loadingFallback} />
+      {mermaid && !showCode ? (
+        <MermaidPreview code={props.code} streaming={streaming}>
+          {content}
+        </MermaidPreview>
+      ) : (
+        content
+      )}
     </KitCodeView>
   );
 }
