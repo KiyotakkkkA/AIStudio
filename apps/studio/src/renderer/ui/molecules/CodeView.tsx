@@ -1,4 +1,5 @@
 import { mdiCheck, mdiContentCopy, mdiCodeTags, mdiGraphOutline, mdiArrowExpandAll } from "@mdi/js";
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   CodeView as KitCodeView,
   type CodeViewProps,
@@ -78,12 +79,23 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
 
   function body(modal: boolean) {
     const maxHeight = modal ? "calc(100vh - 11rem)" : 1000;
+    const fallback =
+      modal && loadingFallback != null ? (
+        <ScrollArea orientation="both" style={{ maxHeight }}>
+          {loadingFallback}
+        </ScrollArea>
+      ) : (
+        loadingFallback
+      );
     const content = streaming ? (
-      <div className="overflow-auto p-3" style={{ maxHeight }}>
-        {loadingFallback}
+      <div
+        className={modal ? "p-3" : "overflow-auto p-3"}
+        style={modal ? undefined : { maxHeight }}
+      >
+        {fallback}
       </div>
     ) : (
-      <KitCodeView.Content loadingFallback={loadingFallback} maxHeight={maxHeight} />
+      <KitCodeView.Content loadingFallback={fallback} maxHeight={maxHeight} />
     );
     return diagram ? (
       <MermaidPreview code={props.code} streaming={streaming} modal={modal}>

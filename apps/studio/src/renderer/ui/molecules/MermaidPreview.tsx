@@ -1,3 +1,4 @@
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 type Frame = { blob: Blob; width: number; height: number; source: string };
@@ -122,40 +123,39 @@ export default function MermaidPreview({ code, streaming, modal, children }: Pro
     );
 
   const fit = modal && !expanded && preview.width > 0 && preview.height > 0;
-  return (
-    <div
+  const diagram = (
+    <button
+      type="button"
       className={
-        modal ? "max-h-[calc(100vh-9rem)] overflow-auto p-4" : "max-h-[70vh] overflow-auto p-4"
+        expanded
+          ? "relative mx-auto block cursor-zoom-out"
+          : "relative mx-auto block max-w-full cursor-zoom-in"
       }
+      style={{
+        width: fit
+          ? `calc((100vh - 11rem) * ${preview.width / preview.height})`
+          : preview.width || undefined,
+      }}
+      aria-label={
+        expanded ? "Вписать диаграмму в область просмотра" : "Показать диаграмму в исходном размере"
+      }
+      onClick={() => setExpanded(!expanded)}
     >
-      <button
-        type="button"
-        className={
-          expanded
-            ? "relative mx-auto block cursor-zoom-out"
-            : "relative mx-auto block max-w-full cursor-zoom-in"
-        }
-        style={{
-          width: fit
-            ? `calc((100vh - 11rem) * ${preview.width / preview.height})`
-            : preview.width || undefined,
-        }}
-        aria-label={
-          expanded
-            ? "Вписать диаграмму в область просмотра"
-            : "Показать диаграмму в исходном размере"
-        }
-        onClick={() => setExpanded(!expanded)}
-      >
-        {frames.map((frame, index) => (
-          <DiagramImage
-            key={frame.source}
-            frame={frame}
-            previous={index > 0}
-            onError={() => setFailed(frame.source)}
-          />
-        ))}
-      </button>
-    </div>
+      {frames.map((frame, index) => (
+        <DiagramImage
+          key={frame.source}
+          frame={frame}
+          previous={index > 0}
+          onError={() => setFailed(frame.source)}
+        />
+      ))}
+    </button>
+  );
+  return modal ? (
+    <ScrollArea orientation="both" className="max-h-[calc(100vh-9rem)] p-4">
+      {diagram}
+    </ScrollArea>
+  ) : (
+    <div className="max-h-[70vh] overflow-auto p-4">{diagram}</div>
   );
 }
