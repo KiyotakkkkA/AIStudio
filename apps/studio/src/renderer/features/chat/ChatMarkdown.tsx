@@ -52,21 +52,6 @@ function PlainCode({ code }: { readonly code: string }) {
   );
 }
 
-function StreamingCode({ code, language }: { readonly code: string; readonly language: string }) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-main-700 bg-main-900">
-      <div className="flex min-h-10 items-center border-b border-main-700 bg-main-900 px-3 py-2">
-        <span className="shrink-0 rounded-md bg-main-800 px-1.5 py-0.5 text-[11px] font-medium tracking-wide text-main-400 uppercase">
-          {language}
-        </span>
-      </div>
-      <div className="p-3">
-        <PlainCode code={code} />
-      </div>
-    </div>
-  );
-}
-
 function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
   const source = useContext(SourceContext);
   const child = Children.toArray(children)[0];
@@ -102,23 +87,13 @@ function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
         );
     }
   }
-  if (language.toLowerCase() === "mermaid")
-    return (
-      <CodeView
-        code={code}
-        language="mermaid"
-        streaming={open}
-        loadingFallback={<PlainCode code={code} />}
-      />
-    );
   return (
-    <ScrollArea orientation="horizontal" className="min-w-0 max-w-full">
-      {open ? (
-        <StreamingCode code={code} language={language} />
-      ) : (
-        <CodeView code={code} language={language} loadingFallback={<PlainCode code={code} />} />
-      )}
-    </ScrollArea>
+    <CodeView
+      code={code}
+      language={language}
+      streaming={open}
+      loadingFallback={<PlainCode code={code} />}
+    />
   );
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
-type Frame = { blob: Blob; width: number; source: string };
-type Props = { code: string; streaming: boolean; children: ReactNode };
+type Frame = { blob: Blob; width: number; height: number; source: string };
+type Props = { code: string; streaming: boolean; modal: boolean; children: ReactNode };
 
 // A partial label or arrow can change the layout on every token. Preview only
 // complete lines and temporarily close open flowchart groups for the parser.
@@ -23,8 +23,13 @@ async function renderDiagram(code: string, dark: boolean) {
   });
   // Keep model-generated SVG out of the application DOM. The image has no
   // intrinsic pixel width, so use its viewBox for the full-size view.
-  const width = Number(/viewBox="([^"]+)"/.exec(svg)?.[1]?.split(/\s+/)[2]);
-  return { blob: new Blob([svg], { type: "image/svg+xml" }), width, source: code };
+  const bounds = /viewBox="([^"]+)"/.exec(svg)?.[1]?.split(/\s+/);
+  return {
+    blob: new Blob([svg], { type: "image/svg+xml" }),
+    width: Number(bounds?.[2]),
+    height: Number(bounds?.[3]),
+    source: code,
+  };
 }
 
 function DiagramImage({
@@ -59,7 +64,7 @@ function DiagramImage({
   );
 }
 
-export default function MermaidPreview({ code, streaming, children }: Props) {
+export default function MermaidPreview({ code, streaming, modal, children }: Props) {
   const [draft, setDraft] = useState(() => (streaming ? partialDiagram(code) : ""));
   const sample = useEffectEvent(() => setDraft(partialDiagram(code)));
   useEffect(() => {
@@ -116,8 +121,13 @@ export default function MermaidPreview({ code, streaming, children }: Props) {
       </div>
     );
 
+  const fit = modal && !expanded && preview.width > 0 && preview.height > 0;
   return (
-    <div className="max-h-[70vh] overflow-auto p-4">
+    <div
+      className={
+        modal ? "max-h-[calc(100vh-9rem)] overflow-auto p-4" : "max-h-[70vh] overflow-auto p-4"
+      }
+    >
       <button
         type="button"
         className={
@@ -125,9 +135,15 @@ export default function MermaidPreview({ code, streaming, children }: Props) {
             ? "relative mx-auto block cursor-zoom-out"
             : "relative mx-auto block max-w-full cursor-zoom-in"
         }
-        style={{ width: preview.width || undefined }}
+        style={{
+          width: fit
+            ? `calc((100vh - 11rem) * ${preview.width / preview.height})`
+            : preview.width || undefined,
+        }}
         aria-label={
-          expanded ? "Вписать диаграмму по ширине" : "Показать диаграмму в исходном размере"
+          expanded
+            ? "Вписать диаграмму в область просмотра"
+            : "Показать диаграмму в исходном размере"
         }
         onClick={() => setExpanded(!expanded)}
       >

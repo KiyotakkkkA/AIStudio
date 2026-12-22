@@ -1,4 +1,4 @@
-import { mdiCheck, mdiContentCopy } from "@mdi/js";
+import { mdiCheck, mdiContentCopy, mdiCodeTags, mdiGraphOutline, mdiArrowExpandAll } from "@mdi/js";
 import {
   CodeView as KitCodeView,
   type CodeViewProps,
@@ -6,6 +6,8 @@ import {
 } from "@kiyotakkkka/zvs-uikit-lib/code-view";
 import { useEffect, useState } from "react";
 import Button from "../atoms/buttons/Button";
+import IconButton from "../atoms/buttons/IconButton";
+import PreviewLightbox from "./PreviewLightbox";
 import Icon from "../atoms/Icon";
 import MermaidPreview from "./MermaidPreview";
 
@@ -15,6 +17,7 @@ type Props = Pick<CodeViewProps, "code" | "language" | "fileName"> &
 export default function CodeView({ loadingFallback, streaming = false, ...props }: Props) {
   const mermaid = props.language?.toLowerCase() === "mermaid";
   const [showCode, setShowCode] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -43,36 +46,69 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
     }
   }
 
-  const content = <KitCodeView.Content loadingFallback={loadingFallback} />;
-  return (
-    <KitCodeView {...props} downloadable={false}>
-      <KitCodeView.Header
-        actions={
-          <>
-            {mermaid && (
-              <Button tone="ghost" size="sm" onClick={() => setShowCode(!showCode)}>
-                {showCode ? "Диаграмма" : "Код"}
-              </Button>
-            )}
-            <Button
-              tone="ghost"
-              size="sm"
-              aria-label={copied ? "Скопировано" : "Копировать код"}
-              onClick={() => void copy()}
-            >
-              <Icon path={copied ? mdiCheck : mdiContentCopy} size={15} />
-              <span className="hidden sm:inline">{copied ? "Скопировано" : "Копировать"}</span>
-            </Button>
-          </>
-        }
-      />
-      {mermaid && !showCode ? (
-        <MermaidPreview code={props.code} streaming={streaming}>
-          {content}
-        </MermaidPreview>
-      ) : (
-        content
+  const diagram = mermaid && !showCode;
+  const actions = (
+    <div className="flex shrink-0 items-center gap-1">
+      <Button
+        tone="ghost"
+        size="sm"
+        aria-label={copied ? "Скопировано" : "Копировать код"}
+        onClick={() => void copy()}
+      >
+        <Icon path={copied ? mdiCheck : mdiContentCopy} size={15} />
+        <span className="hidden sm:inline">{copied ? "Скопировано" : "Копировать"}</span>
+      </Button>
+      {mermaid && (
+        <IconButton
+          label={diagram ? "Показать код" : "Показать диаграмму"}
+          path={diagram ? mdiCodeTags : mdiGraphOutline}
+          onClick={() => setShowCode(!showCode)}
+        />
       )}
+      {!expanded && (
+        <IconButton
+          label={diagram ? "Развернуть диаграмму" : "Развернуть код"}
+          path={mdiArrowExpandAll}
+          aria-haspopup="dialog"
+          onClick={() => setExpanded(true)}
+        />
+      )}
+    </div>
+  );
+
+  function body(modal: boolean) {
+    const maxHeight = modal ? "calc(100vh - 11rem)" : 1000;
+    const content = streaming ? (
+      <div className="overflow-auto p-3" style={{ maxHeight }}>
+        {loadingFallback}
+      </div>
+    ) : (
+      <KitCodeView.Content loadingFallback={loadingFallback} maxHeight={maxHeight} />
+    );
+    return diagram ? (
+      <MermaidPreview code={props.code} streaming={streaming} modal={modal}>
+        {content}
+      </MermaidPreview>
+    ) : (
+      content
+    );
+  }
+
+  return (
+    <KitCodeView {...props} code={streaming ? "" : props.code} downloadable={false}>
+      <KitCodeView.Header actions={actions} />
+      {body(false)}
+      <PreviewLightbox
+        open={expanded}
+        label={diagram ? "Диаграмма Mermaid" : "Просмотр кода"}
+        closeLabel="Закрыть просмотр"
+        close={() => setExpanded(false)}
+      >
+        <div className="w-[calc(100vw-5rem)] overflow-hidden rounded-xl border border-main-700 bg-main-900 shadow-pop">
+          <KitCodeView.Header actions={actions} />
+          {body(true)}
+        </div>
+      </PreviewLightbox>
     </KitCodeView>
   );
 }

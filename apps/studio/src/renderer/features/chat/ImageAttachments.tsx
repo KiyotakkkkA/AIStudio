@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
 import type { ImageAttachmentDto } from "@zvs/shared";
 import { mdiClose, mdiImageOffOutline } from "@mdi/js";
+import PreviewLightbox from "../../ui/molecules/PreviewLightbox";
 import Icon from "../../ui/atoms/Icon";
-import IconButton from "../../ui/atoms/buttons/IconButton";
-import { useFx, useTransition } from "../../ui/motion/fx";
 import { CLOSE_IMAGE, IMAGE_UNAVAILABLE, OPEN_IMAGE, REMOVE_IMAGE } from "./imageCopy";
 
 export type ImageDataLoader = (image: ImageAttachmentDto) => Promise<string | null>;
@@ -164,44 +161,19 @@ export function ImageLightbox({
   readonly load: ImageDataLoader;
   readonly close: () => void;
 }) {
-  const { motion: level } = useFx();
-  const transition = useTransition("reveal");
-  useEffect(() => {
-    if (image === null) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [image, close]);
-  return createPortal(
-    <AnimatePresence>
-      {image !== null && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={transition}
-          className="zvs-blur-backdrop fixed inset-0 z-50 flex items-center justify-center bg-main-950/85 p-10"
-          onClick={close}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: level === "full" ? 0.85 : 1 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: level === "full" ? 0.85 : 1 }}
-            transition={transition}
-            className="relative flex max-h-full max-w-full flex-col items-center gap-2"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <ImagePreview image={image} load={load} />
-            <span className="max-w-full truncate text-[12px] text-main-300">{image.name}</span>
-            <span className="absolute -top-2.5 -right-2.5">
-              <IconButton size="sm" path={mdiClose} label={CLOSE_IMAGE} onClick={close} />
-            </span>
-          </motion.div>
-        </motion.div>
+  return (
+    <PreviewLightbox
+      open={image !== null}
+      close={close}
+      closeLabel={CLOSE_IMAGE}
+      label={image?.name ?? OPEN_IMAGE}
+    >
+      {image && (
+        <>
+          <ImagePreview image={image} load={load} />
+          <span className="max-w-full truncate text-[12px] text-main-300">{image.name}</span>
+        </>
       )}
-    </AnimatePresence>,
-    document.body,
+    </PreviewLightbox>
   );
 }
