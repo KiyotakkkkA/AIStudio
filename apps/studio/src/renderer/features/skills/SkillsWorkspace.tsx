@@ -5,6 +5,7 @@ import {
   mdiDotsHorizontal,
   mdiExport,
   mdiFolderDownloadOutline,
+  mdiPencilOutline,
   mdiPlus,
   mdiUpdate,
 } from "@mdi/js";
@@ -53,13 +54,9 @@ function SkillsWorkspace() {
   }, [store]);
 
   const formActions =
-    form === null ? null : (
+    form === null || !store.editing ? null : (
       <div className="ml-auto flex flex-none items-center gap-2">
-        <Button
-          tone="secondary"
-          disabled={(!form.isNew && !form.dirty) || store.saving}
-          onClick={store.resetForm}
-        >
+        <Button tone="secondary" disabled={store.saving} onClick={store.resetForm}>
           Отменить
         </Button>
         <Button
@@ -202,6 +199,13 @@ function SkillsWorkspace() {
                       path={mdiDotsHorizontal}
                     />
                     <ActionMenu label="Действия с навыком">
+                      <ActionMenuItem
+                        icon={mdiPencilOutline}
+                        disabled={store.editing || store.saving}
+                        onClick={store.startEditing}
+                      >
+                        Изменить
+                      </ActionMenuItem>
                       <ActionMenuItem icon={mdiContentCopy} onClick={store.requestDuplicate}>
                         Дублировать
                       </ActionMenuItem>

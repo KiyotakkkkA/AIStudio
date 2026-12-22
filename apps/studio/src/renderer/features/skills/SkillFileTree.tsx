@@ -72,24 +72,26 @@ function SkillFileTree({ store, vm }: { readonly store: SkillStore; readonly vm:
                 icon={<Icon path={mdiFolderOutline} size={15} />}
                 openIcon={<Icon path={mdiFolderOpenOutline} size={15} />}
                 rightSlot={
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Добавить файл в ${dir}/`}
-                    title="Добавить файл"
-                    className="flex size-5 items-center justify-center rounded-control text-main-400 hover:bg-main-700 hover:text-main-50"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      pick(dir);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key !== "Enter") return;
-                      event.stopPropagation();
-                      pick(dir);
-                    }}
-                  >
-                    <Icon path={mdiPlus} size={13} />
-                  </span>
+                  !store.editing ? null : (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Добавить файл в ${dir}/`}
+                      title="Добавить файл"
+                      className="flex size-5 items-center justify-center rounded-control text-main-400 hover:bg-main-700 hover:text-main-50"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        pick(dir);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter") return;
+                        event.stopPropagation();
+                        pick(dir);
+                      }}
+                    >
+                      <Icon path={mdiPlus} size={13} />
+                    </span>
+                  )
                 }
               >
                 {inDir.length === 0 ? (

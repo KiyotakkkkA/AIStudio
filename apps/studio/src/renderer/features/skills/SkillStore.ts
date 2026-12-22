@@ -29,6 +29,7 @@ export default class SkillStore {
   selectedId: SkillId | null = null;
   detail: SkillDetailDto | null = null;
   form: SkillFormVm | null = null;
+  private editingManifest = false;
   openPath: string = MANIFEST_PATH;
   openFile: OpenFile | null = null;
   fileLoading = false;
@@ -171,6 +172,7 @@ export default class SkillStore {
   }
 
   async select(id: SkillId): Promise<void> {
+    if (this.selectedId !== id) this.editingManifest = false;
     this.openPath = MANIFEST_PATH;
     this.openFile = null;
     this.selectedId = id;
@@ -236,7 +238,18 @@ export default class SkillStore {
     this.pending = null;
   }
 
+  get editing(): boolean {
+    return this.form?.isNew === true || this.editingManifest;
+  }
+
+  startEditing(): void {
+    if (this.form === null || this.form.isNew || this.detail?.id !== this.selectedId) return;
+    this.editingManifest = true;
+    void this.open(MANIFEST_PATH);
+  }
+
   resetForm(): void {
+    this.editingManifest = false;
     const detail = this.detail;
     if (detail === null || this.form?.isNew === true) {
       this.form = null;
@@ -244,6 +257,7 @@ export default class SkillStore {
       return;
     }
     this.form = new SkillFormVm({ skill: detail });
+    void this.open(MANIFEST_PATH);
   }
 
   addFiles(files: readonly PendingFile[]): void {
@@ -270,6 +284,7 @@ export default class SkillStore {
         this.selectedId = detail.id;
         this.detail = detail;
         this.form = new SkillFormVm({ skill: detail });
+        this.editingManifest = false;
       });
       return true;
     } catch (error: unknown) {

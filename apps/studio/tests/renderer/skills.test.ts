@@ -119,6 +119,32 @@ test("a remount while the first load is in flight still finishes loading", async
   expect(store.form?.key).toBe("release-notes");
 });
 
+test("existing skills open in preview and cancelling editing restores saved values", async () => {
+  const { store } = setup();
+  await store.mount();
+  expect(store.editing).toBe(false);
+  store.startEditing();
+  expect(store.editing).toBe(true);
+  expect(store.openPath).toBe(MANIFEST_PATH);
+  store.form?.setInstructions("# Черновик");
+  store.resetForm();
+  expect(store.editing).toBe(false);
+  expect(store.form?.instructions).toBe(detail().instructions);
+});
+
+test("saving a skill returns to preview with its saved instructions", async () => {
+  const { store, bridge } = setup();
+  await store.mount();
+  bridge.handle("skills.update", ({ instructions }) => detail({ instructions }));
+  store.startEditing();
+  store.form?.setInstructions("# Новые инструкции");
+  expect(await store.submit()).toBe(true);
+  expect(store.editing).toBe(false);
+  expect(store.form?.instructions).toBe("# Новые инструкции");
+  store.requestCreate();
+  expect(store.editing).toBe(true);
+});
+
 test("a rejected save maps host issues onto the form", async () => {
   const { store, bridge } = setup();
   await store.mount();

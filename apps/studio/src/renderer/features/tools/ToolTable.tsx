@@ -6,7 +6,7 @@ import Chip from "../../ui/atoms/Chip";
 import EmptyState from "../../ui/molecules/EmptyState";
 import { effectiveTier } from "./toolFilters";
 import type ToolStore from "./ToolStore";
-import { formatLastUsed, sourceLabel } from "./toolPresentation";
+import { formatLastUsed, sourceLabel, unavailability } from "./toolPresentation";
 import { TableSkeleton } from "../../ui/organisms/PageSkeletons";
 import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
 import ToolRowDetails from "./ToolRowDetails";
@@ -51,6 +51,11 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
             {rows.map((tool) => {
               const tier = effectiveTier(tool);
               const dimmed = tier === "off" || !tool.available;
+              const server =
+                tool.source === "mcp"
+                  ? (store.servers.find((entry) => entry.id === tool.sourceRef) ?? null)
+                  : null;
+              const problem = unavailability(tool, server);
               return (
                 <li key={tool.id}>
                   <Floating anchor="bottom-left" fixOnClick className="block w-full">
@@ -74,15 +79,7 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
                                 : tool.displayName}
                           </span>
                         </button>
-                        <ToolStatusIndicator
-                          tool={tool}
-                          server={
-                            tool.source === "mcp"
-                              ? (store.servers.find((server) => server.id === tool.sourceRef) ??
-                                null)
-                              : null
-                          }
-                        />
+                        {problem === null ? null : <ToolStatusIndicator problem={problem} />}
                       </div>
                       <span className={`flex w-26 flex-none ${dimmed ? "opacity-55" : ""}`}>
                         <Chip tone={tool.source === "builtin" ? "accent" : "neutral"}>
@@ -103,7 +100,7 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
                         {formatLastUsed(tool.lastUsedAt, store.now)}
                       </span>
                     </Floating.Trigger>
-                    <ToolRowDetails store={store} tool={tool} />
+                    <ToolRowDetails store={store} tool={tool} problem={problem} />
                   </Floating>
                 </li>
               );

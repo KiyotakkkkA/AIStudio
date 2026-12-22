@@ -59,10 +59,12 @@ function SkillFileView({
         {row === null ? null : (
           <span className="font-mono text-[11px] text-main-500">{formatSize(row.size)}</span>
         )}
-        <Button tone="ghost" onClick={store.removeOpenFile}>
-          <Icon path={mdiDeleteOutline} size={15} />
-          Удалить файл
-        </Button>
+        {store.editing ? (
+          <Button tone="ghost" onClick={store.removeOpenFile}>
+            <Icon path={mdiDeleteOutline} size={15} />
+            Удалить файл
+          </Button>
+        ) : null}
         {actions}
       </div>
       {error === undefined ? null : <Alert className="mx-4.5 mt-3">{error}</Alert>}

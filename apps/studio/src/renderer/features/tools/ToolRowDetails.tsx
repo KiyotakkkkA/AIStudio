@@ -1,16 +1,22 @@
 import { Accordion, Floating } from "@kiyotakkkka/zvs-uikit-lib";
 import { useState } from "react";
 import type { ToolDto } from "@zvs/shared";
+import { Link } from "react-router-dom";
+import { ROUTES } from "../../app/routes";
 import ToolAccess from "../permissions/ToolAccess";
 import SchemaView from "./SchemaView";
 import type ToolStore from "./ToolStore";
+import type { Unavailability } from "./toolPresentation";
+import ToolStatusIndicator from "./ToolStatusIndicator";
 
 export default function ToolRowDetails({
   store,
   tool,
+  problem,
 }: {
   readonly store: ToolStore;
   readonly tool: ToolDto;
+  readonly problem: Unavailability | null;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -35,6 +41,27 @@ export default function ToolRowDetails({
               <p className="m-0 mt-1 text-xs text-main-400">{tool.description}</p>
             )}
           </div>
+          {problem === null ? null : (
+            <section className="flex items-start gap-2 border-t border-line px-3.5 py-2">
+              <span aria-hidden="true">
+                <ToolStatusIndicator problem={problem} />
+              </span>
+              <div className="min-w-0 pt-1 text-xs">
+                <h3 className="m-0 font-medium text-main-100">{problem.title}</h3>
+                {problem.detail === null ? null : (
+                  <p className="m-0 mt-1 wrap-anywhere text-main-400">{problem.detail}</p>
+                )}
+                {tool.source === "mcp" ? (
+                  <Link
+                    to={ROUTES.connections}
+                    className="mt-1.5 inline-block text-[11.5px] font-medium text-accent-medium hover:underline"
+                  >
+                    Открыть «Коннекторы»
+                  </Link>
+                ) : null}
+              </div>
+            </section>
+          )}
           <section className="border-t border-line px-3.5 py-2">
             <h3 className="m-0 mb-0.5 text-[11px] font-semibold text-main-400">Сводка доступа</h3>
             <ToolAccess store={store} tool={tool} />
