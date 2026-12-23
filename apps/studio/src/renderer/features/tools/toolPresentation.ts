@@ -6,9 +6,13 @@ import type { SourceGroup } from "./toolFilters";
 
 export { TIER_HINTS, TIER_LABELS, TIER_TEXT } from "../connections/connectionPresentation";
 
-export const TIER_FILTER_LABELS = { auto: "auto", ask: "ask", off: "off" } as const;
+export const TIER_FILTER_LABELS = {
+  auto: "Без подтверждения",
+  ask: "С подтверждением",
+  off: "Запрещено",
+} as const;
 
-export const TIER_TONES = { auto: "ok", ask: "warn", off: "idle" } as const satisfies Record<
+export const TIER_TONES = { auto: "ok", ask: "warn", off: "err" } as const satisfies Record<
   ToolDto["tier"],
   StatusTone
 >;

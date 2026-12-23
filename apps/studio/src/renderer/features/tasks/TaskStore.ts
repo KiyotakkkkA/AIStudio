@@ -51,6 +51,7 @@ export default class TaskStore {
   runs: RunSummaryDto[] = [];
   counts: RunCountsDto = EMPTY_COUNTS;
   status: TaskStatusFilter = "active";
+  query = "";
   kind: RunDto["kind"] | "all" = "all";
   selectedId: RunId | null = null;
   filtersOpen = true;
@@ -69,6 +70,7 @@ export default class TaskStore {
   private unobserve: (() => void) | undefined;
   private ticker: ReturnType<typeof setInterval> | undefined;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private mounted = false;
   private revision = 0;
 
@@ -78,7 +80,15 @@ export default class TaskStore {
   ) {
     makeAutoObservable<
       TaskStore,
-      "ipc" | "events" | "seen" | "unobserve" | "ticker" | "refreshTimer" | "mounted" | "revision"
+      | "ipc"
+      | "events"
+      | "seen"
+      | "unobserve"
+      | "ticker"
+      | "refreshTimer"
+      | "searchTimer"
+      | "mounted"
+      | "revision"
     >(
       this,
       {
@@ -88,6 +98,7 @@ export default class TaskStore {
         unobserve: false,
         ticker: false,
         refreshTimer: false,
+        searchTimer: false,
         mounted: false,
         revision: false,
       },
@@ -141,6 +152,12 @@ export default class TaskStore {
     return counts;
   }
 
+  setQuery(value: string) {
+    this.query = value;
+    if (this.searchTimer !== undefined) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => void this.load(), 250);
+  }
+
   setStatus(value: TaskStatusFilter) {
     this.status = value;
   }
@@ -161,11 +178,18 @@ export default class TaskStore {
   }
 
   async load() {
+    if (this.searchTimer !== undefined) clearTimeout(this.searchTimer);
+    this.searchTimer = undefined;
     const revision = ++this.revision;
     this.loading = true;
     this.error = null;
     try {
-      const page = await this.ipc.call("runs.list", { live: true, limit: 100 });
+      const query = this.query.trim();
+      const page = await this.ipc.call("runs.list", {
+        live: true,
+        limit: 100,
+        ...(query ? { query } : {}),
+      });
       runInAction(() => {
         if (revision !== this.revision) return;
         this.runs = page.items;
@@ -246,6 +270,8 @@ export default class TaskStore {
     if (this.ticker !== undefined) clearInterval(this.ticker);
     this.ticker = undefined;
     if (this.refreshTimer !== undefined) clearTimeout(this.refreshTimer);
+    if (this.searchTimer !== undefined) clearTimeout(this.searchTimer);
+    this.searchTimer = undefined;
     this.refreshTimer = undefined;
     this.loading = false;
   }

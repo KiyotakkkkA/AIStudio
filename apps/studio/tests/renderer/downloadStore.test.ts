@@ -295,7 +295,12 @@ test("the detail rail reads one item however the row was reached", async () => {
   });
   await store.mount();
 
+  store.toggleFilters();
+  store.toggleDetails();
+  expect(store.detailsOpen).toBe(false);
   store.select("curated:model:qwen2.5-vl-7b-instruct-q4_k_m");
+  expect(store.detailsOpen).toBe(true);
+  expect(store.filtersOpen).toBe(false);
   expect(store.selectedItem?.name).toBe("qwen2.5-vl:7b");
   expect(store.selectedDownload?.id).toBe(DOWNLOAD);
   expect(store.optionsFor(store.selectedRef ?? "")).toEqual({ verifyChecksum: true });
@@ -328,7 +333,9 @@ test("an engine or toolchain archive download belongs to the catalogue row it in
   expect(catalogueRefOf("runtime:llama-cpp-cpu:b1:a.zip")).toBe("runtime:llama-cpp-cpu");
   expect(catalogueRefOf("curated:model:qwen")).toBe("curated:model:qwen");
 
+  store.toggleDetails();
   store.selectDownload(installed);
+  expect(store.detailsOpen).toBe(true);
   expect(store.selectedRef).toBe("toolchain:node");
   expect(store.selectedItem?.state).toBe("installed");
   expect(store.selectedDownload?.status).toBe("succeeded");

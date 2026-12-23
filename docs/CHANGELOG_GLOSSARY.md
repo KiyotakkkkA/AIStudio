@@ -17,6 +17,7 @@ and the component that renders the affected control.
 
    Never guess from a filename. When names change, record the new name and
    version here. Keep historical names in the releases that used them.
+
 4. Group changes by task, then select the section and marker. Use the glossary
    internally. Keep source paths, internal identifiers and glossary links out of
    the reader's release notes.
@@ -44,6 +45,10 @@ and the component that renders the affected control.
 | «Статистика», «Состав системного промпта»               | The dialog's context breakdown. Distinguish token counts from the text of an instruction.                                       | `chat/stats/`, `chat/ChatContextMeter.tsx`                |
 | «Работа заняла…»                                        | One group of actions in a response. Its elapsed time can differ from the time for the whole response.                           | `chat/ToolWorkGroup.tsx`                                  |
 
+## Tasks and runs
+
+«Задачи» and «Запуски и логи» share the «Детали запуска» panel. In 1.6.0 both pages list «Статус» above «Вид» in the left filter panel. «Запуски и логи» also lists «Период» above «Статус». See `tasks/TaskFilterRail.tsx`, `tasks/RunsWorkspace.tsx` and `tasks/taskPanels.ts`.
+
 ## Actions and permissions
 
 | User term                                   | What to look for                                                                                                                                   | Source                                                        |
@@ -51,12 +56,16 @@ and the component that renders the affected control.
 | модель, агент                               | The model generates a response or an анкета. The agent operates tools, browser pages and applications. Name the actor when an action is automatic. | `chat/`, `browser/`, `computer/`                              |
 | «Браузер», вкладка браузера, форма на сайте | A web page, its controls and navigation. A form submitted on a site is distinct from an анкета in a response.                                      | `browser/`, `crates/zvs-host/src/browser/`                    |
 | управление приложениями                     | Actions on a desktop window, screen captures and selecting a target window.                                                                        | `computer/`                                                   |
-| «Инструменты»                               | The main page contains the tool catalogue and tool settings. One invocation is a вызов инструмента.                                                | `tools/`, `chat/toolPresentation.ts`                          |
+| «Инструменты»                               | «Фильтры» groups «Разрешение» (без подтверждения, с подтверждением, запрещено) and «Источники». One invocation is a вызов инструмента.             | `tools/`, `chat/toolPresentation.ts`                          |
 | «Доступ» → «Инструменты»                    | The tab shows applicable rules and their reasons. Check the scope before claiming a rule applies everywhere.                                       | `permissions/ToolAccess.tsx`, `access/accessCopy.ts`          |
 | разрешение, подтверждение                   | A permission grants access within a scope. A confirmation concerns a particular action. A persistent permission can still require confirmation.    | `access/`, `permissions/`                                     |
 | подзадача                                   | Work delegated by the agent with its own budget. «Задачи» is a separate page.                                                                      | `subagents/`, `crates/zvs-host/src/services/chat/subagent.rs` |
 | «Коннекторы», сервер MCP                    | A connector links Studio to a server. Name the server when discussing tools, resources or prompts it provides.                                     | `connections/`, `crates/zvs-host/src/services/mcp.rs`         |
 | «Навыки», «Плагины»                         | A skill supplies instructions for a task. A plugin is an installed extension. Check which one the user configures.                                 | `skills/`, `plugins/`                                         |
+
+## Downloads
+
+On «Загрузки», «Фильтры» groups «Вид» and «Состояние». «Детали загрузки» shows the selected item. See `downloads/DownloadsWorkspace.tsx` and `downloads/DownloadFilterRail.tsx`.
 
 ## Documents and settings
 

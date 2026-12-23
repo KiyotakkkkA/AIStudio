@@ -1,14 +1,13 @@
-import { mdiCancel, mdiCheckCircleOutline, mdiHelpCircleOutline } from "@mdi/js";
 import type { ToolTier } from "@zvs/shared";
 import IconButton from "../../ui/atoms/buttons/IconButton";
-import { TIER_HINTS, TIER_LABELS, TIER_TEXT } from "../connections/connectionPresentation";
+import {
+  TIER_HINTS,
+  TIER_ICONS,
+  TIER_LABELS,
+  TIER_TEXT,
+} from "../connections/connectionPresentation";
 
 const NEXT_TIER: Record<ToolTier, ToolTier> = { auto: "ask", ask: "off", off: "auto" };
-const TIER_ICONS: Record<ToolTier, string> = {
-  auto: mdiCheckCircleOutline,
-  ask: mdiHelpCircleOutline,
-  off: mdiCancel,
-};
 const PERMISSION_TONES: Record<ToolTier, string> = {
   auto: `${TIER_TEXT.auto} hover:bg-ok/10`,
   ask: `${TIER_TEXT.ask} hover:bg-warn/10`,

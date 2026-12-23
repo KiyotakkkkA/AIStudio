@@ -115,6 +115,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+test("task search debounces live queries, clears them and cancels pending work on dispose", async () => {
+  vi.useFakeTimers();
+  const { store, bridge } = setup();
+  await store.mount();
+  store.setQuery("tri");
+  store.setQuery(" triage ");
+  await vi.advanceTimersByTimeAsync(250);
+  expect(bridge.calls).toHaveLength(2);
+  expect(bridge.calls.at(-1)?.payload).toMatchObject({ live: true, query: "triage" });
+  store.setQuery(" ");
+  await vi.advanceTimersByTimeAsync(250);
+  expect(bridge.calls.at(-1)?.payload).not.toHaveProperty("query");
+  store.setQuery("pending");
+  store.dispose();
+  await vi.advanceTimersByTimeAsync(250);
+  expect(bridge.calls).toHaveLength(3);
+});
+
 test("group assignment and status filters are pure functions over the run status", () => {
   expect(groupOf({ status: "running" })).toBe("running");
   expect(groupOf({ status: "queued" })).toBe("queued");

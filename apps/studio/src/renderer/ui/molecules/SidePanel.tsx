@@ -2,6 +2,8 @@ import { mdiDockLeft, mdiDockRight } from "@mdi/js";
 import { useId, type ReactNode } from "react";
 import IconButton from "../atoms/buttons/IconButton";
 
+export const DETAIL_PANEL_WIDTH = "clamp(17.5rem, 25.5vw, 23.625rem)";
+
 type Props = {
   side: "left" | "right";
   title: string;

@@ -1,4 +1,11 @@
 import {
+  mdiAlertCircleOutline,
+  mdiCheckCircleOutline,
+  mdiClockOutline,
+  mdiHelpCircleOutline,
+  mdiPlayCircleOutline,
+  mdiProgressAlert,
+  mdiStopCircleOutline,
   mdiBookOpenOutline,
   mdiChatOutline,
   mdiCreationOutline,
@@ -58,6 +65,16 @@ export const STATUS_LABELS: Record<RunStatus, string> = {
   failed: "ошибка",
   cancelled: "остановлено",
   interrupted: "прервано",
+};
+
+export const STATUS_ICONS: Record<RunStatus, string> = {
+  queued: mdiClockOutline,
+  running: mdiPlayCircleOutline,
+  blocked: mdiHelpCircleOutline,
+  succeeded: mdiCheckCircleOutline,
+  failed: mdiAlertCircleOutline,
+  cancelled: mdiStopCircleOutline,
+  interrupted: mdiProgressAlert,
 };
 
 export const STATUS_TONES: Record<RunStatus, StatusTone> = {

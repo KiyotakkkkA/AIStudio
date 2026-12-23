@@ -1,3 +1,4 @@
+import { mdiCancel, mdiCheckCircleOutline, mdiHelpCircleOutline } from "@mdi/js";
 import type {
   McpHealthDto,
   McpServerDto,
@@ -35,6 +36,12 @@ export const STATE_TONES: Record<ServerState, StatusTone> = {
 export const STARTUP_LABELS: Record<McpStartup, string> = {
   manual: "Вручную",
   launch: "При запуске приложения",
+};
+
+export const TIER_ICONS: Record<ToolTier, string> = {
+  auto: mdiCheckCircleOutline,
+  ask: mdiHelpCircleOutline,
+  off: mdiCancel,
 };
 
 export const TIER_LABELS: Record<ToolTier, string> = {

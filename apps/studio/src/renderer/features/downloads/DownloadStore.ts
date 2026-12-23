@@ -43,6 +43,8 @@ export default class DownloadStore {
   state: CatalogueItemState | null = null;
   query = "";
   selectedRef: string | null = null;
+  filtersOpen = true;
+  detailsOpen = true;
   rates: Record<string, RateState> = {};
   options: Record<string, PostDownloadOptions> = {};
   loading = false;
@@ -176,7 +178,7 @@ export default class DownloadStore {
   }
 
   selectDownload(row: DownloadDto) {
-    this.selectedRef = catalogueRefOf(row.itemRef);
+    this.select(catalogueRefOf(row.itemRef));
   }
 
   optionsFor(ref: string): PostDownloadOptions {
@@ -196,7 +198,16 @@ export default class DownloadStore {
   }
 
   select(ref: string | null) {
+    if (ref !== null) this.detailsOpen = true;
     this.selectedRef = ref;
+  }
+
+  toggleFilters() {
+    this.filtersOpen = !this.filtersOpen;
+  }
+
+  toggleDetails() {
+    this.detailsOpen = !this.detailsOpen;
   }
 
   async mount() {
@@ -264,7 +275,7 @@ export default class DownloadStore {
   }
 
   start(ref: string) {
-    this.selectedRef = ref;
+    this.select(ref);
     return this.act(ref, () => this.ipc.call("downloads.start", { ref }));
   }
 

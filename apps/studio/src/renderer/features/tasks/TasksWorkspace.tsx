@@ -6,11 +6,13 @@ import { useStore } from "../../stores/useStore";
 import Button from "../../ui/atoms/buttons/Button";
 import Chip from "../../ui/atoms/Chip";
 import SidePanel from "../../ui/molecules/SidePanel";
-import { DETAIL_PANEL, FILTER_PANEL } from "./taskPanels";
+import FilterPanel from "../../ui/molecules/FilterPanel";
+import { DETAIL_PANEL } from "./taskPanels";
 import PageHeader from "../../ui/organisms/PageHeader";
 import EmptyState from "../../ui/molecules/EmptyState";
 import TaskDetailRail from "./TaskDetailRail";
-import TaskFilterRail, { TaskFilters } from "./TaskFilterRail";
+import RunSearch from "./RunSearch";
+import TaskFilterRail from "./TaskFilterRail";
 import TaskRow from "./TaskRow";
 import Alert from "../../ui/molecules/Alert";
 import { TableSkeleton } from "../../ui/organisms/PageSkeletons";
@@ -72,11 +74,13 @@ export default observer(function TasksWorkspace() {
         }
       />
 
-      <TaskFilters store={store} />
+      <div className="mosaic-filters">
+        <RunSearch value={store.query} onChange={store.setQuery} />
+      </div>
       <div className="flex min-h-0 min-w-0 flex-1">
-        <SidePanel {...FILTER_PANEL} open={store.filtersOpen} toggle={store.toggleFilters}>
+        <FilterPanel open={store.filtersOpen} toggle={store.toggleFilters}>
           <TaskFilterRail store={store} />
-        </SidePanel>
+        </FilterPanel>
         <ScrollArea orientation="horizontal" className="min-h-0 min-w-0 flex-1">
           <div className="flex h-full min-w-80 flex-col">
             {store.error === null ? null : (
@@ -129,20 +133,19 @@ export default observer(function TasksWorkspace() {
                 <div className="flex flex-1 items-center justify-center p-6">
                   <EmptyState
                     icon={mdiClockOutline}
-                    title="Активных задач нет"
-                    description="Активные запуски отображаются здесь."
+                    title={store.query.trim() ? "Задачи не найдены" : "Активных задач нет"}
+                    description={
+                      store.query.trim()
+                        ? "Измените запрос или фильтры."
+                        : "Активные запуски отображаются здесь."
+                    }
                   />
                 </div>
               ) : null}
             </ScrollArea>
           </div>
         </ScrollArea>
-        <SidePanel
-          {...DETAIL_PANEL}
-          width="clamp(16rem, 22vw, 21rem)"
-          open={store.detailsOpen}
-          toggle={store.toggleDetails}
-        >
+        <SidePanel {...DETAIL_PANEL} open={store.detailsOpen} toggle={store.toggleDetails}>
           <TaskDetailRail store={store} />
         </SidePanel>
       </div>
