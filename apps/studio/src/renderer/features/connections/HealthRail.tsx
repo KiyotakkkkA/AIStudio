@@ -36,7 +36,7 @@ function HealthRail({ store }: { readonly store: ConnectionStore }) {
       id="server-health"
       inert={!open}
       aria-hidden={!open}
-      className={`relative min-h-0 shrink-0 overflow-hidden anim-on:transition-[width,opacity] anim-on:duration-150 anim-full:duration-[220ms] ease-out @max-[900px]/connections:absolute @max-[900px]/connections:inset-y-0 @max-[900px]/connections:right-0 @max-[900px]/connections:z-10 ${open ? "w-71.5 opacity-100 @max-[900px]/connections:shadow-pop" : "w-0 opacity-0"}`}
+      className={`relative my-4 min-h-0 shrink-0 overflow-hidden rounded-card anim-on:transition-[width,opacity] anim-on:duration-150 anim-full:duration-[220ms] ease-out @max-[900px]/connections:absolute @max-[900px]/connections:inset-y-0 @max-[900px]/connections:right-5 @max-[900px]/connections:z-10 ${open ? "w-71.5 opacity-100 @max-[900px]/connections:shadow-pop" : "w-0 opacity-0"}`}
     >
       <aside
         aria-label="Состояние сервера"

@@ -1,4 +1,4 @@
-import { mdiDockRight, mdiPlus, mdiPowerPlugOutline, mdiViewGridPlusOutline } from "@mdi/js";
+import { mdiHeartPulse, mdiPlus, mdiPowerPlugOutline, mdiViewGridPlusOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useEffect } from "react";
@@ -49,18 +49,6 @@ function ConnectionsWorkspace() {
               <Icon path={mdiPlus} size={15} />
               Добавить сервер
             </Button>
-            {!store.healthOpen && (
-              <IconButton
-                label="Показать состояние и журнал сервера"
-                tooltip="bottom-right"
-                path={mdiDockRight}
-                iconSize={17}
-                className="rotate-180"
-                aria-expanded={false}
-                aria-controls="server-health"
-                onClick={store.toggleHealth}
-              />
-            )}
           </>
         }
       />
@@ -71,7 +59,7 @@ function ConnectionsWorkspace() {
         </Alert>
       )}
 
-      <div className="@container/connections relative flex min-h-0 flex-1 overflow-hidden">
+      <div className="@container/connections relative flex min-h-0 flex-1 overflow-hidden pr-5">
         <ServerList store={store} />
 
         {form === null && awaitingData(store) ? (
@@ -109,6 +97,20 @@ function ConnectionsWorkspace() {
         )}
 
         <HealthRail store={store} />
+        {!store.healthOpen && (
+          <div className="absolute top-4 right-0 z-10 flex rounded-l-card bg-main-900 p-1.5 shadow-[0_2px_10px_rgb(0_0_0/0.14)] anim-on:animate-[palette-fade_150ms_ease-out_150ms_both]">
+            <IconButton
+              label="Показать состояние и журнал сервера"
+              tooltip="left-center"
+              path={mdiHeartPulse}
+              tone="primary"
+              iconSize={16}
+              aria-expanded={false}
+              aria-controls="server-health"
+              onClick={store.toggleHealth}
+            />
+          </div>
+        )}
       </div>
 
       <RegistryDialog store={store} />
