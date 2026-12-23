@@ -1,5 +1,5 @@
-import IconButton from "../../ui/atoms/buttons/IconButton";
-import { mdiDockRight, mdiHeartPulse } from "@mdi/js";
+import SidePanel from "../../ui/molecules/SidePanel";
+import { mdiHeartPulse } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import EmptyState from "../../ui/molecules/EmptyState";
@@ -17,7 +17,6 @@ function HealthRail({ store }: { readonly store: ConnectionStore }) {
   const health = store.selectedHealth;
   const server = store.selectedServer;
 
-  const open = store.healthOpen;
   const metrics: readonly { label: string; value: string; warn?: boolean }[] = [
     { label: "Время работы", value: formatUptime(health?.uptimeMs ?? null) },
     { label: "Перезапуски за сессию", value: String(health?.restarts ?? 0) },
@@ -32,29 +31,19 @@ function HealthRail({ store }: { readonly store: ConnectionStore }) {
   const log = health?.recentLog ?? [];
 
   return (
-    <div
-      id="server-health"
-      inert={!open}
-      aria-hidden={!open}
-      className={`relative my-4 min-h-0 shrink-0 overflow-hidden rounded-card anim-on:transition-[width,opacity] anim-on:duration-150 anim-full:duration-[220ms] ease-out @max-[900px]/connections:absolute @max-[900px]/connections:inset-y-0 @max-[900px]/connections:right-5 @max-[900px]/connections:z-10 ${open ? "w-71.5 opacity-100 @max-[900px]/connections:shadow-pop" : "w-0 opacity-0"}`}
+    <SidePanel
+      side="right"
+      title="Состояние"
+      icon={mdiHeartPulse}
+      hideLabel="Скрыть состояние и журнал сервера"
+      showLabel="Показать состояние и журнал сервера"
+      width="17.875rem"
+      open={store.healthOpen}
+      toggle={store.toggleHealth}
+      className="mt-4 @max-[900px]/connections:absolute @max-[900px]/connections:inset-y-0 @max-[900px]/connections:right-0 @max-[900px]/connections:z-10"
+      surfaceClassName="bg-window-workspace @max-[900px]/connections:bg-main-900 @max-[900px]/connections:shadow-pop"
     >
-      <aside
-        aria-label="Состояние сервера"
-        className="absolute inset-y-0 left-0 flex w-71.5 flex-col gap-3 bg-window-workspace px-3.5 pt-3 pb-4 @max-[900px]/connections:bg-main-900"
-      >
-        <div className="flex shrink-0 items-center gap-2">
-          <IconButton
-            label="Скрыть состояние и журнал сервера"
-            tooltip="bottom-right"
-            path={mdiDockRight}
-            iconSize={17}
-            className="-ml-1.5"
-            aria-expanded={open}
-            aria-controls="server-health"
-            onClick={store.toggleHealth}
-          />
-          <h2 className={HEADING}>Состояние</h2>
-        </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 px-3.5 pt-2 pb-4">
         {server === null || store.form?.isNew === true ? (
           <div className="flex flex-1 items-center justify-center">
             <EmptyState
@@ -96,8 +85,8 @@ function HealthRail({ store }: { readonly store: ConnectionStore }) {
             </ScrollArea>
           </>
         )}
-      </aside>
-    </div>
+      </div>
+    </SidePanel>
   );
 }
 

@@ -22,8 +22,8 @@ const ACTIVE_KINDS = RunKind.options.filter((kind) => kind !== "scenario" && kin
 
 export default observer(function TaskFilterRail({ store }: { readonly store: TaskStore }) {
   return (
-    <ScrollArea role="complementary" aria-label="Фильтры задач" className="mosaic-facets">
-      <p className="mt-3.5 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+    <ScrollArea className="mosaic-facets task-filters">
+      <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
         Вид
       </p>
       <FilterRailButton

@@ -386,6 +386,14 @@ select:focus-visible,
   background: var(--color-window-section);
   border-radius: var(--radius-card);
 }
+.mosaic-facets.task-filters {
+  min-height: 0;
+  flex: 1;
+  width: auto;
+  margin: 0;
+  padding-top: 4px;
+  background: transparent;
+}
 .mosaic-facets button[aria-pressed="true"] {
   background: var(--color-accent-soft);
   color: var(--color-main-50);

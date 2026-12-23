@@ -53,6 +53,8 @@ export default class TaskStore {
   status: TaskStatusFilter = "active";
   kind: RunDto["kind"] | "all" = "all";
   selectedId: RunId | null = null;
+  filtersOpen = true;
+  detailsOpen = true;
   steps: StepDto[] = [];
   graph: RunGraph | null = null;
   payload: Json = null;
@@ -76,14 +78,7 @@ export default class TaskStore {
   ) {
     makeAutoObservable<
       TaskStore,
-      | "ipc"
-      | "events"
-      | "seen"
-      | "unobserve"
-      | "ticker"
-      | "refreshTimer"
-      | "mounted"
-      | "revision"
+      "ipc" | "events" | "seen" | "unobserve" | "ticker" | "refreshTimer" | "mounted" | "revision"
     >(
       this,
       {
@@ -187,7 +182,16 @@ export default class TaskStore {
     }
   }
 
+  toggleFilters() {
+    this.filtersOpen = !this.filtersOpen;
+  }
+
+  toggleDetails() {
+    this.detailsOpen = !this.detailsOpen;
+  }
+
   async select(id: RunId) {
+    this.detailsOpen = true;
     this.selectedId = id;
     this.steps = [];
     this.graph = null;

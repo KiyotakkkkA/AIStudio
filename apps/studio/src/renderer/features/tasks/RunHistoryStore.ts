@@ -55,6 +55,8 @@ export default class RunHistoryStore {
   range: RunRangeKey = "all";
   cursor: string | undefined = undefined;
   selectedId: RunId | null = null;
+  filtersOpen = true;
+  detailsOpen = true;
   detail: RunDetailDto | null = null;
   expandedStepId: string | null = null;
   loading = false;
@@ -181,7 +183,16 @@ export default class RunHistoryStore {
     }
   }
 
+  toggleFilters() {
+    this.filtersOpen = !this.filtersOpen;
+  }
+
+  toggleDetails() {
+    this.detailsOpen = !this.detailsOpen;
+  }
+
   async select(id: RunId) {
+    this.detailsOpen = true;
     if (this.selectedId === id) return;
     this.selectedId = id;
     this.detail = null;

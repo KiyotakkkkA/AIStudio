@@ -6,6 +6,8 @@ import { useSearchParams } from "react-router-dom";
 import { RunId, RunKind, RunStatus } from "@zvs/shared";
 import { useStore } from "../../stores/useStore";
 import Button from "../../ui/atoms/buttons/Button";
+import SidePanel from "../../ui/molecules/SidePanel";
+import { DETAIL_PANEL, FILTER_PANEL } from "./taskPanels";
 import PageHeader from "../../ui/organisms/PageHeader";
 import TextInput from "../../ui/atoms/TextInput";
 import EmptyState from "../../ui/molecules/EmptyState";
@@ -67,113 +69,124 @@ export default observer(function RunsWorkspace() {
       />
 
       <div className="mosaic-filters">
-<PageTabs
+        <PageTabs
           label="Период"
           value={store.range}
-          tabs={RANGES.map(({key, label, icon}) => ({
-            value: key, label, icon,
+          tabs={RANGES.map(({ key, label, icon }) => ({
+            value: key,
+            label,
+            icon,
             count: key === "all" ? store.counts.total : store.runs.length,
           }))}
           onChange={(range) => store.setRange(range)}
         />
-</div>
-      <ScrollArea orientation="horizontal" className="flex min-h-0 flex-1">
-        <ScrollArea role="complementary" aria-label="Фильтры истории" className="mosaic-facets">
-          <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-            Статус
-          </p>
-          {RunStatus.options.map((status) => (
-            <FilterRailButton
-              key={status}
-              active={store.statuses.includes(status)}
-              label={STATUS_LABELS[status]}
-              tone={STATUS_TONES[status]}
-              count={store.counts.byStatus[status]}
-              onClick={() => store.toggleStatus(status)}
-            />
-          ))}
-          <p className="mt-3.5 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
-            Вид
-          </p>
-          {RunKind.options
-            .filter(
-              (kind) =>
-                (kind !== "scenario" && kind !== "agentic") ||
-                store.counts.byKind[kind] > 0 ||
-                store.kinds.includes(kind),
-            )
-            .map((kind) => (
+      </div>
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <SidePanel {...FILTER_PANEL} open={store.filtersOpen} toggle={store.toggleFilters}>
+          <ScrollArea className="mosaic-facets task-filters">
+            <p className="px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+              Статус
+            </p>
+            {RunStatus.options.map((status) => (
               <FilterRailButton
-                key={kind}
-                active={store.kinds.includes(kind)}
-                label={KIND_FILTER_LABELS[kind]}
-                count={store.counts.byKind[kind]}
-                onClick={() => store.toggleKind(kind)}
+                key={status}
+                active={store.statuses.includes(status)}
+                label={STATUS_LABELS[status]}
+                tone={STATUS_TONES[status]}
+                count={store.counts.byStatus[status]}
+                onClick={() => store.toggleStatus(status)}
               />
             ))}
-        </ScrollArea>
-
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {store.error === null ? null : (
-            <Alert
-              bar
-              action={
-                <Button
-                  size="sm"
-                  tone="ghost"
-                  onClick={() => {
-                    void store.load();
-                  }}
-                >
-                  Повторить
-                </Button>
-              }
-            >
-              {store.error}
-            </Alert>
-          )}
-          <ScrollArea className="flex min-h-0 flex-1 flex-col">
-            {awaitingData(store) ? <TableSkeleton rows={10} /> : null}
-            {store.rows.map(({ run, nested }) => (
-              <RunHistoryRow
-                key={run.id}
-                run={run}
-                nested={nested}
-                selected={store.selectedId === run.id}
-                onSelect={() => void store.select(run.id)}
-              />
-            ))}
-            {store.hasMore ? (
-              <div className="flex justify-center p-3">
-                <Button
-                  tone="secondary"
-                  disabled={store.loadingMore}
-                  onClick={() => {
-                    void store.loadMore();
-                  }}
-                >
-                  Показать ещё
-                </Button>
-              </div>
-            ) : null}
-            {store.loaded && store.runs.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center p-6">
-                <EmptyState
-                  icon={mdiHistory}
-                  title={store.filtered ? "Ничего не найдено" : "Запусков пока нет"}
-                  description={
-                    store.filtered
-                      ? "Измените фильтры или поисковый запрос."
-                      : "История завершённых запусков со шагами и журналами отображается здесь."
-                  }
+            <p className="mt-3.5 px-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+              Вид
+            </p>
+            {RunKind.options
+              .filter(
+                (kind) =>
+                  (kind !== "scenario" && kind !== "agentic") ||
+                  store.counts.byKind[kind] > 0 ||
+                  store.kinds.includes(kind),
+              )
+              .map((kind) => (
+                <FilterRailButton
+                  key={kind}
+                  active={store.kinds.includes(kind)}
+                  label={KIND_FILTER_LABELS[kind]}
+                  count={store.counts.byKind[kind]}
+                  onClick={() => store.toggleKind(kind)}
                 />
-              </div>
-            ) : null}
+              ))}
           </ScrollArea>
-        </div>
-
-        <RunDetailPanel store={store} />
-      </ScrollArea>
+        </SidePanel>
+        <ScrollArea orientation="horizontal" className="min-h-0 min-w-0 flex-1">
+          <div className="flex h-full min-w-80 flex-col">
+            {store.error === null ? null : (
+              <Alert
+                bar
+                action={
+                  <Button
+                    size="sm"
+                    tone="ghost"
+                    onClick={() => {
+                      void store.load();
+                    }}
+                  >
+                    Повторить
+                  </Button>
+                }
+              >
+                {store.error}
+              </Alert>
+            )}
+            <ScrollArea className="flex min-h-0 flex-1 flex-col">
+              {awaitingData(store) ? <TableSkeleton rows={10} /> : null}
+              {store.rows.map(({ run, nested }) => (
+                <RunHistoryRow
+                  key={run.id}
+                  run={run}
+                  nested={nested}
+                  selected={store.selectedId === run.id}
+                  onSelect={() => void store.select(run.id)}
+                />
+              ))}
+              {store.hasMore ? (
+                <div className="flex justify-center p-3">
+                  <Button
+                    tone="secondary"
+                    disabled={store.loadingMore}
+                    onClick={() => {
+                      void store.loadMore();
+                    }}
+                  >
+                    Показать ещё
+                  </Button>
+                </div>
+              ) : null}
+              {store.loaded && store.runs.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center p-6">
+                  <EmptyState
+                    icon={mdiHistory}
+                    title={store.filtered ? "Ничего не найдено" : "Запусков пока нет"}
+                    description={
+                      store.filtered
+                        ? "Измените фильтры или поисковый запрос."
+                        : "История завершённых запусков со шагами и журналами отображается здесь."
+                    }
+                  />
+                </div>
+              ) : null}
+            </ScrollArea>
+          </div>
+        </ScrollArea>
+        <SidePanel
+          {...DETAIL_PANEL}
+          width="clamp(19rem, 29vw, 26.25rem)"
+          open={store.detailsOpen}
+          toggle={store.toggleDetails}
+        >
+          <RunDetailPanel store={store} />
+        </SidePanel>
+      </div>
     </div>
   );
 });

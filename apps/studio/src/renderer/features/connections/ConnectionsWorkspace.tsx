@@ -1,9 +1,8 @@
-import { mdiHeartPulse, mdiPlus, mdiPowerPlugOutline, mdiViewGridPlusOutline } from "@mdi/js";
+import { mdiPlus, mdiPowerPlugOutline, mdiViewGridPlusOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useEffect } from "react";
 import Button from "../../ui/atoms/buttons/Button";
-import IconButton from "../../ui/atoms/buttons/IconButton";
 import Icon from "../../ui/atoms/Icon";
 import ConfirmDialog from "../../ui/molecules/ConfirmDialog";
 import EmptyState from "../../ui/molecules/EmptyState";
@@ -59,7 +58,7 @@ function ConnectionsWorkspace() {
         </Alert>
       )}
 
-      <div className="@container/connections relative flex min-h-0 flex-1 overflow-hidden pr-5">
+      <div className="@container/connections relative flex min-h-0 flex-1 overflow-hidden">
         <ServerList store={store} />
 
         {form === null && awaitingData(store) ? (
@@ -97,20 +96,6 @@ function ConnectionsWorkspace() {
         )}
 
         <HealthRail store={store} />
-        {!store.healthOpen && (
-          <div className="absolute top-4 right-0 z-10 flex rounded-l-card bg-main-900 p-1.5 shadow-[0_2px_10px_rgb(0_0_0/0.14)] anim-on:animate-[palette-fade_150ms_ease-out_150ms_both]">
-            <IconButton
-              label="Показать состояние и журнал сервера"
-              tooltip="left-center"
-              path={mdiHeartPulse}
-              tone="primary"
-              iconSize={16}
-              aria-expanded={false}
-              aria-controls="server-health"
-              onClick={store.toggleHealth}
-            />
-          </div>
-        )}
       </div>
 
       <RegistryDialog store={store} />
