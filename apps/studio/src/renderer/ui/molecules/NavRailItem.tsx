@@ -34,7 +34,7 @@ export default function NavRailItem({ item, active, collapsed, onSelect }: NavRa
           aria-current={active ? "page" : undefined}
           onClick={() => onSelect(item)}
           toneClassName={
-            active ? "text-main-50" : "text-main-400 hover:bg-main-900/70 hover:text-main-200"
+            active ? "text-accent-light" : "text-main-400 hover:bg-main-900/70 hover:text-main-200"
           }
           className="zvs-nav relative"
           data-nav={item.id}
@@ -55,8 +55,8 @@ export default function NavRailItem({ item, active, collapsed, onSelect }: NavRa
       data-nav={item.id}
       onClick={() => onSelect(item)}
       className={[
-        "zvs-nav group relative flex h-[clamp(1.875rem,3.7vh,2.25rem)] w-full flex-none items-center gap-2.5 rounded-control text-[13px]",
-        "px-2.5",
+        "zvs-nav group relative flex h-[clamp(1.875rem,3.7vh,2.25rem)] w-full flex-none items-center gap-3 rounded-control text-ui",
+        "px-3",
         active
           ? "font-semibold text-main-50"
           : "text-main-300 hover:bg-main-900/70 hover:text-main-50",
@@ -68,14 +68,14 @@ export default function NavRailItem({ item, active, collapsed, onSelect }: NavRa
       <span className="relative flex flex-none items-center justify-center">
         <Icon
           path={item.icon}
-          size={17}
+          size={16}
           className={active ? "text-main-50" : "text-main-400 group-hover:text-main-200"}
         />
       </span>
       <span className="relative flex-1 truncate text-left">{item.label}</span>
       {item.badge === undefined ? null : (
         <span
-          className={`relative inline-flex h-4.5 min-w-4.5 flex-none items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums ${
+          className={`relative inline-flex h-4.5 min-w-4.5 flex-none items-center justify-center rounded-full px-1.5 text-meta font-semibold tabular-nums ${
             active ? "bg-main-900/20 text-main-50" : "bg-main-700 text-main-300"
           }`}
         >

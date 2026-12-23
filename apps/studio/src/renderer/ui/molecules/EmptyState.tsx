@@ -26,10 +26,10 @@ export default function EmptyState({ icon, title, description, action, compact }
         </span>
       }
       title={
-        <span className="text-[15px] font-semibold tracking-[-0.01em] text-main-50">{title}</span>
+        <span className="text-section font-semibold tracking-[-0.01em] text-main-50">{title}</span>
       }
       description={
-        <span className="block text-[13px] leading-relaxed text-main-400">{description}</span>
+        <span className="block text-ui leading-relaxed text-main-400">{description}</span>
       }
       action={action}
     />

@@ -40,7 +40,7 @@ export default function ToolWorkGroup({
         onClick={() => setOpen(!open)}
         className="group/work flex min-h-8 w-full cursor-pointer items-center gap-2.5 py-1 text-left"
       >
-        <span className="shrink-0 text-[12.5px] font-medium text-main-300 transition-colors group-hover/work:text-main-100">
+        <span className="shrink-0 text-ui font-medium text-main-300 transition-colors group-hover/work:text-main-100">
           {label}
         </span>
         <span className="min-w-0 flex-1" />

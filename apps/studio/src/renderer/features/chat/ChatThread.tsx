@@ -82,7 +82,7 @@ import { useStore } from "../../stores/useStore";
 import { alwaysAllowable } from "./approvalModel";
 
 const USER_MESSAGE_CLASS =
-  "max-w-full rounded-[18px] rounded-br-md bg-main-700 px-4 py-2.5 text-[13.5px] leading-relaxed text-main-50 wrap-break-word whitespace-pre-wrap";
+  "max-w-full rounded-card rounded-br-md bg-main-800 px-4 py-3 text-message leading-relaxed text-main-50 wrap-break-word whitespace-pre-wrap";
 
 const TABS = "Вкладки";
 
@@ -270,7 +270,7 @@ export default observer(function ChatThread({
             onClick={store.toggleList}
           />
         )}
-        <h2 className="min-w-0 flex-1 truncate text-[14px] font-medium text-main-100">
+        <h2 className="min-w-0 flex-1 truncate text-section font-semibold text-main-100">
           {store.active?.title ?? "Новый диалог"}
         </h2>
         {store.attachedStoreIds.length > 0 ? (
@@ -284,7 +284,7 @@ export default observer(function ChatThread({
         <div
           role="group"
           aria-label={PANEL_GROUP_LABEL}
-          className="flex flex-none items-center gap-0.5 rounded-control bg-main-800 p-0.5"
+          className="flex flex-none items-center gap-1"
         >
           <div className="hidden items-center gap-0.5 @min-[600px]/thread:flex">
             {tabs.map(({ id, label, path, active, onClick }) => (
@@ -311,7 +311,7 @@ export default observer(function ChatThread({
                 size="sm"
                 iconSize={16}
                 tooltip="bottom-center"
-                rounded="rounded-control"
+                rounded="rounded-lg"
                 className="aria-expanded:bg-main-700"
               />
               <ActionMenu label={TABS}>
@@ -321,7 +321,7 @@ export default observer(function ChatThread({
                     role="menuitemcheckbox"
                     aria-checked={active}
                     rounded="rounded-lg"
-                    className="min-h-8 px-2.5 py-1 text-[13px] text-main-100"
+                    className="min-h-8 px-2.5 py-1 text-ui text-main-100"
                     onClick={onClick}
                   >
                     <span className="flex items-center gap-2">
@@ -338,7 +338,7 @@ export default observer(function ChatThread({
         <div
           role="group"
           aria-label={PANEL_GROUP_LABEL}
-          className="flex flex-none items-center gap-0.5 rounded-control bg-main-800 p-0.5"
+          className="flex flex-none items-center gap-1"
         >
           <BackgroundShellsIndicator
             store={store.backgroundShells}
@@ -358,7 +358,7 @@ export default observer(function ChatThread({
         <div
           role="group"
           aria-label={STATS_EXPORT_GROUP}
-          className="flex flex-none items-center gap-0.5 rounded-control bg-main-800 p-0.5"
+          className="flex flex-none items-center gap-1"
         >
           <PanelButton
             label={STATS_TOGGLE}
@@ -468,10 +468,10 @@ export default observer(function ChatThread({
                   size={56}
                   className="zvs-greeting mb-4 fx-full:drop-shadow-[0_8px_20px_rgb(180_80_20/0.3)]"
                 />
-                <h2 className="mb-1.5 text-[20px] font-semibold tracking-[-0.02em] text-main-50">
+                <h2 className="mb-1.5 text-page font-semibold tracking-[-0.02em] text-main-50">
                   Начните диалог
                 </h2>
-                <p className="max-w-100 text-[13px] leading-relaxed text-main-400">
+                <p className="max-w-100 text-ui leading-relaxed text-main-400">
                   Выберите модель и подключите векторные хранилища для поиска по документам.
                 </p>
               </div>
@@ -525,7 +525,7 @@ export default observer(function ChatThread({
                       ) : (
                         <>
                           {message.commands.length > 0 || message.plugins.length > 0 ? (
-                            <span className="mb-1 flex flex-wrap justify-end gap-x-2 gap-y-0.5 text-[11.5px] text-main-400">
+                            <span className="mb-1 flex flex-wrap justify-end gap-x-2 gap-y-0.5 text-caption text-main-400">
                               {message.commands.map((command) => (
                                 <span key={command} className="font-mono">
                                   {commandText(command)}
@@ -696,7 +696,7 @@ export default observer(function ChatThread({
             {store.outcome === "cancelled" && (
               <p
                 role="status"
-                className="inline-flex rounded-full bg-warn-soft px-3 py-1 text-[12px] text-warn"
+                className="inline-flex rounded-full bg-warn-soft px-3 py-1 text-caption text-warn"
               >
                 {store.compactionEnded
                   ? COMPACTION_STOPPED
@@ -770,7 +770,7 @@ export default observer(function ChatThread({
       </AnimatePresence>
       {store.otherChatRunning ? (
         <div role="status" className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-3 pb-4">
-          <div className="mx-auto flex w-[92%] items-center justify-center gap-2 rounded-2xl border border-line bg-main-850 px-4 py-5 text-center text-[13px] text-main-300">
+          <div className="mx-auto flex w-[92%] items-center justify-center gap-2 rounded-2xl border border-line bg-main-850 px-4 py-5 text-center text-ui text-main-300">
             <Icon path={mdiLockOutline} size={16} className="shrink-0" />
             <span>В другом диалоге идёт генерация ответа</span>
           </div>

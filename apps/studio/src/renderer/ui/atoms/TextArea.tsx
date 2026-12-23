@@ -19,7 +19,7 @@ export default function TextArea({
   const textarea = [
     grows ? "" : "h-16 min-h-16",
     "resize-none rounded-control bg-main-900 px-3 py-2.5 outline-none transition-colors",
-    "text-[13px] leading-normal text-main-100 placeholder:text-main-500 focus:ring-0",
+    "text-(length:--text-ui) leading-normal text-main-100 placeholder:text-main-500 focus:ring-0",
     noBorder
       ? "border-0 bg-transparent shadow-none focus:border-0"
       : invalid

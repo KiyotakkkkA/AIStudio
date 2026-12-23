@@ -503,13 +503,13 @@ export function contrast(first: string, second: string): number {
 }
 
 const DARK_SHADOWS = {
-  "--zvs-shadow-card": "0 1px 2px rgb(0 0 0 / 0.25)",
+  "--zvs-shadow-card": "none",
   "--zvs-shadow-pop": "0 2px 6px rgb(0 0 0 / 0.3), 0 18px 44px rgb(0 0 0 / 0.45)",
   "--zvs-shadow-frame": "0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.25)",
 };
 
 const LIGHT_SHADOWS = {
-  "--zvs-shadow-card": "0 1px 2px rgb(20 20 30 / 0.04), 0 8px 24px rgb(20 20 30 / 0.05)",
+  "--zvs-shadow-card": "none",
   "--zvs-shadow-pop": "0 2px 6px rgb(20 20 30 / 0.06), 0 18px 44px rgb(20 20 30 / 0.12)",
   "--zvs-shadow-frame": "0 1px 2px rgb(20 20 30 / 0.04), 0 10px 30px rgb(20 20 30 / 0.06)",
 };
@@ -537,8 +537,8 @@ export function paletteTokens(palette: Palette): Readonly<Record<string, string>
     "--zvs-main-750": palette.strong,
     "--zvs-main-700": palette.hover,
     "--zvs-main-600": palette.border,
-    "--zvs-main-500": palette.muted,
-    "--zvs-main-400": mix(palette.muted, palette.text, 0.3),
+    "--zvs-main-500": dark ? mix(palette.muted, palette.text, 0.1) : palette.muted,
+    "--zvs-main-400": mix(palette.muted, palette.text, dark ? 0.38 : 0.3),
     "--zvs-main-300": mix(palette.muted, palette.text, 0.55),
     "--zvs-main-200": mix(palette.muted, palette.text, 0.8),
     "--zvs-main-100": palette.text,

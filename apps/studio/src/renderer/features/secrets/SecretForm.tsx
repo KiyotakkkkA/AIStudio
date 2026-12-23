@@ -76,7 +76,7 @@ function SecretForm({
         {vm.banner === null ? null : <Alert>{vm.banner}</Alert>}
 
         <section className="mx-auto flex w-full max-w-260 flex-col gap-4 rounded-card bg-tile p-4">
-          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-main-100">Общее</h3>
+          <h3 className="text-section font-semibold tracking-[-0.01em] text-main-100">Общее</h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               label="Отображаемое имя"
@@ -121,7 +121,9 @@ function SecretForm({
         </section>
 
         <section className="mx-auto flex w-full max-w-260 flex-col gap-4 rounded-card bg-tile p-4">
-          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-main-100">Метаданные</h3>
+          <h3 className="text-section font-semibold tracking-[-0.01em] text-main-100">
+            Метаданные
+          </h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Теги" htmlFor="secret-tags">
               <TagsInput id="secret-tags" tags={vm.tags} onChange={vm.setTags} />
@@ -155,7 +157,7 @@ function SecretForm({
         <div className="mx-auto flex w-full max-w-260 flex-wrap items-center gap-3 rounded-xl bg-tile px-4 py-2.5">
           <Icon path={mdiLockOutline} size={15} className="flex-none text-ok" />
           <span
-            className="line-clamp-2 min-w-0 flex-1 text-[12px] text-main-400"
+            className="line-clamp-2 min-w-0 flex-1 text-caption text-main-400"
             title="Значение шифруется хранилищем учётных данных операционной системы и не покидает это устройство."
           >
             Зашифрованное хранение

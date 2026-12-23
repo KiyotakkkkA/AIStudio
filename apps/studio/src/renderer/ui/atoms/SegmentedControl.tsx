@@ -63,7 +63,7 @@ export default function SegmentedControl<T extends string>({
         role="radiogroup"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className="inline-flex w-fit flex-wrap items-center gap-0.5 rounded-control bg-main-700 p-0.75"
+        className="inline-flex w-fit flex-wrap items-center gap-0.5 rounded-control bg-main-800 p-1"
       >
         {options.map((option, index) => {
           const checked = option.value === value;
@@ -80,7 +80,7 @@ export default function SegmentedControl<T extends string>({
               disabled={option.disabled}
               tabIndex={index === focusable ? 0 : -1}
               onClick={() => onChange(option.value)}
-              className={`relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${showIconOnly ? "h-7 w-8" : compact ? "px-2 py-1" : "px-2.5 py-1"} ${
+              className={`relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-pill text-caption font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 ${showIconOnly ? "h-7 w-8" : compact ? "px-2 py-1" : "px-3 py-1"} ${
                 checked ? "text-main-50" : "text-main-300 hover:text-main-100"
               }`}
             >
@@ -89,7 +89,7 @@ export default function SegmentedControl<T extends string>({
                   layoutId="segment"
                   transition={transition}
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-[6px] bg-main-900 fx-on:shadow-[0_1px_2px_rgb(40_25_10/0.1)]"
+                  className="absolute inset-0 rounded-pill bg-main-900"
                 />
               ) : null}
               {option.icon !== undefined ? (

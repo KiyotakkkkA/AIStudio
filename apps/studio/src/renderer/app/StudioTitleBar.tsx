@@ -88,7 +88,7 @@ export default function StudioTitleBar({ railCollapsed, onToggleRail }: StudioTi
         <button
           type="button"
           aria-current={pathname === ROUTES.changelog ? "page" : undefined}
-          className="flex h-7 items-center gap-1.5 rounded-control px-2.5 text-[12px] font-medium text-main-300 hover:bg-main-800 hover:text-main-50 aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-light"
+          className="flex h-7 items-center gap-1.5 rounded-control px-2.5 text-caption font-medium text-main-300 hover:bg-main-800 hover:text-main-50 aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-light"
           onClick={() => {
             if (pathname !== ROUTES.changelog) void navigate(ROUTES.changelog);
           }}

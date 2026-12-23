@@ -134,7 +134,7 @@ export default observer(function ChatComposer({
             if (insidePopup(target, event.currentTarget)) return;
             event.currentTarget.querySelector<HTMLTextAreaElement>("textarea")?.focus();
           }}
-          className="zvs-composer relative space-y-2 rounded-[18px] border border-line bg-tile p-2.5 shadow-card"
+          className="zvs-composer relative space-y-3 rounded-frame border border-line-strong bg-tile p-3"
         >
           {store.generating && <ComposerSignal />}
           <SelectionQuotes
@@ -159,7 +159,7 @@ export default observer(function ChatComposer({
               {store.composer.commands.map((command) => (
                 <span
                   key={command}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent-medium"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-caption font-medium text-accent-medium"
                 >
                   <Icon path={mdiConsoleLine} size={14} />
                   <span className="font-mono">{commandText(command)}</span>
@@ -176,7 +176,7 @@ export default observer(function ChatComposer({
               {store.attachedPlugins.map((account) => (
                 <span
                   key={account.id}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-full bg-main-800 pr-1.5 pl-1 text-[12px] font-medium text-main-100"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full bg-main-800 pr-1.5 pl-1 text-caption font-medium text-main-100"
                 >
                   <PluginMark
                     kind={account.kind}
@@ -200,7 +200,7 @@ export default observer(function ChatComposer({
                 .map((item) => (
                   <span
                     key={item.id}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent-medium"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-caption font-medium text-accent-medium"
                   >
                     <Icon path={mdiDatabaseOutline} size={14} />
                     <span className="max-w-40 truncate">{item.name}</span>
@@ -276,7 +276,7 @@ export default observer(function ChatComposer({
               <p
                 id={hintId}
                 role={store.goalEmpty ? "alert" : undefined}
-                className={`m-0 px-1 pt-1 text-[11.5px] ${store.goalEmpty ? "text-err" : "text-main-400"}`}
+                className={`m-0 px-1 pt-1 text-caption ${store.goalEmpty ? "text-err" : "text-main-400"}`}
               >
                 {store.goalEmpty ? GOAL_EMPTY : QUEUE_HINT}
               </p>
@@ -298,7 +298,7 @@ export default observer(function ChatComposer({
                 <Dropdown.Item
                   role="menuitem"
                   rounded="rounded-lg"
-                  className="text-[13px] text-main-100"
+                  className="text-ui text-main-100"
                   disabled={store.importingAttachments || store.generating || store.loading}
                   onClick={() => void store.importAttachments()}
                 >
@@ -310,7 +310,7 @@ export default observer(function ChatComposer({
                 <Dropdown.Item
                   role="menuitem"
                   rounded="rounded-lg"
-                  className="text-[13px] text-main-100"
+                  className="text-ui text-main-100"
                   onClick={() => setStoresOpen(true)}
                 >
                   <span className="flex items-center gap-2">
@@ -327,7 +327,7 @@ export default observer(function ChatComposer({
               <Dropdown.Trigger
                 title="Провайдер и модель"
                 icon={<Icon path={mdiChevronDown} size={15} className="shrink-0 text-main-500" />}
-                className="h-8 w-auto max-w-64 min-w-0 gap-1 border-none cursor-auto bg-transparent px-2 text-[12.5px] text-main-200 hover:bg-main-700 hover:text-main-50"
+                className="h-8 w-auto max-w-64 min-w-0 gap-1 border-none cursor-auto bg-transparent px-2 text-ui text-main-200 hover:bg-main-700 hover:text-main-50"
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   {store.provider ? (
@@ -344,7 +344,7 @@ export default observer(function ChatComposer({
                 role="menu"
                 aria-label="Провайдер и модель"
                 rounded=""
-                className="space-y-3.5 rounded-card border-line bg-main-900 p-3.5 shadow-pop"
+                className="space-y-4 rounded-card border-line bg-main-900 p-4 shadow-pop"
               >
                 <ModelFields
                   providerTitle="Провайдер"
@@ -421,10 +421,10 @@ export default observer(function ChatComposer({
         className="w-lg max-w-[92vw] overflow-hidden rounded-card border border-line bg-main-900 p-0 shadow-pop"
       >
         <div className="px-5 pt-5">
-          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-main-50">
+          <h2 className="text-section font-semibold tracking-[-0.01em] text-main-50">
             Источники из хранилища
           </h2>
-          <p className="mt-1 text-[12.5px] text-main-500">
+          <p className="mt-1 text-ui text-main-500">
             {retrievalHint(store.retrievalMode, store.toolMode)}
           </p>
         </div>
@@ -434,7 +434,7 @@ export default observer(function ChatComposer({
             return (
               <label
                 key={item.id}
-                className={`flex cursor-pointer items-start gap-3 rounded-card border p-3.5 ${
+                className={`flex cursor-pointer items-start gap-3 rounded-card border p-4 ${
                   selected
                     ? "border-transparent bg-accent-soft"
                     : "border-transparent bg-main-800 hover:bg-main-700"
@@ -447,8 +447,8 @@ export default observer(function ChatComposer({
                   onChange={() => void store.toggleStore(item.id)}
                 />
                 <span className="min-w-0">
-                  <span className="block text-[13px] font-semibold text-main-100">{item.name}</span>
-                  <span className="mt-0.5 block text-[12px] text-main-500">
+                  <span className="block text-ui font-semibold text-main-100">{item.name}</span>
+                  <span className="mt-0.5 block text-caption text-main-500">
                     {item.description || "Описание не задано"} · {item.documents} документов
                   </span>
                 </span>
@@ -456,12 +456,12 @@ export default observer(function ChatComposer({
             );
           })}
           {store.stores.length === 0 && (
-            <p className="rounded-card bg-main-800 py-6 text-center text-[12.5px] text-main-500">
+            <p className="rounded-card bg-main-800 py-6 text-center text-ui text-main-500">
               Хранилища не подключены.
             </p>
           )}
-          <div className="rounded-card bg-main-800 p-3.5">
-            <span className="mb-2 block text-[12px] font-medium text-main-300">
+          <div className="rounded-card bg-main-800 p-4">
+            <span className="mb-2 block text-caption font-medium text-main-300">
               Поиск по знаниям
             </span>
             <SegmentedControl
@@ -471,7 +471,7 @@ export default observer(function ChatComposer({
               onChange={(mode) => void store.setRetrievalMode(mode)}
             />
           </div>
-          <div className="rounded-card bg-main-800 p-3.5">
+          <div className="rounded-card bg-main-800 p-4">
             <Toggle
               id="chat-use-relations"
               checked={store.useRelations}
@@ -479,7 +479,7 @@ export default observer(function ChatComposer({
               label="Использовать связи"
               onChange={() => void store.toggleRelations()}
             />
-            <p className="mt-1.5 text-[12px] text-main-500">
+            <p className="mt-1.5 text-caption text-main-500">
               Связанные документы добавляются в контекст после основных источников и помечаются как
               связанные.
             </p>
@@ -491,7 +491,7 @@ export default observer(function ChatComposer({
           </Button>
         </div>
       </Modal>
-      <p className="mt-2 text-center text-[11px] text-main-500 [&_kbd]:font-mono">
+      <p className="mt-2 text-center text-meta text-main-500 [&_kbd]:font-mono">
         Enter — отправить · Shift+Enter — новая строка · / — команды
       </p>
     </div>

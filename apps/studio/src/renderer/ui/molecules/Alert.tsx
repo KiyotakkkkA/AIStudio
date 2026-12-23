@@ -42,7 +42,7 @@ export default function Alert({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`flex flex-none items-start gap-2.5 border text-[12.5px] leading-[18px] text-main-100 ${frame} ${box} ${className}`}
+      className={`flex flex-none items-start gap-2.5 border text-ui leading-[18px] text-main-100 ${frame} ${box} ${className}`}
     >
       <Icon path={icon} size={15} className={`mt-[1.5px] flex-none ${mark}`} />
       <div className="min-w-0 flex-1 break-words">

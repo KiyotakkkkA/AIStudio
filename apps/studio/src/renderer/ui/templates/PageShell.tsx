@@ -25,12 +25,14 @@ export default function PageShell({
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader icon={icon} title={title} subtitle={subtitle} actions={actions} />
       {toolbar ? (
-        <div className="flex flex-none items-center gap-2 px-5 pb-2">{toolbar}</div>
+        <div className="flex flex-none items-center gap-2 px-6 pb-3">{toolbar}</div>
       ) : null}
       {bleed ? (
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       ) : (
-        <ScrollArea className="flex min-h-0 flex-1 flex-col gap-5 px-6 py-5">{children}</ScrollArea>
+        <ScrollArea className="flex min-h-0 flex-1 flex-col gap-4 px-6 pt-3 pb-6">
+          {children}
+        </ScrollArea>
       )}
     </div>
   );

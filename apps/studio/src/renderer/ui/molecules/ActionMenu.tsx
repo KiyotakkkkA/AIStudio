@@ -5,8 +5,8 @@ import Icon from "../atoms/Icon";
 export const MENU_WIDTH = 192;
 const MENU_SURFACE = "zvs-blur-surface rounded-[14px] border-line bg-main-900 p-1.5";
 export const MENU_PANEL = `${MENU_SURFACE} shadow-pop`;
-export const MENU_ITEM = "text-[13px] text-main-100";
-export const MENU_DANGER = "text-[13px] text-err hover:bg-err-soft hover:text-err";
+export const MENU_ITEM = "text-ui text-main-100";
+export const MENU_DANGER = "text-ui text-err hover:bg-err-soft hover:text-err";
 
 const SUBMENU_CLOSE_DELAY_MS = 140;
 const GEOMETRY = "min-h-8 px-2.5 py-1 leading-5 disabled:pointer-events-none disabled:opacity-40";

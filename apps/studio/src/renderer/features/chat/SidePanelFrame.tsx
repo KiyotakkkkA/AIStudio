@@ -19,10 +19,7 @@ export default observer(function SidePanelFrame({
         data-panel-header
         className="flex h-10 shrink-0 items-center gap-0.5 border-b border-line pr-1.5 pl-3 select-none"
       >
-        <h2
-          title={titleHint}
-          className="min-w-0 flex-1 truncate text-[13px] font-medium text-main-100"
-        >
+        <h2 title={titleHint} className="min-w-0 flex-1 truncate text-ui font-medium text-main-100">
           {title}
         </h2>
         {actions}

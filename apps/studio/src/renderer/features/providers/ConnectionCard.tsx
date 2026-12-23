@@ -41,12 +41,12 @@ function ConnectionCard({ vm, onManageSecrets, actions }: ConnectionCardProps) {
   return (
     <section className="flex min-w-0 flex-col gap-3 rounded-card bg-tile p-4">
       <div className="flex items-center gap-2">
-        <h2 className="flex-1 text-[15px] font-semibold tracking-[-0.01em] text-main-100">
+        <h2 className="flex-1 text-section font-semibold tracking-[-0.01em] text-main-100">
           Настройка подключения
         </h2>
         {summary === null ? null : (
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium ${summary.status === "ok" ? "bg-ok-soft text-ok" : summary.status === "failed" ? "bg-err-soft text-err" : summary.status === "unknown" ? "bg-main-700 text-main-300" : "bg-warn-soft text-warn"}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-meta font-medium ${summary.status === "ok" ? "bg-ok-soft text-ok" : summary.status === "failed" ? "bg-err-soft text-err" : summary.status === "unknown" ? "bg-main-700 text-main-300" : "bg-warn-soft text-warn"}`}
           >
             <StatusDot tone={statusTone(summary.status)} />
             {STATUS_LABELS[summary.status]}
@@ -103,7 +103,7 @@ function ConnectionCard({ vm, onManageSecrets, actions }: ConnectionCardProps) {
           {vm.usesAccount ? (
             <Field label="Связанный аккаунт" error={vm.errorOf("accountId")}>
               {vm.accountOptions.length === 0 ? (
-                <div className="flex items-center gap-2.5 rounded-control bg-main-800 px-2.5 py-2 text-[12px] text-main-400">
+                <div className="flex items-center gap-2.5 rounded-control bg-main-800 px-2.5 py-2 text-caption text-main-400">
                   <Icon
                     path={mdiAccountCircleOutline}
                     size={16}

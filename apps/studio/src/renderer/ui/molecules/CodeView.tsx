@@ -18,7 +18,7 @@ type Props = Pick<CodeViewProps, "code" | "language" | "fileName"> &
 export default function CodeView({ loadingFallback, streaming = false, ...props }: Props) {
   const mermaid = props.language?.toLowerCase() === "mermaid";
   const [showCode, setShowCode] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [modalView, setModalView] = useState<"code" | "diagram" | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -47,7 +47,7 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
     }
   }
 
-  const diagram = mermaid && !showCode;
+  const inlineDiagram = mermaid && !showCode;
   const copyLabel = copied ? "Скопировано" : "Копировать код";
   const copyButton = (
     <Button tone="ghost" size="sm" aria-label={copyLabel} onClick={() => void copy()}>
@@ -55,39 +55,43 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
       <span className="hidden sm:inline">{copied ? "Скопировано" : "Копировать"}</span>
     </Button>
   );
-  const actions = (
-    <div className="flex shrink-0 items-center gap-1">
-      {expanded ? (
-        <Tooltip placement="top-right" label={copyLabel}>
-          {copyButton}
-        </Tooltip>
-      ) : (
-        copyButton
-      )}
-      {mermaid && (
-        <IconButton
-          tooltip={expanded ? "top-right" : "top-center"}
-          label={diagram ? "Показать код" : "Показать диаграмму"}
-          path={diagram ? mdiCodeTags : mdiGraphOutline}
-          onClick={() => setShowCode(!showCode)}
-        />
-      )}
-      {!expanded && (
-        <IconButton
-          label={diagram ? "Развернуть диаграмму" : "Развернуть код"}
-          path={mdiArrowExpandAll}
-          aria-haspopup="dialog"
-          onClick={() => setExpanded(true)}
-        />
-      )}
-    </div>
-  );
-
+  function actions(modal: boolean) {
+    const diagram = modal ? modalView === "diagram" : inlineDiagram;
+    return (
+      <div className="flex shrink-0 items-center gap-1">
+        {modal ? (
+          <Tooltip placement="top-right" label={copyLabel}>
+            {copyButton}
+          </Tooltip>
+        ) : (
+          copyButton
+        )}
+        {mermaid && (
+          <IconButton
+            tooltip={modal ? "top-right" : "top-center"}
+            label={diagram ? "Показать код" : "Показать диаграмму"}
+            path={diagram ? mdiCodeTags : mdiGraphOutline}
+            onClick={() =>
+              modal ? setModalView(diagram ? "code" : "diagram") : setShowCode(!showCode)
+            }
+          />
+        )}
+        {!modal && (
+          <IconButton
+            label={diagram ? "Развернуть диаграмму" : "Развернуть код"}
+            path={mdiArrowExpandAll}
+            aria-haspopup="dialog"
+            onClick={() => setModalView(diagram ? "diagram" : "code")}
+          />
+        )}
+      </div>
+    );
+  }
   function body(modal: boolean) {
-    const maxHeight = modal ? "calc(100vh - 11rem)" : 1000;
+    const maxHeight = modal ? "100cqh" : 1000;
     const fallback =
       modal && loadingFallback != null ? (
-        <ScrollArea orientation="both" style={{ maxHeight }}>
+        <ScrollArea orientation="both" className="max-h-[calc(100cqh-1.5rem)]">
           {loadingFallback}
         </ScrollArea>
       ) : (
@@ -103,27 +107,53 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
     ) : (
       <KitCodeView.Content loadingFallback={fallback} maxHeight={maxHeight} />
     );
-    return diagram ? (
+    const preview = (
       <MermaidPreview code={props.code} streaming={streaming} modal={modal}>
         {content}
       </MermaidPreview>
-    ) : (
-      content
+    );
+    if (!mermaid) return content;
+    if (!modal) return inlineDiagram ? preview : content;
+    const diagram = modalView === "diagram";
+    return (
+      <>
+        <div
+          inert={!diagram}
+          aria-hidden={!diagram}
+          className={`absolute inset-0 anim-on:transition-opacity duration-150 ${diagram ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        >
+          {preview}
+        </div>
+        <div
+          inert={diagram}
+          aria-hidden={diagram}
+          className={`absolute inset-0 anim-on:transition-opacity duration-150 ${diagram ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        >
+          {content}
+        </div>
+      </>
     );
   }
 
   return (
-    <KitCodeView {...props} code={streaming ? "" : props.code} downloadable={false}>
-      <KitCodeView.Header actions={actions} />
+    <KitCodeView
+      {...props}
+      className="zvs-code-view"
+      code={streaming ? "" : props.code}
+      downloadable={false}
+    >
+      <KitCodeView.Header actions={actions(false)} />
       {body(false)}
       <PreviewLightbox
-        open={expanded}
-        label={diagram ? "Диаграмма Mermaid" : "Просмотр кода"}
+        open={modalView !== null}
+        label={
+          props.fileName || (mermaid ? "Mermaid" : props.language?.toUpperCase()) || "Просмотр кода"
+        }
+        actions={actions(true)}
         closeLabel="Закрыть просмотр"
-        close={() => setExpanded(false)}
+        close={() => setModalView(null)}
       >
-        <div className="w-[calc(100vw-5rem)] overflow-hidden rounded-xl border border-main-700 bg-main-900 shadow-pop">
-          <KitCodeView.Header actions={actions} />
+        <div className="zvs-code-view relative min-h-0 flex-1 overflow-hidden rounded-b-card [container-type:size]">
           {body(true)}
         </div>
       </PreviewLightbox>

@@ -4,10 +4,8 @@ export type ButtonTone = "primary" | "secondary" | "ghost" | "danger" | "danger-
 export type ButtonSize = "sm" | "md";
 
 const TONES: Record<ButtonTone, string> = {
-  primary:
-    "border-transparent bg-accent-dark text-on-accent shadow-[0_1px_2px_rgb(40_25_10/0.12)] hover:bg-accent-medium",
-  secondary:
-    "border-line bg-main-900 text-main-100 shadow-[0_1px_2px_rgb(40_25_10/0.05)] hover:border-line-strong hover:bg-main-850",
+  primary: "border-transparent bg-accent-dark text-on-accent hover:bg-accent-medium",
+  secondary: "border-line bg-main-900 text-main-100 hover:border-line-strong hover:bg-main-850",
   ghost: "border-transparent bg-transparent text-main-300 hover:bg-main-700 hover:text-main-50",
   danger: "border-transparent bg-danger-medium text-white hover:bg-danger-dark",
   "danger-soft":
@@ -15,8 +13,8 @@ const TONES: Record<ButtonTone, string> = {
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-7 gap-1 px-2.5 text-[12.5px] has-[>svg:first-child]:pl-2 [&>svg]:size-[13px]",
-  md: "h-8 gap-1.5 px-3 text-[13px] has-[>svg:first-child]:pl-2.5 [&>svg]:size-3.5",
+  sm: "h-7 gap-1 px-2.5 text-caption has-[>svg:first-child]:pl-2 [&>svg]:size-3.5",
+  md: "h-8 gap-1.5 px-3 text-ui has-[>svg:first-child]:pl-2.5 [&>svg]:size-4",
 };
 
 export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> & {

@@ -1,3 +1,4 @@
+import { useToast } from "../../../ui/molecules/toast";
 import { useEffect, useState, useMemo } from "react";
 import {
   mdiArrowLeft,
@@ -321,7 +322,7 @@ export default function GitPanel({
   id: ConversationId | null;
   folder: string | null;
 }) {
-  const [notice, notify] = useState("");
+  const notify = useToast();
   const [revision, refresh] = useState(0);
   const [data, setData] = useState<GitChangesDto | null | "error">();
   useEffect(() => {
@@ -350,7 +351,7 @@ export default function GitPanel({
               store={store}
               id={id}
               reload={() => refresh((value) => value + 1)}
-              notify={notify}
+              notify={(message) => notify({ message })}
             />
           )}
           <IconButton
@@ -359,7 +360,6 @@ export default function GitPanel({
             path={mdiRefresh}
             disabled={!folder || data === undefined}
             onClick={() => {
-              notify("");
               setData(undefined);
               refresh(revision + 1);
             }}
@@ -367,21 +367,6 @@ export default function GitPanel({
         </>
       }
     >
-      {notice && (
-        <div
-          role="status"
-          className="flex items-center gap-2 bg-ok-soft px-3 py-1 text-[12px] text-ok"
-        >
-          <span className="min-w-0 flex-1 truncate">{notice}</span>
-          <button
-            aria-label="Скрыть уведомление"
-            className="cursor-pointer px-1"
-            onClick={() => notify("")}
-          >
-            ×
-          </button>
-        </div>
-      )}
       {id && folder && data && data !== "error" ? (
         <Review store={store} id={id} data={data} />
       ) : (

@@ -73,11 +73,11 @@ export default function NavRail({
             <div key={group.id} className="flex flex-col gap-0.5">
               {collapsed ? (
                 index === 0 ? null : (
-                  <div className="m-2  h-px bg-main-750" />
+                  <div className="mx-3 my-2 h-px bg-line" />
                 )
               ) : (
                 <div
-                  className={`px-2.5 pb-1 text-xs font-semibold tracking-tight text-main-400 ${
+                  className={`px-3 pb-1 text-meta font-medium tracking-wide text-main-400 ${
                     index === 0 ? "pt-1" : "pt-2.5"
                   }`}
                 >

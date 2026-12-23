@@ -81,10 +81,18 @@
   --font-sans: "Onest Variable", "Onest", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", Consolas, "Cascadia Mono", monospace;
 
+  --text-page: 22px;
+  --text-section: 16px;
+  --text-message: 15px;
+  --text-ui: 13px;
+  --text-code: 13px;
+  --text-caption: 12px;
+  --text-meta: 11px;
+
   /* Match the native browser clip at every interface zoom. */
   --radius-frame: 16px;
-  --radius-card: 15px;
-  --radius-control: 11px;
+  --radius-card: 12px;
+  --radius-control: 8px;
   --radius-pill: 6px;
 
   --shadow-card: var(--zvs-shadow-card);
@@ -184,7 +192,7 @@
   --zvs-err-line: #efc0b9;
   --zvs-info-line: #bfd3de;
 
-  --zvs-shadow-card: 0 1px 2px rgb(60 40 20 / 0.04), 0 8px 24px rgb(60 40 20 / 0.05);
+  --zvs-shadow-card: none;
   --zvs-shadow-pop: 0 2px 6px rgb(60 40 20 / 0.06), 0 18px 44px rgb(60 40 20 / 0.12);
   --zvs-shadow-frame: 0 1px 2px rgb(60 40 20 / 0.04), 0 10px 30px rgb(60 40 20 / 0.06);
   --zvs-shimmer: rgb(120 90 60 / 0.08);
@@ -203,8 +211,8 @@
     --zvs-main-750: #302a25;
     --zvs-main-700: #2a2521;
     --zvs-main-600: #463e37;
-    --zvs-main-500: #8c8074;
-    --zvs-main-400: #a89b8d;
+    --zvs-main-500: #978b80;
+    --zvs-main-400: #b2a69a;
     --zvs-main-300: #c3b7a9;
     --zvs-main-200: #d8cec2;
     --zvs-main-100: #ebe3d8;
@@ -232,7 +240,7 @@
     --zvs-err-line: rgb(236 107 95 / 0.36);
     --zvs-info-line: rgb(143 179 196 / 0.32);
 
-    --zvs-shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
+    --zvs-shadow-card: none;
     --zvs-shadow-pop: 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 44px rgb(0 0 0 / 0.45);
     --zvs-shadow-frame: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.25);
     --zvs-shimmer: rgb(255 240 220 / 0.06);
@@ -250,8 +258,8 @@
   --zvs-main-750: #302a25;
   --zvs-main-700: #2a2521;
   --zvs-main-600: #463e37;
-  --zvs-main-500: #8c8074;
-  --zvs-main-400: #a89b8d;
+  --zvs-main-500: #978b80;
+  --zvs-main-400: #b2a69a;
   --zvs-main-300: #c3b7a9;
   --zvs-main-200: #d8cec2;
   --zvs-main-100: #ebe3d8;
@@ -279,7 +287,7 @@
   --zvs-err-line: rgb(236 107 95 / 0.36);
   --zvs-info-line: rgb(143 179 196 / 0.32);
 
-  --zvs-shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
+  --zvs-shadow-card: none;
   --zvs-shadow-pop: 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 44px rgb(0 0 0 / 0.45);
   --zvs-shadow-frame: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.25);
   --zvs-shimmer: rgb(255 240 220 / 0.06);
@@ -326,7 +334,7 @@ body {
   background: var(--zvs-window-canvas);
   color: var(--color-main-50);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-ui);
   line-height: 1.5;
   font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
@@ -360,12 +368,12 @@ select:focus-visible,
 .mosaic-catalogue {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 .mosaic-filters {
   flex: none;
   min-width: 0;
-  padding: 2px 20px 12px;
+  padding: 4px 24px 12px;
 }
 .mosaic-facets {
   display: flex;
@@ -398,7 +406,7 @@ select:focus-visible,
 .mosaic-facets p:not(:last-child) {
   text-transform: none;
   letter-spacing: normal;
-  font-size: 13px;
+  font-size: var(--text-ui);
   color: var(--color-main-200);
 }
 .zvs-scroll-area {
@@ -707,6 +715,16 @@ select:focus-visible,
   border-radius: var(--radius-control);
   background: var(--zvs-accent-soft);
   pointer-events: none;
+}
+
+.zvs-composer textarea {
+  font-size: var(--text-message);
+}
+
+.zvs-code-view pre,
+.zvs-code-view pre code {
+  font-size: var(--text-code);
+  line-height: 1.6;
 }
 
 .zvs-chat-markdown .katex-display {

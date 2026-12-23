@@ -147,7 +147,7 @@ export function ImagePreview({
       src={dataUrl}
       alt={image.name}
       draggable={false}
-      className="max-h-[70vh] max-w-full rounded-card object-contain shadow-pop"
+      className="max-h-[calc(100vh-10rem)] max-w-full object-contain"
     />
   );
 }
@@ -169,10 +169,9 @@ export function ImageLightbox({
       label={image?.name ?? OPEN_IMAGE}
     >
       {image && (
-        <>
+        <div className="flex min-h-0 justify-center overflow-hidden rounded-b-card px-4 pb-4">
           <ImagePreview image={image} load={load} />
-          <span className="max-w-full truncate text-[12px] text-main-300">{image.name}</span>
-        </>
+        </div>
       )}
     </PreviewLightbox>
   );

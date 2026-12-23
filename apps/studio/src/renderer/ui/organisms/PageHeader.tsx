@@ -11,21 +11,21 @@ export interface PageHeaderProps {
 
 export default function PageHeader({ icon, title, subtitle, meta, actions }: PageHeaderProps) {
   return (
-    <header className="flex flex-none flex-wrap items-center gap-x-5 gap-y-2 px-5 pt-4 pb-3">
+    <header className="flex flex-none flex-wrap items-center gap-x-6 gap-y-2 px-6 pt-5 pb-4">
       <div className="flex min-w-0 flex-[1_1_15rem] items-center gap-3">
-        <span className="flex size-9 flex-none items-center justify-center rounded-xl bg-accent-soft text-accent-medium">
-          <Icon path={icon} size={18} />
+        <span className="flex size-6 flex-none items-center justify-center text-main-300">
+          <Icon path={icon} size={22} />
         </span>
         <div className="flex min-w-0 flex-col">
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="m-0 truncate text-[clamp(20px,1.6vw,25px)]/tight font-bold tracking-[-0.045em] text-main-50">
+            <h1 className="m-0 truncate text-page/tight font-semibold tracking-[-0.025em] text-main-50">
               {title}
             </h1>
             {meta}
           </div>
           {subtitle ? (
             <span
-              className="truncate text-[12.5px]/5 text-main-400"
+              className="truncate text-caption/5 text-main-400"
               title={typeof subtitle === "string" ? subtitle : undefined}
             >
               {subtitle}

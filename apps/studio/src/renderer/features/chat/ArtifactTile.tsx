@@ -79,20 +79,20 @@ export default function ArtifactTile({
           <Icon path={formatIcon(format)} size={20} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[13.5px] font-semibold text-main-50" title={name}>
+          <span className="truncate text-ui font-semibold text-main-50" title={name}>
             {name}
           </span>
-          <span className="truncate text-[12px] text-main-500">{subtitle}</span>
+          <span className="truncate text-caption text-main-500">{subtitle}</span>
         </span>
         <span className="flex flex-none items-center gap-1">{actions}</span>
       </div>
       {error === undefined ? null : (
-        <p role="alert" className="m-0 text-[12px] text-err">
+        <p role="alert" className="m-0 text-caption text-err">
           {error}
         </p>
       )}
       {notice === undefined ? null : (
-        <p role="status" className="m-0 text-[12px] text-ok">
+        <p role="status" className="m-0 text-caption text-ok">
           {notice}
         </p>
       )}

@@ -15,7 +15,7 @@ import {
   mdiSquareEditOutline,
 } from "@mdi/js";
 import { ContextMenu, Dropdown, Floating, Modal, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { Fragment, useEffect, useState, type MouseEvent } from "react";
+import { Fragment, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useFx, useTransition } from "../../ui/motion/fx";
 import Button from "../../ui/atoms/buttons/Button";
@@ -33,6 +33,7 @@ import {
   MENU_WIDTH,
 } from "../../ui/molecules/ActionMenu";
 import TextInput from "../../ui/atoms/TextInput";
+import { useToast } from "../../ui/molecules/toast";
 import ConfirmModal from "../../ui/molecules/ConfirmModal";
 import type { ConversationDto } from "@zvs/shared";
 import type ChatStore from "./ChatStore";
@@ -62,12 +63,7 @@ function select(action: ConversationAction) {
 }
 
 export default observer(function ConversationList({ store }: { readonly store: ChatStore }) {
-  const [undo, setUndo] = useState<ConversationDto | null>(null);
-  useEffect(() => {
-    if (!undo) return;
-    const timer = window.setTimeout(() => setUndo(null), 6000);
-    return () => window.clearTimeout(timer);
-  }, [undo]);
+  const notify = useToast();
   const [renameTarget, setRenameTarget] = useState<ConversationDto | null>(null);
   const [renameTitle, setRenameTitle] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<ConversationDto | null>(null);
@@ -105,7 +101,23 @@ export default observer(function ConversationList({ store }: { readonly store: C
       label: conversation.pinned ? UNPIN_CONVERSATION : PIN_CONVERSATION,
       run: () =>
         void store.pinConversation(conversation.id, !conversation.pinned).then((ok) => {
-          if (ok) setUndo(conversation);
+          if (ok)
+            notify({
+              group: "pin:" + conversation.id,
+              message: conversation.pinned ? "Диалог откреплён" : "Диалог закреплён",
+              detail: conversation.title,
+              action: {
+                label: "Отменить",
+                run: () => {
+                  if (
+                    store.conversations.some(
+                      (item) => item.id === conversation.id && item.pinned !== conversation.pinned,
+                    )
+                  )
+                    void store.pinConversation(conversation.id, conversation.pinned);
+                },
+              },
+            });
         }),
     },
     {
@@ -130,10 +142,10 @@ export default observer(function ConversationList({ store }: { readonly store: C
       }
     >
       <div className="flex h-14 shrink-0 items-center gap-2.5 pr-2.5 pl-4">
-        <span className="flex size-7 flex-none items-center justify-center rounded-control bg-accent-soft text-accent-medium">
+        <span className="flex size-7 flex-none items-center justify-center text-main-300">
           <Icon path={mdiChatOutline} size={15} />
         </span>
-        <h1 className="min-w-0 flex-1 truncate text-[17px] font-bold tracking-[-0.025em] text-main-50">
+        <h1 className="min-w-0 flex-1 truncate text-section font-semibold tracking-[-0.025em] text-main-50">
           Чат
         </h1>
         <IconButton
@@ -166,7 +178,7 @@ export default observer(function ConversationList({ store }: { readonly store: C
           (group) =>
             group.rows.length > 0 && (
               <section key={group.name} className="mb-3">
-                <h2 className="px-2.5 pt-2 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] text-main-500 uppercase">
+                <h2 className="px-3 pt-3 pb-1 text-meta font-medium tracking-wide text-main-400">
                   {group.name}
                 </h2>
                 <AnimatePresence initial={false}>
@@ -201,13 +213,13 @@ export default observer(function ConversationList({ store }: { readonly store: C
                                 data-active={store.active?.id === conversation.id}
                                 data-running={store.isRunning(conversation.id)}
                               />
-                              <span className="truncate text-[13px]">{conversation.title}</span>
+                              <span className="truncate text-ui">{conversation.title}</span>
                             </Floating.Trigger>
                             <Floating.Content className="w-72 translate-x-6 rounded-xl border border-line/60 bg-main-900 p-0 text-left shadow-md shadow-black/10">
-                              <p className="line-clamp-3 mx-3.5 my-2.5 text-[13px]/4.5 font-medium wrap-anywhere text-main-100">
+                              <p className="line-clamp-3 mx-3.5 my-2.5 text-ui/4.5 font-medium wrap-anywhere text-main-100">
                                 {conversation.title}
                               </p>
-                              <div className="flex flex-col gap-2 border-t border-line/50 px-3.5 py-2.5 text-[11px]/4 text-main-400">
+                              <div className="flex flex-col gap-2 border-t border-line/50 px-3.5 py-2.5 text-meta/4 text-main-400">
                                 <div className="flex items-center gap-2">
                                   <Icon path={mdiClockOutline} size={14} />
                                   <span>{updatedAtFormat.format(conversation.updatedAt)}</span>
@@ -353,30 +365,11 @@ export default observer(function ConversationList({ store }: { readonly store: C
             ),
         )}
         {!store.loading && !store.searching && store.visibleConversations.length === 0 && (
-          <p className="px-2.5 py-3 text-[12px] text-main-500">
+          <p className="px-2.5 py-3 text-caption text-main-500">
             {store.query ? "Подходящих диалогов нет." : "Диалогов пока нет."}
           </p>
         )}
       </ScrollArea>
-      {undo &&
-        store.conversations.some((item) => item.id === undo.id && item.pinned !== undo.pinned) && (
-          <div
-            role="status"
-            className="mx-2 mb-2 flex animate-zvs-rise items-center justify-between rounded-control bg-main-800 px-2 py-1 text-xs text-main-100"
-          >
-            <span>{undo.pinned ? "Диалог откреплён" : "Диалог закреплён"}</span>
-            <Button
-              size="sm"
-              tone="ghost"
-              onClick={() => {
-                setUndo(null);
-                void store.pinConversation(undo.id, undo.pinned);
-              }}
-            >
-              Отменить
-            </Button>
-          </div>
-        )}
       <Modal
         open={renameTarget !== null}
         onClose={() => setRenameTarget(null)}
@@ -384,7 +377,7 @@ export default observer(function ConversationList({ store }: { readonly store: C
         className="w-110 max-w-[92vw] overflow-hidden rounded-card border border-line bg-main-900 p-0 shadow-pop"
       >
         <div className="px-5 pt-5">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-main-50">
+          <h2 className="text-section font-semibold tracking-[-0.01em] text-main-50">
             Переименовать диалог
           </h2>
         </div>

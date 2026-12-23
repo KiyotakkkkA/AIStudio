@@ -31,6 +31,12 @@ stays English. Never parse an error string in the renderer — map the code (PAS
 Built-in tool descriptions are shown on the «Инструменты» page and sent to the model.
 They and model-facing tool schema field descriptions are English; tool display names remain Russian.
 
+## Notifications
+
+Use `useToast()` from `ui/molecules/toast` for transient success notices, including undo actions.
+The shared `ToastProvider` stacks them at the bottom right of the application window.
+Keep validation errors and decisions that require input beside the affected control.
+
 ## Tone
 
 Neutral and formal, the register of a professional tool. The user is a competent adult who

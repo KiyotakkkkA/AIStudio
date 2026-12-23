@@ -217,9 +217,9 @@ export default function ChatMessage({
           />
           {artifacts}
           {partial && !generating && (
-            <p className="text-[12px] text-warn">Частичный ответ · генерация не завершена</p>
+            <p className="text-caption text-warn">Частичный ответ · генерация не завершена</p>
           )}
-          {usage && <p className="pt-2 font-mono text-[11px] text-main-500">{usage}</p>}
+          {usage && <p className="pt-2 font-mono text-meta text-main-500">{usage}</p>}
         </div>
         <div
           className={`mt-2 flex flex-wrap items-center gap-x-3 transition-opacity ${recap !== undefined && recapOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
@@ -254,7 +254,7 @@ export default function ChatMessage({
             <time
               dateTime={new Date(completedAt).toISOString()}
               title={new Date(completedAt).toLocaleString("ru-RU")}
-              className="text-[11px] text-main-500"
+              className="text-meta text-main-500"
             >
               {new Date(completedAt).toLocaleString("ru-RU", {
                 weekday: "long",
@@ -276,10 +276,10 @@ export default function ChatMessage({
         <header className="flex items-center justify-between gap-3 border-b border-line px-6 py-4.5">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <SlidedPanel.Title className="text-[16px] font-semibold tracking-[-0.01em] text-main-50">
+              <SlidedPanel.Title className="text-section font-semibold tracking-[-0.01em] text-main-50">
                 Источники ответа
               </SlidedPanel.Title>
-              <SlidedPanel.Subtitle className="mt-0.5 text-[12px] text-main-500">
+              <SlidedPanel.Subtitle className="mt-0.5 text-caption text-main-500">
                 Внешние данные, использованные при подготовке ответа
               </SlidedPanel.Subtitle>
             </div>
@@ -307,7 +307,7 @@ export default function ChatMessage({
                       className="rounded-card border border-line bg-main-900 p-3.5"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <h3 className="min-w-0 truncate text-[13px] font-semibold text-main-100">
+                        <h3 className="min-w-0 truncate text-ui font-semibold text-main-100">
                           {selection.name}
                         </h3>
                         <IconButton
@@ -318,10 +318,10 @@ export default function ChatMessage({
                           onClick={() => viewSelection(selection)}
                         />
                       </div>
-                      <p className="mt-1.5 text-[12px] text-main-500">
+                      <p className="mt-1.5 text-caption text-main-500">
                         {selectionLocation(selection)}
                       </p>
-                      <p className="mt-2 line-clamp-4 border-l-2 border-accent-line pl-2.5 text-[12.5px]/relaxed text-main-300">
+                      <p className="mt-2 line-clamp-4 border-l-2 border-accent-line pl-2.5 text-ui/relaxed text-main-300">
                         {excerptPreview(selection.text, SELECTION_EXCERPT)}
                       </p>
                     </article>
@@ -334,7 +334,7 @@ export default function ChatMessage({
                       className="rounded-card border border-line bg-main-900 p-3.5"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <h3 className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-main-100">
+                        <h3 className="flex min-w-0 items-center gap-2 text-ui font-semibold text-main-100">
                           <span className="flex-none text-main-400">
                             <Icon path={mdiNoteTextOutline} size={15} />
                           </span>
@@ -348,7 +348,7 @@ export default function ChatMessage({
                           onClick={() => openNote(source)}
                         />
                       </div>
-                      <p className="mt-1.5 truncate text-[12px] text-main-500">
+                      <p className="mt-1.5 truncate text-caption text-main-500">
                         {NOTE_SOURCE} · {source.path}
                       </p>
                     </article>
@@ -370,8 +370,8 @@ export default function ChatMessage({
                   className="rounded-card border border-line bg-main-900 p-3.5"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-main-100">
-                      <span className="shrink-0 rounded-full bg-main-800 px-1.75 py-0.5 font-mono text-[11px] text-main-400 tabular-nums">
+                    <h3 className="flex min-w-0 items-center gap-2 text-ui font-semibold text-main-100">
+                      <span className="shrink-0 rounded-full bg-main-800 px-1.75 py-0.5 font-mono text-meta text-main-400 tabular-nums">
                         [{citations.indexOf(citation) + 1}]
                       </span>
                       <span className="truncate">{citation.sourcePath}</span>
@@ -385,20 +385,20 @@ export default function ChatMessage({
                         onClick={() => view(citation)}
                       />
                       {citation.related === null ? (
-                        <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-medium tabular-nums">
+                        <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-meta font-semibold text-accent-medium tabular-nums">
                           {(citation.score * 100).toFixed(0)}%
                         </span>
                       ) : (
                         <span
                           title="Документ добавлен по связи с найденным источником, он не ранжировался"
-                          className="shrink-0 rounded-full border border-dashed border-line-strong px-2 py-0.5 text-[11px] text-main-400"
+                          className="shrink-0 rounded-full border border-dashed border-line-strong px-2 py-0.5 text-meta text-main-400"
                         >
                           связь «{citation.related}»
                         </span>
                       )}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-[12px] text-main-500">{citationPlace(citation)}</p>
+                  <p className="mt-1.5 text-caption text-main-500">{citationPlace(citation)}</p>
                 </article>
               ))}
             </div>

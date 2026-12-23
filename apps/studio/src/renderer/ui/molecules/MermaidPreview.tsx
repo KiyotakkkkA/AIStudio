@@ -133,7 +133,7 @@ export default function MermaidPreview({ code, streaming, modal, children }: Pro
       }
       style={{
         width: fit
-          ? `calc((100vh - 11rem) * ${preview.width / preview.height})`
+          ? `calc((100cqh - 2rem) * ${preview.width / preview.height})`
           : preview.width || undefined,
       }}
       aria-label={
@@ -152,7 +152,10 @@ export default function MermaidPreview({ code, streaming, modal, children }: Pro
     </button>
   );
   return modal ? (
-    <ScrollArea orientation="both" className="max-h-[calc(100vh-9rem)] p-4">
+    <ScrollArea
+      orientation="both"
+      className="flex h-full p-4 [&>button]:my-auto [&>button]:shrink-0"
+    >
       {diagram}
     </ScrollArea>
   ) : (

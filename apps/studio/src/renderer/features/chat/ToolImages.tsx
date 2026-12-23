@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { ImageAttachmentDto } from "@zvs/shared";
 import { useStore } from "../../stores/useStore";
-import ImageAttachments, { ImagePreview } from "./ImageAttachments";
+import ImageAttachments, { ImageLightbox } from "./ImageAttachments";
 import { readImageData, type toolImageReferences } from "./imageData";
 
 export default function ToolImages({
@@ -17,12 +17,8 @@ export default function ToolImages({
   );
   return (
     <div className="space-y-2">
-      <ImageAttachments
-        images={references.images}
-        load={load}
-        onOpen={(image) => setSelected(selected?.id === image.id ? null : image)}
-      />
-      {selected === null ? null : <ImagePreview image={selected} load={load} />}
+      <ImageAttachments images={references.images} load={load} onOpen={setSelected} />
+      <ImageLightbox image={selected} load={load} close={() => setSelected(null)} />
     </div>
   );
 }

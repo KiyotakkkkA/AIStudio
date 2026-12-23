@@ -35,7 +35,7 @@ export default function IconButton({
   path,
   label,
   tooltip = "top-center",
-  iconSize = 15,
+  iconSize = 16,
   tone = "ghost",
   size = "sm",
   toneClassName = TONES[tone],

@@ -12,7 +12,7 @@ import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
 import ToolRowDetails from "./ToolRowDetails";
 import ToolStatusIndicator from "./ToolStatusIndicator";
 
-const HEAD = "text-[10px] font-semibold tracking-[0.07em] text-main-500 uppercase";
+const HEAD = "text-meta font-medium tracking-wide text-main-400";
 
 function ToolTable({ store }: { readonly store: ToolStore }) {
   const rows = store.visible;
@@ -20,7 +20,7 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
 
   return (
     <section aria-label="Реестр инструментов" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex flex-none items-center gap-3 border-b border-line px-3.75 py-2.75">
+      <div className="flex flex-none items-center gap-3 border-b border-line px-4 py-3">
         <span className={`flex-1 ${HEAD}`}>Инструмент</span>
         <span className={`w-26 flex-none ${HEAD}`}>Источник</span>
         <span className={`w-18.5 flex-none ${HEAD}`}>Разрешение</span>
@@ -59,7 +59,7 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
               return (
                 <li key={tool.id}>
                   <Floating anchor="bottom-left" fixOnClick className="block w-full">
-                    <Floating.Trigger className="flex w-full cursor-pointer items-center gap-3 rounded-card bg-tile px-3.75 py-2.5 hover:bg-main-700 focus-within:bg-main-700">
+                    <Floating.Trigger className="flex w-full cursor-pointer items-center gap-3 rounded-control bg-tile px-4 py-2.5 hover:bg-main-700 focus-within:bg-main-700">
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <button
                           type="button"
@@ -67,11 +67,11 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
                           className={`flex min-w-0 flex-1 flex-col rounded-control text-left focus-visible:outline-2 focus-visible:outline-accent-dark ${dimmed ? "opacity-55" : ""}`}
                         >
                           <span className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate font-mono text-[12.5px] font-medium text-main-50">
+                            <span className="truncate font-mono text-ui font-medium text-main-50">
                               {tool.key}
                             </span>
                           </span>
-                          <span className="truncate text-[11px] text-main-400">
+                          <span className="truncate text-meta text-main-400">
                             {tool.description.length > 0
                               ? tool.description
                               : tool.destructive
@@ -95,7 +95,7 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
                         />
                       </span>
                       <span
-                        className={`w-19 flex-none text-right font-mono text-[11px] text-main-500 ${dimmed ? "opacity-55" : ""}`}
+                        className={`w-19 flex-none text-right font-mono text-meta text-main-500 ${dimmed ? "opacity-55" : ""}`}
                       >
                         {formatLastUsed(tool.lastUsedAt, store.now)}
                       </span>

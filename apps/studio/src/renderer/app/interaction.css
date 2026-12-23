@@ -1,3 +1,26 @@
+/* Modal.Header owns the close button, so use its accessible label for the hint. */
+.zvs-preview-close {
+  position: relative;
+  overflow: visible;
+}
+
+.zvs-preview-close:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--color-main-800);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-main-100);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 @keyframes palette-fade {
   from {
     opacity: 0;
