@@ -34,6 +34,11 @@ export interface ConnectionStoreOptions {
 export default class ConnectionStore {
   servers: McpServerDto[] = [];
   health: Record<string, McpHealthDto> = {};
+  healthOpen = true;
+
+  toggleHealth() {
+    this.healthOpen = !this.healthOpen;
+  }
   selectedId: McpServerId | null = null;
   detail: McpServerDetailDto | null = null;
   form: ServerFormVm | null = null;

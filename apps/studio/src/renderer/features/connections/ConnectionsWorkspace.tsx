@@ -1,8 +1,9 @@
-import { mdiPlus, mdiPowerPlugOutline, mdiViewGridPlusOutline } from "@mdi/js";
+import { mdiDockRight, mdiPlus, mdiPowerPlugOutline, mdiViewGridPlusOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useEffect } from "react";
 import Button from "../../ui/atoms/buttons/Button";
+import IconButton from "../../ui/atoms/buttons/IconButton";
 import Icon from "../../ui/atoms/Icon";
 import ConfirmDialog from "../../ui/molecules/ConfirmDialog";
 import EmptyState from "../../ui/molecules/EmptyState";
@@ -48,6 +49,18 @@ function ConnectionsWorkspace() {
               <Icon path={mdiPlus} size={15} />
               Добавить сервер
             </Button>
+            {!store.healthOpen && (
+              <IconButton
+                label="Показать состояние и журнал сервера"
+                tooltip="bottom-right"
+                path={mdiDockRight}
+                iconSize={17}
+                className="rotate-180"
+                aria-expanded={false}
+                aria-controls="server-health"
+                onClick={store.toggleHealth}
+              />
+            )}
           </>
         }
       />
@@ -58,7 +71,7 @@ function ConnectionsWorkspace() {
         </Alert>
       )}
 
-      <div className="flex min-h-0 flex-1">
+      <div className="@container/connections relative flex min-h-0 flex-1 overflow-hidden">
         <ServerList store={store} />
 
         {form === null && awaitingData(store) ? (

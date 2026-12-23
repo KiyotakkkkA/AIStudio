@@ -1,4 +1,5 @@
-import { mdiHeartPulse } from "@mdi/js";
+import IconButton from "../../ui/atoms/buttons/IconButton";
+import { mdiDockRight, mdiHeartPulse } from "@mdi/js";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import EmptyState from "../../ui/molecules/EmptyState";
@@ -10,29 +11,13 @@ import {
   LOG_LEVEL_TEXT,
 } from "./connectionPresentation";
 
-const HEADING = "text-[13px] font-semibold text-main-200";
+const HEADING = "text-ui font-semibold text-main-200";
 
 function HealthRail({ store }: { readonly store: ConnectionStore }) {
   const health = store.selectedHealth;
   const server = store.selectedServer;
 
-  if (server === null || store.form?.isNew === true) {
-    return (
-      <aside
-        aria-label="Состояние сервера"
-        className="flex w-71.5 flex-none flex-col bg-window-workspace"
-      >
-        <div className="flex flex-1 items-center justify-center p-4">
-          <EmptyState
-            icon={mdiHeartPulse}
-            title="Нет данных"
-            description="Данные появятся после первого подключения."
-          />
-        </div>
-      </aside>
-    );
-  }
-
+  const open = store.healthOpen;
   const metrics: readonly { label: string; value: string; warn?: boolean }[] = [
     { label: "Время работы", value: formatUptime(health?.uptimeMs ?? null) },
     { label: "Перезапуски за сессию", value: String(health?.restarts ?? 0) },
@@ -47,36 +32,72 @@ function HealthRail({ store }: { readonly store: ConnectionStore }) {
   const log = health?.recentLog ?? [];
 
   return (
-    <aside
-      aria-label="Состояние сервера"
-      className="flex min-h-0 w-71.5 flex-none flex-col gap-3 bg-window-workspace px-3.5 py-4"
+    <div
+      id="server-health"
+      inert={!open}
+      aria-hidden={!open}
+      className={`relative min-h-0 shrink-0 overflow-hidden anim-on:transition-[width,opacity] anim-on:duration-150 anim-full:duration-[220ms] ease-out @max-[900px]/connections:absolute @max-[900px]/connections:inset-y-0 @max-[900px]/connections:right-0 @max-[900px]/connections:z-10 ${open ? "w-71.5 opacity-100 @max-[900px]/connections:shadow-pop" : "w-0 opacity-0"}`}
     >
-      <div className={HEADING}>Состояние</div>
-      <div className="flex flex-none flex-col gap-2.25 rounded-xl bg-window-section p-3">
-        {metrics.map((metric) => (
-          <div key={metric.label} className="flex justify-between gap-2 text-[11.5px]">
-            <span className="text-main-400">{metric.label}</span>
-            <span className={`font-mono ${metric.warn === true ? "text-warn" : "text-main-100"}`}>
-              {metric.value}
-            </span>
+      <aside
+        aria-label="Состояние сервера"
+        className="absolute inset-y-0 left-0 flex w-71.5 flex-col gap-3 bg-window-workspace px-3.5 pt-3 pb-4 @max-[900px]/connections:bg-main-900"
+      >
+        <div className="flex shrink-0 items-center gap-2">
+          <IconButton
+            label="Скрыть состояние и журнал сервера"
+            tooltip="bottom-right"
+            path={mdiDockRight}
+            iconSize={17}
+            className="-ml-1.5"
+            aria-expanded={open}
+            aria-controls="server-health"
+            onClick={store.toggleHealth}
+          />
+          <h2 className={HEADING}>Состояние</h2>
+        </div>
+        {server === null || store.form?.isNew === true ? (
+          <div className="flex flex-1 items-center justify-center">
+            <EmptyState
+              icon={mdiHeartPulse}
+              title="Нет данных"
+              description="Данные появятся после первого подключения."
+            />
           </div>
-        ))}
-      </div>
-
-      <div className={`mt-0.5 ${HEADING}`}>Журнал</div>
-      <ScrollArea className="flex min-h-40 flex-1 flex-col rounded-xl bg-window-section px-2.75 py-2.5 font-mono text-[10.5px]/[1.8]">
-        {log.length === 0 ? (
-          <span className="text-main-500">Сервер пока ничего не писал в этой сессии.</span>
         ) : (
-          log.map((line, index) => (
-            <div key={`${String(line.at)}-${String(index)}`} className={LOG_LEVEL_TEXT[line.level]}>
-              <span className="text-main-500">{formatLogTime(line.at)}</span>{" "}
-              <span className="wrap-break-word">{line.line}</span>
+          <>
+            <div className="flex flex-none flex-col gap-2.25 rounded-xl bg-window-section p-3">
+              {metrics.map((metric) => (
+                <div key={metric.label} className="flex justify-between gap-2 text-caption">
+                  <span className="text-main-400">{metric.label}</span>
+                  <span
+                    className={`font-mono ${metric.warn === true ? "text-warn" : "text-main-100"}`}
+                  >
+                    {metric.value}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))
+
+            <div className={`mt-0.5 ${HEADING}`}>Журнал</div>
+            <ScrollArea className="flex min-h-0 flex-1 flex-col rounded-xl bg-window-section px-2.75 py-2.5 font-mono text-meta/[1.8]">
+              {log.length === 0 ? (
+                <span className="text-main-500">Сервер пока ничего не писал в этой сессии.</span>
+              ) : (
+                log.map((line, index) => (
+                  <div
+                    key={`${String(line.at)}-${String(index)}`}
+                    className={LOG_LEVEL_TEXT[line.level]}
+                  >
+                    <span className="text-main-500">{formatLogTime(line.at)}</span>{" "}
+                    <span className="wrap-break-word">{line.line}</span>
+                  </div>
+                ))
+              )}
+            </ScrollArea>
+          </>
         )}
-      </ScrollArea>
-    </aside>
+      </aside>
+    </div>
   );
 }
 
