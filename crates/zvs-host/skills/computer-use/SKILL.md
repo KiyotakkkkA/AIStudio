@@ -2,8 +2,8 @@
 name: computer-use
 description: "Use /computer-use to control Windows applications the user has authorized. Capture screenshots, click with the mouse, type text, and use keyboard shortcuts."
 metadata:
-  display-name: Управление компьютером
-  version: "1.1.3"
+  display-name: Computer use
+  version: "1.1.4"
   author: ZVS AI Studio
 ---
 

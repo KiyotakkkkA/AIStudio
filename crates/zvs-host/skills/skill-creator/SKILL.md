@@ -2,8 +2,8 @@
 name: skill-creator
 description: "Use this skill when the user wants to create or improve a skill, save a recurring workflow as a skill, or teach the app a new task. Clarify the task, write a description that specifies when to use the skill, prepare instructions, references, scripts, and templates, then validate and save the skill to the library."
 metadata:
-  display-name: Создание навыков
-  version: "1.3.1"
+  display-name: Skill Creator
+  version: "1.3.2"
   author: ZVS AI Studio
 ---
 

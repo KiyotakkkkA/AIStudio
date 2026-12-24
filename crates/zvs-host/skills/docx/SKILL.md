@@ -2,8 +2,8 @@
 name: docx
 description: "Use this skill when the request includes a .docx file or calls for a Word document. Read text, headings, and tables by page. Inspect document properties, extract or remove cover pages, pages, and sections while preserving formatting, check formatting, and compare documents with the original. Create documents from Markdown, replace text, fill {{...}} template fields, and edit OOXML markup."
 metadata:
-  display-name: Word
-  version: "1.1.1"
+  display-name: Docx
+  version: "1.1.2"
   author: ZVS AI Studio
 ---
 

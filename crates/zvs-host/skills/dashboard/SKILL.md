@@ -2,8 +2,8 @@
 name: dashboard
 description: "Create a single offline HTML dashboard with interactive charts, metrics, tables, filters, and light and dark themes. Use data from CSV, Excel, JSON, Parquet, SQLite, PDF, Word, knowledge stores, connectors, or API responses. Use this skill for dashboards, KPI panels, visual summaries, data visualizations, reports with charts, and HTML reports."
 metadata:
-  display-name: Дашборды
-  version: "1.9.2"
+  display-name: Dashboard Creator
+  version: "1.9.3"
   read-first: [references/spec.md, references/exploration.md]
   requires: { scripts/build_dashboard.py: [references/spec.md] }
   author: ZVS AI Studio

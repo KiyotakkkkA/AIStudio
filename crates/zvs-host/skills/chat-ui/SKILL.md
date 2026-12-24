@@ -2,8 +2,8 @@
 name: chat-ui
 description: "Use the chat-ui component library for structured forms, surveys, interactive calculators, data visualizations, comparisons, diagrams, timelines, decision flows, and annotated technical layouts. Collect user input with a form that submits as a new chat message; explain results with local interactive panels and linked visual components. Load this skill whenever a form or visual explanation would make the answer clearer."
 metadata:
-  display-name: Наглядные ответы
-  version: "1.1.2"
+  display-name: Agentic Chat UI
+  version: "1.1.3"
   author: ZVS AI Studio
 ---
 

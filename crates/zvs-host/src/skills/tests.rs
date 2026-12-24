@@ -1143,6 +1143,14 @@ fn the_bundled_skills_install_once_as_ready_skills_with_their_scripts() {
         assert!(
             service::has_scripts(&loaded)
                 || service::command_skill(bundled.key)
+                || (bundled.key == "ai-studio-helper"
+                    && !bundled.files.is_empty()
+                    && bundled.files.iter().all(|file| {
+                        file.path.starts_with("references/")
+                            && file.path.ends_with(".md")
+                            && !file.content.trim().is_empty()
+                            && loaded.instructions.matches(file.path).count() == 1
+                    }))
                 || (bundled.key == "chat-ui"
                     && !bundled.files.is_empty()
                     && bundled.files.iter().all(|file| {
