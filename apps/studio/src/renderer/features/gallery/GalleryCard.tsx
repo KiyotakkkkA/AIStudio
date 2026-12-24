@@ -188,6 +188,18 @@ const CardMenu = observer(function CardMenu({
         toneClassName="bg-main-900/92 text-main-300 shadow-card hover:bg-main-700 hover:text-main-50"
       />
       <ActionMenu label={GALLERY_ACTIONS}>
+        {item.live ? (
+          <>
+            <ActionMenuItem
+              icon={mdiRefresh}
+              disabled={busy || status === undefined || store.needsApproval(item.id)}
+              onClick={() => void store.refresh(item.id)}
+            >
+              {GALLERY_REFRESH}
+            </ActionMenuItem>
+            <ActionMenuSeparator />
+          </>
+        ) : null}
         <ActionSubmenu icon={mdiOpenInNew} label={GALLERY_OPEN} menuWidth={288}>
           {page && browserSettings.enabled ? (
             <ActionMenuItem
@@ -233,14 +245,6 @@ const CardMenu = observer(function CardMenu({
         </ActionMenuItem>
         {item.live && status !== undefined ? (
           <>
-            <ActionMenuSeparator />
-            <ActionMenuItem
-              icon={mdiRefresh}
-              disabled={busy || store.needsApproval(item.id)}
-              onClick={() => void store.refresh(item.id)}
-            >
-              {GALLERY_REFRESH}
-            </ActionMenuItem>
             <ActionSubmenu icon={mdiTimerOutline} label={GALLERY_AUTO_REFRESH} disabled={busy}>
               {GALLERY_INTERVALS.map((seconds) => (
                 <ActionMenuItem

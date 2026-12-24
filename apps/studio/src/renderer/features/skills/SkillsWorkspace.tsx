@@ -204,8 +204,9 @@ function SkillsWorkspace() {
                         disabled={store.editing || store.saving}
                         onClick={store.startEditing}
                       >
-                        Изменить
+                        Изменить навык
                       </ActionMenuItem>
+                      <ActionMenuSeparator />
                       <ActionMenuItem icon={mdiContentCopy} onClick={store.requestDuplicate}>
                         Дублировать
                       </ActionMenuItem>

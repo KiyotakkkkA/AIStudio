@@ -139,18 +139,19 @@ function VectorStoreDetail() {
                 <ActionMenuItem icon={mdiPencilOutline} onClick={store.edit}>
                   Изменить параметры
                 </ActionMenuItem>
-                <ActionMenuItem icon={mdiContentCopy} onClick={store.duplicate}>
-                  Дублировать
-                </ActionMenuItem>
                 <ActionMenuItem icon={mdiScaleBalance} onClick={() => void store.reconcile()}>
-                  Сверить статистику
+                  Обновить статистику
                 </ActionMenuItem>
                 <ActionMenuItem
                   icon={mdiRefresh}
                   disabled={store.indexing || store.sources.length === 0}
                   onClick={() => void store.startIndex(true)}
                 >
-                  Полная переиндексация
+                  Обновить индекс полностью
+                </ActionMenuItem>
+                <ActionMenuSeparator />
+                <ActionMenuItem icon={mdiContentCopy} onClick={store.duplicate}>
+                  Дублировать
                 </ActionMenuItem>
                 <ActionMenuSeparator />
                 <ActionMenuItem

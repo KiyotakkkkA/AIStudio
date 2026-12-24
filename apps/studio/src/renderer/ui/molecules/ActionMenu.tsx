@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNo
 import { Dropdown } from "@kiyotakkkka/zvs-uikit-lib";
 import Icon from "../atoms/Icon";
 
-export const MENU_WIDTH = 192;
+export const MENU_WIDTH = 224;
 const MENU_SURFACE = "zvs-blur-surface rounded-[14px] border-line bg-main-900 p-1.5";
 export const MENU_PANEL = `${MENU_SURFACE} shadow-pop`;
 export const MENU_ITEM = "text-ui text-main-100";
-export const MENU_DANGER = "text-ui text-err hover:bg-err-soft hover:text-err";
+export const MENU_DANGER =
+  "text-ui text-err hover:bg-danger-medium! hover:text-white! focus-visible:bg-danger-medium! focus-visible:text-white!";
 
 const SUBMENU_CLOSE_DELAY_MS = 140;
 const GEOMETRY = "min-h-8 px-2.5 py-1 leading-5 disabled:pointer-events-none disabled:opacity-40";
@@ -66,11 +67,13 @@ function Submenu({
   icon,
   label,
   disabled,
+  menuWidth,
   children,
 }: {
   readonly icon: string;
   readonly label: string;
   readonly disabled: boolean;
+  readonly menuWidth: number;
   readonly children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -133,7 +136,8 @@ function Submenu({
           <div
             role="menu"
             aria-label={label}
-            className={`absolute top-0 left-[calc(100%+4px)] z-50 flex w-48 flex-col gap-0.5 border ${MENU_SURFACE}`}
+            className={`absolute top-0 left-[calc(100%+4px)] z-50 flex flex-col gap-0.5 border ${MENU_SURFACE}`}
+            style={{ width: menuWidth }}
           >
             {children}
           </div>
@@ -147,18 +151,20 @@ export function ActionSubmenu({
   icon,
   label,
   disabled = false,
+  menuWidth = 192,
   children,
 }: {
   readonly icon: string;
   readonly label: string;
   readonly disabled?: boolean;
+  readonly menuWidth?: number;
   readonly children: ReactNode;
 }) {
   return (
     <Dropdown.Render>
       {({ open }) =>
         open ? (
-          <Submenu icon={icon} label={label} disabled={disabled}>
+          <Submenu icon={icon} label={label} disabled={disabled} menuWidth={menuWidth}>
             {children}
           </Submenu>
         ) : null

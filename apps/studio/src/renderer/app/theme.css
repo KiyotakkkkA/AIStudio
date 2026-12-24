@@ -301,6 +301,7 @@ body,
 }
 
 :root {
+  --zvs-filter-panel-width: clamp(11rem, 15vw, 15rem);
   --zvs-window-canvas: var(--color-main-950);
   --zvs-window-frame: var(--color-main-950);
   --zvs-window-workspace: var(--color-main-900);
@@ -372,8 +373,9 @@ select:focus-visible,
 }
 .mosaic-filters {
   flex: none;
-  min-width: 0;
-  padding: 4px 24px 12px;
+  width: var(--zvs-filter-panel-width);
+  margin-left: 1rem;
+  padding-block: 4px 12px;
 }
 .mosaic-facets {
   display: flex;

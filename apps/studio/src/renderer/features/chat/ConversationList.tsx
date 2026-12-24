@@ -49,7 +49,7 @@ interface ConversationAction {
   readonly run: () => void;
 }
 
-const CONTEXT_MENU = `w-48 ${MENU_PANEL}`;
+const CONTEXT_MENU = `w-56 ${MENU_PANEL}`;
 const updatedAtFormat = new Intl.DateTimeFormat("ru-RU", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -89,7 +89,7 @@ export default observer(function ConversationList({ store }: { readonly store: C
     {
       key: "rename",
       icon: mdiPencilOutline,
-      label: "Переименовать",
+      label: "Изменить название",
       run: () => {
         setRenameTarget(conversation);
         setRenameTitle(conversation.title);
@@ -285,6 +285,7 @@ export default observer(function ConversationList({ store }: { readonly store: C
                                   >
                                     {action.label}
                                   </ActionMenuItem>
+                                  {action.key === "rename" && <ActionMenuSeparator />}
                                 </Fragment>
                               ))}
                             </ActionMenu>
@@ -353,6 +354,9 @@ export default observer(function ConversationList({ store }: { readonly store: C
                                 >
                                   {action.label}
                                 </ContextMenu.Item>
+                              )}
+                              {action.key === "rename" && (
+                                <ContextMenu.Separator className="mx-2 my-1 h-px bg-line" />
                               )}
                             </Fragment>
                           ))}

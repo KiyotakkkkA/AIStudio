@@ -24,12 +24,12 @@ function PdfPageMenu() {
           icon={mdiRotateRight}
           onClick={() => w.change({ rotation: ((w.page?.rotation ?? 0) + 90) % 360 })}
         >
-          Повернуть вправо
+          Изменить угол на +90°
         </ActionMenuItem>
+        <ActionMenuSeparator />
         <ActionMenuItem icon={mdiContentCopy} onClick={w.duplicate}>
           Дублировать
         </ActionMenuItem>
-        <ActionMenuSeparator />
         <ActionMenuItem icon={mdiArrowLeft} disabled={index === 0} onClick={() => w.move(-1)}>
           Переместить назад
         </ActionMenuItem>

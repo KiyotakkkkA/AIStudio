@@ -17,7 +17,7 @@ export default function FilterPanel({ open, toggle, children }: FilterPanelProps
       hideLabel="Скрыть фильтры"
       showLabel="Показать фильтры"
       icon={mdiFilterOutline}
-      width="clamp(11rem, 15vw, 15rem)"
+      width="var(--zvs-filter-panel-width)"
       open={open}
       toggle={toggle}
     >

@@ -86,15 +86,13 @@ export default observer(function DownloadsWorkspace() {
       />
 
       <div className="mosaic-filters">
-        <div className="w-64 max-w-full">
-          <TextInput
-            preset="search"
-            aria-label="Поиск по каталогу"
-            placeholder="Поиск по каталогу…"
-            value={store.query}
-            onChange={(event) => store.setQuery(event.currentTarget.value)}
-          />
-        </div>
+        <TextInput
+          preset="search"
+          aria-label="Поиск по каталогу"
+          placeholder="Поиск по каталогу…"
+          value={store.query}
+          onChange={(event) => store.setQuery(event.currentTarget.value)}
+        />
       </div>
       <div className="flex min-h-0 min-w-0 flex-1">
         <FilterPanel open={store.filtersOpen} toggle={store.toggleFilters}>

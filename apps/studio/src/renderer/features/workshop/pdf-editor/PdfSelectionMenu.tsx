@@ -57,20 +57,6 @@ function PdfSelectionMenu({
       >
         <ContextMenu.Item
           className={MENU_ITEM}
-          leftSlot={<Icon path={mdiContentCopy} size={16} />}
-          rightSlot={<span className="text-xs text-main-400">Ctrl+C</span>}
-          onClick={() => {
-            if (selection)
-              void w.perform(async () => {
-                await navigator.clipboard.writeText(selection.text);
-                return "";
-              }, "Не удалось скопировать текст.");
-          }}
-        >
-          Копировать
-        </ContextMenu.Item>
-        <ContextMenu.Item
-          className={MENU_ITEM}
           leftSlot={<Icon path={mdiTextBoxEditOutline} size={16} />}
           disabled={!selection?.fragments.length}
           onClick={() => {
@@ -90,7 +76,22 @@ function PdfSelectionMenu({
             w.change({ marks: [...w.page.marks, ...selection.highlights] });
           }}
         >
-          Выделить маркером
+          Изменить фон текста
+        </ContextMenu.Item>
+        <ContextMenu.Separator className="mx-2 my-1 h-px bg-line" />
+        <ContextMenu.Item
+          className={MENU_ITEM}
+          leftSlot={<Icon path={mdiContentCopy} size={16} />}
+          rightSlot={<span className="text-xs text-main-400">Ctrl+C</span>}
+          onClick={() => {
+            if (selection)
+              void w.perform(async () => {
+                await navigator.clipboard.writeText(selection.text);
+                return "";
+              }, "Не удалось скопировать текст.");
+          }}
+        >
+          Копировать
         </ContextMenu.Item>
       </ContextMenu.Content>
     </ContextMenu>
