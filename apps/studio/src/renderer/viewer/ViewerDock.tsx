@@ -176,7 +176,6 @@ const ViewerFooter = observer(function ViewerFooter({
         </p>
       ) : null}
       <div className="flex min-h-12 flex-wrap items-center gap-2 px-3 py-2">
-
         <span className="inline-flex h-6 items-center rounded-pill bg-main-800 px-2 font-mono text-[11px] text-main-400">
           {documentFacts(viewer.pageCount, document.sizeBytes)}
         </span>

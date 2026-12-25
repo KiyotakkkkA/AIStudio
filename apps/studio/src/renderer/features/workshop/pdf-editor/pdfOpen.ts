@@ -14,7 +14,11 @@ export function openFiles(store: WorkshopStore, ipc: IpcClient<Contract>) {
   }, PDF_OPEN_FAILED);
 }
 
-export function openPdfArtifact(store: WorkshopStore, ipc: IpcClient<Contract>, artifactId: ArtifactId) {
+export function openPdfArtifact(
+  store: WorkshopStore,
+  ipc: IpcClient<Contract>,
+  artifactId: ArtifactId,
+) {
   return store.perform(
     () => importPdfs(store, ipc, [{ source: "artifact", artifactId }]),
     PDF_OPEN_FAILED,

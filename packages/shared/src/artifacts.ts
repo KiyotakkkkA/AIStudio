@@ -20,6 +20,7 @@ export const ArtifactId = z
       )
     );
   });
+export type ArtifactId = z.infer<typeof ArtifactId>;
 
 export const ArtifactDto = z.object({
   id: ArtifactId,

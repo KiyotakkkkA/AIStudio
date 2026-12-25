@@ -32,7 +32,6 @@ import {
   mdiTune,
   mdiWeb,
 } from "@mdi/js";
-import { useAppNavigation } from "../../hooks/useAppNavigation";
 import Button from "../../ui/atoms/buttons/Button";
 import IconButton from "../../ui/atoms/buttons/IconButton";
 import Chip from "../../ui/atoms/Chip";
@@ -1186,7 +1185,6 @@ const DataSection = observer(function DataSection() {
 });
 
 const AboutSection = observer(function AboutSection() {
-  const navigation = useAppNavigation();
   return (
     <div className="flex flex-col gap-7">
       <div

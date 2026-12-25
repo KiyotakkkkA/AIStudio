@@ -1,7 +1,12 @@
 import { useEffect, type KeyboardEvent } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
-import { mdiCollapseAllOutline, mdiFolderAlertOutline, mdiNotificationClearAll } from "@mdi/js";
+import {
+  mdiCollapseAllOutline,
+  mdiFolderAlertOutline,
+  mdiFolderOutline,
+  mdiNotificationClearAll,
+} from "@mdi/js";
 import Button from "../../../ui/atoms/buttons/Button";
 import { TreeGuides, TreeLabel, treeRow, treeViewport } from "../FileTreeRow";
 import IconButton from "../../../ui/atoms/buttons/IconButton";
