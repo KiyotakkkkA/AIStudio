@@ -1,41 +1,50 @@
-import { useId, useState, type ReactNode } from "react";
-import { InputCheckBox, InputRadio } from "@kiyotakkkka/zvs-uikit-lib";
+import { useState } from "react";
+import { mdiCheckCircleOutline } from "@mdi/js";
+import Icon from "../../../ui/atoms/Icon";
 import Button from "../../../ui/atoms/buttons/Button";
-import TextInput from "../../../ui/atoms/TextInput";
-import TextArea from "../../../ui/atoms/TextArea";
-import SelectInput from "../../../ui/atoms/SelectInput";
-import Slider from "../../../ui/atoms/Slider";
-import Chip from "../../../ui/atoms/Chip";
-import { RECOMMENDED } from "../questionCopy";
+import BlockList from "./BlockList";
+import FieldList from "./FieldList";
+import type { Value } from "./formula";
+import { formatAnswers, isReplyTo, resolve, unanswered } from "./scope";
+import type { AnswerForm } from "./spec";
 import {
-  formatAnswers,
-  resolveValues,
-  formula,
-  type AnswerForm,
-  type Answers,
-  type Values,
-} from "./spec";
-
-export const SEND_ANSWERS = "Отправить ответы";
-export const ANSWERS_SENT = "Ответы отправлены";
+  ANSWERS_SENT,
+  SENDING_ANSWERS,
+  SEND_ANSWERS,
+  SEND_FAILED,
+  remainingAnswers,
+} from "./widgetCopy";
 
 export default function Questionnaire({
   spec,
   send,
-  renderBlocks,
+  reply,
 }: {
   readonly spec: AnswerForm;
-  readonly renderBlocks: (values: Values) => ReactNode;
   readonly send: ((text: string) => Promise<boolean>) | undefined;
+  readonly reply: string | undefined;
 }) {
-  const prefix = useId();
-  const [answers, setAnswers] = useState<Answers>(() => new Map());
+  const [edits, setEdits] = useState(() => new Map<string, Value>());
   const [status, setStatus] = useState<"ready" | "sending" | "sent" | "failed">("ready");
+
+  if (reply !== undefined && isReplyTo(spec, reply))
+    return (
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span className="font-semibold">{spec.title}</span>
+        <span className="inline-flex items-center gap-1.5 text-caption text-main-300">
+          <Icon path={mdiCheckCircleOutline} size={15} className="text-ok" />
+          {ANSWERS_SENT}
+        </span>
+      </div>
+    );
+
   const locked = status === "sending" || status === "sent";
-  const resolved = resolveValues(spec, answers);
-  const message = formatAnswers(spec, resolved);
+  const scope = resolve(spec, edits);
+  const message = formatAnswers(spec, scope);
+  const missing = unanswered(spec, scope).length;
+
   async function submit() {
-    if (!send || !message || locked) return;
+    if (!send || message === null || locked) return;
     setStatus("sending");
     try {
       setStatus((await send(message)) ? "sent" : "failed");
@@ -43,118 +52,39 @@ export default function Questionnaire({
       setStatus("failed");
     }
   }
+
   return (
     <div className="grid min-w-0 gap-5">
-      <div className="text-base font-semibold">{spec.title}</div>
-      {spec.fields.map((f, i) => {
-        const id = prefix + f.id;
-        const raw = resolved.get(f.id);
-        const disabled = locked || formula(f) !== undefined;
-        const value = typeof raw === "string" ? raw : "";
-        const selected = Array.isArray(raw) ? raw : [];
-        const change = (next: string | string[]) => {
-          setAnswers((prev) => new Map(prev).set(f.id, next));
+      <div className="text-section font-semibold">{spec.title}</div>
+      <FieldList
+        questions
+        fields={spec.fields}
+        scope={scope}
+        edits={edits}
+        disabled={locked}
+        onChange={(id, value) => {
+          setEdits((previous) => new Map(previous).set(id, value));
           setStatus("ready");
-        };
-        const label = `${(i + 1).toLocaleString("ru-RU")}. ${f.label}${f.required ? "" : " (необязательно)"}`;
-        if (f.type === "slider") {
-          const n = Number(raw ?? f.min);
-          return (
-            <Slider
-              key={id}
-              id={id}
-              disabled={disabled}
-              label={label}
-              min={f.min}
-              max={f.max}
-              value={n}
-              readout={raw === undefined ? "—" : n.toLocaleString("ru-RU")}
-              onChange={(v) => change(String(v))}
-            />
-          );
-        }
-        if (f.type === "input" || f.type === "textarea") {
-          const Field = f.type === "input" ? TextInput : TextArea;
-          return (
-            <div key={id} className="space-y-2">
-              <label className="block font-semibold" htmlFor={id}>
-                {label}
-              </label>
-              <Field
-                id={id}
-                autoComplete="off"
-                disabled={disabled}
-                value={value}
-                placeholder={f.placeholder ?? ""}
-                maxLength={f.type === "input" ? 300 : 2000}
-                onChange={(e) => change(e.currentTarget.value)}
-              />
-            </div>
-          );
-        }
-        if (!("options" in f)) return null;
-        return (
-          <fieldset key={id} disabled={disabled} className="grid min-w-0 gap-2">
-            <legend className="mb-2 font-semibold">{label}</legend>
-            {f.type === "select" ? (
-              <SelectInput
-                disabled={disabled}
-                label={label}
-                value={value}
-                options={f.options.map((o) => ({
-                  value: o.label,
-                  label: o.recommended ? `${o.label} · ${RECOMMENDED}` : o.label,
-                }))}
-                placeholder="Выберите вариант"
-                onChange={change}
-              />
-            ) : (
-              f.options.map(({ label: option, recommended }) => {
-                const content = (
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
-                    {option}
-                    {recommended && <Chip tone="accent">{RECOMMENDED}</Chip>}
-                  </span>
-                );
-                return f.type === "radio" ? (
-                  <InputRadio
-                    key={option}
-                    name={id}
-                    checked={value === option}
-                    onChange={(checked) => {
-                      if (checked) change(option);
-                    }}
-                  >
-                    {content}
-                  </InputRadio>
-                ) : (
-                  <InputCheckBox
-                    key={option}
-                    checked={selected.includes(option)}
-                    onChange={(checked) =>
-                      change(
-                        f.options
-                          .map((o) => o.label)
-                          .filter((o) => (o === option ? checked : selected.includes(o))),
-                      )
-                    }
-                  >
-                    {content}
-                  </InputCheckBox>
-                );
-              })
-            )}
-          </fieldset>
-        );
-      })}
-      {renderBlocks(resolved)}
-      <div className="grid min-w-0 gap-2 border-t border-line pt-3">
-        {status === "failed" && (
-          <div role="alert">Не удалось отправить ответы. Повторите попытку.</div>
-        )}
-        <Button tone="primary" disabled={!message || !send || locked} onClick={() => void submit()}>
-          {status === "sent" ? ANSWERS_SENT : status === "sending" ? "Отправка…" : SEND_ANSWERS}
+        }}
+      />
+      <BlockList blocks={spec.blocks} scope={scope} />
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3">
+        <Button
+          tone="primary"
+          disabled={message === null || !send || locked}
+          onClick={() => void submit()}
+        >
+          {status === "sent" ? ANSWERS_SENT : status === "sending" ? SENDING_ANSWERS : SEND_ANSWERS}
         </Button>
+        {status === "failed" ? (
+          <span role="alert" className="text-caption text-err">
+            {SEND_FAILED}
+          </span>
+        ) : (
+          missing > 0 && (
+            <span className="text-caption text-main-400">{remainingAnswers(missing)}</span>
+          )
+        )}
       </div>
     </div>
   );

@@ -66,6 +66,7 @@ function citationPlace(citation: ChatCitationDto): string {
 
 export default function ChatMessage({
   onAnswers,
+  reply,
   messageId,
   content,
   recap,
@@ -92,6 +93,7 @@ export default function ChatMessage({
 }: {
   readonly messageId?: MessageId;
   readonly onAnswers?: ((text: string) => Promise<boolean>) | undefined;
+  readonly reply?: string | undefined;
   readonly content: string;
   readonly recap?: string;
   readonly reasoning?: string;
@@ -167,6 +169,7 @@ export default function ChatMessage({
     <ChatMarkdown
       allowWidgets
       onAnswers={onAnswers}
+      reply={reply}
       content={text}
       streaming={streaming}
       citations={citations}

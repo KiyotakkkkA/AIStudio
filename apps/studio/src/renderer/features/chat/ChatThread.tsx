@@ -2,7 +2,7 @@ import { ImageLightbox } from "./ImageAttachments";
 import useQuoteNavigation from "./useQuoteNavigation";
 import SelectionQuotes from "./SelectionQuotes";
 import ChatAttachments from "./ChatAttachments";
-import type { ImageAttachmentDto } from "@zvs/shared";
+import type { MessageDto, ImageAttachmentDto } from "@zvs/shared";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { observer } from "mobx-react-lite";
 import { Dropdown, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
@@ -476,7 +476,7 @@ export default observer(function ChatThread({
                 </p>
               </div>
             )}
-            {store.active?.messages.map((message) => (
+            {store.active?.messages.map((message, index, messages) => (
               <Fragment key={message.id}>
                 {message.role === "event" ? (
                   <div key={message.id} data-message-id={message.id}>
@@ -578,6 +578,7 @@ export default observer(function ChatThread({
                           ? (text) => store.sendAnswers(message.id, text)
                           : undefined
                       }
+                      reply={nextUserMessage(messages, index)}
                       completedAt={message.createdAt + message.durationMs}
                       content={message.content}
                       recap={message.recap}
@@ -810,4 +811,12 @@ function generationPhase(store: ChatStore): string {
   if (store.liveText) return "Генерация ответа";
   if (store.liveReasoning) return "Размышления";
   return "Обработка запроса";
+}
+
+function nextUserMessage(messages: readonly MessageDto[], index: number): string | undefined {
+  for (const message of messages.slice(index + 1)) {
+    if (message.role === "assistant") return undefined;
+    if (message.role === "user") return message.content;
+  }
+  return undefined;
 }

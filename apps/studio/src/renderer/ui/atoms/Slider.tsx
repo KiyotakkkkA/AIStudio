@@ -11,6 +11,7 @@ export interface SliderProps {
   readonly disabled?: boolean;
   readonly readout?: ReactNode;
   readonly note?: string;
+  readonly strong?: boolean;
   readonly onChange: (value: number) => void;
 }
 
@@ -24,12 +25,18 @@ export default function Slider({
   disabled = false,
   readout,
   note,
+  strong = false,
   onChange,
 }: SliderProps) {
   return (
     <div className={`min-w-0 ${disabled ? "opacity-50" : ""}`}>
       <div className="mb-2.25 flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-[12px] font-medium text-main-300">
+        <label
+          htmlFor={id}
+          className={
+            strong ? "text-ui font-medium text-main-100" : "text-[12px] font-medium text-main-300"
+          }
+        >
           {label}
         </label>
         {readout === undefined ? null : (

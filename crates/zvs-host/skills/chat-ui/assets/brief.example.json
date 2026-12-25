@@ -2,11 +2,7 @@
   "type": "form",
   "title": "План презентации",
   "fields": [
-    {
-      "type": "input",
-      "id": "topic",
-      "label": "Тема"
-    },
+    { "type": "input", "id": "topic", "label": "Тема" },
     {
       "type": "slider",
       "id": "slides",
@@ -18,56 +14,29 @@
     {
       "type": "slider",
       "id": "minutes",
-      "label": "Время выступления при двух минутах на слайд, мин",
+      "label": "Время выступления при двух минутах на слайд",
       "min": 6,
       "max": 60,
-      "value": ["slides", "*", 2]
+      "unit": "мин",
+      "derive": "slides*2"
     },
     {
       "type": "slider",
       "id": "practice",
-      "label": "Время на две репетиции, мин",
+      "label": "Время на две репетиции",
       "min": 12,
       "max": 120,
-      "value": ["minutes", "*", 2]
+      "unit": "мин",
+      "derive": "minutes*2"
     },
-    {
-      "type": "textarea",
-      "id": "audience",
-      "label": "Для кого предназначена презентация?"
-    }
+    { "type": "textarea", "id": "audience", "label": "Для кого предназначена презентация?" }
   ],
   "template": "Составьте план презентации.\nТема — {topic}\nКоличество слайдов — {slides}\nВыступление — {minutes} мин\nДве репетиции — {practice} мин\nАудитория — {audience}",
   "blocks": [
     {
-      "type": "bars",
-      "items": [
-        {
-          "label": "Выступление",
-          "value": "minutes",
-          "unit": "мин"
-        },
-        {
-          "label": "Репетиции",
-          "value": "practice",
-          "unit": "мин"
-        }
-      ]
-    },
-    {
       "type": "metrics",
-      "items": [
-        {
-          "id": "duration",
-          "label": "Всего",
-          "value": ["minutes", "+", "practice"],
-          "unit": "мин"
-        }
-      ]
+      "items": [{ "id": "duration", "label": "Всего", "value": "minutes+practice", "unit": "мин" }]
     },
-    {
-      "type": "text",
-      "text": "План «{topic}» займёт {duration} мин с учётом репетиций."
-    }
+    { "type": "text", "text": "План «{topic}» займёт {duration} мин с учётом репетиций." }
   ]
 }

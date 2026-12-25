@@ -1154,8 +1154,11 @@ fn the_bundled_skills_install_once_as_ready_skills_with_their_scripts() {
                 || (bundled.key == "chat-ui"
                     && !bundled.files.is_empty()
                     && bundled.files.iter().all(|file| {
-                        file.path.starts_with("assets/")
-                            && serde_json::from_str::<serde_json::Value>(file.content).is_ok()
+                        (file.path.starts_with("assets/")
+                            && serde_json::from_str::<serde_json::Value>(file.content).is_ok())
+                            || (file.path.starts_with("references/")
+                                && file.path.ends_with(".md")
+                                && loaded.instructions.contains(file.path))
                     })),
             "{}",
             skill.key

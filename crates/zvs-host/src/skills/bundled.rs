@@ -137,11 +137,8 @@ pub const BUNDLED_SKILLS: &[BundledSkill] = &[
         [
             "assets/brief.example.json",
             "assets/calculator.example.json",
-            "assets/compare.example.json",
-            "assets/flow.example.json",
             "assets/questionnaire.example.json",
-            "assets/split.example.json",
-            "assets/trend.example.json",
+            "references/formulas.md",
         ]
     ),
     bundled_skill!(

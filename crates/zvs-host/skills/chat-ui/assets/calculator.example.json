@@ -1,101 +1,94 @@
 {
   "type": "panel",
-  "title": "Оценка объёма",
-  "controls": [
+  "title": "Стоимость хранения · условный пример",
+  "fields": [
     {
-      "type": "input",
-      "id": "name",
-      "label": "Проект",
-      "value": "Архив"
-    },
-    {
-      "type": "slider",
-      "id": "files",
-      "label": "Количество файлов",
+      "type": "number",
+      "id": "volume",
+      "label": "Объём",
+      "unit": "ГБ",
       "min": 1,
-      "max": 500,
-      "value": 100
+      "max": 100000,
+      "value": 500
     },
     {
       "type": "select",
-      "id": "size",
-      "label": "Размер файла",
+      "id": "rate",
+      "label": "Тариф",
       "options": [
-        {
-          "label": "Малый",
-          "value": 2
-        },
-        {
-          "label": "Большой",
-          "value": 8
-        }
+        { "label": "Архивный", "value": 2 },
+        { "label": "Стандартный", "value": 5 }
       ],
-      "value": 2
-    },
-    {
-      "type": "checkbox",
-      "id": "backup",
-      "label": "Резервная копия",
-      "value": true
+      "value": 5
     },
     {
       "type": "slider",
-      "id": "volume",
-      "label": "Объём файлов, МБ",
-      "min": 2,
-      "max": 4000,
-      "value": ["files", "*", "size"]
-    },
-    {
-      "type": "slider",
-      "id": "reserve",
-      "label": "Объём резервной копии, МБ",
+      "id": "growth",
+      "label": "Рост в месяц",
       "min": 0,
-      "max": 4000,
-      "value": ["volume", "*", "backup"]
-    }
+      "max": 30,
+      "unit": "%",
+      "value": 10
+    },
+    { "type": "checkbox", "id": "backup", "label": "Резервная копия", "value": true }
   ],
   "blocks": [
-    {
-      "type": "text",
-      "text": "{name} · {size} размер файла"
-    },
     {
       "type": "metrics",
       "items": [
         {
-          "id": "total",
-          "label": "Всего с учётом резерва",
-          "value": ["volume", "+", "reserve"],
-          "unit": "МБ"
+          "id": "monthly",
+          "label": "Первый месяц",
+          "value": "volume*rate*(1+backup)",
+          "unit": "₽"
+        },
+        {
+          "id": "yearly",
+          "label": "Двенадцатый месяц",
+          "value": "round(monthly*(1+growth/100)^11)",
+          "unit": "₽"
         }
       ]
     },
     {
-      "type": "bars",
-      "items": [
-        {
-          "label": "Основные файлы",
-          "value": "volume",
-          "unit": "МБ"
-        },
-        {
-          "label": "Резерв",
-          "value": "reserve",
-          "unit": "МБ"
-        }
-      ]
+      "type": "callout",
+      "tone": "warning",
+      "showIf": "yearly>monthly*2",
+      "text": "За год расходы увеличатся более чем вдвое."
     },
     {
-      "type": "flow",
-      "steps": [
+      "type": "tabs",
+      "tabs": [
         {
-          "title": "Сбор файлов",
-          "detail": "{name} · {files} шт."
+          "label": "Динамика",
+          "blocks": [
+            {
+              "type": "trend",
+              "unit": "₽",
+              "labels": ["1 месяц", "6 месяцев", "12 месяцев"],
+              "series": [
+                {
+                  "label": "С ростом",
+                  "values": ["monthly", "round(monthly*(1+growth/100)^5)", "yearly"]
+                },
+                { "label": "Без роста", "values": ["monthly", "monthly", "monthly"] }
+              ]
+            }
+          ]
         },
         {
-          "title": "Хранение",
-          "detail": "{total} МБ с учётом резерва"
+          "label": "Состав",
+          "blocks": [
+            {
+              "type": "table",
+              "columns": ["Статья", "Объём, ГБ", "Стоимость, ₽"],
+              "rows": [
+                ["Основные данные", "=volume", "=volume*rate"],
+                ["Резервная копия", "=volume*backup", "=volume*rate*backup"]
+              ],
+              "total": ["Итого", "=volume*(1+backup)", "=monthly"]
+            }
+          ]
         }
       ]
     }

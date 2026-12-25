@@ -23,10 +23,12 @@ import { isFenceOpen } from "./codeFence";
 import Skeleton from "../../ui/atoms/Skeleton";
 import { LoadingStatus, PAGE_LOADING } from "../../ui/molecules/LoadingSkeleton";
 import ChatWidget from "./widgets/ChatWidget";
-import { parseWidget } from "./widgets/spec";
+import WidgetProblem from "./widgets/WidgetProblem";
+import { readWidget } from "./widgets/spec";
 
 interface MarkdownSource {
   readonly onAnswers?: ((text: string) => Promise<boolean>) | undefined;
+  readonly reply?: string | undefined;
   readonly allowWidgets: boolean;
   readonly text: string;
   readonly streaming: boolean;
@@ -55,6 +57,22 @@ function PlainCode({ code }: { readonly code: string }) {
   );
 }
 
+const CLOSED_WIDGET = /^(`{3,})zvs-ui[^\n]*\n[\s\S]*\n[ \t]*\1`*[ \t]*$/u;
+
+function WidgetBlock({ code, closed }: { readonly code: string; readonly closed: boolean }) {
+  const { streaming, onAnswers, reply } = useContext(SourceContext);
+  const result = useMemo(
+    () => (closed ? readWidget(code) : { error: "the zvs-ui block is not closed" }),
+    [code, closed],
+  );
+  const send = streaming ? undefined : onAnswers;
+  return result.spec ? (
+    <ChatWidget spec={result.spec} onAnswers={send} reply={reply} />
+  ) : (
+    <WidgetProblem code={code} error={result.error} onAnswers={send} />
+  );
+}
+
 function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
   const source = useContext(SourceContext);
   const child = Children.toArray(children)[0];
@@ -78,17 +96,7 @@ function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
         </LoadingStatus>
       );
     const block = source.text.slice(node?.position?.start.offset, node?.position?.end.offset);
-    if (/^```zvs-ui[ \t]*\r?\n[\s\S]*\n {0,3}```[ \t]*$/u.test(block)) {
-      const spec = parseWidget(code);
-      if (spec)
-        return (
-          <ChatWidget
-            key={code}
-            spec={spec}
-            onAnswers={source.streaming ? undefined : source.onAnswers}
-          />
-        );
-    }
+    return <WidgetBlock key={code} code={code} closed={CLOSED_WIDGET.test(block)} />;
   }
   return (
     <CodeView
@@ -178,6 +186,7 @@ const REHYPE_PLUGINS: MarkdownPlugins = [[rehypeKatex, { trust: false, strict: "
 
 export default function ChatMarkdown({
   onAnswers,
+  reply,
   allowWidgets = false,
   content,
   streaming = false,
@@ -188,6 +197,7 @@ export default function ChatMarkdown({
 }: {
   readonly content: string;
   readonly onAnswers?: ((text: string) => Promise<boolean>) | undefined;
+  readonly reply?: string | undefined;
   readonly allowWidgets?: boolean;
   readonly streaming?: boolean;
   readonly citations?: readonly ChatCitationDto[];
@@ -221,8 +231,18 @@ export default function ChatMarkdown({
     };
   }, [streaming, motion]);
   const source = useMemo(
-    () => ({ text, streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers }),
-    [text, streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers],
+    () => ({
+      text,
+      streaming,
+      citations,
+      webSources,
+      onCite,
+      onOpenWeb,
+      allowWidgets,
+      onAnswers,
+      reply,
+    }),
+    [text, streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers, reply],
   );
   return (
     <div
