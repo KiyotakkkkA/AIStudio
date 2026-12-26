@@ -396,7 +396,7 @@ impl ComputerAgent {
         }
     }
 
-    pub fn action(&self, tool: &str, label: String) -> Result<u64, AppError> {
+    pub fn action(&self, tool: &str, label: String, weight: usize) -> Result<u64, AppError> {
         let now = self.0.clock.now();
         let id = {
             let mut session = lock(&self.0.session);
@@ -407,10 +407,10 @@ impl ComputerAgent {
             {
                 session.window.pop_front();
             }
-            if session.window.len() >= ACTIONS_PER_MINUTE {
+            if session.window.len() + weight > ACTIONS_PER_MINUTE {
                 return Err(AppError::new(AppErrorCode::RateLimited, RATE_LIMITED));
             }
-            session.window.push_back(now);
+            session.window.extend(std::iter::repeat_n(now, weight));
             session.next += 1;
             let id = session.next;
             session.actions.push_back(ComputerAction {

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -26,8 +26,9 @@ use zvs_contract::{
     BrowserTheme, SiteIconDto, SiteIconInput,
 };
 use zvs_host::browser::automation::{
-    BROWSER_TARGET_CHANGED, DownloadedFile, NO_BROWSER_TAB, OpenTab, PageMatches, PageScreenshot,
-    PageSnapshot, PageState, SharedAutomation, conflict,
+    BROWSER_TARGET_CHANGED, ClickGesture, DownloadedFile, HistoryStep, NO_BROWSER_TAB, NO_HISTORY,
+    NOT_AGENT_TAB, OpenTab, PageKey, PageMatches, PageScreenshot, PageSnapshot, PageState,
+    SharedAutomation, conflict, refused,
 };
 use zvs_host::browser::network::{NetworkLog, har};
 use zvs_host::browser::{
@@ -105,6 +106,7 @@ struct Inner {
     model: Mutex<Model>,
     chrome: Mutex<Option<Webview>>,
     creating: Mutex<()>,
+    agent_tabs: Mutex<HashSet<String>>,
     sites: Mutex<HashMap<String, Webview>>,
     recorders: Mutex<HashMap<String, Arc<NetworkRecorder>>>,
     sessions: Sessions,
@@ -129,6 +131,8 @@ struct PinnedTab {
     label: String,
     session: Arc<Session>,
     document: Document,
+    back: Option<String>,
+    forward: Option<String>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -205,6 +209,7 @@ impl BrowserWorkspace {
                 model: Mutex::default(),
                 chrome: Mutex::default(),
                 creating: Mutex::default(),
+                agent_tabs: Mutex::default(),
                 sites: Mutex::default(),
                 recorders: Mutex::default(),
                 sessions: Sessions::default(),
@@ -1178,6 +1183,7 @@ impl BrowserWorkspace {
         lock(&self.0.recorders).remove(label);
         self.0.sessions.detach(label);
         self.0.downloads.disarm(label);
+        lock(&self.0.agent_tabs).remove(label);
         let removed = lock(&self.0.sites).remove(label);
         if let Some(webview) = removed {
             let _ = webview.close();
@@ -1479,6 +1485,11 @@ impl AutomationPort for BrowserWorkspace {
         };
         let session = self.session_for(&label)?;
         let document = session.document().await?;
+        let (back, forward) = if allow_empty {
+            session.neighbours().await?
+        } else {
+            (None, None)
+        };
         Ok(Arc::new(Self(
             self.0.clone(),
             Some(Arc::new(PinnedTab {
@@ -1486,6 +1497,8 @@ impl AutomationPort for BrowserWorkspace {
                 label,
                 session,
                 document,
+                back,
+                forward,
             })),
         )))
     }
@@ -1574,7 +1587,57 @@ impl AutomationPort for BrowserWorkspace {
         session.highlight(handle).await
     }
 
-    async fn navigate(&self, url: &str) -> Result<PageState, AppError> {
+    fn history_url(&self, step: HistoryStep) -> Option<String> {
+        let tab = self.1.as_ref()?;
+        match step {
+            HistoryStep::Back => tab.back.clone(),
+            HistoryStep::Forward => tab.forward.clone(),
+        }
+    }
+
+    async fn travel(&self, step: HistoryStep) -> Result<PageState, AppError> {
+        let expected = self.history_url(step).ok_or_else(|| conflict(NO_HISTORY))?;
+        let (_, session) = self.engaged().await?;
+        session.travel(step, &expected).await
+    }
+
+    async fn close_tab(&self) -> Result<(), AppError> {
+        let tab = self.1.as_ref().ok_or_else(|| conflict(NO_BROWSER_TAB))?;
+        if !lock(&self.0.agent_tabs).contains(&tab.label) {
+            return Err(refused(NOT_AGENT_TAB));
+        }
+        let workspace = self.clone();
+        let id = tab.id.clone();
+        off_thread(move || workspace.command(BrowserCommand::Close { id }).map(drop))
+            .await
+            .map_err(|_| conflict(UNKNOWN_TAB))
+    }
+
+    async fn settle(&self) {
+        if let Some(tab) = &self.1 {
+            tab.session.settle().await;
+        }
+    }
+
+    async fn navigate(&self, url: &str, new_tab: bool) -> Result<PageState, AppError> {
+        if new_tab {
+            let workspace = self.clone();
+            let label = off_thread(move || {
+                let _creating = lock(&workspace.0.creating);
+                workspace.ensure_chrome()?;
+                let label = workspace.open_tab(None, &Placement::End)?;
+                lock(&workspace.0.agent_tabs).insert(label.clone());
+                Ok(label)
+            })
+            .await
+            .map_err(|reason| conflict(&reason))?;
+            let opened = Self(self.0.clone(), None);
+            let (active, session) = opened.engaged().await?;
+            if active != label {
+                return Err(conflict(BROWSER_TARGET_CHANGED));
+            }
+            return session.navigate(url).await;
+        }
         if self.1.is_none() && self.active_label().is_none() {
             let workspace = self.clone();
             off_thread(move || workspace.ensure_tab())
@@ -1585,9 +1648,9 @@ impl AutomationPort for BrowserWorkspace {
         session.navigate(url).await
     }
 
-    async fn read_page(&self) -> Result<PageSnapshot, AppError> {
+    async fn read_page(&self, from_line: usize) -> Result<PageSnapshot, AppError> {
         let (_, session) = self.engaged().await?;
-        session.read_page().await
+        session.read_page(from_line).await
     }
 
     async fn scroll(
@@ -1609,9 +1672,24 @@ impl AutomationPort for BrowserWorkspace {
         session.find(query, role).await
     }
 
-    async fn click(&self, handle: &str) -> Result<PageState, AppError> {
+    async fn click(&self, handle: &str, gesture: ClickGesture) -> Result<PageState, AppError> {
         let (_, session) = self.engaged().await?;
-        session.click(handle).await
+        session.click(handle, gesture).await
+    }
+
+    async fn press_key(
+        &self,
+        handle: &str,
+        key: PageKey,
+        count: u8,
+    ) -> Result<PageState, AppError> {
+        let (_, session) = self.engaged().await?;
+        session.press_key(handle, key, count).await
+    }
+
+    async fn select(&self, handle: &str, options: &[String]) -> Result<PageState, AppError> {
+        let (_, session) = self.engaged().await?;
+        session.select(handle, options).await
     }
 
     async fn type_text(
@@ -1624,9 +1702,9 @@ impl AutomationPort for BrowserWorkspace {
         session.type_text(handle, text, replace).await
     }
 
-    async fn submit(&self, handle: &str) -> Result<PageState, AppError> {
+    async fn submit(&self, handle: &str, press_enter: bool) -> Result<PageState, AppError> {
         let (_, session) = self.engaged().await?;
-        session.submit(handle).await
+        session.submit(handle, press_enter).await
     }
 
     async fn download(

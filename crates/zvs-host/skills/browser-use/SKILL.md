@@ -1,9 +1,9 @@
 ---
 name: browser-use
-description: "Use /browser-use to work in the built-in browser. Open and read pages, locate and click elements, enter text, submit forms, and download files."
+description: "Use /browser-use to work in the built-in browser. Open and read pages, locate and click elements, enter text, choose options, press keys, submit forms, and download files."
 metadata:
   display-name: Browser use
-  version: "1.3.1"
+  version: "1.4.0"
   author: ZVS AI Studio
 ---
 
@@ -13,20 +13,55 @@ Use the built-in browser tools for this task. The profile contains the user's se
 
 ## Choose the tab
 
-- Existing page or resumed task: use `browser.tabs`. Check the active flag, origin and title. If needed, call `browser.tabs` again with the exact `tabId` returned. Recheck after a popup or new tab.
-- Known destination: `browser.navigate` opens an HTTP(S) URL in the active tab. Avoid navigating away from unsaved work. Open the actual source behind a search result.
-- After interruption or takeover, check the current tab and read its live state. Discard earlier handles. Verify whether a pending submission or download already succeeded before considering another attempt. Never repeat a write with an uncertain outcome.
+- Existing page or resumed task: `browser.tabs`, check the active flag, origin and title, then `browser.tabs` with the exact `tabId` if another tab is needed.
+- Known destination: `browser.navigate` with `url`. Add `newTab: true` to keep the current page, for example when it has unsaved input. Use `history: "back"` or `"forward"` to return. Open the actual source behind a search result.
+- Close a tab you opened with `browser.tabs` and `{"tabId":"…","close":true}`. The user's tabs stay open.
+- If a result says that another tab is now active, call `browser.tabs` before anything else.
+- After an interruption or takeover, check the current tab, read it again and discard earlier handles. Check whether a pending submission or download already succeeded. Never repeat a write with an uncertain outcome.
 
-## Read and act
+## Pick the tool
 
-- Use `browser.read_page` with `waitFor` containing `query` and/or `role` for an accessible element (`gone: true` for disappearance). For same-origin navigation use `urlContains` with `loaded: true` to require a fully loaded document at the expected URL. By itself, `loaded` checks the current document. The default timeout is 10 seconds, with a maximum `timeoutMs` of 30000.
-- Pass `waitFor` with the same conditions to `browser.click`, `browser.type` or `browser.submit` for an independently authorized observation. Use `readPage: true` to request a fresh snapshot after the action. A timeout does not prove success or failure. Never repeat a write just because its observation failed.
-- For subsequent `browser.read_page` calls on the same document, pass `since` set to the last `snapshotId`. Apply the replacement to the page body only when `incremental=true`. Otherwise use the full snapshot. If a handle expires, locate the target again and verify it before acting.
+| Goal                                                              | Call                                                      |
+| ----------------------------------------------------------------- | --------------------------------------------------------- |
+| Find a control                                                    | `browser.read_page` with `query`, `role` or both          |
+| Find a sentence                                                   | `browser.read_page` with `query` and `role: "StaticText"` |
+| Understand the page                                               | `browser.read_page`                                       |
+| Press a button, link or tab                                       | `browser.click`                                           |
+| Open a hover menu or tooltip                                      | `browser.click` with `gesture: "hover"`                   |
+| Fill a field                                                      | `browser.type` with `replace: true`                       |
+| Choose in a native list (`combobox` or `listbox` from `<select>`) | `browser.select` with the exact visible text              |
+| Move in suggestions, close an overlay, move a slider              | `browser.key`                                             |
+| Send a form                                                       | `browser.submit`                                          |
+| Send a field that has no form                                     | `browser.submit` with `pressEnter: true`                  |
+| Get a file                                                        | `browser.download`                                        |
+| Charts, canvas, layout                                            | `browser.screenshot`; the image is attached               |
 
-1. For a known target use `browser.read_page` with a query, role or both, e.g. `{"role":"textbox","query":"Адрес"}`. Up to 20 matches include handles, values and states. Check for disabled, checked, selected or focused controls. Use `role: "StaticText"` with a query for prose. Use `browser.read_page` for structure, context or ambiguous matches.
-2. Act on one observed control using the complete `handle`, including its tab suffix. Use `browser.click` for controls and `browser.type` with `text` and `replace: true` to replace a field value. Pick suggestions and options from fresh results. Use `browser.submit` for form submission and `browser.download` for file links. Each submission and download requires approval.
-3. Verify the expected change with a focused search or a fresh page read. Refresh handles after changes. For lazy content, use `browser.read_page` with `scroll: "down"` to move by less than one viewport, then inspect the result. Stop when scrolling no longer reveals new content. If a control is covered, resolve the overlay first. Prefer essential-only cookies unless instructed otherwise. Change approach after two failures. If rate-limited, wait for the user to resume.
-4. For charts, canvas or visual layout use `browser.screenshot`. It saves a JPEG. If image viewing is available, use `fs.read` with `viewImage: true` on the returned path.
+Use the complete `handle`, including its tab suffix. A handle stays valid while the page is the same document. After an error about an expired handle, find the element again.
+
+## Recipes
+
+**Search.** `browser.navigate` to the site, find the box with `{"role":"searchbox"}` or `{"role":"textbox"}`, `browser.type` the query, then `browser.submit` with `waitFor` for a result and `readPage: true`. If submit reports that the element has no form, repeat it once with `pressEnter: true`.
+
+**Form.** Read the page once and list the fields. Fill each with `browser.type` or `browser.select`, set checkboxes with `browser.click`. Before submitting, read the fields again and compare every value with the task. Submit once and check the confirmation on the page.
+
+**Custom dropdown or suggestions.** Click or type in the control with `waitFor` for `{"role":"option"}`, then click the option by its handle. If options are not listed, press `ArrowDown` with `browser.key` and read again. If `browser.select` reports that the element is not a list, use this recipe.
+
+**Long page.** Query first. When a full read returns `truncated=true nextLine=N`, call `browser.read_page` with `fromLine: N`. For content that loads on scroll, use `scroll: "down"` and stop when nothing new appears.
+
+**Covered control.** Press `Escape` with `browser.key` or close the overlay, then try again. Prefer essential-only cookies.
+
+## Wait and verify
+
+- Pass `waitFor` to an action to check its outcome: `query` and/or `role` for an element, `gone: true` for disappearance, `urlContains` with `loaded: true` for a new address on the same site. The default timeout is 10 seconds, the maximum `timeoutMs` is 30000. The wait follows navigation inside the same site.
+- Pass `readPage: true` to get a fresh snapshot after the action.
+- A timeout or failed observation does not undo the action. Read the page before deciding what to do next.
+- For later reads of the same page pass `since` with the last `snapshotId`. Replace lines only when `incremental=true`.
+- Change the approach after two failures. If the rate limit pauses the session, wait for the user to resume.
+
+## What is out of reach
+
+- Frames from other sites (embedded payments, maps, sign-in widgets) are not read. Use a screenshot to see them and hand the step to the user.
+- When a page opens its own dialog window, only the user can answer it. Say which dialog is open and wait.
 
 ## When to stop and hand over to the user
 

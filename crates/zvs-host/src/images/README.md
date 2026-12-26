@@ -63,7 +63,7 @@ transcripts persist references without bytes and reload them when a paused sessi
 
 `browser.screenshot` saves JPEGs to
 `conversations/<owner>/attachments/browser/screen-<short-id>-<timestamp>.jpg`, and returns the absolute
-path in its text and structured result. It does not attach pixels to model input. The shared
+path in its text and structured result. The image is attached to the next model request. The shared
 `VirtualRoots` resolver grants file tools read/write access to the entire current owner's directory,
 including attachments, and lets process tools use it as cwd without a folder grant. Plain and extended
 Windows paths, case variants, and forward slashes resolve consistently. Other owners and app data

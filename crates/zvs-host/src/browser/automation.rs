@@ -20,6 +20,13 @@ pub const FOCUS_MOVED: &str = "Ввод отменён: выбранное по�
 pub const OBSCURED: &str = "Элемент перекрыт другим элементом страницы, действие отменено";
 pub const NOT_VISIBLE: &str = "Элемент не отображается на странице";
 pub const NO_FORM: &str = "Элемент не относится к форме";
+pub const NOT_FOCUSABLE: &str = "Элемент не принимает фокус";
+pub const NOT_A_SELECT: &str = "Элемент не является списком выбора";
+pub const NO_SUCH_OPTION: &str = "Указанного значения нет в списке";
+pub const NO_HISTORY: &str = "В истории вкладки нет такой страницы";
+pub const NOT_AGENT_TAB: &str = "Закрывать можно только вкладки, открытые агентом";
+pub const DIALOG_OPEN: &str =
+    "На странице открыто диалоговое окно. Ответить на него может только пользователь";
 pub const NOT_A_LINK: &str = "Элемент не является ссылкой на файл";
 pub const DOWNLOAD_NOT_STARTED: &str = "Загрузка не началась";
 pub const DOWNLOAD_FAILED: &str = "Загрузка не завершилась";
@@ -58,12 +65,14 @@ pub struct PageSnapshot {
     pub text: String,
     pub elements: u64,
     pub truncated: bool,
+    pub next_line: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageMatches {
     pub page: PageState,
     pub matches: Vec<PageElement>,
+    pub total: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,6 +103,91 @@ pub struct ElementTarget {
 pub enum ScrollDirection {
     Up,
     Down,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum HistoryStep {
+    Back,
+    Forward,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum ClickGesture {
+    #[default]
+    Click,
+    Double,
+    Hover,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+pub enum PageKey {
+    Escape,
+    Tab,
+    Space,
+    ArrowUp,
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+    Backspace,
+    Delete,
+}
+
+impl PageKey {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Escape => "Escape",
+            Self::Tab => "Tab",
+            Self::Space => "Space",
+            Self::ArrowUp => "ArrowUp",
+            Self::ArrowDown => "ArrowDown",
+            Self::ArrowLeft => "ArrowLeft",
+            Self::ArrowRight => "ArrowRight",
+            Self::PageUp => "PageUp",
+            Self::PageDown => "PageDown",
+            Self::Home => "Home",
+            Self::End => "End",
+            Self::Backspace => "Backspace",
+            Self::Delete => "Delete",
+        }
+    }
+
+    pub const fn code(self) -> u32 {
+        match self {
+            Self::Backspace => 8,
+            Self::Tab => 9,
+            Self::Escape => 27,
+            Self::Space => 32,
+            Self::PageUp => 33,
+            Self::PageDown => 34,
+            Self::End => 35,
+            Self::Home => 36,
+            Self::ArrowLeft => 37,
+            Self::ArrowUp => 38,
+            Self::ArrowRight => 39,
+            Self::ArrowDown => 40,
+            Self::Delete => 46,
+        }
+    }
 }
 
 #[async_trait]
@@ -130,9 +224,17 @@ pub trait AutomationPort: Send + Sync {
 
     async fn highlight(&self, handle: Option<&str>) -> Result<(), AppError>;
 
-    async fn navigate(&self, url: &str) -> Result<PageState, AppError>;
+    async fn navigate(&self, url: &str, new_tab: bool) -> Result<PageState, AppError>;
 
-    async fn read_page(&self) -> Result<PageSnapshot, AppError>;
+    fn history_url(&self, step: HistoryStep) -> Option<String>;
+
+    async fn travel(&self, step: HistoryStep) -> Result<PageState, AppError>;
+
+    async fn close_tab(&self) -> Result<(), AppError>;
+
+    async fn settle(&self) {}
+
+    async fn read_page(&self, from_line: usize) -> Result<PageSnapshot, AppError>;
 
     async fn scroll(&self, direction: ScrollDirection) -> Result<(), AppError>;
 
@@ -140,7 +242,12 @@ pub trait AutomationPort: Send + Sync {
 
     async fn find(&self, query: &str, role: Option<&str>) -> Result<PageMatches, AppError>;
 
-    async fn click(&self, handle: &str) -> Result<PageState, AppError>;
+    async fn click(&self, handle: &str, gesture: ClickGesture) -> Result<PageState, AppError>;
+
+    async fn press_key(&self, handle: &str, key: PageKey, count: u8)
+    -> Result<PageState, AppError>;
+
+    async fn select(&self, handle: &str, options: &[String]) -> Result<PageState, AppError>;
 
     async fn type_text(
         &self,
@@ -149,7 +256,7 @@ pub trait AutomationPort: Send + Sync {
         replace: bool,
     ) -> Result<PageState, AppError>;
 
-    async fn submit(&self, handle: &str) -> Result<PageState, AppError>;
+    async fn submit(&self, handle: &str, press_enter: bool) -> Result<PageState, AppError>;
 
     async fn download(
         &self,

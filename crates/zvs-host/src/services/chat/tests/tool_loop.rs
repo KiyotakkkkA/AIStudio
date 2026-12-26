@@ -2413,9 +2413,11 @@ async fn the_browser_command_brings_the_browser_tools_and_its_skill_for_the_rest
             [
                 "browser__click",
                 "browser__download",
+                "browser__key",
                 "browser__navigate",
                 "browser__read_page",
                 "browser__screenshot",
+                "browser__select",
                 "browser__submit",
                 "browser__tabs",
                 "browser__type",

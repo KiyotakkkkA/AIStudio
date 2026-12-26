@@ -35,6 +35,7 @@ jobs:
       - run: pnpm exec knip --include files,dependencies,devDependencies,unlisted,binaries,unresolved
       - run: pnpm test:coverage
       - run: pnpm format:check
+      - run: python3 test/test_computer_server.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

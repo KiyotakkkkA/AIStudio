@@ -59,6 +59,8 @@ const TOOL_ACTIONS: Readonly<Record<string, string>> = {
   "browser.screenshot": "снимок страницы",
   "browser.click": "нажатие",
   "browser.type": "ввод текста",
+  "browser.key": "нажатие клавиши",
+  "browser.select": "выбор значения",
   "browser.submit": "отправка формы",
   "browser.download": "загрузка файла",
 };

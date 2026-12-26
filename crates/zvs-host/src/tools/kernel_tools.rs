@@ -5,12 +5,13 @@ use zvs_contract::{AppError, ToolDto, ToolSource, ToolTier};
 use super::registry::{ToolDescriptor, ToolRegistry};
 use crate::background::{KILL_DESCRIPTION, OUTPUT_DESCRIPTION, SHELL_KILL, SHELL_OUTPUT};
 use crate::browser::capability::{
-    BROWSER_CLICK, BROWSER_DOWNLOAD, BROWSER_NAVIGATE, BROWSER_READ_PAGE, BROWSER_SCREENSHOT,
-    BROWSER_SUBMIT, BROWSER_TABS, BROWSER_TYPE,
+    BROWSER_CLICK, BROWSER_DOWNLOAD, BROWSER_KEY, BROWSER_NAVIGATE, BROWSER_READ_PAGE,
+    BROWSER_SCREENSHOT, BROWSER_SELECT, BROWSER_SUBMIT, BROWSER_TABS, BROWSER_TYPE,
 };
 use crate::browser::nodes::{
-    CLICK_DESCRIPTION, DOWNLOAD_DESCRIPTION, NAVIGATE_DESCRIPTION, READ_PAGE_DESCRIPTION,
-    SCREENSHOT_DESCRIPTION, SUBMIT_DESCRIPTION, TABS_DESCRIPTION, TYPE_DESCRIPTION,
+    CLICK_DESCRIPTION, DOWNLOAD_DESCRIPTION, KEY_DESCRIPTION, NAVIGATE_DESCRIPTION,
+    READ_PAGE_DESCRIPTION, SCREENSHOT_DESCRIPTION, SELECT_DESCRIPTION, SUBMIT_DESCRIPTION,
+    TABS_DESCRIPTION, TYPE_DESCRIPTION,
 };
 use crate::commands::nodes::{SHELL_DESCRIPTION, SHELL_RUN};
 use crate::computer::nodes::{
@@ -39,6 +40,8 @@ const AUTO_BY_DEFAULT: &[&str] = &[
     BROWSER_READ_PAGE,
     BROWSER_CLICK,
     BROWSER_TYPE,
+    BROWSER_KEY,
+    BROWSER_SELECT,
     SHELL_OUTPUT,
     SHELL_KILL,
     COMPUTER_SCREENSHOT,
@@ -198,6 +201,22 @@ const BUILTIN: &[(&str, BuiltinToolMeta)] = &[
         BuiltinToolMeta {
             display_name: "Ввод текста",
             description: TYPE_DESCRIPTION,
+            destructive: false,
+        },
+    ),
+    (
+        BROWSER_KEY,
+        BuiltinToolMeta {
+            display_name: "Нажатие клавиши",
+            description: KEY_DESCRIPTION,
+            destructive: false,
+        },
+    ),
+    (
+        BROWSER_SELECT,
+        BuiltinToolMeta {
+            display_name: "Выбор значения",
+            description: SELECT_DESCRIPTION,
             destructive: false,
         },
     ),

@@ -5,14 +5,14 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use zvs_contract::{
-    AppError, ComputerAppDto, ComputerStatus, FolderAccessAnswer, FolderGrantScope, HostEventDraft,
-    RunHandleDto, RunId, RunStatus, ToolListFilter, ToolTier,
+    AppError, AppErrorCode, ComputerAppDto, ComputerStatus, FolderAccessAnswer, FolderGrantScope,
+    HostEventDraft, RunHandleDto, RunId, RunStatus, ToolListFilter, ToolTier, Validate,
 };
 
 use super::agent::{BUSY, ComputerAgent, ComputerChat, ComputerControls};
 use super::nodes::{
-    ACCESS_DENIED, ActStep, COMPUTER_DENIED, COMPUTER_TOOLS, Computer, OWN_WINDOW, PASSWORD_FIELD,
-    forbidden, register_computer_nodes,
+    ACCESS_DENIED, ActStep, COMPUTER_ACT, COMPUTER_DENIED, COMPUTER_TOOLS, Computer, OWN_WINDOW,
+    PASSWORD_FIELD, forbidden, register_computer_nodes,
 };
 use super::sidecar::{DesktopFault, DesktopPort};
 use crate::platform::clock::FakeClock;
@@ -814,4 +814,82 @@ async fn invalid_batches_are_rejected_before_the_desktop_is_touched() {
         assert_eq!(status, RunStatus::Failed, "{actions}");
     }
     assert!(host.desktop.methods().is_empty());
+}
+
+#[tokio::test]
+async fn a_floor_refusal_after_progress_keeps_the_report_and_the_reason() {
+    let host = Host::new();
+    host.grant(&["notepad.exe"]);
+    host.desktop.reply(json!({
+        "done": [{ "type": "click" }],
+        "failed": 1,
+        "error": "password",
+        "message": "the focused field is a password field",
+        "window": window("notepad.exe", 100),
+    }));
+    let input = json!({ "actions": [
+        { "type": "click", "target": { "x": 1, "y": 2 } },
+        { "type": "type", "text": "a" },
+    ]});
+    let (status, output, _) = host.run(COMPUTER_ACT, input).await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert!(
+        output["text"]
+            .as_str()
+            .expect("text")
+            .starts_with(&format!(
+                "Completed 1 of 2 actions; action 2 failed: {PASSWORD_FIELD} (the focused field is a password field)"
+            ))
+    );
+}
+
+#[tokio::test]
+async fn a_sensitive_batch_shows_every_step_and_the_whole_text() {
+    let host = Host::new();
+    host.grant(&["pwsh.exe"]);
+    host.desktop.aim(window("pwsh.exe", 100));
+    let command = "Remove-Item -Recurse C:\\Work\\Reports";
+    let handle = host.start(
+        COMPUTER_ACT,
+        json!({ "actions": [
+            { "type": "click", "target": { "x": 1, "y": 2 } },
+            { "type": "type", "text": command },
+            { "type": "key", "keys": "enter" },
+            { "type": "invoke", "target": { "ref": "e4" } },
+        ]}),
+        "c1",
+    );
+    let request = host.approval(&handle.id).await;
+    assert_eq!(
+        request["detail"],
+        json!(format!(
+            "Нажатие (1, 2)\nВвод текста: {command}\nКлавиши enter\nАктивация e4"
+        ))
+    );
+}
+
+#[test]
+fn a_batch_spends_the_limit_by_its_number_of_actions() {
+    let host = Host::new();
+    let agent = &host.agent;
+    for _ in 0..10 {
+        agent
+            .action(COMPUTER_ACT, String::new(), 12)
+            .expect("within the limit");
+    }
+    let error = agent
+        .action(COMPUTER_ACT, String::new(), 1)
+        .expect_err("over the limit");
+    assert_eq!(error.code, AppErrorCode::RateLimited);
+}
+
+#[test]
+fn element_steps_take_only_a_reference() {
+    let step = |value: Value| serde_json::from_value::<ActStep>(value);
+    assert!(step(json!({ "type": "invoke", "target": { "ref": "e1" } })).is_ok());
+    assert!(step(json!({ "type": "invoke", "target": { "x": 1, "y": 2 } })).is_err());
+    let clear = step(json!({ "type": "set_value", "target": { "ref": "e1" }, "text": "" }))
+        .expect("an empty value clears the field");
+    assert!(clear.validate().is_ok());
+    assert_eq!(clear.detail("Имя"), "Замена значения e1 «Имя»: ");
 }

@@ -1915,12 +1915,13 @@ absent.
 
 | Node | Site action | Default | Notes |
 | --- | --- | --- | --- |
-| `browser.navigate` | browse | allow | Blocked schemes: `file:`, `data:`, `javascript:` |
-| `browser.tabs` | browse | allow | Lists open Studio tabs with an effective `allow` rule for browsing; `tabId` selects an existing tab after a site check |
-| `browser.read_page` | browse | allow | Accessibility tree with a snapshot ID; `since` requests an incremental update, `query` or `role` finds handles, `waitFor` waits for a bounded condition, and `scroll` moves less than one viewport before reading |
-| `browser.screenshot` | browse | allow | Saves JPEG to the owner's attachments/browser folder and returns its path; pixels require a separate fs.read call |
-| `browser.click` · `browser.type` | click · type | ask | «Всегда на этом сайте» in the agent panel writes `allow` for the origin |
-| `browser.submit` · `browser.download` | submit · download | ask | Changed only in Preferences, never from the agent panel |
+| `browser.navigate` | browse | allow | Blocked schemes: `file:`, `data:`, `javascript:`; `newTab` keeps the current page; `history` moves back or forward after the rule of the target site is checked |
+| `browser.tabs` | browse | allow | Lists open Studio tabs with an effective `allow` rule for browsing; `tabId` selects an existing tab after a site check; `close` closes only a tab the agent opened |
+| `browser.read_page` | browse | allow | Accessibility tree with a snapshot ID; `since` requests an incremental update, `query` or `role` finds handles, `waitFor` waits for a bounded condition, `fromLine` continues a truncated page, and `scroll` moves less than one viewport before reading. Same-origin iframes are read in place; frames of other origins are not |
+| `browser.screenshot` | browse | allow | Saves JPEG to the owner's attachments/browser folder, returns its path and attaches the image to the next request |
+| `browser.click` · `browser.type` | click · type | ask | «Всегда на этом сайте» in the agent panel writes `allow` for the origin. A click can be double or a hover |
+| `browser.key` · `browser.select` | type | ask | One of 13 named keys, never Enter; options of a native list. Both follow the typing rule of the site |
+| `browser.submit` · `browser.download` | submit · download | ask | Changed only in Preferences, never from the agent panel. `pressEnter` sends a field without a form; Enter exists nowhere else |
 | Credential and payment fields | — | **never** | The driver refuses, by input type and field heuristics; no rule reaches them |
 
 > Revised 2026-11-06: the fixed tiers became **site rules**. Each of the five site actions
@@ -1931,7 +1932,13 @@ absent.
 > replaced the Permissions page's «Браузер» tab and `browserGrants.*`. The agent panel lists and
 > revokes the origin's `allow` rules for click and type.
 
-Click, type and submit accept `waitFor` and `readPage` for separately admitted page observations. An observation failure does not undo the action.
+Click, type, key, select and submit accept `waitFor` and `readPage` for separately admitted page observations. An observation failure does not undo the action.
+
+> Revised 2026-12-26: an observation requested by an action does not count towards the rate limit.
+> A wait follows navigation within the same origin and stops at another one. Handles survive an
+> address change inside the same document; acting still requires the exact document and address
+> seen at preparation. While a page shows its own dialog (`alert`, `confirm`, `prompt`,
+> `beforeunload`), the driver answers nothing and reports it; only the user responds.
 
 Rules are stored per origin, not per session. A chat reaches the `browser.*` tools only through the `/browser-use` command
 (§14, *Chat tool set*). The tiers compose with the global tool ceiling (§14): the browser can never
@@ -1956,12 +1963,12 @@ exceed what Tools allows, only narrow it.
 > `credentials.rs` decides a credential or payment field from the input type, autocomplete
 > tokens and the words in its name, id, placeholder, aria-label and labels; the driver checks
 > it before focusing and again after. A click is refused when the element, or whatever is
-> under its centre point, submits a form, or when another element covers it. Downloads are
+> under the chosen point, submits a form, or when another element covers every tried point. Downloads are
 > held for the user unless `browser.download` armed one for that tab; an armed file goes to
 > the download folder from Preferences (§21 *Preferences*). The driver (`src-tauri/src/browser/automation.rs`) enables
 > `Page`, `DOM` and `Accessibility` on a tab's first action and drops the session with the tab.
-> It runs only four fixed functions in an isolated world (element facts, hit test, focus check,
-> form submit) and never sends `Runtime.evaluate`.
+> It runs only five fixed functions in an isolated world (element facts, hit test, focus check,
+> list selection, form submit) and never sends `Runtime.evaluate`.
 
 ### Network recording
 
@@ -2122,8 +2129,8 @@ mid-batch. The session ends with its run; the sidecar is closed then.
 
 Coordinates are pixels of the last screenshot of the selected display; the sidecar maps them to
 physical pixels (per-monitor DPI aware). `computer.inspect` lists UI Automation elements of the
-foreground window with refs and centre coordinates; `computer.act` takes a tagged action batch. Pointer actions require a `target`
-with either a `ref` or an `x`/`y` pair. Unknown and action-inapplicable fields are refused. Every action returns a fresh screenshot; `computer.zoom` returns a region at full
+foreground window and its open menus and popups with refs and centre coordinates; a ref keeps the live element and is refused once its role or name changes. `invoke` and `set_value` act on a ref through UI Automation patterns without pointer or keyboard input, after the same window, grant and password checks. `computer.act` takes a tagged action batch. Pointer actions require a `target`
+with either a `ref` or an `x`/`y` pair. Unknown and action-inapplicable fields are refused. Every batch returns a screenshot taken once the screen stops changing, for up to two seconds; `computer.zoom` returns a region at full
 resolution.
 
 ### Access and policy
@@ -2137,15 +2144,19 @@ resolution.
   The «Параметры → Устройство → Разрешения приложений» subpage lists and revokes stored grants
   (`computer.grants`, `computer.revoke`).
 - **Floor, refused in every mode:** windows of the app itself (by process id), credential
-  prompts and password managers (`policy::FORBIDDEN_APPS`), typing into a password field
-  (checked by the sidecar against the focused element just before input).
+  prompts and password managers (`policy::FORBIDDEN_APPS`), input into a password field.
+  The sidecar checks the focused element before every fragment of text (split at tabs and line
+  breaks) and before every key; in a password field it lets through only Enter, Tab, Shift+Tab
+  and Escape. When the focused element cannot be identified, input is refused.
 - **Every batch asks** (as `browser.submit`: asks unless the execution policy is
   `no-restrictions`): terminals, the registry editor, Task Manager, system settings and
-  installers (`policy::SENSITIVE_APPS`), and Windows-key or Ctrl+Alt+Del shortcuts.
+  installers (`policy::SENSITIVE_APPS`), and Windows-key or Ctrl+Alt+Del shortcuts. The approval lists
+  every action with the full text to be typed.
 - The host probes each action's target window before asking; the sidecar checks the target
   again immediately before input against the granted set and refuses anything else, so a window
   that changes between the check and the input is not driven.
-- Limits: 12 actions per batch, 5000 characters per `type`, 120 actions a minute.
+- Limits: 12 actions per batch, 5000 characters per `type` or `set_value`, 120 actions a minute; a batch
+  counts as its number of actions.
 - Screen content is fenced as `<screen untrusted="true">` data.
 
 ### Preferences (2026-11-07)

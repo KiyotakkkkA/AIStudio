@@ -36,6 +36,7 @@ SW_RESTORE = 9
 SW_SHOWNORMAL = 1
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 DWMWA_CLOAKED = 14
+MENU_CLASS = "#32768"
 
 
 class POINT(ctypes.Structure):
@@ -282,6 +283,34 @@ def top_windows() -> list:
         if not window_title(hwnd):
             return True
         found.append(hwnd)
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(collect), 0)
+    return found
+
+
+def owned_by(hwnd, base) -> bool:
+    owner = user32.GetWindow(hwnd, GW_OWNER)
+    for _ in range(16):
+        if not owner:
+            return False
+        if int(owner) == int(base):
+            return True
+        owner = user32.GetWindow(owner, GW_OWNER)
+    return False
+
+
+def popups_of(base) -> list:
+    found = []
+    pid = window_pid(base)
+
+    def collect(hwnd, _):
+        if int(hwnd) == int(base) or not user32.IsWindowVisible(hwnd) or is_cloaked(hwnd):
+            return True
+        if window_pid(hwnd) != pid or ex_style(hwnd) & WS_EX_TRANSPARENT:
+            return True
+        if window_class(hwnd) == MENU_CLASS or owned_by(hwnd, base):
+            found.append(int(hwnd))
         return True
 
     user32.EnumWindows(WNDENUMPROC(collect), 0)

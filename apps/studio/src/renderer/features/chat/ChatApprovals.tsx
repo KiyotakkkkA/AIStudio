@@ -6,6 +6,7 @@ import FadeIn from "../../ui/motion/FadeIn";
 import { ALLOW_ONCE, FORBID, approvalQuestion } from "./toolCallCopy";
 import { subagentApprovalTitle } from "../subagents/subagentCopy";
 import MailDraftView from "../mail/MailDraftView";
+import ApprovalDetail from "./ApprovalDetail";
 
 export default observer(function ChatApprovals({ store }: { readonly store: ChatStore }) {
   return (
@@ -30,6 +31,7 @@ export default observer(function ChatApprovals({ store }: { readonly store: Chat
                 <MailDraftView preview={request.mail} expanded />
               </div>
             )}
+            {request.detail === undefined ? null : <ApprovalDetail text={request.detail} />}
             <div className="flex gap-2">
               <Button
                 size="sm"

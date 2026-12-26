@@ -74,7 +74,7 @@ fn image_references_are_text_only_when_the_provider_does_not_support_pixels() {
 }
 
 #[test]
-fn image_window_keeps_the_latest_five_and_screenshots_are_not_automatically_attached() {
+fn image_window_keeps_the_latest_five_and_screenshots_are_attached() {
     let images: Vec<_> = (0..7)
         .map(|index| ImageAttachmentDto {
             id: uuid::Uuid::new_v4().to_string(),
@@ -91,7 +91,10 @@ fn image_window_keeps_the_latest_five_and_screenshots_are_not_automatically_atta
     assert_eq!(messages[0].images.len(), 1);
     assert_eq!(messages[1].images.len(), 4);
     let meta = serde_json::json!({ "images": [images[0].clone()] });
-    assert!(tool_images("browser.screenshot", Some(&meta)).is_empty());
+    assert_eq!(
+        tool_images("browser.screenshot", Some(&meta)),
+        [images[0].clone()]
+    );
     assert!(tool_images("external.fake", Some(&meta)).is_empty());
     assert_eq!(tool_images("fs.read", Some(&meta)), [images[0].clone()]);
 }

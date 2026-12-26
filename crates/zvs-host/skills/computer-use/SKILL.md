@@ -3,7 +3,7 @@ name: computer-use
 description: "Use /computer-use to control Windows applications the user has authorized. Capture screenshots, click with the mouse, type text, and use keyboard shortcuts."
 metadata:
   display-name: Computer use
-  version: "1.1.4"
+  version: "1.2.0"
   author: ZVS AI Studio
 ---
 
@@ -13,27 +13,37 @@ Use the Windows desktop tools for this task. The user can interrupt with LShift+
 
 ## Choose the window
 
-- Use `computer.apps` to identify windows, executables, grants and displays when the target is unclear. For a known target use `computer.open_app` with `{"app":"notepad.exe"}` to focus or launch it. Use `newWindow: true` only for a separate instance.
+- Use `computer.apps` to identify windows, executables, grants and displays when the target is unclear. For a known target use `computer.open_app` with `{"app":"notepad.exe"}` to focus or launch it. Add `title` to choose one of several windows. Use `newWindow: true` only for a separate instance. If the result says that the window is not in front, check the screenshot before acting.
 - Use the screenshot returned by open or act. Call `computer.screenshot` for a fresh view or to switch `display`. Coordinates always refer to the latest full screenshot. Use `computer.zoom` with `x`, `y`, `width`, `height` for fine detail.
-- Prefer a known shortcut or `computer.inspect` on the foreground window. Filter by `query` or UI Automation `role` such as `edit`, `button` or `listitem`. Check focus, value and state. Use the returned ref for visible controls and screenshot pixels for custom surfaces. Inspect again after layout, window or display changes.
+- Prefer `computer.inspect` on the foreground window. Filter by `query` or UI Automation `role` such as `edit`, `button` or `listitem`. Open menus and popups of the window are listed first and marked `popup`. Check value and state (`checked`, `selected`, `expanded`, `disabled`).
+- A ref follows its element when the window moves or scrolls. It expires when the element changes its name, disappears or after the next `computer.inspect`.
+
+Choose the way to act in this order:
+
+1. `invoke` and `set_value` with a ref. They need no pointer or keyboard focus.
+2. `click` with a ref, when `invoke` is refused as unsupported, or for a right click, a double click or modifiers.
+3. A known shortcut with `key`.
+4. `click` with screenshot coordinates, for surfaces that `computer.inspect` does not list.
 
 ### Actions in `computer.act`
 
-| `type`   | Fields                                                                                               | Notes                                                          |
-| -------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `click`  | `target`; `button` (`left`, `right`, `middle`); `count` 1 to 3; `modifiers` (`ctrl`, `shift`, `alt`) | `count: 2` opens files, `count: 3` selects a line or paragraph |
-| `move`   | `target`                                                                                             | Reveals hover menus and tooltips                               |
-| `drag`   | `path`: at least two `[x, y]` points                                                                 | Sliders, selections, moving items                              |
-| `scroll` | `target`; `scrollY`, `scrollX` in wheel notches, positive is down and right                          | Scroll where the content is, not over the toolbar              |
-| `type`   | `text`                                                                                               | Types into whatever has focus                                  |
-| `key`    | `keys` such as `enter`, `ctrl+s`, `alt+tab`, `ctrl+shift+t`                                          | One key or one combination per action                          |
-| `wait`   | `ms`                                                                                                 | Counts towards the 12 actions                                  |
+| `type`      | Fields                                                                                               | Notes                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `invoke`    | `target` with `ref`                                                                                  | Presses, toggles, selects, or expands and collapses the element |
+| `set_value` | `target` with `ref`; `text`                                                                          | Replaces the whole field value; empty text clears it            |
+| `click`     | `target`; `button` (`left`, `right`, `middle`); `count` 1 to 3; `modifiers` (`ctrl`, `shift`, `alt`) | `count: 2` opens files, `count: 3` selects a line or paragraph  |
+| `move`      | `target`                                                                                             | Reveals hover menus and tooltips                                |
+| `drag`      | `path`: at least two `[x, y]` points                                                                 | Sliders, selections, moving items                               |
+| `scroll`    | `target`; `scrollY`, `scrollX` in wheel notches, positive is down and right                          | Scroll where the content is, not over the toolbar               |
+| `type`      | `text`                                                                                               | Types into whatever has focus; a tab or line break moves focus  |
+| `key`       | `keys` such as `enter`, `ctrl+s`, `alt+tab`, `ctrl+shift+t`                                          | One key or one combination per action                           |
+| `wait`      | `ms`                                                                                                 | Counts towards the 12 actions                                   |
 
 For pointer actions use `target: {"ref":"e12"}` or `target: {"x":32,"y":288}`, never both.
 
-Batch 1–12 predictable actions as an array in `computer.act`. For example, after inspecting an edit field: `{"actions":[{"type":"click","target":{"ref":"e12"}},{"type":"key","keys":"ctrl+a"},{"type":"type","text":"Отчёт за май"}]}`.
+Batch 1–12 predictable actions as an array in `computer.act`. For example, after inspecting an edit field: `{"actions":[{"type":"set_value","target":{"ref":"e12"},"text":"Отчёт за май"},{"type":"invoke","target":{"ref":"e15"}}]}`. If the field ignores `set_value`, click it, press `ctrl+a` and use `type`.
 
-Stop a batch before an unpredictable focus change, menu, dialog or consequential action. Check the returned screenshot before continuing. Use a short wait only for a pending transition. If a step fails, check focus and inspect again before changing approach.
+Stop a batch before an unpredictable focus change, menu, dialog or consequential action. Check the returned screenshot before continuing. The screenshot is taken when the screen stops changing, for up to two seconds, so use `wait` only for a longer transition. If a step fails, the result says how many actions were completed and why the next one was not. Inspect again before changing approach.
 
 After interruption, takeover or partial execution, confirm the foreground window and current state from a fresh observation. Discard old refs. Check which actions already took effect. Never replay a batch or repeat a write with an uncertain outcome.
 
@@ -45,7 +55,7 @@ After interruption, takeover or partial execution, confirm the foreground window
 
 ## Limits and approvals
 
-- Password, PIN and credential fields, password managers and Windows security prompts are refused: tell the user to fill them in themselves and continue after they say so.
+- Password, PIN and credential fields, password managers and Windows security prompts are refused. Input is also refused when the focused field cannot be identified: click the intended field or use `set_value`. For credentials, tell the user to fill them in themselves and continue after they say so.
 - Terminals, the registry editor, Task Manager, system settings and Windows-key shortcuts need the user's approval for every action. Avoid them unless the task requires them.
 - The windows of this app are not part of the desktop you control. Clicks on them are refused. If a window of this app appears on the screen (for example a provider's «Проверка аккаунта» window), leave it to the user.
 - Payments, sending messages or e-mails, deleting data, publishing, installing software and other irreversible steps: describe what you are about to do and ask the user in the dialog first, unless they asked for exactly that.

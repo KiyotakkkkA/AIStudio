@@ -57,6 +57,50 @@ pub const TERMINAL_APPS: &[&str] = &[
     "mintty.exe",
 ];
 
+pub const KEY_NAMES: &[&str] = &[
+    "enter",
+    "return",
+    "tab",
+    "escape",
+    "esc",
+    "backspace",
+    "delete",
+    "del",
+    "insert",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+    "pgup",
+    "pgdn",
+    "page_up",
+    "page_down",
+    "left",
+    "up",
+    "right",
+    "down",
+    "arrowleft",
+    "arrowup",
+    "arrowright",
+    "arrowdown",
+    "space",
+    "ctrl",
+    "control",
+    "shift",
+    "alt",
+    "win",
+    "meta",
+    "super",
+    "cmd",
+    "capslock",
+    "printscreen",
+    "menu",
+    "apps",
+    "numlock",
+    "scrolllock",
+    "pause",
+];
+
 static APP_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[\p{L}\p{N} ._()+\-]+$").expect("a valid pattern"));
 
@@ -119,7 +163,16 @@ pub fn sensitive_keys(combo: &str) -> bool {
 
 pub fn valid_combo(combo: &str) -> bool {
     let names = key_names(combo);
-    !names.is_empty() && names.len() <= 5 && names.iter().all(|name| name.chars().count() <= 16)
+    !names.is_empty() && names.len() <= 5 && names.iter().all(|name| known_key(name))
+}
+
+fn known_key(name: &str) -> bool {
+    name.chars().count() == 1
+        || KEY_NAMES.contains(&name)
+        || name
+            .strip_prefix('f')
+            .and_then(|number| number.parse::<u8>().ok())
+            .is_some_and(|number| (1..=24).contains(&number))
 }
 
 #[cfg(test)]
@@ -171,5 +224,17 @@ mod tests {
         assert!(valid_combo("+"));
         assert!(!valid_combo(""));
         assert!(!valid_combo("a+b+c+d+e+f"));
+        assert!(valid_combo("Alt+F4"));
+        assert!(valid_combo("PgDn"));
+        assert!(!valid_combo("f25"));
+        assert!(!valid_combo("ctrl+return_key"));
+    }
+
+    #[test]
+    fn the_sidecar_knows_every_accepted_key() {
+        let source = include_str!("../../skills/computer-use/scripts/_win.py");
+        for name in KEY_NAMES {
+            assert!(source.contains(&format!("    \"{name}\": ")), "{name}");
+        }
     }
 }

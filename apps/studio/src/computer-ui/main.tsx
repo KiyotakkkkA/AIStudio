@@ -15,6 +15,7 @@ import "./style.css";
 import Icon from "../browser-ui/Icon";
 import { applyChromeAppearance } from "../browser-ui/appearance";
 import AnswerFlow from "../renderer/features/chat/AnswerFlow";
+import ApprovalDetail from "../renderer/features/chat/ApprovalDetail";
 import ChatMarkdown from "../renderer/features/chat/ChatMarkdown";
 import { ToolCallItems, type ToolCallApproval } from "../renderer/features/chat/ChatToolCalls";
 import { ToolCallSlotsContext, type ToolCallSlots } from "../renderer/features/chat/ToolCallSlots";
@@ -172,6 +173,7 @@ function PlainRequest({
 }) {
   const subject = typeof request.subject === "string" ? request.subject : "";
   const mail = mailPreview(request);
+  const detail = approvalView(request)?.detail;
   return (
     <div
       role="status"
@@ -183,6 +185,7 @@ function PlainRequest({
           <MailDraftView preview={mail} expanded />
         </div>
       )}
+      {detail === undefined ? null : <ApprovalDetail text={detail} />}
       <div className="flex gap-2">
         <Button size="sm" disabled={busy} tone="primary" onClick={() => onDecide(true)}>
           {ALLOW_ONCE}

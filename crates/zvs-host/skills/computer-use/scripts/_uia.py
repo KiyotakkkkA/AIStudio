@@ -30,6 +30,23 @@ ACTIONABLE = {
 }
 
 
+TOGGLED = {"checkbox", "radiobutton"}
+SELECTED = {"listitem", "tabitem", "treeitem", "dataitem"}
+EXPANDED = {"combobox", "treeitem", "menuitem", "splitbutton"}
+EXPAND_COLLAPSED = 0
+EXPAND_EXPANDED = 1
+INVOKE_ORDER = ["InvokePattern", "TogglePattern", "SelectionItemPattern", "ExpandCollapsePattern"]
+INVOKE_FIRST = {
+    "checkbox": "TogglePattern",
+    "radiobutton": "SelectionItemPattern",
+    "tabitem": "SelectionItemPattern",
+    "listitem": "SelectionItemPattern",
+    "treeitem": "SelectionItemPattern",
+    "dataitem": "SelectionItemPattern",
+    "combobox": "ExpandCollapsePattern",
+}
+
+
 def role_of(control) -> str:
     name = control.ControlTypeName or ""
     if name.endswith("Control"):
@@ -47,23 +64,43 @@ def short(text: str, limit: int) -> str:
     return collapsed if len(collapsed) <= limit else collapsed[:limit] + "…"
 
 
-def is_password(control) -> bool:
+def is_password(control) -> bool | None:
     try:
         return bool(control.IsPassword)
     except Exception:
-        return False
+        return None
+
+
+def pattern_of(control, name: str):
+    try:
+        return control.GetPattern(getattr(auto.PatternId, name))
+    except Exception:
+        return None
 
 
 def value_of(control, role: str) -> str:
     if role not in {"edit", "combobox", "document", "spinner", "slider"}:
         return ""
-    if is_password(control):
+    if is_password(control) is not False:
         return ""
     try:
-        pattern = control.GetValuePattern()
+        pattern = pattern_of(control, "ValuePattern")
         return short(pattern.Value or "", VALUE_CHARS) if pattern else ""
     except Exception:
         return ""
+
+
+def choice_of(control, role: str) -> list:
+    try:
+        toggle = pattern_of(control, "TogglePattern") if role in TOGGLED else None
+        if toggle:
+            return ["checked"] if toggle.ToggleState == 1 else []
+        selection = pattern_of(control, "SelectionItemPattern")
+        if selection and selection.IsSelected:
+            return ["checked" if role in TOGGLED else "selected"]
+    except Exception:
+        pass
+    return []
 
 
 def state_of(control, role: str) -> list:
@@ -73,24 +110,24 @@ def state_of(control, role: str) -> list:
             states.append("disabled")
     except Exception:
         pass
-    if role in {"checkbox", "radiobutton"}:
+    if role in TOGGLED or role in SELECTED:
+        states.extend(choice_of(control, role))
+    if role in EXPANDED:
         try:
-            pattern = control.GetTogglePattern()
-            if pattern and pattern.ToggleState == 1:
-                states.append("checked")
+            pattern = pattern_of(control, "ExpandCollapsePattern")
+            state = pattern.ExpandCollapseState if pattern else None
+            if state == EXPAND_COLLAPSED:
+                states.append("collapsed")
+            elif state == EXPAND_EXPANDED:
+                states.append("expanded")
         except Exception:
-            try:
-                pattern = control.GetSelectionItemPattern()
-                if pattern and pattern.IsSelected:
-                    states.append("checked")
-            except Exception:
-                pass
+            pass
     try:
         if control.HasKeyboardFocus:
             states.append("focused")
     except Exception:
         pass
-    if is_password(control):
+    if is_password(control) is True:
         states.append("password")
     return states
 
@@ -107,21 +144,26 @@ def children(control) -> list:
     return found
 
 
-def walk(hwnd: int, bounds, query: str, role: str) -> tuple[list, bool]:
-    root = auto.ControlFromHandle(hwnd)
-    if root is None:
-        return [], False
+def root_of(hwnd: int):
+    try:
+        return auto.ControlFromHandle(hwnd)
+    except Exception:
+        return None
+
+
+def walk(hwnds: list, bounds, query: str, role: str) -> tuple[list, bool]:
+    roots = [(root, 0, hwnd) for hwnd in hwnds if (root := root_of(hwnd)) is not None]
     deadline = time.monotonic() + BUDGET_SECONDS
     needle = query.strip().lower()
     wanted = role.strip().lower()
     elements = []
     truncated = False
-    stack = [(root, 0)]
+    stack = list(reversed(roots))
     while stack:
         if time.monotonic() > deadline or len(elements) >= ELEMENTS_MAX:
             truncated = True
             break
-        control, depth = stack.pop()
+        control, depth, hwnd = stack.pop()
         try:
             rect = control.BoundingRectangle
             offscreen = control.IsOffscreen
@@ -142,26 +184,81 @@ def walk(hwnd: int, bounds, query: str, role: str) -> tuple[list, bool]:
                         "value": value_of(control, kind),
                         "states": state_of(control, kind),
                         "rect": (rect.left, rect.top, rect.right, rect.bottom),
-                        "password": is_password(control),
+                        "password": is_password(control) is True,
+                        "hwnd": hwnd,
+                        "control": control,
                     }
                 )
         if depth < DEPTH_MAX and (visible or kind in {"window", "pane", "group", "custom"}):
             for child in reversed(children(control)):
-                stack.append((child, depth + 1))
+                stack.append((child, depth + 1, hwnd))
     return elements, truncated
 
 
-def password_at(x: int, y: int) -> bool:
+def live(control) -> dict | None:
     try:
-        control = auto.ControlFromPoint(x, y)
-        return control is not None and is_password(control)
+        rect = control.BoundingRectangle
+        if control.IsOffscreen or rect.right - rect.left <= 1 or rect.bottom - rect.top <= 1:
+            return None
+        return {
+            "role": role_of(control),
+            "name": short(control.Name or "", NAME_CHARS),
+            "rect": (rect.left, rect.top, rect.right, rect.bottom),
+        }
+    except Exception:
+        return None
+
+
+def enabled(control) -> bool:
+    try:
+        return bool(control.IsEnabled)
     except Exception:
         return False
 
 
-def focused_password() -> bool:
-    try:
-        control = auto.GetFocusedControl()
-        return control is not None and is_password(control)
-    except Exception:
-        return False
+def invoke(control) -> bool:
+    role = role_of(control)
+    first = INVOKE_FIRST.get(role)
+    order = ([first] if first else []) + [name for name in INVOKE_ORDER if name != first]
+    for name in order:
+        pattern = pattern_of(control, name)
+        if not pattern:
+            continue
+        if name == "InvokePattern":
+            pattern.Invoke(waitTime=0)
+        elif name == "TogglePattern":
+            pattern.Toggle(waitTime=0)
+        elif name == "SelectionItemPattern":
+            pattern.Select(waitTime=0)
+        elif pattern.ExpandCollapseState == EXPAND_EXPANDED:
+            pattern.Collapse(waitTime=0)
+        else:
+            pattern.Expand(waitTime=0)
+        return True
+    return False
+
+
+def set_value(control, text: str) -> str:
+    pattern = pattern_of(control, "ValuePattern")
+    if not pattern:
+        return "unsupported"
+    if pattern.IsReadOnly:
+        return "read_only"
+    pattern.SetValue(text, waitTime=0)
+    return ""
+
+
+def focused_password() -> bool | None:
+    for attempt in range(3):
+        if attempt:
+            time.sleep(0.05)
+        try:
+            control = auto.GetFocusedControl()
+        except Exception:
+            continue
+        if control is None:
+            continue
+        state = is_password(control)
+        if state is not None:
+            return state
+    return None

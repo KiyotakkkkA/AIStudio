@@ -72,7 +72,10 @@ pub fn bound_images(messages: &mut [ChatMessage]) {
 }
 
 pub fn tool_images(key: &str, meta: Option<&serde_json::Value>) -> Vec<ImageAttachmentDto> {
-    if key != crate::files::FS_READ && !crate::computer::COMPUTER_IMAGE_TOOLS.contains(&key) {
+    if key != crate::files::FS_READ
+        && key != crate::browser::capability::BROWSER_SCREENSHOT
+        && !crate::computer::COMPUTER_IMAGE_TOOLS.contains(&key)
+    {
         return Vec::new();
     }
     preview_images(meta)

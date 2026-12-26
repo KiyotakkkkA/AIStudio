@@ -7,18 +7,18 @@ tier) lives in `zvs_host::browser`; this module is the WebView2/CDP mechanics be
 
 ## Files
 
-| File                     | Contents                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------- |
-| `workspace.rs`           | `BrowserWorkspace`: tabs as child webviews, layout, chrome UI channel, downloads, HAR export      |
-| `model.rs`               | `Model`, `Tab`, `PageSignal`, `LoadFailure`: the pure tab state machine and its Russian messages  |
-| `automation.rs`          | `Session` per tab: the host `AutomationPort` over CDP (read, find, click, type, submit, download) |
-| `cdp.rs`                 | `CdpClient`, `CdpTransport`, typed `Runtime.evaluate` / `callFunctionOn` helpers, events          |
-| `network.rs`             | `NetworkRecorder`: `Network.*` events folded into request/response entries for the network panel  |
-| `bearer.rs`              | `BearerTokens`: `Authorization` headers seen on account origins, `ACCOUNT_ORIGINS`                |
-| `cookies.rs`             | Cookie identity and the domains a clear touched                                                   |
-| `accounts.rs`            | Adapters from the workspace and gateway to host ports (URL opener, pages, profile, sessions)      |
-| `gateway/`               | `AccountGateway` (see `gateway/README.md`)                                                        |
-| `automation/presence.js` | The in-page cursor and highlight overlay shown while the agent acts                               |
+| File                     | Contents                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `workspace.rs`           | `BrowserWorkspace`: tabs as child webviews, layout, chrome UI channel, downloads, HAR export                             |
+| `model.rs`               | `Model`, `Tab`, `PageSignal`, `LoadFailure`: the pure tab state machine and its Russian messages                         |
+| `automation.rs`          | `Session` per tab: the host `AutomationPort` over CDP (read, find, click, keys, type, select, submit, history, download) |
+| `cdp.rs`                 | `CdpClient`, `CdpTransport`, typed `Runtime.evaluate` / `callFunctionOn` helpers, events                                 |
+| `network.rs`             | `NetworkRecorder`: `Network.*` events folded into request/response entries for the network panel                         |
+| `bearer.rs`              | `BearerTokens`: `Authorization` headers seen on account origins, `ACCOUNT_ORIGINS`                                       |
+| `cookies.rs`             | Cookie identity and the domains a clear touched                                                                          |
+| `accounts.rs`            | Adapters from the workspace and gateway to host ports (URL opener, pages, profile, sessions)                             |
+| `gateway/`               | `AccountGateway` (see `gateway/README.md`)                                                                               |
+| `automation/presence.js` | The in-page cursor and highlight overlay shown while the agent acts                                                      |
 
 ## Pipeline: tabs (`workspace.rs`)
 
@@ -53,18 +53,24 @@ tier) lives in `zvs_host::browser`; this module is the WebView2/CDP mechanics be
    `Accessibility` and `Overlay`; automation scripts run in their own isolated world
    (`WORLD`).
 2. `read_page` fetches the accessibility tree and turns it into an outline with
-   `zvs_host::browser::page::outline`: text plus numbered element handles, truncated to a
-   budget. Handles are stored per origin, so a handle from another site is unknown.
+   `zvs_host::browser::page::outline_from`: text plus numbered element handles, truncated to a
+   budget. Up to `FRAMES_MAX` (10) same-origin iframes are merged under their owner element;
+   their elements resolve in the frame's own isolated world. Handles are stored per document and origin; an address change without a new document keeps them.
 3. `click(handle)` resolves the handle back to a DOM node, reads its facts (visible, enabled,
    obscured, submits a form, editable, secret field) and refuses rather than acts when the
    facts say so: a click that would submit a form must go through `submit`, which has its own
-   approval.
+   approval. `HIT` looks through open shadow roots and frame offsets, and several points of the
+   element are tried before it counts as covered.
 4. `type_text` additionally refuses password and other secret fields (checked before and
    after focusing, since focus can move), focuses via `DOM.focus`, verifies focus landed, and
-   inserts text with `Input.insertText` (an empty string sends Backspace to clear).
+   inserts text with `Input.insertText` (an empty string sends Backspace to clear). `press_key` and `submit` with
+   `press_enter` make the same checks before `Input.dispatchKeyEvent`; `select` sets the options
+   of a native list and fires `input` and `change`.
 5. While the user watches (`present`), `presence.js` draws the agent's cursor and highlights
    the target before each action.
-6. Downloads are armed per tab: the next download within `DOWNLOAD_START` (15 s) is captured,
+6. `watch_dialogs` tracks the page's own dialogs. While one is open every call returns
+   `DIALOG_OPEN` at once instead of waiting for the timeout; the driver never answers it.
+7. Downloads are armed per tab: the next download within `DOWNLOAD_START` (15 s) is captured,
    moved to the download folder under a unique name and must finish within
    `DOWNLOAD_FINISH` (10 min).
 

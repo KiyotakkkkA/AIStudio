@@ -73,6 +73,13 @@ test("the panel and the chat read approvals the same way", () => {
   expect(approvalView({ id: APPROVAL, subject: "shell.run" })).toBeNull();
 });
 
+test("a desktop action shows every step and other tools keep their detail out of the card", () => {
+  const request = { id: APPROVAL, runId: RUN, subject: "computer.act", tool: "computer.act" };
+  const detail = "click (1, 2)\ntype: Get-Date";
+  expect(approvalView({ ...request, detail })?.detail).toBe(detail);
+  expect(approvalView({ ...request, tool: "fs.apply", detail })?.detail).toBeUndefined();
+});
+
 test("a standalone approval names the tool it asks about", () => {
   expect(approvalQuestion("shell.run")).toBe(
     `Разрешить «${toolPresentation("shell.run").title}» для этого запроса?`,

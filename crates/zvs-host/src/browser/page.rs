@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
@@ -12,6 +12,7 @@ pub const HANDLES_MAX: usize = 5000;
 pub const OUTLINE_CHARS: usize = 24_000;
 pub const OUTLINE_LINES: usize = 1500;
 pub const NAME_CHARS: usize = 160;
+pub const PROSE_CHARS: usize = 2000;
 pub const FIND_LIMIT: usize = 20;
 
 const INTERACTIVE: &[&str] = &[
@@ -86,6 +87,8 @@ pub struct AxNode {
     pub parent_id: Option<String>,
     #[serde(default, rename = "backendDOMNodeId")]
     pub backend_dom_node_id: Option<i64>,
+    #[serde(skip)]
+    pub frame: Option<String>,
 }
 
 fn text_of(value: Option<&AxValue>) -> String {
@@ -97,8 +100,12 @@ fn text_of(value: Option<&AxValue>) -> String {
 }
 
 fn tidy(text: &str) -> String {
+    tidy_to(text, NAME_CHARS)
+}
+
+fn tidy_to(text: &str, limit: usize) -> String {
     let collapsed = SPACE.replace_all(text.trim(), " ");
-    let sliced = js_slice(&collapsed, NAME_CHARS);
+    let sliced = js_slice(&collapsed, limit);
     if sliced.len() == collapsed.len() {
         collapsed.into_owned()
     } else {
@@ -112,7 +119,12 @@ impl AxNode {
     }
 
     pub fn name(&self) -> String {
-        tidy(&text_of(self.name.as_ref()))
+        let limit = if self.role() == "StaticText" {
+            PROSE_CHARS
+        } else {
+            NAME_CHARS
+        };
+        tidy_to(&text_of(self.name.as_ref()), limit)
     }
 
     pub fn value(&self) -> String {
@@ -150,6 +162,7 @@ impl AxNode {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ElementRef {
     pub backend_node_id: i64,
+    pub frame: Option<String>,
     pub origin: String,
     pub role: String,
     pub name: String,
@@ -186,6 +199,7 @@ impl Handles {
             handle.clone(),
             ElementRef {
                 backend_node_id: backend,
+                frame: node.frame.clone(),
                 origin: origin.to_owned(),
                 role: node.role(),
                 name: node.name(),
@@ -235,10 +249,63 @@ pub struct PageElement {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageFound {
+    pub matches: Vec<PageElement>,
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageOutline {
     pub text: String,
     pub elements: u64,
     pub truncated: bool,
+    pub next_line: Option<usize>,
+}
+
+pub struct FrameNodes {
+    pub frame: String,
+    pub parent: Option<String>,
+    pub owner: Option<i64>,
+    pub nodes: Vec<AxNode>,
+}
+
+pub fn merge_frames(mut main: Vec<AxNode>, frames: Vec<FrameNodes>) -> Vec<AxNode> {
+    for (index, child) in frames.into_iter().enumerate() {
+        let known: HashSet<&str> = child
+            .nodes
+            .iter()
+            .map(|node| node.node_id.as_str())
+            .collect();
+        let root = child.nodes.iter().position(|node| {
+            node.parent_id
+                .as_deref()
+                .is_none_or(|parent| !known.contains(parent))
+        });
+        let host = main.iter().position(|node| {
+            child.owner.is_some()
+                && node.backend_dom_node_id == child.owner
+                && node.frame == child.parent
+        });
+        let (Some(root), Some(host)) = (root, host) else {
+            continue;
+        };
+        let scoped = |id: &str| format!("f{index}:{id}");
+        let root_id = scoped(&child.nodes[root].node_id);
+        let host_id = main[host].node_id.clone();
+        main[host].child_ids.push(root_id.clone());
+        main.extend(child.nodes.into_iter().map(|mut node| {
+            node.node_id = scoped(&node.node_id);
+            node.child_ids = node.child_ids.iter().map(|id| scoped(id)).collect();
+            node.parent_id = if node.node_id == root_id {
+                Some(host_id.clone())
+            } else {
+                node.parent_id.as_deref().map(scoped)
+            };
+            node.frame = Some(child.frame.clone());
+            node
+        }));
+    }
+    main
 }
 
 struct Tree<'a> {
@@ -293,11 +360,20 @@ fn line(node: &AxNode, handle: Option<&str>) -> String {
     line
 }
 
-pub fn outline(nodes: &[AxNode], mut site: Option<(&str, &mut Handles)>) -> PageOutline {
+pub fn outline(nodes: &[AxNode], site: Option<(&str, &mut Handles)>) -> PageOutline {
+    outline_from(nodes, site, 0)
+}
+
+pub fn outline_from(
+    nodes: &[AxNode],
+    mut site: Option<(&str, &mut Handles)>,
+    from: usize,
+) -> PageOutline {
     let tree = Tree::new(nodes);
     let mut text = String::new();
     let mut chars = 0usize;
     let mut lines = 0usize;
+    let mut position = 0usize;
     let mut elements = 0u64;
     let mut truncated = false;
     let Some(root) = tree.root() else {
@@ -305,6 +381,7 @@ pub fn outline(nodes: &[AxNode], mut site: Option<(&str, &mut Handles)>) -> Page
             text,
             elements,
             truncated,
+            next_line: None,
         };
     };
     let mut stack: Vec<(&AxNode, usize, String)> = vec![(root, 0, String::new())];
@@ -325,7 +402,11 @@ pub fn outline(nodes: &[AxNode], mut site: Option<(&str, &mut Handles)>) -> Page
                 truncated = true;
                 break;
             }
-            let handle = if node.interactive() {
+            let skipped = position < from;
+            position += 1;
+            let handle = if skipped {
+                None
+            } else if node.interactive() {
                 site.as_mut()
                     .and_then(|(origin, handles)| handles.issue(origin, node))
             } else {
@@ -334,14 +415,16 @@ pub fn outline(nodes: &[AxNode], mut site: Option<(&str, &mut Handles)>) -> Page
             if handle.is_some() {
                 elements += 1;
             }
-            let entry = format!(
-                "{}- {}\n",
-                "  ".repeat(depth.min(24)),
-                line(node, handle.as_deref())
-            );
-            chars += entry.chars().count();
-            text.push_str(&entry);
-            lines += 1;
+            if !skipped {
+                let entry = format!(
+                    "{}- {}\n",
+                    "  ".repeat(depth.min(24)),
+                    line(node, handle.as_deref())
+                );
+                chars += entry.chars().count();
+                text.push_str(&entry);
+                lines += 1;
+            }
             (depth + 1, if name.is_empty() { parent_name } else { name })
         } else {
             (depth, parent_name)
@@ -354,6 +437,7 @@ pub fn outline(nodes: &[AxNode], mut site: Option<(&str, &mut Handles)>) -> Page
         text,
         elements,
         truncated,
+        next_line: truncated.then_some(position),
     }
 }
 
@@ -363,7 +447,7 @@ pub fn find(
     handles: &mut Handles,
     query: &str,
     role: Option<&str>,
-) -> Vec<PageElement> {
+) -> PageFound {
     let needle = query.trim().to_lowercase();
     let role = role.map(str::trim).filter(|role| !role.is_empty());
     let mut ranked: Vec<(u8, &AxNode, String, String)> = nodes
@@ -394,7 +478,8 @@ pub fn find(
         })
         .collect();
     ranked.sort_by_key(|(rank, ..)| *rank);
-    ranked
+    let total = ranked.len();
+    let matches = ranked
         .into_iter()
         .filter_map(|(_, node, name, value)| {
             Some(PageElement {
@@ -406,7 +491,8 @@ pub fn find(
             })
         })
         .take(FIND_LIMIT)
-        .collect()
+        .collect();
+    PageFound { matches, total }
 }
 
 fn attribute(text: &str) -> String {
@@ -504,6 +590,7 @@ mod tests {
             handles.get("e5"),
             Some(&ElementRef {
                 backend_node_id: 7,
+                frame: None,
                 origin: "https://shop.example".to_owned(),
                 role: "button".to_owned(),
                 name: "Оплатить \"сейчас\"".to_owned(),
@@ -550,7 +637,8 @@ mod tests {
             &mut handles,
             "адрес",
             None,
-        );
+        )
+        .matches;
         let names: Vec<(&str, &str)> = found
             .iter()
             .map(|element| (element.role.as_str(), element.name.as_str()))
@@ -568,7 +656,8 @@ mod tests {
             &mut handles,
             "",
             Some("button"),
-        );
+        )
+        .matches;
         assert_eq!(buttons.len(), 1);
         assert_eq!(
             handles
@@ -584,6 +673,7 @@ mod tests {
                 "нет такого",
                 None
             )
+            .matches
             .is_empty()
         );
     }
@@ -618,6 +708,90 @@ mod tests {
         assert!(page.text.lines().count() <= OUTLINE_LINES);
         assert!(page.text.chars().count() <= OUTLINE_CHARS + NAME_CHARS * 2);
         assert_eq!(page.elements, u64::try_from(handles.len()).expect("small"));
+
+        let next = page.next_line.expect("a continuation line");
+        assert_eq!(next, page.text.lines().count());
+        let rest = outline_from(&nodes, Some(("https://a.example", &mut handles)), next);
+        assert!(!rest.truncated);
+        assert_eq!(rest.next_line, None);
+        assert_eq!(
+            page.text.lines().count() + rest.text.lines().count(),
+            nodes.len()
+        );
+        let found = find(
+            &nodes,
+            "https://a.example",
+            &mut handles,
+            "",
+            Some("button"),
+        );
+        assert_eq!(found.matches.len(), FIND_LIMIT);
+        assert_eq!(found.total, OUTLINE_LINES + 10);
+    }
+
+    #[test]
+    fn prose_keeps_far_more_text_than_a_control_name() {
+        let prose = "слово ".repeat(200);
+        let node = |role: &str| AxNode {
+            role: Some(AxValue {
+                value: Some(json!(role)),
+            }),
+            name: Some(AxValue {
+                value: Some(json!(prose)),
+            }),
+            ..AxNode::default()
+        };
+        assert_eq!(node("StaticText").name(), prose.trim());
+        assert!(node("button").name().ends_with('…'));
+    }
+
+    #[test]
+    fn a_child_frame_is_read_in_place_and_its_handles_remember_the_frame() {
+        let main: Vec<AxNode> = serde_json::from_value(json!([
+            { "nodeId": "1", "role": { "value": "RootWebArea" }, "name": { "value": "Сайт" },
+              "childIds": ["2"], "backendDOMNodeId": 1 },
+            { "nodeId": "2", "parentId": "1", "role": { "value": "Iframe" },
+              "name": { "value": "Форма" }, "backendDOMNodeId": 20 }
+        ]))
+        .expect("main nodes");
+        let inner = |id: i64, label: &str| -> Vec<AxNode> {
+            serde_json::from_value(json!([
+                { "nodeId": "1", "role": { "value": "RootWebArea" }, "name": { "value": label },
+                  "childIds": ["2"], "backendDOMNodeId": id },
+                { "nodeId": "2", "parentId": "1", "role": { "value": "button" },
+                  "name": { "value": "Далее" }, "backendDOMNodeId": id + 1 }
+            ]))
+            .expect("frame nodes")
+        };
+        let merged = merge_frames(
+            main,
+            vec![
+                FrameNodes {
+                    frame: "CHILD".to_owned(),
+                    parent: None,
+                    owner: Some(20),
+                    nodes: inner(30, "Внутри"),
+                },
+                FrameNodes {
+                    frame: "LOST".to_owned(),
+                    parent: None,
+                    owner: Some(99),
+                    nodes: inner(40, "Потерян"),
+                },
+            ],
+        );
+        let mut handles = Handles::default();
+        let page = outline(&merged, Some(("https://shop.example", &mut handles)));
+        assert_eq!(
+            page.text,
+            "- RootWebArea \"Сайт\"\n\
+             \x20 - Iframe \"Форма\"\n\
+             \x20   - RootWebArea \"Внутри\"\n\
+             \x20     - button \"Далее\" [e1]\n"
+        );
+        let element = handles.get("e1").expect("a handle");
+        assert_eq!(element.frame.as_deref(), Some("CHILD"));
+        assert_eq!(element.backend_node_id, 31);
     }
 
     #[test]

@@ -10,7 +10,7 @@ use zvs_contract::{
     RunId,
 };
 
-use super::capability::BrowserCapability;
+use super::capability::{BROWSER_READ_PAGE, BrowserCapability};
 use super::grants::BrowserGrants;
 use crate::kernel::types::cancelled;
 use crate::kernel::{RunObserver, Subscription};
@@ -151,6 +151,7 @@ struct State {
     task: Option<String>,
     steps: u64,
     window: VecDeque<i64>,
+    observing: bool,
     target: Option<String>,
     approval: Option<BrowserAgentApproval>,
     actions: VecDeque<BrowserAgentAction>,
@@ -200,6 +201,14 @@ struct Inner {
 
 #[derive(Clone)]
 pub struct BrowserAgent(Arc<Inner>);
+
+pub struct Observing(BrowserAgent);
+
+impl Drop for Observing {
+    fn drop(&mut self) {
+        lock(&self.0.0.state).observing = false;
+    }
+}
 
 impl BrowserAgent {
     pub fn new(clock: SharedClock) -> Self {
@@ -339,6 +348,11 @@ impl BrowserAgent {
         self.changed(AgentChange::Updated);
     }
 
+    pub fn observing(&self) -> Observing {
+        lock(&self.0.state).observing = true;
+        Observing(self.clone())
+    }
+
     pub async fn begin(
         &self,
         run_id: &str,
@@ -368,7 +382,9 @@ impl BrowserAgent {
                         state.prune(now);
                         let id = state.next;
                         state.next += 1;
-                        if u64::try_from(state.window.len()).unwrap_or(u64::MAX) >= limit {
+                        let counted = !(state.observing && tool == BROWSER_READ_PAGE);
+                        if counted && u64::try_from(state.window.len()).unwrap_or(u64::MAX) >= limit
+                        {
                             state.status = BrowserAgentStatus::Paused;
                             state.push(BrowserAgentAction {
                                 id,
@@ -382,7 +398,9 @@ impl BrowserAgent {
                             });
                             Some(None)
                         } else {
-                            state.window.push_back(now);
+                            if counted {
+                                state.window.push_back(now);
+                            }
                             state.steps += 1;
                             state.target = Some(target.clone());
                             state.push(BrowserAgentAction {

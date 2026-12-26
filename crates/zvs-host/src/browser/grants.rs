@@ -41,7 +41,9 @@ pub const fn site_action(capability: BrowserCapability) -> BrowserSiteAction {
         | BrowserCapability::ReadPage
         | BrowserCapability::Screenshot => BrowserSiteAction::Browse,
         BrowserCapability::Click => BrowserSiteAction::Click,
-        BrowserCapability::Type => BrowserSiteAction::Type,
+        BrowserCapability::Type | BrowserCapability::Key | BrowserCapability::Select => {
+            BrowserSiteAction::Type
+        }
         BrowserCapability::Submit => BrowserSiteAction::Submit,
         BrowserCapability::Download => BrowserSiteAction::Download,
     }

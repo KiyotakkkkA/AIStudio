@@ -18,15 +18,15 @@ policy, the approvals, the session state shown in the overlay, and the kernel to
 
 ## Tools
 
-| Tool                      | Does                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| `computer.screenshot`     | Captures a display; coordinates in later calls are pixels of this image                     |
-| `computer.act`            | 1–12 actions (`ACTIONS_MAX`): click, move, scroll, drag, type, key, wait; then a screenshot |
-| `computer.zoom`           | A region at full resolution                                                                 |
-| `computer.inspect`        | UI Automation elements of the foreground window, with refs like `e12` usable in `act`       |
-| `computer.apps`           | Open windows, displays, granted apps                                                        |
-| `computer.open_app`       | Start or focus a granted app                                                                |
-| `computer.request_access` | Ask the user to grant apps for this conversation                                            |
+| Tool                      | Does                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `computer.screenshot`     | Captures a display; coordinates in later calls are pixels of this image                                        |
+| `computer.act`            | 1–12 actions (`ACTIONS_MAX`): click, move, scroll, drag, invoke, set_value, type, key, wait; then a screenshot |
+| `computer.zoom`           | A region at full resolution                                                                                    |
+| `computer.inspect`        | UI Automation elements of the foreground window and its popups, with refs like `e12` for `act`                 |
+| `computer.apps`           | Open windows, displays, granted apps                                                                           |
+| `computer.open_app`       | Start or focus a granted app                                                                                   |
+| `computer.request_access` | Ask the user to grant apps for this conversation                                                               |
 
 ## Pipeline: `computer.act`
 
@@ -43,7 +43,9 @@ policy, the approvals, the session state shown in the overlay, and the kernel to
    every time. Sensitive input into a terminal window (`TERMINAL_APPS`) is the `Process` family
    and is never allowed by rules or the judge: it asks in every mode but `no-restrictions`.
 5. **Act.** The sidecar performs the actions (password fields are refused on its side, text
-   is capped at `TEXT_MAX`) and returns a screenshot; each action is shown in the overlay as
+   is capped at `TEXT_MAX`), waits until the screen stops changing (`SETTLE_SECONDS`) and the
+   host takes a screenshot. If an action is refused after others were done, the result reports
+   the progress and the reason; a refusal before any progress fails the call; each action is shown in the overlay as
    running, waiting or done.
 
 ## Policy (`policy.rs`)
@@ -58,7 +60,7 @@ policy, the approvals, the session state shown in the overlay, and the kernel to
   Settings, Control Panel, `msiexec`, `rundll32`, Visual Studio.
 - **`sensitive_keys`**: any combo with the Windows key; Ctrl+Alt+Delete/End; Ctrl+Shift+Esc.
   Key names are compared case-insensitively with whitespace removed; `valid_combo` allows at
-  most five keys of at most 16 characters.
+  most five keys, each a single character, F1–F24 or one of `KEY_NAMES`.
 
 ## Session state (`agent.rs`, `progress.rs`)
 
@@ -67,7 +69,7 @@ cannot start while one is active. Host events for that run are absorbed into a f
 calls and approvals (`progress::absorb`). The overlay status is derived, not stored
 (`derived_status`): `Idle` and `Stopping` pass through; otherwise `Awaiting` if any approval,
 question or action is waiting, `Working` if anything runs, else `Starting`. The user can stop
-from the overlay or with Shift+Esc (see the shell's `platform/README.md`); stop cancels the
+from the overlay or with LShift+Esc (see the shell's `platform/README.md`); stop cancels the
 run and closes the sidecar session.
 
 ## Sidecar protocol (`sidecar.rs`)

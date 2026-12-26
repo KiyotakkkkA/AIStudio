@@ -8,6 +8,8 @@ pub const BROWSER_READ_PAGE: &str = "browser.read_page";
 pub const BROWSER_SCREENSHOT: &str = "browser.screenshot";
 pub const BROWSER_CLICK: &str = "browser.click";
 pub const BROWSER_TYPE: &str = "browser.type";
+pub const BROWSER_KEY: &str = "browser.key";
+pub const BROWSER_SELECT: &str = "browser.select";
 pub const BROWSER_SUBMIT: &str = "browser.submit";
 pub const BROWSER_DOWNLOAD: &str = "browser.download";
 
@@ -19,6 +21,8 @@ pub enum BrowserCapability {
     Screenshot,
     Click,
     Type,
+    Key,
+    Select,
     Submit,
     Download,
 }
@@ -31,13 +35,15 @@ pub enum BrowserTier {
 }
 
 impl BrowserCapability {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Navigate,
         Self::Tabs,
         Self::ReadPage,
         Self::Screenshot,
         Self::Click,
         Self::Type,
+        Self::Key,
+        Self::Select,
         Self::Submit,
         Self::Download,
     ];
@@ -50,6 +56,8 @@ impl BrowserCapability {
             Self::Screenshot => BROWSER_SCREENSHOT,
             Self::Click => BROWSER_CLICK,
             Self::Type => BROWSER_TYPE,
+            Self::Key => BROWSER_KEY,
+            Self::Select => BROWSER_SELECT,
             Self::Submit => BROWSER_SUBMIT,
             Self::Download => BROWSER_DOWNLOAD,
         }
@@ -64,7 +72,7 @@ impl BrowserCapability {
     pub const fn tier(self) -> BrowserTier {
         match self {
             Self::Navigate | Self::Tabs | Self::ReadPage | Self::Screenshot => BrowserTier::Auto,
-            Self::Click | Self::Type => BrowserTier::PerSite,
+            Self::Click | Self::Type | Self::Key | Self::Select => BrowserTier::PerSite,
             Self::Submit | Self::Download => BrowserTier::AlwaysAsk,
         }
     }
@@ -125,6 +133,8 @@ mod tests {
                 ("browser.screenshot", BrowserTier::Auto),
                 ("browser.click", BrowserTier::PerSite),
                 ("browser.type", BrowserTier::PerSite),
+                ("browser.key", BrowserTier::PerSite),
+                ("browser.select", BrowserTier::PerSite),
                 ("browser.submit", BrowserTier::AlwaysAsk),
                 ("browser.download", BrowserTier::AlwaysAsk),
             ]

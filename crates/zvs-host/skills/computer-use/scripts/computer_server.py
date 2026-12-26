@@ -6,6 +6,7 @@ import base64
 import io
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -15,7 +16,7 @@ import _win
 _win.enable_dpi_awareness()
 
 import mss
-from PIL import Image
+from PIL import Image, ImageChops
 
 import _icons
 import _uia
@@ -26,7 +27,17 @@ SHOT_HEIGHT = 800
 JPEG_QUALITY = 80
 POINTER_ACTIONS = {"click", "scroll", "drag", "move"}
 KEYBOARD_ACTIONS = {"type", "key"}
+ELEMENT_ACTIONS = {"invoke", "set_value"}
 LAUNCH_SECONDS = 15.0
+MATCH_SECONDS = 2.0
+TEXT_CHUNK = 200
+FOCUS_DELAY = 0.08
+SETTLE_FIRST = 0.3
+SETTLE_STEP = 0.15
+SETTLE_SIZE = (160, 100)
+SETTLE_LEVEL = 16
+SETTLE_PIXELS = 40
+PASSWORD_KEYS = {("enter",), ("return",), ("tab",), ("shift", "tab"), ("escape",), ("esc",)}
 
 
 class Refused(Exception):
@@ -41,12 +52,24 @@ def fit(width: int, height: int, max_width: int, max_height: int) -> tuple[int, 
     return max(1, round(width * ratio)), max(1, round(height * ratio))
 
 
+def text_pieces(text: str) -> list:
+    pieces = []
+    for part in re.split(r"([\n\t])", text.replace("\r", "")):
+        pieces.extend(part[start : start + TEXT_CHUNK] for start in range(0, len(part), TEXT_CHUNK))
+    return pieces
+
+
+def combo_names(combo: str) -> tuple:
+    return tuple(part.lower() for part in combo.replace(" ", "").split("+") if part)
+
+
 class Desktop:
     def __init__(self):
         self.capture = mss.MSS()
         self.index = self.primary_index()
         self.refs = {}
         self.next_ref = 1
+        self.typed = 0
 
     def monitors(self) -> list:
         return self.capture.monitors[1:]
@@ -103,15 +126,26 @@ class Desktop:
             and rect.top < display["top"] + display["height"]
         )
 
+    def element(self, ref: str) -> tuple:
+        entry = self.refs.get(ref)
+        if entry is None:
+            raise Refused("bad_ref", f"unknown element reference {ref}; call inspect again")
+        base, hwnd, control, role, name = entry
+        if _win.foreground_window() not in (base, hwnd):
+            raise Refused("bad_ref", f"the window of element {ref} is no longer in front; call inspect again")
+        now = _uia.live(control)
+        if now is None or now["role"] != role or now["name"] != name:
+            raise Refused("bad_ref", f"element {ref} has changed or is gone; call inspect again")
+        return hwnd, control, now
+
     def point(self, target: dict) -> tuple[int, int]:
         ref = target.get("ref")
         if ref:
-            element = self.refs.get(ref)
-            if element is None:
-                raise Refused("bad_ref", f"unknown element reference {ref}; call inspect again")
-            hwnd, center = element
-            if _win.foreground_window() != hwnd or _win.window_at(*center) != hwnd:
-                raise Refused("bad_ref", f"element {ref} is no longer in front; call inspect again")
+            hwnd, _, now = self.element(ref)
+            left, top, right, bottom = now["rect"]
+            center = ((left + right) // 2, (top + bottom) // 2)
+            if _win.window_at(*center) != hwnd:
+                raise Refused("bad_ref", f"element {ref} is covered by another window; call inspect again")
             return center
         return self.physical(target["x"], target["y"])
 
@@ -216,14 +250,21 @@ class Desktop:
                     targets.append({"kind": "pointer", "window": window, "end": self.target_at(*end)})
                 else:
                     window = self.target_at(*self.point(action["target"]))
-                    targets.append({"kind": "pointer", "window": window})
+                    targets.append({"kind": "pointer", "window": window, **self.named(action)})
                 if kind == "click" or kind == "drag":
                     predicted = window
+            elif kind in ELEMENT_ACTIONS:
+                window = _win.describe(self.element(action["target"]["ref"])[0])
+                targets.append({"kind": "element", "window": window, **self.named(action)})
             elif kind in KEYBOARD_ACTIONS:
                 targets.append({"kind": "keyboard", "window": predicted})
             else:
                 targets.append({"kind": "none"})
         return {"targets": targets}
+
+    def named(self, action: dict) -> dict:
+        entry = self.refs.get(action["target"].get("ref"))
+        return {"name": entry[4]} if entry else {}
 
     def check(self, window: dict, params: dict) -> None:
         if window["pid"] in params.get("deniedPids", []):
@@ -237,14 +278,84 @@ class Desktop:
             try:
                 done.append(self.perform(action, params))
             except Refused as refused:
-                return {"done": done, "failed": index, "error": refused.code, "message": str(refused), "window": refused.details}
+                return {
+                    "done": done,
+                    "failed": index,
+                    "error": refused.code,
+                    "message": str(refused),
+                    "window": refused.details,
+                    "typed": self.typed,
+                }
             except (OSError, ValueError, KeyError) as error:
-                return {"done": done, "failed": index, "error": "failed", "message": str(error), "window": {}}
-        time.sleep(float(params.get("settle", 0.5)))
+                return {"done": done, "failed": index, "error": "failed", "message": str(error), "window": {}, "typed": self.typed}
+        self.settle(float(params.get("settle", 2.0)))
         return {"done": done}
+
+    def glance(self):
+        return self.grab(self.monitors()[self.index]).resize(SETTLE_SIZE).convert("L")
+
+    def settle(self, limit: float) -> None:
+        deadline = time.monotonic() + limit
+        time.sleep(min(SETTLE_FIRST, limit))
+        before = self.glance()
+        while time.monotonic() < deadline:
+            time.sleep(SETTLE_STEP)
+            after = self.glance()
+            changed = sum(ImageChops.difference(before, after).histogram()[SETTLE_LEVEL:])
+            if changed <= SETTLE_PIXELS:
+                return
+            before = after
+
+    def keyboard(self, params: dict, secret: bool) -> None:
+        window = _win.describe(_win.foreground_window())
+        self.check(window, params)
+        if secret:
+            return
+        state = _uia.focused_password()
+        if state is None:
+            raise Refused("focus_unknown", "the focused field could not be identified", window)
+        if state:
+            raise Refused("password", "the focused field is a password field", window)
+
+    def type_text(self, text: str, params: dict) -> None:
+        for piece in text_pieces(text):
+            separator = piece in "\n\t"
+            try:
+                self.keyboard(params, separator)
+            except Refused as refused:
+                if not self.typed:
+                    raise
+                raise Refused(
+                    refused.code, f"{refused}; stopped after {self.typed} characters", refused.details
+                ) from None
+            _win.type_text(piece)
+            self.typed += len(piece)
+            if separator:
+                time.sleep(FOCUS_DELAY)
+
+    def operate(self, action: dict, params: dict) -> None:
+        ref = action["target"]["ref"]
+        hwnd, control, _ = self.element(ref)
+        window = _win.describe(hwnd)
+        self.check(window, params)
+        if not _uia.enabled(control):
+            raise Refused("disabled", f"element {ref} is disabled", window)
+        if action["type"] == "invoke":
+            if not _uia.invoke(control):
+                raise Refused("unsupported", f"element {ref} cannot be invoked; click it instead", window)
+            return
+        secret = _uia.is_password(control)
+        if secret is None:
+            raise Refused("focus_unknown", f"element {ref} could not be identified", window)
+        if secret:
+            raise Refused("password", f"element {ref} is a password field", window)
+        problem = _uia.set_value(control, action["text"])
+        if problem:
+            raise Refused(problem, f"the value of element {ref} cannot be set", window)
 
     def perform(self, action: dict, params: dict) -> dict:
         kind = action["type"]
+        self.typed = 0
         if kind == "wait":
             time.sleep(min(int(action["ms"]), 10_000) / 1000)
             return {"type": kind}
@@ -286,14 +397,19 @@ class Desktop:
                 _win.button_up(button)
             return {"type": kind}
         if kind in KEYBOARD_ACTIONS:
-            window = _win.describe(_win.foreground_window())
-            self.check(window, params)
             if kind == "type":
-                if _uia.focused_password():
-                    raise Refused("password", "the focused field is a password field", window)
-                _win.type_text(action["text"])
+                self.type_text(action["text"], params)
             else:
-                _win.press_combo(_win.parse_combo(action["keys"]))
+                try:
+                    keys = _win.parse_combo(action["keys"])
+                except ValueError as error:
+                    raise Refused("bad_key", str(error)) from None
+                self.keyboard(params, combo_names(action["keys"]) in PASSWORD_KEYS)
+                _win.press_combo(keys)
+                time.sleep(FOCUS_DELAY)
+            return {"type": kind}
+        if kind in ELEMENT_ACTIONS:
+            self.operate(action, params)
             return {"type": kind}
         raise Refused("bad_action", f"unknown action {kind}")
 
@@ -303,15 +419,22 @@ class Desktop:
             raise Refused("no_window", "there is no foreground window")
         window = _win.describe(hwnd)
         self.check(window, params)
-        elements, truncated = _uia.walk(int(hwnd), self.on_display, params.get("query", ""), params.get("role", ""))
+        base = int(hwnd)
+        elements, truncated = _uia.walk(
+            [*_win.popups_of(base), base], self.on_display, params.get("query", ""), params.get("role", "")
+        )
         self.refs = {}
         listed = []
         for element in elements:
             left, top, right, bottom = element.pop("rect")
+            owner = element.pop("hwnd")
+            control = element.pop("control")
             ref = f"e{self.next_ref}"
             self.next_ref += 1
             center = ((left + right) // 2, (top + bottom) // 2)
-            self.refs[ref] = (int(hwnd), center)
+            self.refs[ref] = (base, owner, control, element["role"], element["name"])
+            if owner != base:
+                element["states"] = [*element["states"], "popup"]
             x, y = self.logical(*center)
             x1, y1 = self.logical(left, top)
             x2, y2 = self.logical(right, bottom)
@@ -320,24 +443,32 @@ class Desktop:
 
     def launch(self, params: dict) -> dict:
         exe = params["exe"]
+        title = str(params.get("title") or "").strip().lower()
         before = set(int(hwnd) for hwnd in _win.top_windows())
         running = [hwnd for hwnd in _win.top_windows() if _win.describe(hwnd)["exe"] == exe]
         if running and not params.get("newWindow"):
-            _win.focus_window(running[0])
-            return {"window": _win.describe(running[0]), "launched": False}
+            named = [hwnd for hwnd in running if title in _win.window_title(hwnd).lower()]
+            if not named:
+                raise Refused("no_match", f"no window of {exe} has this title", {"exe": exe})
+            return self.opened(named[0], False)
         if not _win.shell_open(params.get("target") or exe):
-            raise Refused("launch_failed", f"Windows could not start {exe}")
+            raise Refused("launch_failed", f"Windows could not start {exe}", {"exe": exe})
         deadline = time.monotonic() + LAUNCH_SECONDS
+        fallback = None
         while time.monotonic() < deadline:
             time.sleep(0.3)
             fresh = [hwnd for hwnd in _win.top_windows() if int(hwnd) not in before]
             matching = [hwnd for hwnd in fresh if _win.describe(hwnd)["exe"] == exe]
-            chosen = matching or fresh
-            if chosen:
+            if fresh and fallback is None:
+                fallback = time.monotonic() + MATCH_SECONDS
+            if matching or (fresh and time.monotonic() >= fallback):
                 time.sleep(0.4)
-                _win.focus_window(chosen[0])
-                return {"window": _win.describe(chosen[0]), "launched": True}
-        raise Refused("launch_timeout", f"{exe} started but showed no window")
+                return self.opened((matching or fresh)[0], True)
+        raise Refused("launch_timeout", f"{exe} started but showed no window", {"exe": exe})
+
+    def opened(self, hwnd, launched: bool) -> dict:
+        focused = _win.focus_window(hwnd)
+        return {"window": _win.describe(hwnd), "launched": launched, "focused": bool(focused)}
 
     def resolve(self, params: dict) -> dict:
         return {"apps": _icons.resolve(params.get("apps", []))}

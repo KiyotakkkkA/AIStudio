@@ -19,6 +19,10 @@ struct Page {
     facts_after_focus: Option<Value>,
     focused_once: bool,
     stale: HashSet<i64>,
+    frames: Vec<Value>,
+    selected: &'static str,
+    history: (usize, Vec<Value>),
+    dialog_on_press: bool,
 }
 
 fn facts() -> HashMap<i64, Value> {
@@ -122,6 +126,10 @@ fn fixture() -> Fixture {
         facts_after_focus: None,
         focused_once: false,
         stale: HashSet::new(),
+        frames: Vec::new(),
+        selected: "done",
+        history: (0, Vec::new()),
+        dialog_on_press: false,
     }));
     let facts = facts();
     let state = Arc::clone(&page);
@@ -129,6 +137,37 @@ fn fixture() -> Fixture {
     fake.handle(move |method, params| {
         let mut page = lock(&state);
         let reply = match method {
+            "Page.getNavigationHistory" if !page.history.1.is_empty() => json!({
+                "currentIndex": page.history.0,
+                "entries": page.history.1,
+            }),
+            "Page.navigateToHistoryEntry" => {
+                page.history.0 = page
+                    .history
+                    .1
+                    .iter()
+                    .position(|entry| entry["id"] == params["entryId"])
+                    .expect("a known entry");
+                json!({})
+            }
+            "Input.dispatchMouseEvent"
+                if page.dialog_on_press && params["type"] == "mousePressed" =>
+            {
+                if let Some(fake) = events.upgrade() {
+                    fake.emit(
+                        "Page.javascriptDialogOpening",
+                        &json!({ "type": "confirm", "message": "?" }),
+                    );
+                }
+                return None;
+            }
+            "DOM.getFrameOwner" => json!({ "backendNodeId": 2 }),
+            "Accessibility.getFullAXTree" if params["frameId"].is_string() => json!({ "nodes": [
+                { "nodeId": "1", "role": { "value": "RootWebArea" }, "name": { "value": "Рамка" },
+                  "childIds": ["2"], "backendDOMNodeId": 50 },
+                { "nodeId": "2", "parentId": "1", "role": { "value": "button" },
+                  "name": { "value": "Внутри рамки" }, "backendDOMNodeId": 15 }
+            ]}),
             "Page.getNavigationHistory" => json!({
                 "currentIndex": 0,
                 "entries": [{ "url": page.url, "title": "Агент: тестовая страница" }]
@@ -138,16 +177,28 @@ fn fixture() -> Fixture {
                 page.url = params["url"].as_str().unwrap_or_default().to_owned();
                 page.loader_id = "NAVIGATION".to_owned();
                 if let Some(fake) = events.upgrade() {
-                    fake.emit("Page.lifecycleEvent", &json!({ "name": "load", "frameId": "MAIN", "loaderId": "PREVIOUS" }));
-                    fake.emit("Page.lifecycleEvent", &json!({ "name": "load", "frameId": "CHILD", "loaderId": "NAVIGATION" }));
+                    fake.emit(
+                        "Page.lifecycleEvent",
+                        &json!({ "name": "load", "frameId": "MAIN", "loaderId": "PREVIOUS" }),
+                    );
+                    fake.emit(
+                        "Page.lifecycleEvent",
+                        &json!({ "name": "load", "frameId": "CHILD", "loaderId": "NAVIGATION" }),
+                    );
                     if page.finish_navigation {
-                        fake.emit("Page.lifecycleEvent", &json!({ "name": "load", "frameId": "MAIN", "loaderId": "NAVIGATION" }));
+                        fake.emit(
+                            "Page.lifecycleEvent",
+                            &json!({ "name": "load", "frameId": "MAIN", "loaderId": "NAVIGATION" }),
+                        );
                     }
                 }
                 json!({ "frameId": "MAIN", "loaderId": "NAVIGATION" })
             }
             "Page.setLifecycleEventsEnabled" => json!({}),
-            "Page.getFrameTree" => json!({ "frameTree": { "frame": { "id": "MAIN", "loaderId": page.loader_id, "url": page.url } } }),
+            "Page.getFrameTree" => json!({ "frameTree": {
+                "frame": { "id": "MAIN", "loaderId": page.loader_id, "url": page.url },
+                "childFrames": page.frames,
+            } }),
             "Page.createIsolatedWorld" => json!({ "executionContextId": 7 }),
             "DOM.resolveNode" => {
                 let id = params["backendNodeId"].as_i64().unwrap_or_default();
@@ -171,6 +222,8 @@ fn fixture() -> Fixture {
                 } else if declaration == FOCUSED {
                     page.focused_once = true;
                     json!(page.focused)
+                } else if declaration == SELECT {
+                    json!(page.selected)
                 } else if declaration == SUBMIT {
                     json!(node == 17 || node == 16 || node == 10)
                 } else if declaration == *PRESENCE || declaration == LOADED {
@@ -267,7 +320,7 @@ impl Fixture {
                 .as_str()
                 .expect("a declaration");
             assert!(
-                [FACTS, HIT, FOCUSED, SUBMIT].contains(&declaration),
+                [FACTS, HIT, FOCUSED, SELECT, SUBMIT].contains(&declaration),
                 "{declaration}"
             );
             assert!(params["objectId"].is_string());
@@ -306,7 +359,11 @@ async fn navigation_refuses_blocked_schemes_before_touching_the_page() {
     assert_eq!(fixture.params("Page.navigate"), [json!({ "url": PAGE })]);
     assert_eq!(
         fixture.fake.listens.lock().expect("lock").as_slice(),
-        ["Page.lifecycleEvent"]
+        [
+            "Page.javascriptDialogOpening",
+            "Page.javascriptDialogClosed",
+            "Page.lifecycleEvent"
+        ]
     );
 }
 
@@ -314,8 +371,8 @@ async fn navigation_refuses_blocked_schemes_before_touching_the_page() {
 async fn domains_are_enabled_once_on_the_first_action_and_disabled_at_the_end() {
     let fixture = fixture();
     assert!(fixture.fake.methods().is_empty());
-    fixture.session.read_page().await.expect("reads");
-    fixture.session.read_page().await.expect("reads again");
+    fixture.session.read_page(0).await.expect("reads");
+    fixture.session.read_page(0).await.expect("reads again");
     fixture.session.screenshot().await.expect("captures");
     for domain in DOMAINS {
         assert_eq!(fixture.count(&format!("{domain}.enable")), 1, "{domain}");
@@ -340,7 +397,7 @@ async fn domains_are_enabled_once_on_the_first_action_and_disabled_at_the_end() 
     assert!(fixture.session.target("e1", None).is_none());
     fixture
         .session
-        .read_page()
+        .read_page(0)
         .await
         .expect("reads after the end");
     assert_eq!(fixture.count("Page.enable"), 2);
@@ -349,7 +406,7 @@ async fn domains_are_enabled_once_on_the_first_action_and_disabled_at_the_end() 
 #[tokio::test]
 async fn reading_returns_the_accessibility_tree_with_site_scoped_handles() {
     let fixture = fixture();
-    let snapshot = fixture.session.read_page().await.expect("reads");
+    let snapshot = fixture.session.read_page(0).await.expect("reads");
     assert_eq!(snapshot.page.url, PAGE);
     assert!(
         snapshot
@@ -427,7 +484,7 @@ async fn scrolling_sends_one_bounded_wheel_event_to_the_pinned_document() {
 async fn a_blank_tab_yields_no_handles() {
     let fixture = fixture();
     lock(&fixture.page).url = "about:blank".to_owned();
-    let snapshot = fixture.session.read_page().await.expect("reads");
+    let snapshot = fixture.session.read_page(0).await.expect("reads");
     assert!(snapshot.text.contains("- button \"Нажми меня\"\n"));
     assert!(!snapshot.text.contains("[e"));
     assert!(fixture.session.target("e1", None).is_none());
@@ -446,7 +503,11 @@ async fn a_blank_tab_yields_no_handles() {
 async fn a_click_presses_the_centre_of_the_element_it_was_given() {
     let fixture = fixture();
     let button = fixture.handle("Нажми меня").await;
-    fixture.session.click(&button).await.expect("clicks");
+    fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect("clicks");
     let mouse = fixture.params("Input.dispatchMouseEvent");
     let kinds: Vec<&str> = mouse
         .iter()
@@ -477,7 +538,11 @@ async fn a_click_presses_the_centre_of_the_element_it_was_given() {
 async fn the_agent_presence_is_absent_until_the_workspace_asks_for_it() {
     let fixture = fixture();
     let button = fixture.handle("Нажми меня").await;
-    fixture.session.click(&button).await.expect("clicks");
+    fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect("clicks");
     fixture.session.screenshot().await.expect("captures");
     assert_eq!(fixture.count("Page.addScriptToEvaluateOnNewDocument"), 0);
     assert_eq!(
@@ -497,7 +562,11 @@ async fn the_presence_follows_every_document_glides_to_clicks_and_stays_out_of_s
     assert_eq!(added[0]["source"], json!(presence_source()));
 
     let button = fixture.handle("Нажми меня").await;
-    fixture.session.click(&button).await.expect("clicks");
+    fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect("clicks");
     fixture.session.screenshot().await.expect("captures");
     assert_eq!(
         fixture.presence_ops(),
@@ -537,17 +606,29 @@ async fn the_presence_follows_every_document_glides_to_clicks_and_stays_out_of_s
 async fn a_click_never_submits_a_form() {
     let fixture = fixture();
     let submit = fixture.handle("Отправить").await;
-    let error = fixture.session.click(&submit).await.expect_err("refused");
+    let error = fixture
+        .session
+        .click(&submit, ClickGesture::Click)
+        .await
+        .expect_err("refused");
     assert_eq!(error.message, SUBMITS_FORM);
     assert_eq!(error.code, zvs_contract::AppErrorCode::PermissionDenied);
 
     let button = fixture.handle("Нажми меня").await;
     lock(&fixture.page).hit = json!({ "inside": true, "submits": true });
-    let error = fixture.session.click(&button).await.expect_err("refused");
+    let error = fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect_err("refused");
     assert_eq!(error.message, SUBMITS_FORM);
 
     lock(&fixture.page).hit = json!({ "inside": false, "submits": false });
-    let error = fixture.session.click(&button).await.expect_err("refused");
+    let error = fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect_err("refused");
     assert_eq!(error.message, OBSCURED);
 
     assert_eq!(fixture.count("Input.dispatchMouseEvent"), 0);
@@ -653,9 +734,13 @@ async fn typing_stops_when_focus_moves_or_the_target_is_not_a_field() {
 async fn submit_requests_the_form_and_refuses_elements_outside_one() {
     let fixture = fixture();
     let form = fixture.handle("Заказ").await;
-    fixture.session.submit(&form).await.expect("submits");
+    fixture.session.submit(&form, false).await.expect("submits");
     let button = fixture.handle("Нажми меня").await;
-    let error = fixture.session.submit(&button).await.expect_err("refused");
+    let error = fixture
+        .session
+        .submit(&button, false)
+        .await
+        .expect_err("refused");
     assert_eq!(error.message, NO_FORM);
     assert_eq!(fixture.count("Input.dispatchMouseEvent"), 0);
     fixture.only_the_audited_functions_ran();
@@ -702,7 +787,7 @@ async fn handles_go_stale_when_the_page_changes() {
     assert_eq!(
         fixture
             .session
-            .click("e999")
+            .click("e999", ClickGesture::Click)
             .await
             .expect_err("unknown")
             .message,
@@ -712,7 +797,7 @@ async fn handles_go_stale_when_the_page_changes() {
     assert_eq!(
         fixture
             .session
-            .click(&button)
+            .click(&button, ClickGesture::Click)
             .await
             .expect_err("stale")
             .message,
@@ -720,7 +805,11 @@ async fn handles_go_stale_when_the_page_changes() {
     );
     lock(&fixture.page).stale.clear();
     fixture.session.navigate(PAGE).await.expect("navigates");
-    let error = fixture.session.click(&button).await.expect_err("stale");
+    let error = fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect_err("stale");
     assert_eq!(error.message, STALE_HANDLE);
     assert_eq!(error.code, zvs_contract::AppErrorCode::Conflict);
     assert_eq!(fixture.count("Input.dispatchMouseEvent"), 0);
@@ -987,4 +1076,209 @@ fn downloads_the_agent_did_not_ask_for_are_refused_while_it_acts() {
         "blob:https://files.example/0f3a",
         &mut destination
     ));
+}
+
+#[tokio::test]
+async fn a_same_page_address_change_keeps_the_handles() {
+    let fixture = fixture();
+    let button = fixture.handle("Нажми меня").await;
+    lock(&fixture.page).url = format!("{SITE}/agent.html?step=2");
+    fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect("the node is still there");
+    assert_eq!(fixture.handle("Нажми меня").await, button);
+}
+
+#[tokio::test]
+async fn same_site_frames_are_read_and_acted_on_in_their_own_world() {
+    let fixture = fixture();
+    lock(&fixture.page).frames = vec![
+        json!({ "frame": { "id": "INNER", "loaderId": "L1", "url": format!("{SITE}/inner.html") } }),
+        json!({ "frame": { "id": "ADS", "loaderId": "L2", "url": "https://ads.example/" } }),
+    ];
+    let snapshot = fixture.session.read_page(0).await.expect("reads");
+    assert!(
+        snapshot
+            .text
+            .contains("    - RootWebArea \"Рамка\"\n      - button \"Внутри рамки\" [e")
+    );
+    assert_eq!(
+        fixture.params("DOM.getFrameOwner"),
+        [json!({ "frameId": "INNER" })]
+    );
+    let button = fixture.handle("Внутри рамки").await;
+    fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect("clicks");
+    let worlds = fixture.params("Page.createIsolatedWorld");
+    assert_eq!(worlds.last().expect("a world")["frameId"], json!("INNER"));
+}
+
+#[tokio::test]
+async fn hover_only_moves_and_a_double_click_presses_twice() {
+    let fixture = fixture();
+    let submit = fixture.handle("Отправить").await;
+    fixture
+        .session
+        .click(&submit, ClickGesture::Hover)
+        .await
+        .expect("hovers");
+    let kinds = |fixture: &Fixture| -> Vec<(String, i64)> {
+        fixture
+            .params("Input.dispatchMouseEvent")
+            .iter()
+            .map(|event| {
+                (
+                    event["type"].as_str().unwrap_or_default().to_owned(),
+                    event["clickCount"].as_i64().unwrap_or_default(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(kinds(&fixture), [("mouseMoved".to_owned(), 0)]);
+    let button = fixture.handle("Нажми меня").await;
+    fixture
+        .session
+        .click(&button, ClickGesture::Double)
+        .await
+        .expect("double clicks");
+    assert_eq!(
+        kinds(&fixture)[2..],
+        [
+            ("mousePressed".to_owned(), 1),
+            ("mouseReleased".to_owned(), 1),
+            ("mousePressed".to_owned(), 2),
+            ("mouseReleased".to_owned(), 2),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn keys_go_to_the_focused_element_and_never_to_a_secret_or_a_submit_button() {
+    let fixture = fixture();
+    let name = fixture.handle("Имя").await;
+    fixture
+        .session
+        .press_key(&name, PageKey::ArrowDown, 2)
+        .await
+        .expect("presses");
+    let keys = fixture.params("Input.dispatchKeyEvent");
+    assert_eq!(keys.len(), 4);
+    assert_eq!(keys[0]["key"], json!("ArrowDown"));
+    assert_eq!(keys[0]["windowsVirtualKeyCode"], json!(40));
+
+    for field in ["Пароль", "Номер карты"] {
+        let handle = fixture.handle(field).await;
+        assert!(
+            fixture
+                .session
+                .press_key(&handle, PageKey::Delete, 1)
+                .await
+                .is_err()
+        );
+        assert!(fixture.session.submit(&handle, true).await.is_err());
+        assert!(
+            fixture
+                .session
+                .select(&handle, &["x".to_owned()])
+                .await
+                .is_err()
+        );
+    }
+    let submit = fixture.handle("Отправить").await;
+    let error = fixture
+        .session
+        .press_key(&submit, PageKey::Space, 1)
+        .await
+        .expect_err("refused");
+    assert_eq!(error.message, SUBMITS_FORM);
+    assert_eq!(fixture.count("Input.dispatchKeyEvent"), 4);
+
+    fixture.session.submit(&name, true).await.expect("enters");
+    let enter = &fixture.params("Input.dispatchKeyEvent")[4];
+    assert_eq!(
+        (enter["key"].clone(), enter["text"].clone()),
+        (json!("Enter"), json!("\r"))
+    );
+    fixture.only_the_audited_functions_ran();
+}
+
+#[tokio::test]
+async fn a_selection_reports_a_missing_option_and_a_wrong_element() {
+    let fixture = fixture();
+    let list = fixture.handle("Согласен").await;
+    let wanted = ["Москва".to_owned()];
+    fixture
+        .session
+        .select(&list, &wanted)
+        .await
+        .expect("selects");
+    for (state, message) in [("missing", NO_SUCH_OPTION), ("not-select", NOT_A_SELECT)] {
+        lock(&fixture.page).selected = state;
+        let error = fixture
+            .session
+            .select(&list, &wanted)
+            .await
+            .expect_err("refused");
+        assert_eq!(error.message, message);
+    }
+}
+
+#[tokio::test]
+async fn history_moves_only_to_the_entry_that_was_checked() {
+    let fixture = fixture();
+    lock(&fixture.page).history = (
+        1,
+        vec![
+            json!({ "id": 5, "url": format!("{SITE}/first"), "title": "Первая" }),
+            json!({ "id": 6, "url": PAGE, "title": "Вторая" }),
+        ],
+    );
+    assert_eq!(
+        fixture.session.neighbours().await.expect("reads"),
+        (Some(format!("{SITE}/first")), None)
+    );
+    let error = fixture
+        .session
+        .travel(HistoryStep::Back, "https://other.example/")
+        .await
+        .expect_err("refused");
+    assert_eq!(error.message, NO_HISTORY);
+    let page = fixture
+        .session
+        .travel(HistoryStep::Back, &format!("{SITE}/first"))
+        .await
+        .expect("goes back");
+    assert_eq!(page.title, "Первая");
+}
+
+#[tokio::test]
+async fn a_page_dialog_is_reported_at_once_and_left_to_the_user() {
+    let fixture = fixture();
+    let button = fixture.handle("Нажми меня").await;
+    lock(&fixture.page).dialog_on_press = true;
+    let started = std::time::Instant::now();
+    let error = fixture
+        .session
+        .click(&button, ClickGesture::Click)
+        .await
+        .expect_err("a dialog is open");
+    assert_eq!(error.message, DIALOG_OPEN);
+    assert!(started.elapsed() < Duration::from_secs(3));
+    assert_eq!(fixture.count("Page.handleJavaScriptDialog"), 0);
+}
+
+#[test]
+fn a_covered_centre_leaves_other_points_to_try() {
+    let points = candidates(&[vec![0.0, 0.0, 100.0, 0.0, 100.0, 40.0, 0.0, 40.0]]);
+    assert_eq!(points[0], (50.0, 20.0));
+    assert_eq!(
+        points[1..],
+        [(25.0, 10.0), (75.0, 10.0), (75.0, 30.0), (25.0, 30.0)]
+    );
+    assert!(candidates(&[vec![1.0]]).is_empty());
 }

@@ -6,16 +6,17 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use tokio_util::sync::CancellationToken;
 use zvs_contract::{AppError, BrowserDownloadState, BrowserPendingDownload};
 use zvs_host::browser::automation::{
-    AUTOMATION_FAILED, BLOCKED_ADDRESS, DOWNLOAD_FAILED, DOWNLOAD_NOT_STARTED, DownloadedFile,
-    ELEMENT_DISABLED, ElementTarget, FOCUS_MOVED, NAVIGATION_FAILED, NO_FORM, NOT_A_LINK,
-    NOT_EDITABLE, NOT_VISIBLE, OBSCURED, PageMatches, PageScreenshot, PageSnapshot, PageState,
-    STALE_HANDLE, SUBMITS_FORM, UNKNOWN_HANDLE, conflict, failed, refused,
+    AUTOMATION_FAILED, BLOCKED_ADDRESS, ClickGesture, DIALOG_OPEN, DOWNLOAD_FAILED,
+    DOWNLOAD_NOT_STARTED, DownloadedFile, ELEMENT_DISABLED, ElementTarget, FOCUS_MOVED,
+    HistoryStep, NAVIGATION_FAILED, NO_FORM, NO_HISTORY, NO_SUCH_OPTION, NOT_A_LINK, NOT_A_SELECT,
+    NOT_EDITABLE, NOT_FOCUSABLE, NOT_VISIBLE, OBSCURED, PageKey, PageMatches, PageScreenshot,
+    PageSnapshot, PageState, STALE_HANDLE, SUBMITS_FORM, UNKNOWN_HANDLE, conflict, failed, refused,
 };
-use zvs_host::browser::page::{self, AxNode, ElementRef, Handles};
+use zvs_host::browser::page::{self, AxNode, ElementRef, FrameNodes, Handles};
 use zvs_host::browser::{
     BrowserDownloads, BrowserSettings, DownloadRecord, FieldFacts, is_web_url, move_file,
     navigation_url, secret_field, site_origin, unique_path,
@@ -33,6 +34,10 @@ pub const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 pub const DOWNLOAD_START: Duration = Duration::from_secs(15);
 pub const DOWNLOAD_FINISH: Duration = Duration::from_secs(600);
 pub const SCREENSHOT_QUALITY: u8 = 70;
+pub const FRAMES_MAX: usize = 10;
+const SCROLL_SETTLE: Duration = Duration::from_millis(250);
+const DIALOG_OPENED: &str = "Page.javascriptDialogOpening";
+const DIALOG_CLOSED: &str = "Page.javascriptDialogClosed";
 
 pub static PRESENCE: LazyLock<&'static str> = LazyLock::new(|| {
     let source = include_str!("automation/presence.js").trim();
@@ -78,6 +83,13 @@ const FACTS: &str = r"function () {
 }";
 
 const HIT: &str = r"function (x, y) {
+  const up = (node) => node.parentNode || node.host || null;
+  const nearest = (node, names) => {
+    for (let at = node; at; at = up(at)) {
+      if (at.localName && names.includes(at.localName)) return at;
+    }
+    return null;
+  };
   const submitter = (element) => {
     if (!element || !element.localName) return false;
     const type = String(element.type || '').toLowerCase();
@@ -85,18 +97,46 @@ const HIT: &str = r"function (x, y) {
       || (element.localName === 'input' && (type === 'submit' || type === 'image'));
     return control && !!element.form;
   };
-  const hit = document.elementFromPoint(x, y);
+  const chain = [];
+  for (let view = window; view !== view.parent; view = view.parent) {
+    let owner = null;
+    try { owner = view.frameElement; } catch (error) { owner = null; }
+    if (!owner) break;
+    chain.unshift(owner);
+  }
+  let left = x;
+  let top = y;
+  for (const owner of chain) {
+    if (owner.ownerDocument.elementFromPoint(left, top) !== owner) return { inside: false, submits: false };
+    const box = owner.getBoundingClientRect();
+    const style = owner.ownerDocument.defaultView.getComputedStyle(owner);
+    left -= box.left + owner.clientLeft + (parseFloat(style.paddingLeft) || 0);
+    top -= box.top + owner.clientTop + (parseFloat(style.paddingTop) || 0);
+  }
+  let hit = document.elementFromPoint(left, top);
+  while (hit && hit.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(left, top);
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
   if (!hit) return { inside: false, submits: false };
-  const control = hit.closest ? hit.closest('button, input') : null;
-  const label = hit.closest ? hit.closest('label') : null;
+  const control = nearest(hit, ['button', 'input']);
+  const label = nearest(hit, ['label']);
+  let inside = false;
+  for (let at = hit; at; at = up(at)) {
+    if (at === this) { inside = true; break; }
+  }
   return {
-    inside: hit === this || (this.contains ? this.contains(hit) : false),
+    inside: inside || (!!label && label.control === this),
     submits: submitter(control) || submitter(label ? label.control : null)
   };
 }";
 
 const FOCUSED: &str = r"function (replace) {
-  const active = document.activeElement;
+  let active = document.activeElement;
+  while (active && active.shadowRoot && active.shadowRoot.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
   const focused = active === this || (this.contains ? this.contains(active) : false);
   if (focused && replace) {
     if (typeof this.select === 'function') {
@@ -110,6 +150,29 @@ const FOCUSED: &str = r"function (replace) {
     }
   }
   return focused;
+}";
+
+const SELECT: &str = r"function (wanted) {
+  if (this.localName !== 'select') return 'not-select';
+  const tidy = (text) => String(text || '').replace(/\s+/g, ' ').trim();
+  const options = Array.from(this.options);
+  const chosen = [];
+  for (const name of wanted) {
+    const target = tidy(name);
+    const option = options.find((item) => !item.disabled && tidy(item.label || item.text) === target)
+      || options.find((item) => !item.disabled && item.value === name);
+    if (!option) return 'missing';
+    chosen.push(option);
+  }
+  if (!this.multiple && chosen.length !== 1) return 'missing';
+  if (this.multiple) {
+    for (const option of options) option.selected = chosen.includes(option);
+  } else {
+    this.selectedIndex = options.indexOf(chosen[0]);
+  }
+  this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  this.dispatchEvent(new Event('change', { bubbles: true }));
+  return 'done';
 }";
 
 const SUBMIT: &str = r"function () {
@@ -152,6 +215,8 @@ struct History {
 
 #[derive(Debug, Deserialize)]
 struct HistoryEntry {
+    #[serde(default)]
+    id: i64,
     url: String,
     #[serde(default)]
     title: String,
@@ -236,12 +301,31 @@ fn center(quad: &[f64]) -> Option<(f64, f64)> {
     (x.is_finite() && y.is_finite()).then_some((x, y))
 }
 
+fn candidates(quads: &[Vec<f64>]) -> Vec<(f64, f64)> {
+    let mut points: Vec<(f64, f64)> = quads.iter().filter_map(|quad| center(quad)).collect();
+    if let Some((quad, (x, y))) = quads
+        .iter()
+        .find_map(|quad| center(quad).map(|middle| (quad, middle)))
+    {
+        points.extend(
+            quad.as_chunks::<2>()
+                .0
+                .iter()
+                .map(|corner| (f64::midpoint(corner[0], x), f64::midpoint(corner[1], y))),
+        );
+    }
+    points.truncate(8);
+    points
+}
+
 pub struct Session {
     cdp: CdpClient,
     enabled: tokio::sync::Mutex<bool>,
     handles: Mutex<ObservedHandles>,
     presence: tokio::sync::Mutex<Option<String>>,
     cursor: Mutex<Option<(f64, f64)>>,
+    dialog: watch::Sender<bool>,
+    watching: Mutex<bool>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -252,6 +336,14 @@ pub struct Document {
     pub url: String,
 }
 
+impl Document {
+    fn same_page(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.loader_id == other.loader_id
+            && site_origin(&self.url) == site_origin(&other.url)
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DocumentReply {
@@ -259,8 +351,46 @@ struct DocumentReply {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct DocumentTree {
     frame: Document,
+    #[serde(default)]
+    child_frames: Vec<DocumentTree>,
+}
+
+impl DocumentTree {
+    fn same_site_frames(&self) -> Vec<(String, Option<String>)> {
+        let origin = site_origin(&self.frame.url);
+        let mut found = Vec::new();
+        let mut waiting: Vec<(&Self, Option<String>)> = self
+            .child_frames
+            .iter()
+            .rev()
+            .map(|child| (child, None))
+            .collect();
+        while let Some((tree, parent)) = waiting.pop() {
+            if found.len() == FRAMES_MAX {
+                break;
+            }
+            if origin.is_none() || site_origin(&tree.frame.url) != origin {
+                continue;
+            }
+            found.push((tree.frame.id.clone(), parent));
+            waiting.extend(
+                tree.child_frames
+                    .iter()
+                    .rev()
+                    .map(|child| (child, Some(tree.frame.id.clone()))),
+            );
+        }
+        found
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FrameOwner {
+    backend_node_id: i64,
 }
 
 struct ObservedHandles {
@@ -269,11 +399,17 @@ struct ObservedHandles {
 }
 
 impl ObservedHandles {
+    fn shows(&self, document: &Document) -> bool {
+        self.document
+            .as_ref()
+            .is_some_and(|observed| observed.same_page(document))
+    }
+
     fn observe(&mut self, document: Document) -> &mut Handles {
-        if self.document.as_ref() != Some(&document) {
+        if !self.shows(&document) {
             self.handles.clear();
-            self.document = Some(document);
         }
+        self.document = Some(document);
         &mut self.handles
     }
 }
@@ -289,7 +425,43 @@ impl Session {
             }),
             presence: tokio::sync::Mutex::new(None),
             cursor: Mutex::default(),
+            dialog: watch::channel(false).0,
+            watching: Mutex::default(),
         }
+    }
+
+    fn watch_dialogs(&self) -> Result<(), AppError> {
+        {
+            let mut watching = lock(&self.watching);
+            if *watching {
+                return Ok(());
+            }
+            *watching = true;
+        }
+        let mut opened = self
+            .cdp
+            .subscribe(DIALOG_OPENED)
+            .map_err(|error| broken(&error))?;
+        let mut closed = self
+            .cdp
+            .subscribe(DIALOG_CLOSED)
+            .map_err(|error| broken(&error))?;
+        let dialog = self.dialog.clone();
+        tokio::spawn(async move {
+            loop {
+                let open = tokio::select! {
+                    event = opened.next() => event.map(|_| true),
+                    event = closed.next() => event.map(|_| false),
+                };
+                match open {
+                    Some(open) => {
+                        dialog.send_replace(open);
+                    }
+                    None => break,
+                }
+            }
+        });
+        Ok(())
     }
 
     pub fn close(&self) {
@@ -303,7 +475,7 @@ impl Session {
 
     pub fn target(&self, handle: &str, document: Option<&Document>) -> Option<ElementTarget> {
         let observed = lock(&self.handles);
-        if document.is_some() && observed.document.as_ref() != document {
+        if document.is_some_and(|document| !observed.shows(document)) {
             return None;
         }
         observed.handles.get(handle).map(|element| ElementTarget {
@@ -314,10 +486,22 @@ impl Session {
     }
 
     async fn send(&self, method: &str, params: Value) -> Result<Value, AppError> {
-        self.cdp
-            .send(method, params)
-            .await
+        self.raw(method, params)
+            .await?
             .map_err(|error| broken(&error))
+    }
+
+    async fn raw(&self, method: &str, params: Value) -> Result<Result<Value, CdpError>, AppError> {
+        self.unless_dialog(self.cdp.send(method, params)).await
+    }
+
+    async fn unless_dialog<T>(&self, work: impl Future<Output = T>) -> Result<T, AppError> {
+        let mut dialog = self.dialog.subscribe();
+        tokio::select! {
+            biased;
+            done = work => Ok(done),
+            _ = dialog.wait_for(|open| *open) => Err(conflict(DIALOG_OPEN)),
+        }
     }
 
     pub async fn ensure_enabled(&self) -> Result<(), AppError> {
@@ -325,6 +509,7 @@ impl Session {
         if *enabled {
             return Ok(());
         }
+        self.watch_dialogs()?;
         for domain in DOMAINS {
             self.send(&format!("{domain}.enable"), json!({})).await?;
         }
@@ -392,7 +577,7 @@ impl Session {
             .await;
     }
 
-    async fn aim(&self, backend: i64) -> Result<(f64, f64), AppError> {
+    async fn points(&self, backend: i64) -> Result<Vec<(f64, f64)>, AppError> {
         let _ = self
             .send(
                 "DOM.scrollIntoViewIfNeeded",
@@ -403,11 +588,15 @@ impl Session {
             self.send("DOM.getContentQuads", json!({ "backendNodeId": backend }))
                 .await?,
         )?;
-        quads
-            .quads
-            .iter()
-            .find_map(|quad| center(quad))
-            .ok_or_else(|| conflict(NOT_VISIBLE))
+        let points = candidates(&quads.quads);
+        if points.is_empty() {
+            return Err(conflict(NOT_VISIBLE));
+        }
+        Ok(points)
+    }
+
+    async fn aim(&self, backend: i64) -> Result<(f64, f64), AppError> {
+        self.points(backend).await.map(|points| points[0])
     }
 
     pub async fn end(&self) {
@@ -419,6 +608,7 @@ impl Session {
             }
             *enabled = false;
         }
+        self.dialog.send_replace(false);
         let mut observed = lock(&self.handles);
         observed.handles.clear();
         observed.document = None;
@@ -438,8 +628,77 @@ impl Session {
         value_of(state)
     }
 
+    async fn history(&self) -> Result<History, AppError> {
+        decode(self.send("Page.getNavigationHistory", json!({})).await?)
+    }
+
+    pub async fn neighbours(&self) -> Result<(Option<String>, Option<String>), AppError> {
+        let history = self.history().await?;
+        let url = |index: Option<usize>| {
+            index
+                .and_then(|index| history.entries.get(index))
+                .map(|entry| entry.url.clone())
+        };
+        Ok((
+            url(history.current_index.checked_sub(1)),
+            url(history.current_index.checked_add(1)),
+        ))
+    }
+
+    pub async fn travel(&self, step: HistoryStep, expected: &str) -> Result<PageState, AppError> {
+        self.ensure_enabled().await?;
+        let history = self.history().await?;
+        let index = match step {
+            HistoryStep::Back => history.current_index.checked_sub(1),
+            HistoryStep::Forward => history.current_index.checked_add(1),
+        };
+        let entry = index
+            .and_then(|index| history.entries.get(index))
+            .filter(|entry| entry.url == expected)
+            .ok_or_else(|| conflict(NO_HISTORY))?;
+        self.send(
+            "Page.navigateToHistoryEntry",
+            json!({ "entryId": entry.id }),
+        )
+        .await?;
+        let arrived: Result<(), AppError> = tokio::time::timeout(LOAD_TIMEOUT, async {
+            loop {
+                let now = self.history().await?;
+                if now
+                    .entries
+                    .get(now.current_index)
+                    .is_some_and(|current| current.id == entry.id)
+                {
+                    return Ok(());
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .map_err(|_| failed(NAVIGATION_FAILED))?;
+        arrived?;
+        self.settle().await;
+        self.page().await
+    }
+
+    pub async fn settle(&self) {
+        let _ = tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            loop {
+                let Ok(document) = self.document().await else {
+                    return;
+                };
+                if matches!(self.loaded(&document).await, Ok(true)) {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(150)).await;
+            }
+        })
+        .await;
+    }
+
     pub async fn page(&self) -> Result<PageState, AppError> {
-        let history: History = decode(self.send("Page.getNavigationHistory", json!({})).await?)?;
+        let history = self.history().await?;
         Ok(history
             .entries
             .into_iter()
@@ -489,26 +748,58 @@ impl Session {
 
     async fn tree(&self) -> Result<(PageState, Document, Vec<AxNode>), AppError> {
         self.ensure_enabled().await?;
-        let document = self.document().await?;
+        let reply: DocumentReply = decode(self.send("Page.getFrameTree", json!({})).await?)?;
         let page = self.page().await?;
         let tree: AxTree = decode(self.send("Accessibility.getFullAXTree", json!({})).await?)?;
-        Ok((page, document, tree.nodes))
+        let mut frames = Vec::new();
+        for (frame, parent) in reply.frame_tree.same_site_frames() {
+            if let Ok(nodes) = self.frame_nodes(&frame, parent).await {
+                frames.push(nodes);
+            }
+        }
+        Ok((
+            page,
+            reply.frame_tree.frame,
+            page::merge_frames(tree.nodes, frames),
+        ))
     }
 
-    pub async fn read_page(&self) -> Result<PageSnapshot, AppError> {
+    async fn frame_nodes(
+        &self,
+        frame: &str,
+        parent: Option<String>,
+    ) -> Result<FrameNodes, AppError> {
+        let owner: FrameOwner = decode(
+            self.send("DOM.getFrameOwner", json!({ "frameId": frame }))
+                .await?,
+        )?;
+        let tree: AxTree = decode(
+            self.send("Accessibility.getFullAXTree", json!({ "frameId": frame }))
+                .await?,
+        )?;
+        Ok(FrameNodes {
+            frame: frame.to_owned(),
+            parent,
+            owner: Some(owner.backend_node_id),
+            nodes: tree.nodes,
+        })
+    }
+
+    pub async fn read_page(&self, from_line: usize) -> Result<PageSnapshot, AppError> {
         let (page, document, nodes) = self.tree().await?;
         let origin = site_origin(&document.url);
         let mut observed = lock(&self.handles);
         let handles = observed.observe(document);
         let outline = match &origin {
-            Some(origin) => page::outline(&nodes, Some((origin, handles))),
-            None => page::outline(&nodes, None),
+            Some(origin) => page::outline_from(&nodes, Some((origin, handles)), from_line),
+            None => page::outline_from(&nodes, None, from_line),
         };
         Ok(PageSnapshot {
             page,
             text: outline.text,
             elements: outline.elements,
             truncated: outline.truncated,
+            next_line: outline.next_line,
         })
     }
 
@@ -517,11 +808,18 @@ impl Session {
         let origin = site_origin(&document.url);
         let mut observed = lock(&self.handles);
         let handles = observed.observe(document);
-        let matches = match origin {
-            Some(origin) => page::find(&nodes, &origin, handles, query, role),
-            None => Vec::new(),
+        let (matches, total) = match origin {
+            Some(origin) => {
+                let found = page::find(&nodes, &origin, handles, query, role);
+                (found.matches, found.total)
+            }
+            None => (Vec::new(), 0),
         };
-        Ok(PageMatches { page, matches })
+        Ok(PageMatches {
+            page,
+            matches,
+            total,
+        })
     }
 
     pub async fn scroll(
@@ -555,6 +853,7 @@ impl Session {
             }),
         )
         .await?;
+        tokio::time::sleep(SCROLL_SETTLE).await;
         Ok(())
     }
 
@@ -591,7 +890,7 @@ impl Session {
             .handles
             .get(handle)
             .ok_or_else(|| conflict(UNKNOWN_HANDLE))?;
-        if observed.document.as_ref() != Some(document) {
+        if !observed.shows(document) {
             return Err(conflict(STALE_HANDLE));
         }
         Ok(element.clone())
@@ -602,14 +901,21 @@ impl Session {
         let document = self.document().await?;
         let element = self.observed_element(handle, &document)?;
         let world = self
-            .cdp
-            .create_isolated_world(&document.id, WORLD)
-            .await
-            .map_err(|error| broken(&error))?;
+            .unless_dialog(
+                self.cdp
+                    .create_isolated_world(element.frame.as_deref().unwrap_or(&document.id), WORLD),
+            )
+            .await?
+            .map_err(|error| match error {
+                CdpError::Protocol { .. } if element.frame.is_some() => conflict(STALE_HANDLE),
+                other => broken(&other),
+            })?;
         let object_id = self
-            .cdp
-            .resolve_node(element.backend_node_id, world, OBJECT_GROUP)
-            .await
+            .unless_dialog(
+                self.cdp
+                    .resolve_node(element.backend_node_id, world, OBJECT_GROUP),
+            )
+            .await?
             .map_err(|error| match error {
                 CdpError::Protocol { .. } => conflict(STALE_HANDLE),
                 other => broken(&other),
@@ -624,9 +930,11 @@ impl Session {
         arguments: Vec<Value>,
     ) -> Result<T, AppError> {
         let object = self
-            .cdp
-            .call_on_object(&resolved.object_id, declaration, arguments)
-            .await
+            .unless_dialog(
+                self.cdp
+                    .call_on_object(&resolved.object_id, declaration, arguments),
+            )
+            .await?
             .map_err(|error| broken(&error))?;
         value_of(object)
     }
@@ -642,29 +950,98 @@ impl Session {
         Ok(facts)
     }
 
-    async fn press(&self, resolved: &Resolved) -> Result<(), AppError> {
-        let (x, y) = self.aim(resolved.element.backend_node_id).await?;
-        let hit: Hit = self.call(resolved, HIT, vec![json!(x), json!(y)]).await?;
-        if !hit.inside {
-            return Err(refused(OBSCURED));
+    async fn reachable(&self, resolved: &Resolved) -> Result<(f64, f64, Hit), AppError> {
+        for (x, y) in self.points(resolved.element.backend_node_id).await? {
+            let hit: Hit = self.call(resolved, HIT, vec![json!(x), json!(y)]).await?;
+            if hit.inside {
+                return Ok((x, y, hit));
+            }
         }
-        if hit.submits {
+        Err(refused(OBSCURED))
+    }
+
+    async fn press(&self, resolved: &Resolved, gesture: ClickGesture) -> Result<(), AppError> {
+        let (x, y, hit) = self.reachable(resolved).await?;
+        let presses = match gesture {
+            ClickGesture::Hover => 0,
+            ClickGesture::Click => 1,
+            ClickGesture::Double => 2,
+        };
+        if hit.submits && presses > 0 {
             return Err(refused(SUBMITS_FORM));
         }
-        self.point(x, y, true).await;
-        for (kind, buttons) in [("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 0)] {
-            self.send(
-                "Input.dispatchMouseEvent",
-                json!({
-                    "type": kind,
-                    "x": x,
-                    "y": y,
-                    "button": if kind == "mouseMoved" { "none" } else { "left" },
-                    "buttons": buttons,
-                    "clickCount": if kind == "mouseMoved" { 0 } else { 1 },
-                }),
-            )
-            .await?;
+        self.point(x, y, presses > 0).await;
+        self.send(
+            "Input.dispatchMouseEvent",
+            json!({
+                "type": "mouseMoved",
+                "x": x,
+                "y": y,
+                "button": "none",
+                "buttons": 0,
+                "clickCount": 0,
+            }),
+        )
+        .await?;
+        for press in 1..=presses {
+            for (kind, buttons) in [("mousePressed", 1), ("mouseReleased", 0)] {
+                self.send(
+                    "Input.dispatchMouseEvent",
+                    json!({
+                        "type": kind,
+                        "x": x,
+                        "y": y,
+                        "button": "left",
+                        "buttons": buttons,
+                        "clickCount": press,
+                    }),
+                )
+                .await?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn focus(&self, resolved: &Resolved, replace: bool) -> Result<(), AppError> {
+        self.raw(
+            "DOM.focus",
+            json!({ "backendNodeId": resolved.element.backend_node_id }),
+        )
+        .await?
+        .map_err(|error| match error {
+            CdpError::Protocol { .. } => conflict(NOT_FOCUSABLE),
+            other => broken(&other),
+        })?;
+        let focused: bool = self.call(resolved, FOCUSED, vec![json!(replace)]).await?;
+        if !focused {
+            return Err(refused(FOCUS_MOVED));
+        }
+        Ok(())
+    }
+
+    async fn open_facts(&self, resolved: &Resolved) -> Result<FieldFacts, AppError> {
+        let facts = self.facts(resolved).await?;
+        if let Some(field) = secret_field(&facts) {
+            return Err(refused(field.message()));
+        }
+        if facts.disabled {
+            return Err(conflict(ELEMENT_DISABLED));
+        }
+        Ok(facts)
+    }
+
+    async fn stroke(&self, key: &str, code: &str, number: u32, text: &str) -> Result<(), AppError> {
+        for kind in ["keyDown", "keyUp"] {
+            let mut params = json!({
+                "type": kind,
+                "key": key,
+                "code": code,
+                "windowsVirtualKeyCode": number,
+            });
+            if kind == "keyDown" && !text.is_empty() {
+                params["text"] = json!(text);
+            }
+            self.send("Input.dispatchKeyEvent", params).await?;
         }
         Ok(())
     }
@@ -698,17 +1075,66 @@ impl Session {
         self.cdp.release_group(OBJECT_GROUP).await;
     }
 
-    pub async fn click(&self, handle: &str) -> Result<PageState, AppError> {
+    pub async fn click(&self, handle: &str, gesture: ClickGesture) -> Result<PageState, AppError> {
         let resolved = self.resolve(handle).await?;
         let outcome = async {
-            let facts = self.facts(&resolved).await?;
-            if facts.submits {
+            if gesture != ClickGesture::Hover {
+                let facts = self.facts(&resolved).await?;
+                if facts.submits {
+                    return Err(refused(SUBMITS_FORM));
+                }
+                if facts.disabled {
+                    return Err(conflict(ELEMENT_DISABLED));
+                }
+            }
+            self.press(&resolved, gesture).await
+        }
+        .await;
+        self.release().await;
+        outcome?;
+        self.page().await
+    }
+
+    pub async fn press_key(
+        &self,
+        handle: &str,
+        key: PageKey,
+        count: u8,
+    ) -> Result<PageState, AppError> {
+        let resolved = self.resolve(handle).await?;
+        let outcome = async {
+            let facts = self.open_facts(&resolved).await?;
+            if key == PageKey::Space && facts.submits {
                 return Err(refused(SUBMITS_FORM));
             }
-            if facts.disabled {
-                return Err(conflict(ELEMENT_DISABLED));
+            self.focus(&resolved, false).await?;
+            self.open_facts(&resolved).await?;
+            let (name, text) = if key == PageKey::Space {
+                (" ", " ")
+            } else {
+                (key.name(), "")
+            };
+            for _ in 0..count {
+                self.stroke(name, key.name(), key.code(), text).await?;
             }
-            self.press(&resolved).await
+            Ok(())
+        }
+        .await;
+        self.release().await;
+        outcome?;
+        self.page().await
+    }
+
+    pub async fn select(&self, handle: &str, options: &[String]) -> Result<PageState, AppError> {
+        let resolved = self.resolve(handle).await?;
+        let outcome = async {
+            self.open_facts(&resolved).await?;
+            let state: String = self.call(&resolved, SELECT, vec![json!(options)]).await?;
+            match state.as_str() {
+                "done" => Ok(()),
+                "missing" => Err(conflict(NO_SUCH_OPTION)),
+                _ => Err(conflict(NOT_A_SELECT)),
+            }
         }
         .await;
         self.release().await;
@@ -739,32 +1165,10 @@ impl Session {
             {
                 self.point(x, y, true).await;
             }
-            self.send(
-                "DOM.focus",
-                json!({ "backendNodeId": resolved.element.backend_node_id }),
-            )
-            .await?;
-            let focused: bool = self.call(&resolved, FOCUSED, vec![json!(replace)]).await?;
-            if !focused {
-                return Err(refused(FOCUS_MOVED));
-            }
-            let facts = self.facts(&resolved).await?;
-            if let Some(field) = secret_field(&facts) {
-                return Err(refused(field.message()));
-            }
+            self.focus(&resolved, replace).await?;
+            self.open_facts(&resolved).await?;
             if text.is_empty() {
-                for kind in ["keyDown", "keyUp"] {
-                    self.send(
-                        "Input.dispatchKeyEvent",
-                        json!({
-                            "type": kind,
-                            "key": "Backspace",
-                            "code": "Backspace",
-                            "windowsVirtualKeyCode": 8,
-                        }),
-                    )
-                    .await?;
-                }
+                self.stroke("Backspace", "Backspace", 8, "").await?;
             } else {
                 self.send("Input.insertText", json!({ "text": text }))
                     .await?;
@@ -777,8 +1181,20 @@ impl Session {
         self.page().await
     }
 
-    pub async fn submit(&self, handle: &str) -> Result<PageState, AppError> {
+    pub async fn submit(&self, handle: &str, press_enter: bool) -> Result<PageState, AppError> {
         let resolved = self.resolve(handle).await?;
+        if press_enter {
+            let outcome = async {
+                self.open_facts(&resolved).await?;
+                self.focus(&resolved, false).await?;
+                self.open_facts(&resolved).await?;
+                self.stroke("Enter", "Enter", 13, "\r").await
+            }
+            .await;
+            self.release().await;
+            outcome?;
+            return self.page().await;
+        }
         let outcome = self.call::<bool>(&resolved, SUBMIT, Vec::new()).await;
         self.release().await;
         if !outcome? {
@@ -801,7 +1217,7 @@ impl Session {
                 return Err(conflict(NOT_A_LINK));
             }
             let armed = downloads.arm(label);
-            self.press(&resolved).await?;
+            self.press(&resolved, ClickGesture::Click).await?;
             Ok(armed)
         }
         .await;

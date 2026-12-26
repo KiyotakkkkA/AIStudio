@@ -43,8 +43,9 @@ export function approvalView(request: ApprovalRequestDto): ApprovalView | null {
     ...(request.onceOnly === true ? { onceOnly: true } : {}),
     ...(process.success ? { process: process.data.process } : {}),
     ...(mail === null ? {} : { mail }),
-    ...(apps?.success === true
-      ? { apps: apps.data, ...(detail === undefined ? {} : { detail }) }
+    ...(apps?.success === true ? { apps: apps.data } : {}),
+    ...(detail !== undefined && (apps?.success === true || request.tool === "computer.act")
+      ? { detail }
       : {}),
   };
 }

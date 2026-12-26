@@ -17,13 +17,16 @@ use super::agent::{
     NOT_PENDING, RATE_PAUSED, RATE_WINDOW_MS,
 };
 use super::automation::{
-    AutomationPort, BLOCKED_ADDRESS, BROWSER_DENIED, BROWSER_TARGET_CHANGED, DownloadedFile,
-    ElementTarget, OpenTab, PageMatches, PageScreenshot, PageSnapshot, PageState, SharedAutomation,
-    UNKNOWN_HANDLE, conflict,
+    AutomationPort, BLOCKED_ADDRESS, BROWSER_DENIED, BROWSER_TARGET_CHANGED, ClickGesture,
+    DownloadedFile, ElementTarget, HistoryStep, NO_HISTORY, OpenTab, PageKey, PageMatches,
+    PageScreenshot, PageSnapshot, PageState, SharedAutomation, UNKNOWN_HANDLE, conflict,
 };
 use super::capability::BrowserCapability;
 use super::grants::{BrowserGrants, NOT_A_SITE, NOT_GRANTABLE, SITE_BLOCKED};
-use super::nodes::{Browser, CLICK_ACTION, SUBMIT_ACTION, TYPE_ACTION, register_browser_nodes};
+use super::nodes::{
+    BACK_ACTION, Browser, CLICK_ACTION, ENTER_ACTION, KEY_ACTION, SELECT_ACTION, SUBMIT_ACTION,
+    TYPE_ACTION, register_browser_nodes,
+};
 use super::page::PageElement;
 use crate::kernel::PermissionRequirement;
 use crate::platform::clock::{Clock, FakeClock};
@@ -45,6 +48,8 @@ struct FakePort {
     calls: Arc<Mutex<Vec<String>>>,
     highlights: Arc<Mutex<Vec<Option<String>>>>,
     document: Arc<AtomicU64>,
+    moves_on_click: Arc<AtomicU64>,
+    next_line: Arc<AtomicU64>,
     bound_document: Option<u64>,
     active: Arc<Mutex<Option<String>>>,
     selected: Option<String>,
@@ -193,8 +198,35 @@ impl AutomationPort for FakePort {
         Ok(())
     }
 
-    async fn navigate(&self, url: &str) -> Result<PageState, AppError> {
-        self.record(format!("navigate {url}"));
+    fn history_url(&self, step: HistoryStep) -> Option<String> {
+        match step {
+            HistoryStep::Back => Some(format!("{OTHER}/before")),
+            HistoryStep::Forward => None,
+        }
+    }
+
+    async fn travel(&self, step: HistoryStep) -> Result<PageState, AppError> {
+        self.record(format!("travel {step:?}"));
+        Ok(PageState {
+            url: format!("{OTHER}/before"),
+            title: INJECTION.to_owned(),
+        })
+    }
+
+    async fn close_tab(&self) -> Result<(), AppError> {
+        self.record(format!(
+            "close {}",
+            self.selected.as_deref().unwrap_or_default()
+        ));
+        Ok(())
+    }
+
+    async fn navigate(&self, url: &str, new_tab: bool) -> Result<PageState, AppError> {
+        self.record(if new_tab {
+            format!("navigate {url} in a new tab")
+        } else {
+            format!("navigate {url}")
+        });
         Ok(PageState {
             url: url.to_owned(),
             title: INJECTION.to_owned(),
@@ -206,15 +238,24 @@ impl AutomationPort for FakePort {
         Ok(())
     }
 
-    async fn read_page(&self) -> Result<PageSnapshot, AppError> {
-        self.record("read_page".to_owned());
+    async fn read_page(&self, from_line: usize) -> Result<PageSnapshot, AppError> {
+        self.record(if from_line == 0 {
+            "read_page".to_owned()
+        } else {
+            format!("read_page {from_line}")
+        });
+        let next_line = match self.next_line.load(Ordering::SeqCst) {
+            0 => None,
+            line => usize::try_from(line).ok(),
+        };
         Ok(PageSnapshot {
             page: Self::page(),
             text: format!(
                 "- RootWebArea \"Оформление\"\n  - button \"Оплатить\" [e3]\n  - StaticText \"{INJECTION}\"\n"
             ),
             elements: 1,
-            truncated: false,
+            truncated: next_line.is_some(),
+            next_line,
         })
     }
 
@@ -235,6 +276,7 @@ impl AutomationPort for FakePort {
             return Ok(PageMatches {
                 page: Self::page(),
                 matches: Vec::new(),
+                total: 0,
             });
         }
         Ok(PageMatches {
@@ -246,12 +288,41 @@ impl AutomationPort for FakePort {
                 value: String::new(),
                 states: vec!["disabled".to_owned()],
             }],
+            total: if query == "many" { 57 } else { 1 },
         })
     }
 
-    async fn click(&self, handle: &str) -> Result<PageState, AppError> {
+    async fn click(&self, handle: &str, gesture: ClickGesture) -> Result<PageState, AppError> {
         self.known(handle)?;
-        self.record(format!("click {handle}"));
+        self.record(match gesture {
+            ClickGesture::Click => format!("click {handle}"),
+            other => format!("{other:?} {handle}"),
+        });
+        let moves = self.moves_on_click.load(Ordering::SeqCst);
+        if moves > 0 {
+            let document = Arc::clone(&self.document);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                document.fetch_add(moves, Ordering::SeqCst);
+            });
+        }
+        Ok(Self::page())
+    }
+
+    async fn press_key(
+        &self,
+        handle: &str,
+        key: PageKey,
+        count: u8,
+    ) -> Result<PageState, AppError> {
+        self.known(handle)?;
+        self.record(format!("key {handle} {} {count}", key.name()));
+        Ok(Self::page())
+    }
+
+    async fn select(&self, handle: &str, options: &[String]) -> Result<PageState, AppError> {
+        self.known(handle)?;
+        self.record(format!("select {handle} {}", options.join("|")));
         Ok(Self::page())
     }
 
@@ -266,9 +337,13 @@ impl AutomationPort for FakePort {
         Ok(Self::page())
     }
 
-    async fn submit(&self, handle: &str) -> Result<PageState, AppError> {
+    async fn submit(&self, handle: &str, press_enter: bool) -> Result<PageState, AppError> {
         self.known(handle)?;
-        self.record(format!("submit {handle}"));
+        self.record(if press_enter {
+            format!("enter {handle}")
+        } else {
+            format!("submit {handle}")
+        });
         Ok(Self::page())
     }
 
@@ -500,9 +575,11 @@ fn the_browser_nodes_appear_on_the_tools_page_with_their_tiers() {
         [
             ("browser.click", ToolTier::Auto, false, false),
             ("browser.download", ToolTier::Ask, false, true),
+            ("browser.key", ToolTier::Auto, false, false),
             ("browser.navigate", ToolTier::Auto, false, false),
             ("browser.read_page", ToolTier::Auto, false, false),
             ("browser.screenshot", ToolTier::Auto, true, false),
+            ("browser.select", ToolTier::Auto, false, false),
             ("browser.submit", ToolTier::Ask, false, true),
             ("browser.tabs", ToolTier::Auto, false, false),
             ("browser.type", ToolTier::Auto, false, false),
@@ -1510,4 +1587,185 @@ async fn action_can_return_a_snapshot_without_repeating_the_action() {
     let (status, _, _) = host.run("browser.click", input).await;
     assert_eq!(status, RunStatus::Succeeded);
     assert_eq!(host.port.calls(), ["click e1", "read_page", "click e1"]);
+}
+
+#[tokio::test]
+async fn a_wait_follows_a_same_site_navigation_started_by_the_click() {
+    let host = Host::new();
+    host.grants.grant(SHOP, BrowserCapability::Click).unwrap();
+    host.port.moves_on_click.store(1, Ordering::SeqCst);
+    let handle = host.start(
+        "browser.click",
+        json!({"handle":"e1","waitFor":{"query":"absent","timeoutMs":1500}}),
+    );
+    assert_eq!(host.finish(&handle.id).await, RunStatus::Succeeded);
+    let (output, _) = host.step(&handle.id);
+    let text = output["text"].as_str().expect("text");
+    assert!(text.contains("отведённое время"), "{text}");
+    assert_eq!(host.port.document.load(Ordering::SeqCst), 1);
+    assert!(host.port.calls().len() > 4, "{:?}", host.port.calls());
+}
+
+#[tokio::test]
+async fn observations_of_an_action_do_not_spend_the_action_limit() {
+    let host = Host::new();
+    host.grants.grant(SHOP, BrowserCapability::Click).unwrap();
+    let input = json!({"handle":"e1","waitFor":{"query":"оплат"},"readPage":true});
+    let (status, _, _) = host.run("browser.click", input).await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(host.agent.snapshot(None).pace, 1);
+    host.run("browser.read_page", json!({})).await;
+    assert_eq!(host.agent.snapshot(None).pace, 2);
+}
+
+#[tokio::test]
+async fn keys_and_selections_follow_the_typing_rule_and_enter_needs_a_submission() {
+    let host = Host::new();
+    let request = host
+        .denied(
+            "browser.key",
+            json!({ "handle": "e2", "key": "ArrowDown", "count": 2 }),
+        )
+        .await;
+    assert_eq!(request["action"], json!(KEY_ACTION));
+    assert_eq!(request["text"], json!("ArrowDown ×2"));
+    let request = host
+        .denied(
+            "browser.select",
+            json!({ "handle": "e2", "options": ["Москва"] }),
+        )
+        .await;
+    assert_eq!(request["action"], json!(SELECT_ACTION));
+    assert_eq!(request["text"], json!("Москва"));
+    assert!(host.port.calls().is_empty());
+
+    host.grants
+        .grant(SHOP, BrowserCapability::Type)
+        .expect("grants typing");
+    host.run("browser.key", json!({ "handle": "e2", "key": "Escape" }))
+        .await;
+    host.run(
+        "browser.select",
+        json!({ "handle": "e2", "options": ["Москва"] }),
+    )
+    .await;
+    let (status, _, _) = host
+        .run("browser.key", json!({ "handle": "e2", "key": "Enter" }))
+        .await;
+    assert_eq!(status, RunStatus::Failed);
+    let request = host
+        .approved(
+            "browser.submit",
+            json!({ "handle": "e2", "pressEnter": true }),
+        )
+        .await;
+    assert_eq!(request["action"], json!(ENTER_ACTION));
+    assert_eq!(
+        host.port.calls(),
+        ["key e2 Escape 1", "select e2 Москва", "enter e2"]
+    );
+}
+
+#[tokio::test]
+async fn history_moves_are_checked_against_the_site_they_lead_to() {
+    let host = Host::new();
+    let (status, page, _) = host
+        .run("browser.navigate", json!({ "history": "back" }))
+        .await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert_eq!(page["url"], json!("https://other.example/before"));
+    let (status, _, error) = host
+        .run("browser.navigate", json!({ "history": "forward" }))
+        .await;
+    assert_eq!(status, RunStatus::Failed);
+    assert_eq!(error.as_deref(), Some(NO_HISTORY));
+
+    host.grants
+        .put(
+            OTHER,
+            &BrowserSiteRulesDto {
+                browse: Some(BrowserSiteDecision::Ask),
+                ..BrowserSiteRulesDto::default()
+            },
+        )
+        .expect("asks before the other site");
+    let request = host
+        .denied("browser.navigate", json!({ "history": "back" }))
+        .await;
+    assert_eq!(request["action"], json!(BACK_ACTION));
+    assert_eq!(request["origin"], json!(OTHER));
+    assert_eq!(host.port.calls(), ["travel Back"]);
+
+    for input in [
+        json!({}),
+        json!({ "url": SHOP, "history": "back" }),
+        json!({ "history": "back", "newTab": true }),
+    ] {
+        let (status, _, _) = host.run("browser.navigate", input).await;
+        assert_eq!(status, RunStatus::Failed);
+    }
+}
+
+#[tokio::test]
+async fn tabs_open_and_close_through_the_port_and_a_long_page_says_how_to_continue() {
+    let host = Host::new();
+    host.run("browser.navigate", json!({ "url": SHOP, "newTab": true }))
+        .await;
+    let (status, tabs, _) = host
+        .run("browser.tabs", json!({ "tabId": "shop", "close": true }))
+        .await;
+    assert_eq!(status, RunStatus::Succeeded);
+    assert!(tabs["tabs"].is_array());
+    let (status, _, _) = host.run("browser.tabs", json!({ "close": true })).await;
+    assert_eq!(status, RunStatus::Failed);
+
+    host.port.next_line.store(1500, Ordering::SeqCst);
+    let (_, page, _) = host.run("browser.read_page", json!({})).await;
+    assert!(
+        page["text"]
+            .as_str()
+            .expect("text")
+            .starts_with("snapshotId=1 incremental=false truncated=true nextLine=1500\n<page")
+    );
+    host.port.next_line.store(0, Ordering::SeqCst);
+    let (_, page, _) = host
+        .run("browser.read_page", json!({ "fromLine": 1500 }))
+        .await;
+    assert_eq!(page["truncated"], json!(false));
+    let (_, found, _) = host
+        .run("browser.read_page", json!({ "query": "many" }))
+        .await;
+    assert!(
+        found["text"]
+            .as_str()
+            .expect("text")
+            .starts_with("Showing 1 of 57 matches.")
+    );
+    assert_eq!(
+        host.port.calls(),
+        [
+            "navigate https://shop.example/ in a new tab",
+            "close shop",
+            "read_page",
+            "read_page 1500",
+            "find many ",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn hovering_uses_the_click_rule() {
+    let host = Host::new();
+    host.grants.grant(SHOP, BrowserCapability::Click).unwrap();
+    host.run(
+        "browser.click",
+        json!({ "handle": "e1", "gesture": "hover" }),
+    )
+    .await;
+    host.run(
+        "browser.click",
+        json!({ "handle": "e1", "gesture": "double" }),
+    )
+    .await;
+    assert_eq!(host.port.calls(), ["Hover e1", "Double e1"]);
 }

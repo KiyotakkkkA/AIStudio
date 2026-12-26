@@ -1,3 +1,4 @@
+import ApprovalDetail from "./ApprovalDetail";
 import { useId, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type {
@@ -436,6 +437,7 @@ function ToolCallCard({
                   )}
                   . {APPROVAL_QUESTION}
                 </p>
+                {approval.detail === undefined ? null : <ApprovalDetail text={approval.detail} />}
                 <div className="flex gap-2">
                   <Button
                     size="sm"
