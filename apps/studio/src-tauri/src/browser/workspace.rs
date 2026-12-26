@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::webview::{
@@ -31,7 +33,7 @@ use zvs_host::browser::network::{NetworkLog, har};
 use zvs_host::browser::{
     AgentChange, AutomationPort, BrowserAgent, BrowserDownloads, BrowserLibrary, BrowserLifecycle,
     BrowserLifecycleEvent, BrowserSettings, ElementTarget, LifecycleSubscription, NetworkCapture,
-    navigation_url, site_origin,
+    address_url, navigation_url, site_origin,
 };
 use zvs_host::platform::ids::new_id;
 use zvs_host::platform::navigation::{SharedNavigator, WorkspaceRoute};
@@ -43,7 +45,8 @@ use crate::browser::bearer::{BearerTokens, request_filters};
 use crate::browser::cdp::{DEFAULT_CALL_TIMEOUT, WebviewCdp};
 use crate::browser::cookies::{CookieMeta, cleared_domains};
 use crate::browser::model::{
-    LinkTabs, Model, NO_ACTIVE_TAB, PageSignal, Rect, TAB_LIMIT_REACHED, Tab, UNKNOWN_TAB,
+    LinkTabs, Model, NO_ACTIVE_TAB, PageSignal, Placement, Rect, Shortcut, TAB_LIMIT_REACHED, Tab,
+    UNKNOWN_TAB, next_zoom,
 };
 use crate::browser::network::NetworkRecorder;
 use crate::platform::site;
@@ -55,6 +58,10 @@ const SITE_PREFIX: &str = "browser-site-";
 const BLANK: &str = "about:blank";
 const UNAVAILABLE: &str = "Studio window is unavailable";
 const CHROME_RADIUS: f64 = 16.0;
+const OVERLAY_RADIUS: f64 = 12.0;
+const FOCUS_ADDRESS: &str = "window.dispatchEvent(new Event('zvs:focus-address'))";
+const BYPASS_CACHE: &str = r#"{"ignoreCache":true}"#;
+const ICON_MIME: &str = "image/png";
 const HAR_CREATOR: &str = "AI Studio Desktop";
 const HAR_FILTER: &str = "Архив HTTP (HAR)";
 const HAR_FALLBACK_NAME: &str = "network";
@@ -143,14 +150,24 @@ fn logical(rect: Rect) -> tauri::Rect {
     }
 }
 
-fn clip_browser_frame(webview: &Webview, viewport: Rect, frame: Rect, radius: f64, scale: f64) {
+fn clip_browser_frame(
+    webview: &Webview,
+    viewport: Rect,
+    (frame, radius): (Rect, f64),
+    hole: Option<(Rect, f64)>,
+    scale: f64,
+) {
     let px = |value: f64| (value * scale).round() as i32;
-    let left = px(frame.x) - px(viewport.x);
-    let top = px(frame.y) - px(viewport.y);
-    let bounds = [left, top, left + px(frame.width), top + px(frame.height)];
+    let local = |rect: Rect| {
+        let left = px(rect.x) - px(viewport.x);
+        let top = px(rect.y) - px(viewport.y);
+        [left, top, left + px(rect.width), top + px(rect.height)]
+    };
+    let bounds = local(frame);
     let radius = px(radius);
+    let hole = hole.map(|(rect, radius)| (local(rect), px(radius)));
     let _ = webview.with_webview(move |platform| {
-        let _ = site::clip_to_rounded_frame(&platform, bounds, radius);
+        let _ = site::clip_to_rounded_frame(&platform, bounds, radius, hole);
     });
 }
 
@@ -237,7 +254,7 @@ impl BrowserWorkspace {
             apply_chrome_display(&chrome, (bounds.compact, bounds.background_blur));
         }
         if lock(&self.0.model).is_empty() {
-            self.open_tab(None)?;
+            self.open_tab(None, &Placement::End)?;
         }
         self.publish();
         Ok(())
@@ -247,7 +264,7 @@ impl BrowserWorkspace {
         let _creating = lock(&self.0.creating);
         self.ensure_chrome()?;
         if lock(&self.0.model).is_empty() {
-            self.open_tab(None)?;
+            self.open_tab(None, &Placement::End)?;
         }
         Ok(())
     }
@@ -256,7 +273,7 @@ impl BrowserWorkspace {
         self.0.navigator.navigate(WorkspaceRoute::Browser);
         let _creating = lock(&self.0.creating);
         self.ensure_chrome()?;
-        let label = self.open_tab(Some(url))?;
+        let label = self.open_tab(Some(url), &Placement::End)?;
         lock(&self.0.links).opened(label, url);
         focus_studio(&self.0.app);
         Ok(())
@@ -266,7 +283,7 @@ impl BrowserWorkspace {
         self.0.navigator.navigate(WorkspaceRoute::Browser);
         let _creating = lock(&self.0.creating);
         self.ensure_chrome()?;
-        self.open_tab(Some(url))?;
+        self.open_tab(Some(url), &Placement::End)?;
         Ok(())
     }
 
@@ -388,6 +405,8 @@ impl BrowserWorkspace {
             })
             .map_err(failed)?;
         answer.recv_timeout(CLEAR_TIMEOUT).map_err(failed)??;
+        lock(&self.0.model).forget_closed();
+        self.post(Work::Publish);
         for domain in domains {
             self.0
                 .lifecycle
@@ -453,6 +472,7 @@ impl BrowserWorkspace {
     }
 
     pub fn subscribe(&self, channel: Channel<BrowserState>) {
+        lock(&self.0.model).set_overlay(None);
         let state = self.state();
         if channel.send(state).is_ok() {
             lock(&self.0.subscribers).push(channel);
@@ -462,11 +482,12 @@ impl BrowserWorkspace {
     pub fn command(&self, command: BrowserCommand) -> Result<BrowserCommandOutput, String> {
         match command {
             BrowserCommand::State => {}
-            BrowserCommand::New { url } => {
-                self.open_tab(url.as_deref())?;
+            BrowserCommand::New { url, after } => {
+                let placement = after.map_or(Placement::End, Placement::After);
+                self.open_tab(url.as_deref(), &placement)?;
             }
             BrowserCommand::Navigate { url } => {
-                let url = Url::parse(&navigation_url(&url)?).map_err(failed)?;
+                let url = Url::parse(&address_url(&url)?).map_err(failed)?;
                 let webview = self.active_webview().ok_or(NO_ACTIVE_TAB)?;
                 self.link_closed(webview.label());
                 lock(&self.0.model).set_sites_visible(false);
@@ -474,10 +495,85 @@ impl BrowserWorkspace {
             }
             BrowserCommand::Switch { id } => lock(&self.0.model).switch(&id)?,
             BrowserCommand::Close { id } => {
-                let removed = lock(&self.0.model).close(&id)?;
-                self.link_closed(&removed.label);
-                self.discard(&removed.label);
+                self.close_tab(&id)?;
                 self.refill()?;
+            }
+            BrowserCommand::TabCloseOthers { id } => {
+                let closing = lock(&self.0.model).others(&id)?;
+                self.close_tabs(&id, &closing)?;
+            }
+            BrowserCommand::TabCloseRight { id } => {
+                let closing = lock(&self.0.model).right_of(&id)?;
+                self.close_tabs(&id, &closing)?;
+            }
+            BrowserCommand::TabReopen => self.reopen_tab()?,
+            BrowserCommand::TabDuplicate { id } => {
+                let url = lock(&self.0.model).url_of(&id)?;
+                let url = (!url.is_empty()).then_some(url);
+                self.open_tab(url.as_deref(), &Placement::After(id))?;
+            }
+            BrowserCommand::TabPin { id, pinned } => lock(&self.0.model).pin(&id, pinned)?,
+            BrowserCommand::TabMute { id, muted } => {
+                self.webview_of(&id)?
+                    .with_webview(move |platform| {
+                        let _ = site::set_muted(&platform, muted);
+                    })
+                    .map_err(failed)?;
+            }
+            BrowserCommand::TabReload { id } => {
+                self.webview_of(&id)?.reload().map_err(failed)?;
+            }
+            BrowserCommand::TabIcon { id } => {
+                let icon = lock(&self.0.model).icon_of(&id).map(|bytes| SiteIconDto {
+                    mime: ICON_MIME.to_owned(),
+                    data: STANDARD.encode(bytes),
+                });
+                return Ok(BrowserCommandOutput::Icon(icon));
+            }
+            BrowserCommand::HardReload => {
+                if let Some(webview) = self.active_webview() {
+                    webview
+                        .with_webview(|platform| {
+                            site::call_devtools(
+                                &platform,
+                                "Page.reload",
+                                BYPASS_CACHE,
+                                Box::new(|_| {}),
+                            );
+                        })
+                        .map_err(failed)?;
+                }
+            }
+            BrowserCommand::Stop => {
+                if let Some(webview) = self.active_webview() {
+                    webview
+                        .with_webview(|platform| {
+                            let _ = site::stop(&platform);
+                        })
+                        .map_err(failed)?;
+                }
+            }
+            BrowserCommand::Print => {
+                if let Some(webview) = self.active_webview() {
+                    webview
+                        .with_webview(|platform| {
+                            let _ = site::print(&platform);
+                        })
+                        .map_err(failed)?;
+                }
+            }
+            BrowserCommand::Zoom { step } => {
+                let zoom = lock(&self.0.model)
+                    .active()
+                    .map(|tab| next_zoom(tab.zoom, step))
+                    .ok_or(NO_ACTIVE_TAB)?;
+                if let Some(webview) = self.active_webview() {
+                    webview.set_zoom(f64::from(zoom) / 100.0).map_err(failed)?;
+                }
+            }
+            BrowserCommand::Overlay { area } => lock(&self.0.model).set_overlay(area),
+            BrowserCommand::Settings => {
+                self.0.navigator.navigate(WorkspaceRoute::BrowserSettings);
             }
             BrowserCommand::Reorder { id, index } => lock(&self.0.model).reorder(&id, index)?,
             BrowserCommand::Back => {
@@ -571,6 +667,95 @@ impl BrowserWorkspace {
         }
         self.publish();
         Ok(BrowserCommandOutput::State(self.state()))
+    }
+
+    fn webview_of(&self, id: &str) -> Result<Webview, String> {
+        let label = lock(&self.0.model).label_of(id).ok_or(UNKNOWN_TAB)?;
+        lock(&self.0.sites)
+            .get(&label)
+            .cloned()
+            .ok_or_else(|| UNKNOWN_TAB.to_owned())
+    }
+
+    fn close_tab(&self, id: &str) -> Result<(), String> {
+        let removed = lock(&self.0.model).close(id)?;
+        self.link_closed(&removed.label);
+        self.discard(&removed.label);
+        Ok(())
+    }
+
+    fn close_tabs(&self, kept: &str, closing: &[String]) -> Result<(), String> {
+        if self
+            .active_id()
+            .is_some_and(|active| closing.contains(&active))
+        {
+            lock(&self.0.model).switch(kept)?;
+        }
+        for id in closing {
+            self.close_tab(id)?;
+        }
+        Ok(())
+    }
+
+    fn reopen_tab(&self) -> Result<(), String> {
+        if !lock(&self.0.model).has_room() {
+            return Err(TAB_LIMIT_REACHED.to_owned());
+        }
+        let closed = lock(&self.0.model).take_closed();
+        if let Some(closed) = closed {
+            let placement = Placement::At {
+                index: closed.index,
+                pinned: closed.pinned,
+            };
+            self.open_tab(Some(&closed.url), &placement)?;
+        }
+        Ok(())
+    }
+
+    fn focus_address(&self) {
+        let chrome = lock(&self.0.chrome).clone();
+        if let Some(chrome) = chrome {
+            let _ = chrome.set_focus();
+            let _ = chrome.eval(FOCUS_ADDRESS);
+        }
+    }
+
+    fn focus_page(&self) {
+        let blank = lock(&self.0.model)
+            .active()
+            .is_none_or(|tab| tab.page.url.is_empty());
+        if blank {
+            self.focus_address();
+        } else if let Some(webview) = self.active_webview() {
+            let _ = webview.set_focus();
+        }
+    }
+
+    fn run_shortcut(&self, shortcut: Shortcut) {
+        let command = match shortcut {
+            Shortcut::FocusAddress => return self.focus_address(),
+            Shortcut::NewTab => BrowserCommand::New {
+                url: None,
+                after: None,
+            },
+            Shortcut::ReopenTab => BrowserCommand::TabReopen,
+            Shortcut::Bookmark => BrowserCommand::BookmarkToggle,
+            Shortcut::CloseTab => {
+                let Some(id) = self.active_id() else { return };
+                BrowserCommand::Close { id }
+            }
+            Shortcut::NextTab
+            | Shortcut::PreviousTab
+            | Shortcut::SelectTab(_)
+            | Shortcut::LastTab => {
+                let target = lock(&self.0.model).shortcut_target(shortcut);
+                let Some(id) = target else { return };
+                BrowserCommand::Switch { id }
+            }
+        };
+        if self.command(command).is_ok() && shortcut != Shortcut::Bookmark {
+            self.focus_page();
+        }
     }
 
     fn active_origin(&self) -> Option<String> {
@@ -872,7 +1057,8 @@ impl BrowserWorkspace {
         webview
             .with_webview(move |platform| {
                 let _ = site::strip_host_bridge(&platform);
-                let _ = site::observe_site(&platform, sink);
+                let _ = site::observe_site(&platform, Arc::clone(&sink));
+                let _ = site::observe_tab(&platform, sink);
                 let _ = site::observe_bearer(&platform, &request_filters(), sightings);
                 if let Some((passwords, forms)) = autofill {
                     let _ = site::set_autofill(&platform, passwords, forms);
@@ -893,7 +1079,7 @@ impl BrowserWorkspace {
         }
     }
 
-    fn open_tab(&self, url: Option<&str>) -> Result<String, String> {
+    fn open_tab(&self, url: Option<&str>, placement: &Placement) -> Result<String, String> {
         let destination = match url {
             Some(url) => Some(Url::parse(&navigation_url(url)?).map_err(failed)?),
             None => None,
@@ -912,7 +1098,8 @@ impl BrowserWorkspace {
             .map_err(failed)?;
         let _ = webview.hide();
         self.harden(&webview, &label)?;
-        let opened = lock(&self.0.model).open(Tab::new(new_id().to_string(), label.clone()));
+        let opened =
+            lock(&self.0.model).open_at(Tab::new(new_id().to_string(), label.clone()), placement);
         if let Err(error) = opened {
             let _ = webview.close();
             return Err(error.to_owned());
@@ -999,7 +1186,7 @@ impl BrowserWorkspace {
 
     fn refill(&self) -> Result<(), String> {
         if lock(&self.0.model).is_empty() && lock(&self.0.chrome).is_some() {
-            self.open_tab(None)?;
+            self.open_tab(None, &Placement::End)?;
         }
         Ok(())
     }
@@ -1020,6 +1207,8 @@ impl BrowserWorkspace {
         }
         if signal == PageSignal::CloseRequested {
             self.close_label(label);
+        } else if let PageSignal::Shortcut(shortcut) = signal {
+            self.run_shortcut(shortcut);
         } else {
             let settled = matches!(signal, PageSignal::Finished(None) | PageSignal::Snapshot(_));
             let changed = lock(&self.0.model).apply(label, signal);
@@ -1061,6 +1250,9 @@ impl BrowserWorkspace {
                 model.chrome_display().0,
             )
         };
+        let hole = layout
+            .overlay
+            .map(|rect| (rect, OVERLAY_RADIUS * lock(&self.0.model).zoom()));
         let mut frame = layout.chrome;
         if compact {
             // The dock meets the chat divider on the left. Only its outer edge is rounded.
@@ -1069,7 +1261,7 @@ impl BrowserWorkspace {
         }
         if layout.visible {
             let _ = chrome.set_bounds(logical(layout.chrome));
-            clip_browser_frame(&chrome, layout.chrome, frame, radius, scale);
+            clip_browser_frame(&chrome, layout.chrome, (frame, radius), None, scale);
             let _ = chrome.show();
         } else {
             let _ = chrome.hide();
@@ -1090,7 +1282,7 @@ impl BrowserWorkspace {
         });
         if let Some((webview, rect)) = target {
             let _ = webview.set_bounds(logical(rect));
-            clip_browser_frame(&webview, rect, frame, radius, scale);
+            clip_browser_frame(&webview, rect, (frame, radius), hole, scale);
             let _ = webview.show();
         }
     }

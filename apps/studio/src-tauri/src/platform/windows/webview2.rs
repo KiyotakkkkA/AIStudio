@@ -7,39 +7,49 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use ::windows::Win32::Foundation::{HWND, RECT};
 use ::windows::Win32::Graphics::Gdi::{
-    CombineRgn, CreateRectRgnIndirect, CreateRoundRectRgn, DeleteObject, RGN_AND, RGN_ERROR,
-    SetWindowRgn,
+    CombineRgn, CreateRectRgnIndirect, CreateRoundRectRgn, DeleteObject, RGN_AND, RGN_DIFF,
+    RGN_ERROR, SetWindowRgn,
+};
+use ::windows::Win32::System::Com::IStream;
+use ::windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
 };
 use ::windows::Win32::UI::WindowsAndMessaging::GetClientRect;
 use ::windows::core::{BOOL, Error, HSTRING, Interface, PCWSTR, PWSTR, w};
 use tauri::webview::PlatformWebview;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
+    COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG, COREWEBVIEW2_KEY_EVENT_KIND,
+    COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN, COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
     COREWEBVIEW2_NAVIGATION_KIND, COREWEBVIEW2_NAVIGATION_KIND_BACK_OR_FORWARD,
-    COREWEBVIEW2_WEB_ERROR_STATUS, COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED,
-    COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
-    COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT, ICoreWebView2, ICoreWebView2_2,
-    ICoreWebView2_13, ICoreWebView2_22, ICoreWebView2BrowserExtensionList, ICoreWebView2Cookie,
+    COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER, COREWEBVIEW2_WEB_ERROR_STATUS,
+    COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED, COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN,
+    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT,
+    ICoreWebView2, ICoreWebView2_2, ICoreWebView2_8, ICoreWebView2_13, ICoreWebView2_15,
+    ICoreWebView2_16, ICoreWebView2_22, ICoreWebView2BrowserExtensionList, ICoreWebView2Cookie,
     ICoreWebView2CookieList, ICoreWebView2File, ICoreWebView2NavigationStartingEventArgs,
     ICoreWebView2NavigationStartingEventArgs3, ICoreWebView2Profile, ICoreWebView2Profile2,
     ICoreWebView2Profile6, ICoreWebView2Profile7, ICoreWebView2Settings2,
     ICoreWebView2WebMessageReceivedEventArgs2,
 };
 use webview2_com::{
-    BrowserExtensionRemoveCompletedHandler, CallDevToolsProtocolMethodCompletedHandler,
-    ClearBrowsingDataCompletedHandler, DOMContentLoadedEventHandler,
-    DevToolsProtocolEventReceivedEventHandler, DocumentTitleChangedEventHandler,
-    GetCookiesCompletedHandler, HistoryChangedEventHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, ProcessFailedEventHandler,
+    AcceleratorKeyPressedEventHandler, BrowserExtensionRemoveCompletedHandler,
+    CallDevToolsProtocolMethodCompletedHandler, ClearBrowsingDataCompletedHandler,
+    DOMContentLoadedEventHandler, DevToolsProtocolEventReceivedEventHandler,
+    DocumentTitleChangedEventHandler, FaviconChangedEventHandler, GetCookiesCompletedHandler,
+    GetFaviconCompletedHandler, HistoryChangedEventHandler,
+    IsDocumentPlayingAudioChangedEventHandler, IsMutedChangedEventHandler,
+    NavigationCompletedEventHandler, NavigationStartingEventHandler, ProcessFailedEventHandler,
     ProfileAddBrowserExtensionCompletedHandler, ProfileGetBrowserExtensionsCompletedHandler,
     SourceChangedEventHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler,
-    WindowCloseRequestedEventHandler, take_pwstr,
+    WindowCloseRequestedEventHandler, ZoomFactorChangedEventHandler, take_pwstr,
 };
+use zvs_contract::SITE_ICON_BYTES_MAX;
 use zvs_host::browser::is_web_url;
 
 use crate::browser::bearer::Sighting;
 use crate::browser::cdp::{CdpEventSink, CdpReply};
 use crate::browser::cookies::CookieMeta;
-use crate::browser::model::{LoadFailure, PageSignal, PageSnapshot};
+use crate::browser::model::{LoadFailure, PageSignal, PageSnapshot, shortcut};
 
 pub type SignalSink = Arc<dyn Fn(PageSignal) + Send + Sync>;
 pub type SightingSink = Arc<dyn Fn(Sighting) + Send + Sync>;
@@ -275,10 +285,156 @@ pub fn observe_site(platform: &PlatformWebview, sink: SignalSink) -> ::windows::
     Ok(())
 }
 
+fn read_icon(stream: &IStream) -> Option<Vec<u8>> {
+    let mut icon = Vec::new();
+    let mut chunk = [0_u8; 4096];
+    loop {
+        let mut read = 0_u32;
+        let status = unsafe {
+            stream.Read(
+                chunk.as_mut_ptr().cast(),
+                u32::try_from(chunk.len()).ok()?,
+                Some(&raw mut read),
+            )
+        };
+        status.ok().ok()?;
+        if read == 0 {
+            break;
+        }
+        icon.extend_from_slice(chunk.get(..usize::try_from(read).ok()?)?);
+        if icon.len() > SITE_ICON_BYTES_MAX {
+            return None;
+        }
+    }
+    (!icon.is_empty()).then_some(icon)
+}
+
+fn audio(webview: &ICoreWebView2) -> Option<PageSignal> {
+    let webview = webview.cast::<ICoreWebView2_8>().ok()?;
+    Some(PageSignal::Audio {
+        muted: flag(|value| unsafe { webview.IsMuted(value) }),
+        audible: flag(|value| unsafe { webview.IsDocumentPlayingAudio(value) }),
+    })
+}
+
+fn pressed(key: VIRTUAL_KEY) -> bool {
+    unsafe { GetKeyState(i32::from(key.0)) < 0 }
+}
+
+pub fn observe_tab(platform: &PlatformWebview, sink: SignalSink) -> ::windows::core::Result<()> {
+    let controller = platform.controller();
+    let webview = core(platform)?;
+    let mut token = 0_i64;
+    unsafe {
+        let signal = Arc::clone(&sink);
+        controller.add_AcceleratorKeyPressed(
+            &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+                args.KeyEventKind(&raw mut kind)?;
+                if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
+                    && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN
+                {
+                    return Ok(());
+                }
+                let mut key = 0_u32;
+                args.VirtualKey(&raw mut key)?;
+                if let Some(shortcut) = shortcut(
+                    key,
+                    pressed(VK_CONTROL),
+                    pressed(VK_SHIFT),
+                    pressed(VK_MENU),
+                ) {
+                    args.SetHandled(true)?;
+                    signal(PageSignal::Shortcut(shortcut));
+                }
+                Ok(())
+            })),
+            &raw mut token,
+        )?;
+
+        let signal = Arc::clone(&sink);
+        controller.add_ZoomFactorChanged(
+            &ZoomFactorChangedEventHandler::create(Box::new(move |sender, _| {
+                let Some(sender) = sender else { return Ok(()) };
+                let mut factor = 1.0_f64;
+                sender.ZoomFactor(&raw mut factor)?;
+                signal(PageSignal::Zoomed((factor * 100.0).round() as u16));
+                Ok(())
+            })),
+            &raw mut token,
+        )?;
+
+        if let Ok(audible) = webview.cast::<ICoreWebView2_8>() {
+            let signal = Arc::clone(&sink);
+            audible.add_IsMutedChanged(
+                &IsMutedChangedEventHandler::create(Box::new(move |sender, _| {
+                    if let Some(change) = sender.as_ref().and_then(audio) {
+                        signal(change);
+                    }
+                    Ok(())
+                })),
+                &raw mut token,
+            )?;
+            let signal = Arc::clone(&sink);
+            audible.add_IsDocumentPlayingAudioChanged(
+                &IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |sender, _| {
+                    if let Some(change) = sender.as_ref().and_then(audio) {
+                        signal(change);
+                    }
+                    Ok(())
+                })),
+                &raw mut token,
+            )?;
+        }
+
+        if let Ok(icons) = webview.cast::<ICoreWebView2_15>() {
+            icons.add_FaviconChanged(
+                &FaviconChangedEventHandler::create(Box::new(move |sender, _| {
+                    let Some(sender) = sender else { return Ok(()) };
+                    let sender = sender.cast::<ICoreWebView2_15>()?;
+                    if string(|value| sender.FaviconUri(value)).is_empty() {
+                        sink(PageSignal::Icon(None));
+                        return Ok(());
+                    }
+                    let signal = Arc::clone(&sink);
+                    sender.GetFavicon(
+                        COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG,
+                        &GetFaviconCompletedHandler::create(Box::new(move |result, stream| {
+                            let icon = result.ok().and(stream).as_ref().and_then(read_icon);
+                            signal(PageSignal::Icon(icon));
+                            Ok(())
+                        })),
+                    )
+                })),
+                &raw mut token,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+pub fn stop(platform: &PlatformWebview) -> ::windows::core::Result<()> {
+    unsafe { core(platform)?.Stop() }
+}
+
+pub fn print(platform: &PlatformWebview) -> ::windows::core::Result<()> {
+    unsafe {
+        core(platform)?
+            .cast::<ICoreWebView2_16>()?
+            .ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER)
+    }
+}
+
+pub fn set_muted(platform: &PlatformWebview, muted: bool) -> ::windows::core::Result<()> {
+    unsafe { core(platform)?.cast::<ICoreWebView2_8>()?.SetIsMuted(muted) }
+}
+
 pub fn clip_to_rounded_frame(
     platform: &PlatformWebview,
     [left, top, right, bottom]: [i32; 4],
     radius: i32,
+    hole: Option<([i32; 4], i32)>,
 ) -> ::windows::core::Result<()> {
     let controller = platform.controller();
     let mut host = HWND::default();
@@ -303,6 +459,14 @@ pub fn clip_to_rounded_frame(
         if let Some(error) = error {
             let _ = DeleteObject(region.into());
             return Err(error);
+        }
+        if let Some(([left, top, right, bottom], radius)) = hole {
+            let diameter = radius.saturating_mul(2);
+            let hole = CreateRoundRectRgn(left, top, right + 1, bottom + 1, diameter, diameter);
+            if !hole.is_invalid() {
+                let _ = CombineRgn(Some(region), Some(region), Some(hole), RGN_DIFF);
+                let _ = DeleteObject(hole.into());
+            }
         }
         if SetWindowRgn(host, Some(region), true) == 0 {
             let error = Error::from_thread();

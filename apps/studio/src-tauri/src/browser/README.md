@@ -39,8 +39,13 @@ tier) lives in `zvs_host::browser`; this module is the WebView2/CDP mechanics be
   opener's WebView2 environment so `opener` keeps working, then moved into the strip. It is
   denied when the URL is not an allowed main-frame URL or the tab limit is reached. The chrome
   webview itself can never open windows.
-- Address-bar input goes through `navigation_url`, which refuses non-web schemes and blocked
-  addresses.
+- Address-bar input goes through `address_url`: addresses open, blocked schemes and credentials
+  are refused, other text becomes a web search. Every other caller uses the strict
+  `navigation_url`.
+- `site::observe_tab` reports page zoom, sound, the icon and tab shortcuts pressed inside the
+  page as `PageSignal`s. `Model` keeps pinned tabs in front and remembers closed addresses.
+- The chrome lies under the site webview. When it opens a menu it sends `overlay` with the menu's
+  rectangle, and `clip_to_rounded_frame` cuts that hole in the site's window region.
 
 ## Pipeline: an agent action (`automation.rs`)
 

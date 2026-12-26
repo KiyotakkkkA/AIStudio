@@ -19,6 +19,7 @@ export const SECURITY_HINT =
 
 export const ACTION_FAILED =
   "Действие не выполнено. Допустимы адреса HTTP и HTTPS, не более 30 вкладок.";
+export const COPY_FAILED = "Не удалось скопировать адрес.";
 
 export const PROFILE_LABEL = "Рабочий профиль";
 

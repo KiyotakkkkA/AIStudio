@@ -32,6 +32,7 @@ pub fn clip_to_rounded_frame(
     _platform: &PlatformWebview,
     _bounds: [i32; 4],
     _radius: i32,
+    _hole: Option<([i32; 4], i32)>,
 ) -> Result<(), String> {
     Err(UNSUPPORTED.to_owned())
 }
@@ -41,6 +42,22 @@ pub fn go_back(_platform: &PlatformWebview) -> Result<(), String> {
 }
 
 pub fn go_forward(_platform: &PlatformWebview) -> Result<(), String> {
+    Err(UNSUPPORTED.to_owned())
+}
+
+pub fn stop(_platform: &PlatformWebview) -> Result<(), String> {
+    Err(UNSUPPORTED.to_owned())
+}
+
+pub fn print(_platform: &PlatformWebview) -> Result<(), String> {
+    Err(UNSUPPORTED.to_owned())
+}
+
+pub fn set_muted(_platform: &PlatformWebview, _muted: bool) -> Result<(), String> {
+    Err(UNSUPPORTED.to_owned())
+}
+
+pub fn observe_tab(_platform: &PlatformWebview, _sink: SignalSink) -> Result<(), String> {
     Err(UNSUPPORTED.to_owned())
 }
 

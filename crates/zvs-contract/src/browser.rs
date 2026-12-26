@@ -37,6 +37,37 @@ impl Validate for BrowserBounds {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserArea {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Validate for BrowserArea {
+    fn validate(&self) -> Result<(), AppError> {
+        for (field, value) in [
+            ("x", self.x),
+            ("y", self.y),
+            ("width", self.width),
+            ("height", self.height),
+        ] {
+            check::number_range(field, value, 0.0, f64::MAX)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BrowserZoomStep {
+    In,
+    Out,
+    Reset,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum BrowserCommand {
@@ -48,6 +79,12 @@ pub enum BrowserCommand {
             deserialize_with = "crate::wire::present"
         )]
         url: Option<String>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "crate::wire::present"
+        )]
+        after: Option<String>,
     },
     Navigate {
         url: String,
@@ -65,6 +102,45 @@ pub enum BrowserCommand {
     Back,
     Forward,
     Reload,
+    HardReload,
+    Stop,
+    Print,
+    Settings,
+    Zoom {
+        step: BrowserZoomStep,
+    },
+    Overlay {
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "crate::wire::present"
+        )]
+        area: Option<BrowserArea>,
+    },
+    TabReload {
+        id: String,
+    },
+    TabDuplicate {
+        id: String,
+    },
+    TabPin {
+        id: String,
+        pinned: bool,
+    },
+    TabMute {
+        id: String,
+        muted: bool,
+    },
+    TabCloseOthers {
+        id: String,
+    },
+    TabCloseRight {
+        id: String,
+    },
+    TabReopen,
+    TabIcon {
+        id: String,
+    },
     Sites {
         visible: bool,
     },
@@ -128,14 +204,26 @@ fn tab_id(id: &str) -> Result<(), AppError> {
 impl Validate for BrowserCommand {
     fn validate(&self) -> Result<(), AppError> {
         match self {
-            Self::New { url } => url
-                .as_deref()
-                .map_or(Ok(()), |url| check::max_len("url", url, URL_MAX)),
+            Self::New { url, after } => {
+                if let Some(url) = url {
+                    check::max_len("url", url, URL_MAX)?;
+                }
+                after.as_deref().map_or(Ok(()), tab_id)
+            }
+            Self::Overlay { area } => area.as_ref().map_or(Ok(()), Validate::validate),
             Self::Navigate { url } => {
                 check::non_empty("url", url)?;
                 check::max_len("url", url, URL_MAX)
             }
-            Self::Switch { id } | Self::Close { id } => tab_id(id),
+            Self::Switch { id }
+            | Self::Close { id }
+            | Self::TabReload { id }
+            | Self::TabDuplicate { id }
+            | Self::TabPin { id, .. }
+            | Self::TabMute { id, .. }
+            | Self::TabCloseOthers { id }
+            | Self::TabCloseRight { id }
+            | Self::TabIcon { id } => tab_id(id),
             Self::AgentApprove { id }
             | Self::AgentAlways { id }
             | Self::AgentDeny { id }
@@ -163,6 +251,12 @@ impl Validate for BrowserCommand {
             | Self::Back
             | Self::Forward
             | Self::Reload
+            | Self::HardReload
+            | Self::Stop
+            | Self::Print
+            | Self::Settings
+            | Self::Zoom { .. }
+            | Self::TabReopen
             | Self::Sites { .. }
             | Self::Cookies
             | Self::Devtools { .. }
@@ -198,6 +292,11 @@ pub struct BrowserTab {
     pub can_go_back: bool,
     pub can_go_forward: bool,
     pub security: BrowserSecurity,
+    pub pinned: bool,
+    pub muted: bool,
+    pub audible: bool,
+    pub zoom: u16,
+    pub icon_revision: u64,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -353,6 +452,7 @@ pub struct BrowserState {
     pub downloads: Vec<BrowserPendingDownload>,
     pub bookmarked: bool,
     pub bookmarks: Vec<BrowserBookmarkLink>,
+    pub can_reopen: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -535,7 +635,10 @@ mod tests {
         );
         assert_eq!(
             parse::<BrowserCommand>(json!({ "action": "new" })).expect("parses"),
-            BrowserCommand::New { url: None }
+            BrowserCommand::New {
+                url: None,
+                after: None
+            }
         );
         assert_eq!(
             parse::<BrowserCommand>(json!({ "action": "networkRecord", "recording": true }))
@@ -567,6 +670,12 @@ mod tests {
             json!({ "action": "navigate", "url": "" }),
             json!({ "action": "navigate", "url": "a".repeat(URL_MAX + 1) }),
             json!({ "action": "new", "url": null }),
+            json!({ "action": "new", "after": "not-a-tab" }),
+            json!({ "action": "zoom", "step": "huge" }),
+            json!({ "action": "overlay", "area": { "x": -1, "y": 0, "width": 1, "height": 1 } }),
+            json!({ "action": "tabPin", "id": TAB }),
+            json!({ "action": "tabMute", "id": "not-a-tab", "muted": true }),
+            json!({ "action": "tabCloseOthers" }),
             json!({ "action": "clearSite", "domain": "a".repeat(DOMAIN_MAX + 1) }),
             json!({ "action": "networkDetail", "id": "" }),
             json!({ "action": "networkDetail", "id": "a".repeat(NETWORK_ENTRY_ID_MAX + 1) }),
@@ -636,6 +745,11 @@ mod tests {
                 can_go_back: false,
                 can_go_forward: false,
                 security: BrowserSecurity::None,
+                pinned: false,
+                muted: false,
+                audible: false,
+                zoom: 100,
+                icon_revision: 0,
                 error: None,
             }],
             active_id: None,
@@ -648,6 +762,7 @@ mod tests {
             downloads: Vec::new(),
             bookmarked: false,
             bookmarks: Vec::new(),
+            can_reopen: false,
         };
         assert_eq!(
             serde_json::to_value(BrowserCommandOutput::State(state)).expect("serialises"),
@@ -660,6 +775,11 @@ mod tests {
                     "canGoBack": false,
                     "canGoForward": false,
                     "security": "none",
+                    "pinned": false,
+                    "muted": false,
+                    "audible": false,
+                    "zoom": 100,
+                    "iconRevision": 0,
                 }],
                 "activeId": null,
                 "sitesVisible": false,
@@ -687,6 +807,7 @@ mod tests {
                 "downloads": [],
                 "bookmarked": false,
                 "bookmarks": [],
+                "canReopen": false,
             })
         );
     }

@@ -281,7 +281,10 @@ async fn open_tab(workspace: &BrowserWorkspace, url: String) -> Result<(), Strin
     let workspace = workspace.clone();
     tauri::async_runtime::spawn_blocking(move || {
         workspace
-            .command(BrowserCommand::New { url: Some(url) })
+            .command(BrowserCommand::New {
+                url: Some(url),
+                after: None,
+            })
             .map(drop)
     })
     .await

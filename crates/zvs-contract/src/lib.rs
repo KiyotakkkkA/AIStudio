@@ -88,11 +88,11 @@ pub use assistant::{
 };
 pub use browser::{
     BrowserActionState, BrowserAgentAction, BrowserAgentApproval, BrowserAgentState,
-    BrowserAgentStatus, BrowserAppearance, BrowserAuthorisation, BrowserBookmarkLink,
+    BrowserAgentStatus, BrowserAppearance, BrowserArea, BrowserAuthorisation, BrowserBookmarkLink,
     BrowserBounds, BrowserCommand, BrowserCommandOutput, BrowserCookie, BrowserHeader,
     BrowserNetworkBody, BrowserNetworkDetail, BrowserNetworkEntry, BrowserNetworkLog,
     BrowserNetworkSaved, BrowserPendingDownload, BrowserRequestState, BrowserSecurity,
-    BrowserSiteGrant, BrowserState, BrowserTab, BrowserTheme,
+    BrowserSiteGrant, BrowserState, BrowserTab, BrowserTheme, BrowserZoomStep,
 };
 pub use browser_data::{
     BrowserDownloadDto, BrowserDownloadRef, BrowserDownloadState, BrowserDownloadsDto,

@@ -9,6 +9,7 @@ use crate::drivers::ai::stream_to_events::ok_outcome;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WorkspaceRoute {
     Browser,
+    BrowserSettings,
     Chat,
     Providers,
 }
@@ -17,6 +18,7 @@ impl WorkspaceRoute {
     pub const fn path(self) -> &'static str {
         match self {
             Self::Browser => "/browser",
+            Self::BrowserSettings => "/settings",
             Self::Chat => "/chat",
             Self::Providers => "/providers",
         }
@@ -75,6 +77,7 @@ mod tests {
         );
         assert!(matches!(events[1].body, HostEventDraft::End { .. }));
         assert_eq!(WorkspaceRoute::Browser.path(), "/browser");
+        assert_eq!(WorkspaceRoute::BrowserSettings.path(), "/settings");
         bus.dispose();
         bus.navigate(WorkspaceRoute::Browser);
         assert_eq!(sink.events().len(), 2);

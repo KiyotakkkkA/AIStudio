@@ -14,6 +14,18 @@
   },
   { "name": "empty navigate url", "value": { "action": "navigate", "url": "" } },
   { "name": "null new url", "value": { "action": "new", "url": null } },
+  { "name": "new beside an unknown id", "value": { "action": "new", "after": "last" } },
+  { "name": "unknown zoom step", "value": { "action": "zoom", "step": "huge" } },
+  { "name": "null overlay area", "value": { "action": "overlay", "area": null } },
+  {
+    "name": "negative overlay area",
+    "value": { "action": "overlay", "area": { "x": -1, "y": 0, "width": 1, "height": 1 } }
+  },
+  {
+    "name": "pin without flag",
+    "value": { "action": "tabPin", "id": "0199aa11-1111-7111-8111-111111111111" }
+  },
+  { "name": "mute id not a uuid", "value": { "action": "tabMute", "id": "tab", "muted": true } },
   { "name": "sites without visibility", "value": { "action": "sites" } },
   { "name": "empty cookie id", "value": { "action": "removeCookie", "id": "" } },
   { "name": "devtools without visibility", "value": { "action": "devtools" } },

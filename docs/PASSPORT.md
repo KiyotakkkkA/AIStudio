@@ -1875,6 +1875,20 @@ knowledge that it is being automated beyond what a normal browser reveals. The p
 every permission request, cancels downloads, refuses non-web navigation in any frame, and
 turns popups into tabs (adopting the created webview, so POST and OAuth openers survive).
 
+**Browser controls (2026-12-26).** Tabs can be pinned (kept in front, spared by the bulk close
+actions), muted, duplicated and reopened; the newest 25 closed addresses are kept in memory only
+and dropped by «Данные браузера». Tab icons are the PNG WebView2 already holds (`GetFavicon`),
+so they cause no request from the host. Input typed in the address bar goes through
+`address_url`: an address opens, a blocked scheme or an address with credentials is refused, and
+anything else becomes a Google search. The agent's `browser.navigate` keeps the strict
+`navigation_url` and never searches.
+
+Menus are drawn by the chrome webview, which lies *under* the site webview. While one is open the
+chrome sends its rectangle (`overlay`), and the host cuts that rectangle out of the site webview's
+window region, so the menu shows and takes the mouse there. The site cannot observe this.
+Shortcuts pressed inside a page arrive through `AcceleratorKeyPressed` and run the same commands
+as those pressed in the chrome.
+
 ### Session and identity
 
 One persistent profile, "work": a dedicated WebView2 user-data directory,

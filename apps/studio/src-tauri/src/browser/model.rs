@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use zvs_contract::{
-    BrowserAppearance, BrowserBounds, BrowserSecurity, BrowserState, BrowserTab, BrowserTheme,
+    BrowserAppearance, BrowserArea, BrowserBounds, BrowserSecurity, BrowserState, BrowserTab,
+    BrowserTheme, BrowserZoomStep,
 };
 use zvs_host::browser::{
     AGENT_PANEL_WIDTH, APPROVAL_HEIGHT, CHROME_HEIGHT, NAVIGATION_BLOCKED, TAB_LIMIT,
@@ -20,6 +21,72 @@ pub const NO_ACTIVE_TAB: &str = "Нет активной вкладки";
 
 const BLANK: &str = "about:blank";
 const COMPACT_CHROME_HEIGHT: f64 = 84.0;
+const CLOSED_TABS_KEPT: usize = 25;
+const DEFAULT_ZOOM: u16 = 100;
+const ZOOM_STEPS: [u16; 17] = [
+    25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500,
+];
+
+pub fn next_zoom(current: u16, step: BrowserZoomStep) -> u16 {
+    match step {
+        BrowserZoomStep::In => ZOOM_STEPS
+            .into_iter()
+            .find(|zoom| *zoom > current)
+            .unwrap_or(current),
+        BrowserZoomStep::Out => ZOOM_STEPS
+            .into_iter()
+            .rfind(|zoom| *zoom < current)
+            .unwrap_or(current),
+        BrowserZoomStep::Reset => DEFAULT_ZOOM,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shortcut {
+    NewTab,
+    CloseTab,
+    ReopenTab,
+    NextTab,
+    PreviousTab,
+    SelectTab(usize),
+    LastTab,
+    FocusAddress,
+    Bookmark,
+}
+
+const VK_TAB: u32 = 0x09;
+const VK_PAGE_UP: u32 = 0x21;
+const VK_PAGE_DOWN: u32 = 0x22;
+const VK_1: u32 = 0x31;
+const VK_8: u32 = 0x38;
+const VK_9: u32 = 0x39;
+const VK_D: u32 = 0x44;
+const VK_L: u32 = 0x4C;
+const VK_T: u32 = 0x54;
+const VK_W: u32 = 0x57;
+const VK_F4: u32 = 0x73;
+const VK_F6: u32 = 0x75;
+
+pub fn shortcut(key: u32, ctrl: bool, shift: bool, alt: bool) -> Option<Shortcut> {
+    match (ctrl, shift, alt, key) {
+        (true, false, false, VK_T) => Some(Shortcut::NewTab),
+        (true, false, false, VK_W | VK_F4) => Some(Shortcut::CloseTab),
+        (true, true, false, VK_T) => Some(Shortcut::ReopenTab),
+        (true, false, false, VK_TAB | VK_PAGE_DOWN) => Some(Shortcut::NextTab),
+        (true, true, false, VK_TAB) | (true, false, false, VK_PAGE_UP) => {
+            Some(Shortcut::PreviousTab)
+        }
+        (true, false, false, VK_1..=VK_8) => {
+            usize::try_from(key - VK_1).ok().map(Shortcut::SelectTab)
+        }
+        (true, false, false, VK_9) => Some(Shortcut::LastTab),
+        (true, false, false, VK_L) | (false, false, true, VK_D) | (false, false, false, VK_F6) => {
+            Some(Shortcut::FocusAddress)
+        }
+        (true, false, false, VK_D) => Some(Shortcut::Bookmark),
+        _ => None,
+    }
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PageSnapshot {
@@ -53,6 +120,28 @@ pub enum PageSignal {
     Blocked,
     Crashed,
     CloseRequested,
+    Zoomed(u16),
+    Audio { muted: bool, audible: bool },
+    Icon(Option<Vec<u8>>),
+    Shortcut(Shortcut),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Placement {
+    #[default]
+    End,
+    After(String),
+    At {
+        index: usize,
+        pinned: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClosedTab {
+    pub url: String,
+    pub index: usize,
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +151,12 @@ pub struct Tab {
     pub page: PageSnapshot,
     pub loading: bool,
     pub error: Option<String>,
+    pub pinned: bool,
+    pub muted: bool,
+    pub audible: bool,
+    pub zoom: u16,
+    icon: Option<Vec<u8>>,
+    icon_revision: u64,
 }
 
 impl Tab {
@@ -72,6 +167,12 @@ impl Tab {
             page: PageSnapshot::default(),
             loading: false,
             error: None,
+            pinned: false,
+            muted: false,
+            audible: false,
+            zoom: DEFAULT_ZOOM,
+            icon: None,
+            icon_revision: 0,
         }
     }
 
@@ -100,6 +201,15 @@ impl Tab {
             can_go_back: self.page.can_go_back,
             can_go_forward: self.page.can_go_forward,
             security,
+            pinned: self.pinned,
+            muted: self.muted,
+            audible: self.audible,
+            zoom: self.zoom,
+            icon_revision: if self.icon.is_some() {
+                self.icon_revision
+            } else {
+                0
+            },
             error: self.error.clone(),
         }
     }
@@ -118,6 +228,7 @@ pub struct Layout {
     pub visible: bool,
     pub chrome: Rect,
     pub site: Option<(String, Rect)>,
+    pub overlay: Option<Rect>,
 }
 
 #[derive(Debug, Default)]
@@ -134,9 +245,87 @@ pub struct Model {
     zoom: Option<f64>,
     appearance: BrowserAppearance,
     full_url: bool,
+    closed: Vec<ClosedTab>,
+    overlay: Option<BrowserArea>,
 }
 
 impl Model {
+    pub const fn set_overlay(&mut self, area: Option<BrowserArea>) {
+        self.overlay = area;
+    }
+
+    fn pinned_count(&self) -> usize {
+        self.tabs.iter().filter(|tab| tab.pinned).count()
+    }
+
+    fn index_of(&self, id: &str) -> Result<usize, &'static str> {
+        self.tabs
+            .iter()
+            .position(|tab| tab.id == id)
+            .ok_or(UNKNOWN_TAB)
+    }
+
+    pub fn url_of(&self, id: &str) -> Result<String, &'static str> {
+        self.index_of(id)
+            .map(|index| self.tabs[index].page.url.clone())
+    }
+
+    pub fn icon_of(&self, id: &str) -> Option<Vec<u8>> {
+        self.tabs.iter().find(|tab| tab.id == id)?.icon.clone()
+    }
+
+    pub fn pin(&mut self, id: &str, pinned: bool) -> Result<(), &'static str> {
+        let index = self.index_of(id)?;
+        if self.tabs[index].pinned == pinned {
+            return Ok(());
+        }
+        let mut tab = self.tabs.remove(index);
+        tab.pinned = pinned;
+        let target = self.pinned_count();
+        self.tabs.insert(target, tab);
+        Ok(())
+    }
+
+    pub fn others(&self, id: &str) -> Result<Vec<String>, &'static str> {
+        self.index_of(id)?;
+        Ok(self
+            .tabs
+            .iter()
+            .filter(|tab| tab.id != id && !tab.pinned)
+            .map(|tab| tab.id.clone())
+            .collect())
+    }
+
+    pub fn right_of(&self, id: &str) -> Result<Vec<String>, &'static str> {
+        let index = self.index_of(id)?;
+        Ok(self.tabs[index + 1..]
+            .iter()
+            .filter(|tab| !tab.pinned)
+            .map(|tab| tab.id.clone())
+            .collect())
+    }
+
+    pub fn take_closed(&mut self) -> Option<ClosedTab> {
+        self.closed.pop()
+    }
+
+    pub fn forget_closed(&mut self) {
+        self.closed.clear();
+    }
+
+    pub fn shortcut_target(&self, shortcut: Shortcut) -> Option<String> {
+        let count = self.tabs.len();
+        let active = self.index_of(self.active.as_deref()?).ok()?;
+        let index = match shortcut {
+            Shortcut::NextTab => (active + 1) % count,
+            Shortcut::PreviousTab => (active + count - 1) % count,
+            Shortcut::SelectTab(index) => index,
+            Shortcut::LastTab => count - 1,
+            _ => return None,
+        };
+        self.tabs.get(index).map(|tab| tab.id.clone())
+    }
+
     pub fn set_full_url(&mut self, full_url: bool) -> bool {
         let changed = self.full_url != full_url;
         self.full_url = full_url;
@@ -192,12 +381,34 @@ impl Model {
     }
 
     pub fn open(&mut self, tab: Tab) -> Result<(), &'static str> {
+        self.open_at(tab, &Placement::End)
+    }
+
+    pub fn open_at(&mut self, mut tab: Tab, placement: &Placement) -> Result<(), &'static str> {
         if !self.has_room() {
             return Err(TAB_LIMIT_REACHED);
         }
+        let pinned = self.pinned_count();
+        let index = match placement {
+            Placement::End => self.tabs.len(),
+            Placement::After(id) => self
+                .index_of(id)
+                .map_or(self.tabs.len(), |index| (index + 1).max(pinned)),
+            Placement::At {
+                index,
+                pinned: true,
+            } => {
+                tab.pinned = true;
+                (*index).min(pinned)
+            }
+            Placement::At {
+                index,
+                pinned: false,
+            } => (*index).clamp(pinned, self.tabs.len()),
+        };
         self.active = Some(tab.id.clone());
         self.sites_visible = false;
-        self.tabs.push(tab);
+        self.tabs.insert(index, tab);
         Ok(())
     }
 
@@ -223,12 +434,18 @@ impl Model {
     }
 
     pub fn close(&mut self, id: &str) -> Result<Tab, &'static str> {
-        let index = self
-            .tabs
-            .iter()
-            .position(|tab| tab.id == id)
-            .ok_or(UNKNOWN_TAB)?;
+        let index = self.index_of(id)?;
         let removed = self.tabs.remove(index);
+        if !removed.page.url.is_empty() {
+            if self.closed.len() == CLOSED_TABS_KEPT {
+                self.closed.remove(0);
+            }
+            self.closed.push(ClosedTab {
+                url: removed.page.url.clone(),
+                index,
+                pinned: removed.pinned,
+            });
+        }
         if self.active.as_deref() == Some(id) {
             self.active = self
                 .tabs
@@ -259,6 +476,12 @@ impl Model {
             return Err(INVALID_ORDER);
         };
         let tab = self.tabs.remove(from);
+        let pinned = self.pinned_count();
+        let to = if tab.pinned {
+            to.min(pinned)
+        } else {
+            to.max(pinned)
+        };
         self.tabs.insert(to, tab);
         Ok(())
     }
@@ -309,6 +532,8 @@ impl Model {
         self.agent_visible = false;
         self.approval = false;
         self.visible = false;
+        self.overlay = None;
+        self.closed.clear();
         std::mem::take(&mut self.tabs)
     }
 
@@ -335,7 +560,26 @@ impl Model {
             }
             PageSignal::Blocked => tab.error = Some(NAVIGATION_BLOCKED.to_owned()),
             PageSignal::Crashed => tab.error = Some(PROCESS_GONE.to_owned()),
-            PageSignal::CloseRequested | PageSignal::Interactive => return false,
+            PageSignal::Zoomed(zoom) => {
+                let changed = tab.zoom != zoom;
+                tab.zoom = zoom;
+                return changed;
+            }
+            PageSignal::Audio { muted, audible } => {
+                let changed = (tab.muted, tab.audible) != (muted, audible);
+                (tab.muted, tab.audible) = (muted, audible);
+                return changed;
+            }
+            PageSignal::Icon(icon) => {
+                if tab.icon == icon {
+                    return false;
+                }
+                tab.icon = icon;
+                tab.icon_revision += 1;
+            }
+            PageSignal::CloseRequested | PageSignal::Interactive | PageSignal::Shortcut(_) => {
+                return false;
+            }
         }
         true
     }
@@ -353,6 +597,7 @@ impl Model {
             downloads: Vec::new(),
             bookmarked: false,
             bookmarks: Vec::new(),
+            can_reopen: !self.closed.is_empty(),
         }
     }
 
@@ -402,10 +647,17 @@ impl Model {
                     },
                 )
             });
+        let overlay = self.overlay.map(|area| Rect {
+            x: x + area.x * self.zoom(),
+            y: y + area.y * self.zoom(),
+            width: area.width * self.zoom(),
+            height: area.height * self.zoom(),
+        });
         Layout {
             visible: self.visible,
             chrome,
             site,
+            overlay,
         }
     }
 }
@@ -516,6 +768,11 @@ mod tests {
                 can_go_back: false,
                 can_go_forward: false,
                 security: BrowserSecurity::None,
+                pinned: false,
+                muted: false,
+                audible: false,
+                zoom: 100,
+                icon_revision: 0,
                 error: None,
             }
         );
@@ -637,6 +894,177 @@ mod tests {
             model.reorder("0199aa11-1111-7111-8111-00000000000d", 0),
             Err(INVALID_ORDER)
         );
+    }
+
+    #[test]
+    fn pinned_tabs_stay_in_front_of_the_others() {
+        let mut model = three();
+        model.pin(C, true).expect("known");
+        assert_eq!(order(&model), [C, A, B]);
+        model.pin(B, true).expect("known");
+        assert_eq!(order(&model), [C, B, A]);
+        model.reorder(A, 0).expect("valid");
+        assert_eq!(order(&model), [C, B, A]);
+        model.reorder(C, 2).expect("valid");
+        assert_eq!(order(&model), [B, C, A]);
+        model
+            .open_at(Tab::new("d", "site-d"), &Placement::After(B.to_owned()))
+            .expect("room");
+        assert_eq!(order(&model), [B, C, "d", A]);
+        model.pin(B, false).expect("known");
+        assert_eq!(order(&model), [C, B, "d", A]);
+        assert_eq!(model.pin("nope", true), Err(UNKNOWN_TAB));
+    }
+
+    #[test]
+    fn closing_groups_of_tabs_spares_the_pinned_ones() {
+        let mut model = three();
+        assert_eq!(model.right_of(A).expect("known"), [B, C]);
+        assert!(model.right_of(C).expect("known").is_empty());
+        model.pin(A, true).expect("known");
+        assert_eq!(model.others(C).expect("known"), [B]);
+        assert_eq!(model.others("nope"), Err(UNKNOWN_TAB));
+    }
+
+    #[test]
+    fn closed_pages_reopen_in_place_and_blank_ones_are_not_kept() {
+        let mut model = three();
+        model.apply(
+            "site-b",
+            PageSignal::Snapshot(page("https://b.example/", "B")),
+        );
+        model.close(A).expect("known");
+        assert!(!model.state().can_reopen);
+        model.close(B).expect("known");
+        assert!(model.state().can_reopen);
+        let closed = model.take_closed().expect("kept");
+        assert_eq!(
+            closed,
+            ClosedTab {
+                url: "https://b.example/".into(),
+                index: 0,
+                pinned: false,
+            }
+        );
+        model
+            .open_at(
+                Tab::new(B, "site-b2"),
+                &Placement::At {
+                    index: closed.index,
+                    pinned: closed.pinned,
+                },
+            )
+            .expect("room");
+        assert_eq!(order(&model), [B, C]);
+        assert_eq!(model.take_closed(), None);
+    }
+
+    #[test]
+    fn only_the_newest_closed_tabs_are_kept() {
+        let mut model = Model::default();
+        for index in 0..=CLOSED_TABS_KEPT {
+            model.open(Tab::new("x", "site-x")).expect("room");
+            let url = format!("https://a.example/{index}");
+            model.apply("site-x", PageSignal::Snapshot(page(&url, "A")));
+            model.close("x").expect("known");
+        }
+        let kept: Vec<_> = std::iter::from_fn(|| model.take_closed()).collect();
+        assert_eq!(kept.len(), CLOSED_TABS_KEPT);
+        assert_eq!(
+            kept.last().map(|tab| tab.url.as_str()),
+            Some("https://a.example/1")
+        );
+    }
+
+    #[test]
+    fn page_zoom_moves_along_the_steps() {
+        assert_eq!(next_zoom(100, BrowserZoomStep::In), 110);
+        assert_eq!(next_zoom(100, BrowserZoomStep::Out), 90);
+        assert_eq!(next_zoom(104, BrowserZoomStep::Out), 100);
+        assert_eq!(next_zoom(500, BrowserZoomStep::In), 500);
+        assert_eq!(next_zoom(25, BrowserZoomStep::Out), 25);
+        assert_eq!(next_zoom(300, BrowserZoomStep::Reset), 100);
+    }
+
+    #[test]
+    fn shortcuts_need_their_exact_modifiers() {
+        assert_eq!(shortcut(VK_T, true, false, false), Some(Shortcut::NewTab));
+        assert_eq!(shortcut(VK_T, true, true, false), Some(Shortcut::ReopenTab));
+        assert_eq!(shortcut(VK_T, false, false, false), None);
+        assert_eq!(shortcut(VK_W, true, false, true), None);
+        assert_eq!(
+            shortcut(VK_1 + 2, true, false, false),
+            Some(Shortcut::SelectTab(2))
+        );
+        assert_eq!(shortcut(VK_9, true, false, false), Some(Shortcut::LastTab));
+        assert_eq!(
+            shortcut(VK_D, false, false, true),
+            Some(Shortcut::FocusAddress)
+        );
+        assert_eq!(shortcut(VK_D, true, false, false), Some(Shortcut::Bookmark));
+    }
+
+    #[test]
+    fn tab_shortcuts_wrap_around_and_ignore_missing_positions() {
+        let mut model = three();
+        let target = |model: &Model, shortcut| model.shortcut_target(shortcut);
+        assert_eq!(target(&model, Shortcut::NextTab).as_deref(), Some(A));
+        assert_eq!(target(&model, Shortcut::PreviousTab).as_deref(), Some(B));
+        assert_eq!(target(&model, Shortcut::SelectTab(1)).as_deref(), Some(B));
+        assert_eq!(target(&model, Shortcut::SelectTab(7)), None);
+        model.switch(A).expect("known");
+        assert_eq!(target(&model, Shortcut::PreviousTab).as_deref(), Some(C));
+        assert_eq!(target(&model, Shortcut::LastTab).as_deref(), Some(C));
+    }
+
+    #[test]
+    fn icons_audio_and_zoom_only_publish_when_they_change() {
+        let mut model = three();
+        assert!(model.apply("site-a", PageSignal::Icon(Some(vec![1]))));
+        assert!(!model.apply("site-a", PageSignal::Icon(Some(vec![1]))));
+        assert_eq!(model.state().tabs[0].icon_revision, 1);
+        assert_eq!(model.icon_of(A), Some(vec![1]));
+        assert!(model.apply("site-a", PageSignal::Icon(None)));
+        assert_eq!(model.state().tabs[0].icon_revision, 0);
+        let audio = PageSignal::Audio {
+            muted: true,
+            audible: true,
+        };
+        assert!(model.apply("site-a", audio.clone()));
+        assert!(!model.apply("site-a", audio));
+        assert!(!model.apply("site-a", PageSignal::Zoomed(100)));
+        assert!(model.apply("site-a", PageSignal::Zoomed(125)));
+        assert_eq!(model.state().tabs[0].zoom, 125);
+    }
+
+    #[test]
+    fn an_open_menu_is_placed_in_window_coordinates() {
+        let mut model = three();
+        model.mount(BrowserBounds {
+            x: 100.0,
+            y: 10.0,
+            width: 800.0,
+            height: 600.0,
+            ..BrowserBounds::default()
+        });
+        model.set_zoom(1.25);
+        model.set_overlay(Some(BrowserArea {
+            x: 20.0,
+            y: 40.0,
+            width: 200.0,
+            height: 300.0,
+        }));
+        assert_eq!(
+            model.layout(1000.0, 800.0).overlay,
+            Some(Rect {
+                x: 125.0,
+                y: 60.0,
+                width: 250.0,
+                height: 375.0,
+            })
+        );
+        model.set_overlay(None);
+        assert_eq!(model.layout(1000.0, 800.0).overlay, None);
     }
 
     #[test]

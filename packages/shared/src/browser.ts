@@ -9,9 +9,22 @@ export const BrowserBounds = z.object({
   compact: z.boolean().default(false),
   backgroundBlur: z.boolean().default(false),
 });
+export const BrowserArea = z.object({
+  x: z.number().finite().min(0),
+  y: z.number().finite().min(0),
+  width: z.number().finite().min(0),
+  height: z.number().finite().min(0),
+});
+export type BrowserArea = z.infer<typeof BrowserArea>;
+export const BrowserZoomStep = z.enum(["in", "out", "reset"]);
+export type BrowserZoomStep = z.infer<typeof BrowserZoomStep>;
 export const BrowserCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("state") }),
-  z.object({ action: z.literal("new"), url: z.string().max(8192).optional() }),
+  z.object({
+    action: z.literal("new"),
+    url: z.string().max(8192).optional(),
+    after: tabId.optional(),
+  }),
   z.object({ action: z.literal("navigate"), url: z.string().min(1).max(8192) }),
   z.object({ action: z.literal("switch"), id: tabId }),
   z.object({ action: z.literal("close"), id: tabId }),
@@ -19,6 +32,20 @@ export const BrowserCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("back") }),
   z.object({ action: z.literal("forward") }),
   z.object({ action: z.literal("reload") }),
+  z.object({ action: z.literal("hardReload") }),
+  z.object({ action: z.literal("stop") }),
+  z.object({ action: z.literal("print") }),
+  z.object({ action: z.literal("settings") }),
+  z.object({ action: z.literal("zoom"), step: BrowserZoomStep }),
+  z.object({ action: z.literal("overlay"), area: BrowserArea.optional() }),
+  z.object({ action: z.literal("tabReload"), id: tabId }),
+  z.object({ action: z.literal("tabDuplicate"), id: tabId }),
+  z.object({ action: z.literal("tabPin"), id: tabId, pinned: z.boolean() }),
+  z.object({ action: z.literal("tabMute"), id: tabId, muted: z.boolean() }),
+  z.object({ action: z.literal("tabCloseOthers"), id: tabId }),
+  z.object({ action: z.literal("tabCloseRight"), id: tabId }),
+  z.object({ action: z.literal("tabReopen") }),
+  z.object({ action: z.literal("tabIcon"), id: tabId }),
   z.object({ action: z.literal("sites"), visible: z.boolean() }),
   z.object({ action: z.literal("cookies") }),
   z.object({ action: z.literal("removeCookie"), id: z.string().min(1).max(32768) }),
@@ -52,6 +79,11 @@ export interface BrowserTab {
   canGoBack: boolean;
   canGoForward: boolean;
   security: "https" | "http" | "none" | "error";
+  pinned: boolean;
+  muted: boolean;
+  audible: boolean;
+  zoom: number;
+  iconRevision: number;
   error?: string;
 }
 
@@ -123,6 +155,7 @@ export interface BrowserState {
   downloads: BrowserPendingDownload[];
   bookmarked: boolean;
   bookmarks: BrowserBookmarkLink[];
+  canReopen: boolean;
 }
 
 export interface BrowserBookmarkLink {

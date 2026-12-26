@@ -1,25 +1,15 @@
 import "./tauriBridge";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { BrowserCommand, BrowserCookie, BrowserState } from "@zvs/shared";
+import type { BrowserArea, BrowserCommand, BrowserCookie, BrowserState } from "@zvs/shared";
 import {
-  mdiAlertCircleOutline,
   mdiArrowLeft,
-  mdiArrowRight,
-  mdiArrowRightCircleOutline,
-  mdiCodeTags,
   mdiCookieOutline,
-  mdiClose,
   mdiDeleteSweepOutline,
-  mdiLock,
-  mdiLockOpenVariantOutline,
   mdiMagnify,
+  mdiMinus,
   mdiPlus,
   mdiRefresh,
-  mdiReload,
-  mdiRobotOutline,
-  mdiStar,
-  mdiStarOutline,
   mdiTrashCanOutline,
   mdiWeb,
 } from "@mdi/js";
@@ -32,21 +22,25 @@ import { applyChromeAppearance } from "./appearance";
 import ApprovalBar from "./ApprovalBar";
 import DownloadBar from "./DownloadBar";
 import IconButton from "./IconButton";
+import Menu from "./Menu";
 import NetworkPanel from "./NetworkPanel";
-import { AGENT_ACTION_FAILED, AGENT_CLOSE, AGENT_OPEN } from "./agentCopy";
-import { DEVTOOLS_CLOSE, DEVTOOLS_OPEN } from "./networkCopy";
-import { displayAddress } from "./address";
-import { BOOKMARK_ADD, BOOKMARK_REMOVE, BOOKMARKS_TITLE, bookmarkLabel } from "./bookmarkCopy";
+import TabStrip from "./TabStrip";
+import Toolbar from "./Toolbar";
+import { AGENT_ACTION_FAILED } from "./agentCopy";
+import { BOOKMARKS_TITLE, bookmarkLabel } from "./bookmarkCopy";
+import { type MenuAction, type MenuPoint, browserMenu, tabMenu } from "./menus";
+import { shortcutCommand } from "./shortcuts";
+import { TAB_MENU } from "./tabCopy";
+import { BROWSER_MENU, ZOOM_IN, ZOOM_LABEL, ZOOM_OUT, ZOOM_RESET, zoomValue } from "./toolbarCopy";
 import BookmarkIcon from "./BookmarkIcon";
 import {
   ACTION_FAILED,
   CANCEL,
   CLEAR_SITE,
   CONFIRM_REMOVAL,
+  COPY_FAILED,
   PROFILE_LABEL,
   REMOVE_COOKIE,
-  SECURITY_HINT,
-  SECURITY_LABELS,
   SESSION_COOKIE,
   SITES_EMPTY,
   SITES_EMPTY_HINT,
@@ -68,12 +62,11 @@ declare global {
   }
 }
 
-const SECURITY_ICONS = {
-  https: mdiLock,
-  http: mdiLockOpenVariantOutline,
-  none: mdiWeb,
-  error: mdiAlertCircleOutline,
-} as const;
+const FOCUS_ADDRESS_EVENT = "zvs:focus-address";
+
+type OpenMenu =
+  | { readonly kind: "tab"; readonly id: string; readonly point: MenuPoint }
+  | { readonly kind: "browser"; readonly point: MenuPoint };
 
 function siteInitial(domain: string): string {
   return domain.replace(/^\./, "").charAt(0).toUpperCase() || "·";
@@ -117,10 +110,12 @@ function BrowserApp() {
     downloads: [],
     bookmarked: false,
     bookmarks: [],
+    canReopen: false,
   });
   const osDark = useOsDark();
-  const [address, setAddress] = useState("");
-  const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const addressInput = useRef<HTMLInputElement>(null);
+  const overlayQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [error, setError] = useState("");
   const [cookies, setCookies] = useState<BrowserCookie[]>([]);
   const [query, setQuery] = useState("");
@@ -128,7 +123,6 @@ function BrowserApp() {
   const [agentBusy, setAgentBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<BrowserCommand | null>(null);
   const active = state.tabs.find((tab) => tab.id === state.activeId);
-  const security = active?.security ?? "none";
 
   async function send(command: BrowserCommand) {
     setError("");
@@ -146,13 +140,54 @@ function BrowserApp() {
     void send(command).finally(() => setAgentBusy(false));
   }
 
+  const setOverlay = useCallback((area: BrowserArea | undefined) => {
+    const command: BrowserCommand =
+      area === undefined ? { action: "overlay" } : { action: "overlay", area };
+    overlayQueue.current = overlayQueue.current
+      .then(() => window.zvs.call("browser.command", command))
+      .catch(() => undefined);
+  }, []);
+
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  function focusAddress() {
+    addressInput.current?.focus();
+    addressInput.current?.select();
+  }
+
+  function run(command: BrowserCommand) {
+    void send(command).then(() => {
+      if (command.action === "new" && command.url === undefined) focusAddress();
+    });
+  }
+
+  function runMenuAction(action: MenuAction) {
+    if (action.kind === "command") run(action.command);
+    else navigator.clipboard.writeText(action.text).catch(() => setError(COPY_FAILED));
+  }
+
+  useEffect(() => {
+    window.addEventListener(FOCUS_ADDRESS_EVENT, focusAddress);
+    return () => window.removeEventListener(FOCUS_ADDRESS_EVENT, focusAddress);
+  }, []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const result = shortcutCommand(event, state);
+      if (result === null) return;
+      event.preventDefault();
+      setMenu(null);
+      if (result === "focusAddress") focusAddress();
+      else run(result);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
   useEffect(() => {
     const unsubscribe = window.zvs.subscribe((value) => setState(value as BrowserState));
     void send({ action: "state" });
     return unsubscribe;
   }, []);
   useEffect(() => applyChromeAppearance(state.appearance, osDark), [state.appearance, osDark]);
-  useEffect(() => setAddress(active?.url ?? ""), [active?.url, active?.id]);
   useEffect(() => {
     if (!state.sitesVisible) return;
     void send({ action: "cookies" });
@@ -167,6 +202,12 @@ function BrowserApp() {
   const allDomains = new Set(cookies.map((cookie) => cookie.domain)).size;
   const agent = state.agent;
   const browserError = error || active?.error;
+  const menuGroups =
+    menu === null
+      ? []
+      : menu.kind === "tab"
+        ? tabMenu(state.tabs, menu.id, state.canReopen)
+        : browserMenu(state);
 
   return (
     <>
@@ -186,174 +227,22 @@ function BrowserApp() {
             {PROFILE_LABEL}
           </span>
         </div>
-        <ScrollArea
-          orientation="horizontal"
-          showScrollbar={false}
-          className="tabs"
-          role="tablist"
-          aria-label="Вкладки браузера"
-        >
-          {state.tabs.map((tab, index) => (
-            <div
-              className={`tab ${tab.id === state.activeId ? "active" : ""}`}
-              key={tab.id}
-              draggable
-              onDragStart={(event) => event.dataTransfer.setData("text/plain", tab.id)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                void send({
-                  action: "reorder",
-                  id: event.dataTransfer.getData("text/plain"),
-                  index,
-                });
-              }}
-            >
-              <span className={`tab-glyph ${tab.loading ? "loading" : ""}`} aria-hidden="true">
-                {tab.loading ? <span className="spinner" /> : <Icon path={mdiWeb} size={16} />}
-              </span>
-              <button
-                type="button"
-                className="tab-title"
-                role="tab"
-                aria-selected={tab.id === state.activeId}
-                title={tab.title}
-                onClick={() => void send({ action: "switch", id: tab.id })}
-                onKeyDown={(event) => {
-                  if (event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
-                    event.preventDefault();
-                    void send({
-                      action: "reorder",
-                      id: tab.id,
-                      index: Math.max(
-                        0,
-                        Math.min(
-                          state.tabs.length - 1,
-                          index + (event.key === "ArrowLeft" ? -1 : 1),
-                        ),
-                      ),
-                    });
-                  }
-                }}
-              >
-                {tab.title}
-              </button>
-              <button
-                type="button"
-                className="tab-close"
-                aria-label={`Закрыть ${tab.title}`}
-                title="Закрыть вкладку"
-                draggable={false}
-                onPointerDown={(event) => event.stopPropagation()}
-                onDragStart={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  void send({ action: "close", id: tab.id });
-                }}
-              >
-                <Icon path={mdiClose} size={14} />
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            className="new-tab"
-            aria-label="Новая вкладка"
-            title="Новая вкладка"
-            onClick={() => void send({ action: "new" })}
-          >
-            <Icon path={mdiPlus} />
-          </button>
-        </ScrollArea>
-        <form
-          className="toolbar"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send({ action: "navigate", url: address });
-          }}
-        >
-          <div className="nav-group">
-            <IconButton
-              path={mdiArrowLeft}
-              label="Назад"
-              disabled={!active?.canGoBack}
-              onClick={() => void send({ action: "back" })}
-            />
-            <IconButton
-              path={mdiArrowRight}
-              label="Вперед"
-              disabled={!active?.canGoForward}
-              onClick={() => void send({ action: "forward" })}
-            />
-            <IconButton
-              path={mdiReload}
-              label="Обновить страницу"
-              onClick={() => void send({ action: "reload" })}
-            />
-          </div>
-          <label className="omnibox">
-            <span className={`security ${security}`} title={SECURITY_HINT}>
-              <Icon path={SECURITY_ICONS[security]} size={13} />
-              <span className="security-label">{SECURITY_LABELS[security]}</span>
-            </span>
-            <input
-              aria-label="Адрес"
-              placeholder="Введите адрес сайта"
-              value={editing ? address : displayAddress(address, state.fullUrl)}
-              spellCheck={false}
-              onChange={(event) => setAddress(event.target.value)}
-              onFocus={(event) => {
-                setEditing(true);
-                const input = event.target;
-                requestAnimationFrame(() => input.select());
-              }}
-              onBlur={() => setEditing(false)}
-            />
-            {browserError ? (
-              <span className="address-error" role="alert" title={browserError}>
-                <Icon path={mdiAlertCircleOutline} size={15} />
-                <span className="sr-only">{browserError}</span>
-              </span>
-            ) : null}
-          </label>
-          <div className="nav-group">
-            <IconButton type="submit" path={mdiArrowRightCircleOutline} label="Перейти" />
-            <IconButton
-              path={state.bookmarked ? mdiStar : mdiStarOutline}
-              label={state.bookmarked ? BOOKMARK_REMOVE : BOOKMARK_ADD}
-              className="toggle"
-              aria-pressed={state.bookmarked}
-              disabled={!active?.url}
-              onClick={() => void send({ action: "bookmarkToggle" })}
-            />
-            <IconButton
-              path={mdiCookieOutline}
-              label={SITES_TITLE}
-              className="toggle"
-              aria-pressed={state.sitesVisible}
-              onClick={() => void send({ action: "sites", visible: !state.sitesVisible })}
-            />
-            <IconButton
-              path={mdiRobotOutline}
-              label={state.agentVisible ? AGENT_CLOSE : AGENT_OPEN}
-              className="toggle"
-              aria-pressed={state.agentVisible}
-              onClick={() => void send({ action: "agent", visible: !state.agentVisible })}
-            />
-            <IconButton
-              tooltip="top-right"
-              path={mdiCodeTags}
-              label={state.devtoolsVisible ? DEVTOOLS_CLOSE : DEVTOOLS_OPEN}
-              className="toggle"
-              aria-pressed={state.devtoolsVisible}
-              onClick={() => void send({ action: "devtools", visible: !state.devtoolsVisible })}
-            />
-          </div>
-        </form>
+        <TabStrip
+          tabs={state.tabs}
+          activeId={state.activeId}
+          menuId={menu?.kind === "tab" ? menu.id : null}
+          send={(command) => void send(command)}
+          onNewTab={() => run({ action: "new" })}
+          onMenu={(id, point) => setMenu({ kind: "tab", id, point })}
+        />
+        <Toolbar
+          state={state}
+          error={browserError}
+          menuOpen={menu?.kind === "browser"}
+          input={addressInput}
+          send={(command) => void send(command)}
+          onMenu={(point) => setMenu({ kind: "browser", point })}
+        />
       </header>
       <main>
         <div className="page-column">
@@ -565,6 +454,44 @@ function BrowserApp() {
         </div>
         {state.agentVisible && <AgentPanel agent={agent} busy={agentBusy} send={sendAgent} />}
       </main>
+      {menu !== null && menuGroups.length > 0 ? (
+        <Menu
+          key={menu.kind}
+          label={menu.kind === "tab" ? TAB_MENU : BROWSER_MENU}
+          point={menu.point}
+          groups={menuGroups}
+          onArea={setOverlay}
+          onAction={runMenuAction}
+          onClose={closeMenu}
+        >
+          {menu.kind === "browser" ? (
+            <div className="menu-zoom" role="group" aria-label={ZOOM_LABEL}>
+              <span className="menu-label">{ZOOM_LABEL}</span>
+              <IconButton
+                path={mdiMinus}
+                label={ZOOM_OUT}
+                disabled={!active?.url}
+                onClick={() => run({ action: "zoom", step: "out" })}
+              />
+              <button
+                type="button"
+                className="zoom-value"
+                title={ZOOM_RESET}
+                disabled={!active?.url}
+                onClick={() => run({ action: "zoom", step: "reset" })}
+              >
+                {zoomValue(active?.zoom ?? 100)}
+              </button>
+              <IconButton
+                path={mdiPlus}
+                label={ZOOM_IN}
+                disabled={!active?.url}
+                onClick={() => run({ action: "zoom", step: "in" })}
+              />
+            </div>
+          ) : null}
+        </Menu>
+      ) : null}
     </>
   );
 }

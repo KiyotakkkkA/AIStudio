@@ -37,6 +37,7 @@ function AppFrame() {
   const follow = useCallback(
     (path: unknown, conversationId?: unknown) => {
       if (path === ROUTES.browser && browserSettings.enabled) navigation.go(path);
+      if (path === ROUTES.settings) ui.openPreferences("browser");
       if (path === ROUTES.providers) navigation.go(path);
       if (path === ROUTES.downloads) navigation.go(path);
       if (path === ROUTES.chat) {
