@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from "react";
+import { memo, type PointerEvent, useState } from "react";
 import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import {
@@ -44,7 +44,7 @@ const MODES = [
   { value: "text", icon: mdiCodeTags, label: MODE_TEXT },
 ] as const;
 
-function PlainText({ text }: { readonly text: string }) {
+const PlainText = memo(function PlainText({ text }: { readonly text: string }) {
   const lines = text.endsWith("\n") ? text.slice(0, -1).split("\n") : text.split("\n");
   const gutter = lines.map((_, index) => String(index + 1)).join("\n");
   return (
@@ -60,7 +60,7 @@ function PlainText({ text }: { readonly text: string }) {
       </div>
     </ScrollArea>
   );
-}
+});
 
 export default observer(function ExplorerFileView({
   explorer,

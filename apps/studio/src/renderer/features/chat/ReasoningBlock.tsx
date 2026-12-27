@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { memo, useId, useMemo, useState } from "react";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { mdiChevronDown, mdiThoughtBubbleOutline } from "@mdi/js";
 import Icon from "../../ui/atoms/Icon";
@@ -12,7 +12,7 @@ function reasoningWords(reasoning: string): number {
   return reasoning.split(/\s+/u).filter(Boolean).length;
 }
 
-export default function ReasoningBlock({
+export default memo(function ReasoningBlock({
   reasoning,
   thinking,
   durationMs,
@@ -23,6 +23,7 @@ export default function ReasoningBlock({
 }) {
   const bodyId = useId();
   const [open, setOpen] = useState(false);
+  const words = useMemo(() => reasoningWords(reasoning), [reasoning]);
   return (
     <PipelineItem icon={mdiThoughtBubbleOutline} tail={open}>
       <button
@@ -40,7 +41,7 @@ export default function ReasoningBlock({
           {thinking ? `${REASONING_TITLE}…` : REASONING_TITLE}
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-main-500 tabular-nums">
-          {reasoningWords(reasoning)} сл.
+          {words} сл.
         </span>
         {durationMs !== undefined && (
           <span className="shrink-0 font-mono text-[11px] text-main-500 tabular-nums">
@@ -62,4 +63,4 @@ export default function ReasoningBlock({
       </Collapse>
     </PipelineItem>
   );
-}
+});

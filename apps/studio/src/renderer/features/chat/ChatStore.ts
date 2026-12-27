@@ -95,6 +95,7 @@ import { toolSections } from "./toolSets";
 import { appendRound } from "./answerRounds";
 import { type MailPreview } from "../mail/mailCopy";
 import { approvalView } from "./approvalModel";
+import { keepUnchanged } from "../../stores/keepUnchanged";
 
 const ACCOUNT_OPTION_PREFIX = "account:";
 const LAST_CONVERSATION_KEY = "chat.conversation.last";
@@ -206,6 +207,7 @@ export default class ChatStore {
   outcome: "ok" | "cancelled" | "failed" | null = null;
   revealed = 0;
   private buffer = "";
+  private reasoningBuffer = "";
   private timer: ReturnType<typeof setTimeout> | undefined;
   private unsubscribe: (() => void) | undefined;
   private backgroundRuns = new Map<ConversationId, { run: RunHandleDto; stop: () => void }>();
@@ -264,6 +266,7 @@ export default class ChatStore {
       | "ipc"
       | "events"
       | "buffer"
+      | "reasoningBuffer"
       | "timer"
       | "unsubscribe"
       | "lastSeq"
@@ -305,6 +308,7 @@ export default class ChatStore {
         queue: false,
         subagents: false,
         buffer: false,
+        reasoningBuffer: false,
         timer: false,
         unsubscribe: false,
         memoryTool: false,
@@ -2091,6 +2095,7 @@ export default class ChatStore {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
     this.buffer = "";
+    this.reasoningBuffer = "";
     this.run = live.run;
     this.runStartedAt = live.startedAt;
     this.lastSeq = live.seq ?? -1;
@@ -2229,18 +2234,9 @@ export default class ChatStore {
     )
       this.questions.push({ request: event.request, busy: false });
     if (event.type === "token") {
-      if (event.kind === "reasoning") {
-        this.liveReasoning += event.delta;
-        this.liveRounds = appendRound(
-          this.liveRounds,
-          this.liveToolCalls,
-          "reasoning",
-          event.delta,
-        );
-      } else {
-        this.buffer += event.delta;
-        this.timer ??= setTimeout(this.flush, 32);
-      }
+      if (event.kind === "reasoning") this.reasoningBuffer += event.delta;
+      else this.buffer += event.delta;
+      this.timer ??= setTimeout(this.flush, 32);
     }
     if (event.type === "step" && event.step.domain === "goal") this.goals.apply(event.step);
     if (event.type === "step" && event.step.domain === COMPACTION_STEP_DOMAIN) {
@@ -2346,6 +2342,16 @@ export default class ChatStore {
   private flush() {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
+    if (this.reasoningBuffer) {
+      this.liveReasoning += this.reasoningBuffer;
+      this.liveRounds = appendRound(
+        this.liveRounds,
+        this.liveToolCalls,
+        "reasoning",
+        this.reasoningBuffer,
+      );
+      this.reasoningBuffer = "";
+    }
     if (this.buffer) {
       this.liveText += this.buffer;
       this.liveRounds = appendRound(this.liveRounds, this.liveToolCalls, "text", this.buffer);
@@ -2366,7 +2372,8 @@ export default class ChatStore {
       });
       runInAction(() => {
         if (revision !== this.revision) return;
-        this.active = active;
+        const known = this.active?.id === id ? this.active.messages : [];
+        this.active = { ...active, messages: keepUnchanged(known, active.messages) };
         this.conversations = this.conversations.map((conversation) =>
           conversation.id === id ? active : conversation,
         );

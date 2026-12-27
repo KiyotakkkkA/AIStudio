@@ -17,6 +17,7 @@ import { connectionErrorCopy, connectionFieldErrors } from "./connectionErrors";
 import { serverState, type ServerState } from "./connectionPresentation";
 import type { ServerPreset } from "./serverRegistry";
 import { ServerFormVm } from "./ServerFormVm";
+import { keepUnchanged } from "../../stores/keepUnchanged";
 
 export type PendingIntent =
   | { readonly kind: "create"; readonly preset: ServerPreset | null }
@@ -182,7 +183,7 @@ export default class ConnectionStore {
     try {
       const servers = await this.ipc.call("mcp.list", undefined);
       runInAction(() => {
-        this.servers = [...servers];
+        this.servers = keepUnchanged(this.servers, servers);
       });
       await this.refreshHealth();
       const id = this.selectedId;

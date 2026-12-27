@@ -1,7 +1,7 @@
 import { mdiCubeOutline } from "@mdi/js";
 import { InputCheckBox } from "@kiyotakkkka/zvs-uikit-lib";
 import { observer } from "mobx-react-lite";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Chip from "../../ui/atoms/Chip";
 import TextInput from "../../ui/atoms/TextInput";
 import Icon from "../../ui/atoms/Icon";
@@ -20,6 +20,10 @@ function ModelGrid() {
   const [filter, setFilter] = useState<ModelTableFilter>("all");
   const [sort, setSort] = useState<ModelTableSort>("name");
   const [direction, setDirection] = useState<ModelSortDirection>("ascending");
+  const toggle = useCallback(
+    (externalId: string) => providers.form?.toggleModel(externalId),
+    [providers],
+  );
   const selectedIds = providers.form?.selectedModelIds ?? [];
   const rows = modelTableRows(providers.visibleRows, selectedIds, filter, sort, direction);
   const outcome = providers.probeResult?.outcome;
@@ -140,7 +144,7 @@ function ModelGrid() {
               setDirection("ascending");
             }
           }}
-          onToggle={(externalId) => providers.form?.toggleModel(externalId)}
+          onToggle={toggle}
         />
       )}
     </section>

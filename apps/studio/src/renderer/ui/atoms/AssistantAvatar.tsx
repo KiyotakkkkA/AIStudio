@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { animationLoop } from "../motion/animationLoop";
 import { ASSISTANT_MAIN_STATIC, buildAssistantFrame } from "./assistantGeometry";
 
 // Spiral antenna with a beacon dot, attached to the dome apex.
@@ -25,20 +26,17 @@ export default function AssistantAvatar({
     const head = headRef.current;
     if (!live || !main || !head) return undefined;
     if (document.documentElement.dataset.motion === "none") return undefined;
-    let raf = 0;
     const start = performance.now();
-    const tick = (now: number) => {
+    const stop = animationLoop((now) => {
       const frame = buildAssistantFrame((now - start) / 1000);
       main.setAttribute("d", frame.mainPath);
       head.setAttribute(
         "transform",
         `translate(0 ${frame.headOffsetY.toFixed(1)}) rotate(${frame.antennaAngle.toFixed(2)} 512 415)`,
       );
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
+    });
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
       main.setAttribute("d", ASSISTANT_MAIN_STATIC);
       head.removeAttribute("transform");
     };

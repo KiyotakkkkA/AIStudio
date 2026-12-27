@@ -20,6 +20,7 @@ import {
   type ToolFilter,
 } from "./toolFilters";
 import { toolErrorCopy, unavailability, type Unavailability } from "./toolPresentation";
+import { keepUnchanged } from "../../stores/keepUnchanged";
 
 export interface ToolStoreOptions {
   readonly pollMs?: number;
@@ -168,8 +169,11 @@ export default class ToolStore {
         this.ipc.call("mcp.list", undefined),
       ]);
       runInAction(() => {
-        this.tools = tools.map((tool) => (this.isBusy(tool.id) ? this.local(tool) : tool));
-        this.servers = [...servers];
+        this.tools = keepUnchanged(
+          this.tools,
+          tools.map((tool) => (this.isBusy(tool.id) ? this.local(tool) : tool)),
+        );
+        this.servers = keepUnchanged(this.servers, servers);
         this.now = this.clock();
       });
     } catch {

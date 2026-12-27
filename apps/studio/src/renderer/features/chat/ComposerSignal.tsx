@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { animationLoop } from "../../ui/motion/animationLoop";
 import { useFx } from "../../ui/motion/fx";
 
 const radius = 18;
@@ -34,9 +35,10 @@ export default function ComposerSignal() {
     const second = back.current;
     const glow = lights.current;
     if (!animate || !edge || !first || !second) return;
-    let frame = 0;
+    let stop = () => {};
     const resize = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
+      stop();
+      stop = () => {};
       const points = outline(edge);
       if (!points.length) return;
       const draw = (now: number) => {
@@ -64,14 +66,13 @@ export default function ComposerSignal() {
             glow.children[i]?.setAttribute("transform", `translate(${x} ${y})`);
           }
         }
-        frame = requestAnimationFrame(draw);
       };
-      frame = requestAnimationFrame(draw);
+      stop = animationLoop(draw);
     });
     resize.observe(edge);
     return () => {
       resize.disconnect();
-      cancelAnimationFrame(frame);
+      stop();
     };
   }, [animate, effects]);
 

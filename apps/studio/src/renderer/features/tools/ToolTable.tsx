@@ -1,5 +1,6 @@
 import { mdiMagnify, mdiWrenchOutline } from "@mdi/js";
 import { observer } from "mobx-react-lite";
+import type { ToolDto } from "@zvs/shared";
 import { Floating, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import ToolTierButton from "../permissions/ToolTierButton";
 import Chip from "../../ui/atoms/Chip";
@@ -14,9 +15,82 @@ import ToolStatusIndicator from "./ToolStatusIndicator";
 
 const HEAD = "text-meta font-medium tracking-wide text-main-400";
 
+const LastUsed = observer(function LastUsed({
+  store,
+  tool,
+}: {
+  readonly store: ToolStore;
+  readonly tool: ToolDto;
+}) {
+  return formatLastUsed(tool.lastUsedAt, store.now);
+});
+
+const ToolRow = observer(function ToolRow({
+  store,
+  tool,
+}: {
+  readonly store: ToolStore;
+  readonly tool: ToolDto;
+}) {
+  const tier = effectiveTier(tool);
+  const dimmed = tier === "off" || !tool.available;
+  const server =
+    tool.source === "mcp"
+      ? (store.servers.find((entry) => entry.id === tool.sourceRef) ?? null)
+      : null;
+  const problem = unavailability(tool, server);
+  return (
+    <li>
+      <Floating anchor="bottom-left" fixOnClick className="block w-full">
+        <Floating.Trigger className="flex w-full cursor-pointer items-center gap-3 rounded-control bg-tile px-4 py-2.5 hover:bg-main-700 focus-within:bg-main-700">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <button
+              type="button"
+              aria-label={`Сведения об инструменте ${tool.key}`}
+              className={`flex min-w-0 flex-1 flex-col rounded-control text-left focus-visible:outline-2 focus-visible:outline-accent-dark ${dimmed ? "opacity-55" : ""}`}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-mono text-ui font-medium text-main-50">
+                  {tool.key}
+                </span>
+              </span>
+              <span className="truncate text-meta text-main-400">
+                {tool.description.length > 0
+                  ? tool.description
+                  : tool.destructive
+                    ? "Разрушающее действие."
+                    : tool.displayName}
+              </span>
+            </button>
+            {problem === null ? null : <ToolStatusIndicator problem={problem} />}
+          </div>
+          <span className={`flex w-26 flex-none ${dimmed ? "opacity-55" : ""}`}>
+            <Chip tone={tool.source === "builtin" ? "accent" : "neutral"}>
+              <span className="max-w-22 truncate">{sourceLabel(tool, store.groups)}</span>
+            </Chip>
+          </span>
+          <span className="flex w-18.5 flex-none">
+            <ToolTierButton
+              tier={tier}
+              toolName={tool.key}
+              disabled={store.isBusy(tool.id)}
+              onChange={(nextTier) => void store.setTier(tool.id, nextTier)}
+            />
+          </span>
+          <span
+            className={`w-19 flex-none text-right font-mono text-meta text-main-500 ${dimmed ? "opacity-55" : ""}`}
+          >
+            <LastUsed store={store} tool={tool} />
+          </span>
+        </Floating.Trigger>
+        <ToolRowDetails store={store} tool={tool} problem={problem} />
+      </Floating>
+    </li>
+  );
+});
+
 function ToolTable({ store }: { readonly store: ToolStore }) {
   const rows = store.visible;
-  const groups = store.groups;
 
   return (
     <section aria-label="Реестр инструментов" className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -48,63 +122,9 @@ function ToolTable({ store }: { readonly store: ToolStore }) {
       ) : (
         <ScrollArea className="flex min-h-0 flex-1 flex-col">
           <ul aria-label="Инструменты" className="m-0 flex list-none flex-col gap-2 px-2 py-2">
-            {rows.map((tool) => {
-              const tier = effectiveTier(tool);
-              const dimmed = tier === "off" || !tool.available;
-              const server =
-                tool.source === "mcp"
-                  ? (store.servers.find((entry) => entry.id === tool.sourceRef) ?? null)
-                  : null;
-              const problem = unavailability(tool, server);
-              return (
-                <li key={tool.id}>
-                  <Floating anchor="bottom-left" fixOnClick className="block w-full">
-                    <Floating.Trigger className="flex w-full cursor-pointer items-center gap-3 rounded-control bg-tile px-4 py-2.5 hover:bg-main-700 focus-within:bg-main-700">
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <button
-                          type="button"
-                          aria-label={`Сведения об инструменте ${tool.key}`}
-                          className={`flex min-w-0 flex-1 flex-col rounded-control text-left focus-visible:outline-2 focus-visible:outline-accent-dark ${dimmed ? "opacity-55" : ""}`}
-                        >
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate font-mono text-ui font-medium text-main-50">
-                              {tool.key}
-                            </span>
-                          </span>
-                          <span className="truncate text-meta text-main-400">
-                            {tool.description.length > 0
-                              ? tool.description
-                              : tool.destructive
-                                ? "Разрушающее действие."
-                                : tool.displayName}
-                          </span>
-                        </button>
-                        {problem === null ? null : <ToolStatusIndicator problem={problem} />}
-                      </div>
-                      <span className={`flex w-26 flex-none ${dimmed ? "opacity-55" : ""}`}>
-                        <Chip tone={tool.source === "builtin" ? "accent" : "neutral"}>
-                          <span className="max-w-22 truncate">{sourceLabel(tool, groups)}</span>
-                        </Chip>
-                      </span>
-                      <span className="flex w-18.5 flex-none">
-                        <ToolTierButton
-                          tier={tier}
-                          toolName={tool.key}
-                          disabled={store.isBusy(tool.id)}
-                          onChange={(nextTier) => void store.setTier(tool.id, nextTier)}
-                        />
-                      </span>
-                      <span
-                        className={`w-19 flex-none text-right font-mono text-meta text-main-500 ${dimmed ? "opacity-55" : ""}`}
-                      >
-                        {formatLastUsed(tool.lastUsedAt, store.now)}
-                      </span>
-                    </Floating.Trigger>
-                    <ToolRowDetails store={store} tool={tool} problem={problem} />
-                  </Floating>
-                </li>
-              );
-            })}
+            {rows.map((tool) => (
+              <ToolRow key={tool.id} store={store} tool={tool} />
+            ))}
           </ul>
         </ScrollArea>
       )}

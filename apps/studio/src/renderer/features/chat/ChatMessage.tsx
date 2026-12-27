@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import type {
   ChatCitationDto,
   ChatRoundDto,
@@ -55,6 +55,10 @@ const SELECTIONS_KEY = "selections";
 const WEB_KEY = "web";
 const NOTES_KEY = "notes";
 const SELECTION_EXCERPT = 600;
+const NO_ROUNDS: readonly ChatRoundDto[] = [];
+const NO_SOURCES: readonly ChatSourceDto[] = [];
+const NO_SELECTIONS: readonly DocumentSelectionDto[] = [];
+const NO_CALLS: readonly ChatToolCallDto[] = [];
 
 function citationPlace(citation: ChatCitationDto): string {
   return [
@@ -71,9 +75,9 @@ export default function ChatMessage({
   content,
   recap,
   reasoning = "",
-  rounds = [],
-  sources: answerSources = [],
-  selections: attached = [],
+  rounds = NO_ROUNDS,
+  sources: answerSources = NO_SOURCES,
+  selections: attached = NO_SELECTIONS,
   stores,
   partial = false,
   generating = false,
@@ -81,7 +85,7 @@ export default function ChatMessage({
   since = null,
   usage,
   completedAt,
-  toolCalls = [],
+  toolCalls = NO_CALLS,
   renderToolItems,
   artifacts,
   onEdit,
@@ -118,27 +122,38 @@ export default function ChatMessage({
   readonly branch?: MessageBranchAction;
 }) {
   const { viewer, chat } = useStore();
-  const selections = documentSelections(attached);
-  const citations = answerCitations(vectorCitations(answerSources), toolCalls);
-  const webSources = webSourceList(answerSources);
-  const noteSources = noteSourceList(answerSources);
+  const selections = useMemo(() => documentSelections(attached), [attached]);
+  const citations = useMemo(
+    () => answerCitations(vectorCitations(answerSources), toolCalls),
+    [answerSources, toolCalls],
+  );
+  const webSources = useMemo(() => webSourceList(answerSources), [answerSources]);
+  const noteSources = useMemo(() => noteSourceList(answerSources), [answerSources]);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [recapOpen, setRecapOpen] = useState(false);
   const recapId = useId();
-  const storeName = (storeId: VectorStoreId) =>
-    stores.find((store) => store.id === storeId)?.name ?? "Хранилище";
-  const view = (citation: ChatCitationDto) => {
-    setSourcesOpen(false);
-    void viewer.openCitation(citation, citationLocation(citation, storeName(citation.storeId)));
-  };
+  const storeName = useCallback(
+    (storeId: VectorStoreId) => stores.find((store) => store.id === storeId)?.name ?? "Хранилище",
+    [stores],
+  );
+  const view = useCallback(
+    (citation: ChatCitationDto) => {
+      setSourcesOpen(false);
+      void viewer.openCitation(citation, citationLocation(citation, storeName(citation.storeId)));
+    },
+    [viewer, storeName],
+  );
   const viewSelection = (selection: DocumentQuote) => {
     setSourcesOpen(false);
     void viewer.openSelection(selection, selectionLocation(selection));
   };
-  const openWeb = (source: WebSourceDto) => {
-    setSourcesOpen(false);
-    void chat.openSite(source.url);
-  };
+  const openWeb = useCallback(
+    (source: WebSourceDto) => {
+      setSourcesOpen(false);
+      void chat.openSite(source.url);
+    },
+    [chat],
+  );
   const openNote = (source: NoteSourceDto) => {
     setSourcesOpen(false);
     viewer.close();

@@ -1,7 +1,9 @@
 import {
   Children,
+  Fragment,
   createContext,
   isValidElement,
+  memo,
   useContext,
   useLayoutEffect,
   useRef,
@@ -20,6 +22,7 @@ import type { ChatCitationDto, WebSourceDto } from "@zvs/shared";
 import { citationNumber, linkCitations, linkWebSources, webSourceNumber } from "./citationMarkers";
 import { webSourceDetail } from "./webSources";
 import { isFenceOpen } from "./codeFence";
+import { markdownSegments } from "./markdownSegments";
 import Skeleton from "../../ui/atoms/Skeleton";
 import { LoadingStatus, PAGE_LOADING } from "../../ui/molecules/LoadingSkeleton";
 import ChatWidget from "./widgets/ChatWidget";
@@ -30,7 +33,6 @@ interface MarkdownSource {
   readonly onAnswers?: ((text: string) => Promise<boolean>) | undefined;
   readonly reply?: string | undefined;
   readonly allowWidgets: boolean;
-  readonly text: string;
   readonly streaming: boolean;
   readonly citations: readonly ChatCitationDto[];
   readonly webSources: readonly WebSourceDto[];
@@ -40,11 +42,12 @@ interface MarkdownSource {
 
 const SourceContext = createContext<MarkdownSource>({
   allowWidgets: false,
-  text: "",
   streaming: false,
   citations: [],
   webSources: [],
 });
+
+const SegmentContext = createContext("");
 
 const MARKER_CHIP =
   "mx-0.5 inline-flex h-4.5 min-w-4.5 -translate-y-px items-center justify-center rounded-full bg-accent-soft px-1 align-middle font-mono text-meta font-semibold text-accent-medium no-underline tabular-nums";
@@ -67,14 +70,14 @@ function WidgetBlock({ code, closed }: { readonly code: string; readonly closed:
 
 function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
   const source = useContext(SourceContext);
+  const text = useContext(SegmentContext);
   const child = Children.toArray(children)[0];
   if (!isValidElement<{ children?: ReactNode; className?: string }>(child))
     return <pre>{children}</pre>;
   const code = String(child.props.children ?? "").replace(/\n$/, "");
   const language = /language-([\w+-]+)/.exec(child.props.className ?? "")?.[1] ?? "text";
   const open =
-    source.streaming &&
-    isFenceOpen(source.text, node?.position?.start.offset, node?.position?.end.offset);
+    source.streaming && isFenceOpen(text, node?.position?.start.offset, node?.position?.end.offset);
   if (source.allowWidgets && child.props.className === "language-zvs-ui") {
     if (open)
       return (
@@ -87,7 +90,7 @@ function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
           <Skeleton rounded="lg" tone="subtle" className="h-16" />
         </LoadingStatus>
       );
-    const block = source.text.slice(node?.position?.start.offset, node?.position?.end.offset);
+    const block = text.slice(node?.position?.start.offset, node?.position?.end.offset);
     return <WidgetBlock key={code} code={code} closed={CLOSED_WIDGET.test(block)} />;
   }
   return <CodeView code={code} language={language} streaming={open} />;
@@ -169,14 +172,32 @@ type MarkdownPlugins = NonNullable<ComponentProps<typeof ReactMarkdown>["remarkP
 const REMARK_PLUGINS: MarkdownPlugins = [remarkGfm, remarkMath];
 const REHYPE_PLUGINS: MarkdownPlugins = [[rehypeKatex, { trust: false, strict: "ignore" }]];
 
+const MarkdownSegment = memo(function MarkdownSegment({ text }: { readonly text: string }) {
+  return (
+    <SegmentContext.Provider value={text}>
+      <ReactMarkdown
+        skipHtml
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={REHYPE_PLUGINS}
+        components={COMPONENTS}
+      >
+        {text}
+      </ReactMarkdown>
+    </SegmentContext.Provider>
+  );
+});
+
+const NO_CITATIONS: readonly ChatCitationDto[] = [];
+const NO_WEB_SOURCES: readonly WebSourceDto[] = [];
+
 export default function ChatMarkdown({
   onAnswers,
   reply,
   allowWidgets = false,
   content,
   streaming = false,
-  citations = [],
-  webSources = [],
+  citations = NO_CITATIONS,
+  webSources = NO_WEB_SOURCES,
   onCite,
   onOpenWeb,
 }: {
@@ -190,7 +211,10 @@ export default function ChatMarkdown({
   readonly onCite?: (citation: ChatCitationDto) => void;
   readonly onOpenWeb?: (source: WebSourceDto) => void;
 }) {
-  const text = linkCitations(linkWebSources(content, webSources.length), citations.length);
+  const segments = useMemo(() => {
+    const text = linkCitations(linkWebSources(content, webSources.length), citations.length);
+    return streaming ? markdownSegments(text) : [text];
+  }, [content, webSources.length, citations.length, streaming]);
   const block = useRef<HTMLDivElement>(null);
   const { motion } = useFx();
   useLayoutEffect(() => {
@@ -217,7 +241,6 @@ export default function ChatMarkdown({
   }, [streaming, motion]);
   const source = useMemo(
     () => ({
-      text,
       streaming,
       citations,
       webSources,
@@ -227,7 +250,7 @@ export default function ChatMarkdown({
       onAnswers,
       reply,
     }),
-    [text, streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers, reply],
+    [streaming, citations, webSources, onCite, onOpenWeb, allowWidgets, onAnswers, reply],
   );
   return (
     <div
@@ -242,14 +265,12 @@ export default function ChatMarkdown({
         className={`zvs-chat-markdown ${streaming ? "*:animate-zvs-rise " : ""}min-w-0 space-y-3 text-message leading-relaxed wrap-break-word text-main-100 [&_a]:text-accent-medium [&_a]:underline [&_a]:decoration-accent-line [&_a]:underline-offset-2 [&_h1]:text-page [&_h1]:font-semibold [&_h1]:tracking-[-0.02em] [&_h2]:text-section [&_h2]:font-semibold [&_h2]:tracking-[-0.01em] [&_h3]:font-semibold [&_hr]:border-line [&_li]:my-1 [&_li]:marker:text-main-500 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-accent-dark [&_blockquote]:pl-3.5 [&_blockquote]:text-main-300 [&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:bg-main-850 [&_th]:text-caption [&_th]:font-semibold [&_th]:text-main-300 [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-ui [&_tr:last-child_td]:border-b-0`}
       >
         <SourceContext.Provider value={source}>
-          <ReactMarkdown
-            skipHtml
-            remarkPlugins={REMARK_PLUGINS}
-            rehypePlugins={REHYPE_PLUGINS}
-            components={COMPONENTS}
-          >
-            {text}
-          </ReactMarkdown>
+          {segments.map((segment, index) => (
+            <Fragment key={index}>
+              {index > 0 ? "\n" : null}
+              <MarkdownSegment text={segment} />
+            </Fragment>
+          ))}
         </SourceContext.Provider>
       </div>
     </div>

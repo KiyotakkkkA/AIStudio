@@ -1,4 +1,5 @@
 import { mdiArrowDown, mdiArrowUp, mdiUnfoldMoreHorizontal } from "@mdi/js";
+import { memo } from "react";
 import { InputCheckBox, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import Chip from "../../ui/atoms/Chip";
 import Icon from "../../ui/atoms/Icon";
@@ -6,6 +7,74 @@ import StatusDot from "../../ui/atoms/StatusDot";
 import type { ModelRow } from "./modelRows";
 import type { ModelSortDirection, ModelTableSort } from "./modelTableModel";
 import { MODEL_CAPABILITY_LABELS, sizeLabel } from "./providerPresentation";
+
+const ModelTableRow = memo(function ModelTableRow({
+  row,
+  checked,
+  selectable,
+  onToggle,
+}: {
+  readonly row: ModelRow;
+  readonly checked: boolean;
+  readonly selectable: boolean;
+  readonly onToggle: (externalId: string) => void;
+}) {
+  return (
+    <tr
+      onClick={() => onToggle(row.externalId)}
+      className={`transition-colors ${"even:bg-main-800/25 hover:bg-main-800/60"}`}
+    >
+      <td className="px-3 py-3">
+        <InputCheckBox
+          aria-label={`Использовать модель: ${row.externalId}`}
+          checked={checked}
+          disabled={!selectable || (!row.available && !checked)}
+        />
+      </td>
+      <th scope="row" className="max-w-100 px-3 py-3 font-normal">
+        <div
+          className={`truncate font-mono font-medium ${checked ? "text-accent-medium" : "text-main-100"}`}
+          title={row.externalId}
+        >
+          {row.externalId}
+        </div>
+        {row.displayName !== row.externalId ? (
+          <div className="mt-0.5 truncate text-[11px] text-main-500" title={row.displayName}>
+            {row.displayName}
+          </div>
+        ) : null}
+      </th>
+      <td className="px-3 py-3 text-right text-main-300 tabular-nums whitespace-nowrap">
+        {row.sizeBytes === null ? "—" : sizeLabel(row.sizeBytes)}
+      </td>
+      <td className="px-3 py-3 text-right text-main-300 tabular-nums whitespace-nowrap">
+        {row.contextWindow === null ? "—" : row.contextWindow.toLocaleString("ru-RU")}
+      </td>
+      <td className="px-3 py-3">
+        <div className="flex flex-wrap gap-1">
+          {row.capabilities.length === 0 ? (
+            <span className="text-main-500">—</span>
+          ) : (
+            row.capabilities.map((capability) => (
+              <Chip key={capability}>{MODEL_CAPABILITY_LABELS[capability]}</Chip>
+            ))
+          )}
+        </div>
+      </td>
+      <td className="px-3 py-3" title={row.unavailableReason ?? undefined}>
+        <span
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap ${row.available ? "text-ok" : "text-err"}`}
+        >
+          <StatusDot tone={row.available ? "ok" : "err"} />
+          {row.available ? "Доступна" : "Недоступна"}
+        </span>
+        {!row.available && row.unavailableReason ? (
+          <p className="mt-1 max-w-52 text-[11px] text-main-400">{row.unavailableReason}</p>
+        ) : null}
+      </td>
+    </tr>
+  );
+});
 
 export default function ModelTable({
   rows,
@@ -69,70 +138,15 @@ export default function ModelTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
-            const checked = selected.has(row.externalId);
-            return (
-              <tr
-                key={row.key}
-                onClick={() => onToggle(row.externalId)}
-                className={`transition-colors ${"even:bg-main-800/25 hover:bg-main-800/60"}`}
-              >
-                <td className="px-3 py-3">
-                  <InputCheckBox
-                    aria-label={`Использовать модель: ${row.externalId}`}
-                    checked={checked}
-                    disabled={!selectable || (!row.available && !checked)}
-                  />
-                </td>
-                <th scope="row" className="max-w-100 px-3 py-3 font-normal">
-                  <div
-                    className={`truncate font-mono font-medium ${checked ? "text-accent-medium" : "text-main-100"}`}
-                    title={row.externalId}
-                  >
-                    {row.externalId}
-                  </div>
-                  {row.displayName !== row.externalId ? (
-                    <div
-                      className="mt-0.5 truncate text-[11px] text-main-500"
-                      title={row.displayName}
-                    >
-                      {row.displayName}
-                    </div>
-                  ) : null}
-                </th>
-                <td className="px-3 py-3 text-right text-main-300 tabular-nums whitespace-nowrap">
-                  {row.sizeBytes === null ? "—" : sizeLabel(row.sizeBytes)}
-                </td>
-                <td className="px-3 py-3 text-right text-main-300 tabular-nums whitespace-nowrap">
-                  {row.contextWindow === null ? "—" : row.contextWindow.toLocaleString("ru-RU")}
-                </td>
-                <td className="px-3 py-3">
-                  <div className="flex flex-wrap gap-1">
-                    {row.capabilities.length === 0 ? (
-                      <span className="text-main-500">—</span>
-                    ) : (
-                      row.capabilities.map((capability) => (
-                        <Chip key={capability}>{MODEL_CAPABILITY_LABELS[capability]}</Chip>
-                      ))
-                    )}
-                  </div>
-                </td>
-                <td className="px-3 py-3" title={row.unavailableReason ?? undefined}>
-                  <span
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap ${row.available ? "text-ok" : "text-err"}`}
-                  >
-                    <StatusDot tone={row.available ? "ok" : "err"} />
-                    {row.available ? "Доступна" : "Недоступна"}
-                  </span>
-                  {!row.available && row.unavailableReason ? (
-                    <p className="mt-1 max-w-52 text-[11px] text-main-400">
-                      {row.unavailableReason}
-                    </p>
-                  ) : null}
-                </td>
-              </tr>
-            );
-          })}
+          {rows.map((row) => (
+            <ModelTableRow
+              key={row.key}
+              row={row}
+              checked={selected.has(row.externalId)}
+              selectable={selectable}
+              onToggle={onToggle}
+            />
+          ))}
         </tbody>
       </table>
     </ScrollArea>

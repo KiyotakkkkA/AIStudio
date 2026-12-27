@@ -37,7 +37,7 @@ const Line = memo(function Line({
   );
 });
 
-export default function CodeLines({
+export default memo(function CodeLines({
   code,
   language,
   streaming = false,
@@ -80,4 +80,4 @@ export default function CodeLines({
       </code>
     </pre>
   );
-}
+});

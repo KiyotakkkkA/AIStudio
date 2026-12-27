@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { observer } from "mobx-react-lite";
 import { AnimatePresence } from "motion/react";
 import { useStore } from "../../stores/useStore";
@@ -39,6 +39,14 @@ export default observer(function ChatWorkspace() {
     void chat.terminal.show(activeId);
     void chat.backgroundShells.show(activeId);
   }, [chat, activeId]);
+  const policyBinding = useMemo(
+    () => ({ store: execPolicy, setup: () => ui.revealPreference("general", JUDGE_ROW.key) }),
+    [execPolicy, ui],
+  );
+  const voiceBinding = useMemo(
+    () => ({ store: voice, setup: () => ui.revealPreference("voice", VOICE_DEVICE_ROW.key) }),
+    [voice, ui],
+  );
   const file = chat.isPanelShown("files") && chat.explorer.openPath !== null;
   const note = chat.isPanelShown("notes") && chat.notes.viewOpen;
   return (
@@ -56,17 +64,7 @@ export default observer(function ChatWorkspace() {
           className="flex min-h-0 flex-1"
           style={{ minWidth: `min(50%, ${String(THREAD_MIN_WIDTH)}px)` }}
         >
-          <ChatThread
-            store={chat}
-            policy={{
-              store: execPolicy,
-              setup: () => ui.revealPreference("general", JUDGE_ROW.key),
-            }}
-            voice={{
-              store: voice,
-              setup: () => ui.revealPreference("voice", VOICE_DEVICE_ROW.key),
-            }}
-          />
+          <ChatThread store={chat} policy={policyBinding} voice={voiceBinding} />
         </div>
         {viewer.isOpen ? (
           <ViewerDock />

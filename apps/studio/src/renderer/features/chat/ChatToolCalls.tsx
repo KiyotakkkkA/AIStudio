@@ -1,5 +1,6 @@
 import ApprovalDetail from "./ApprovalDetail";
 import { useId, useState, type ReactNode } from "react";
+import { observer } from "mobx-react-lite";
 import { AnimatePresence, motion } from "motion/react";
 import type {
   ChatToolCallDto,
@@ -169,7 +170,7 @@ function StatusMark({ status }: { readonly status: ChatToolCallDto["status"] }) 
   );
 }
 
-function ToolCallCard({
+const ToolCallCard = observer(function ToolCallCard({
   call,
   approval,
   asking,
@@ -461,7 +462,7 @@ function ToolCallCard({
       </Collapse>
     </PipelineItem>
   );
-}
+});
 
 interface SubagentHandlers {
   readonly stepsFor: (runId: string | undefined) => readonly ChatToolCallDto[];
@@ -481,7 +482,7 @@ export interface ToolCallItemsProps {
   readonly subagents?: SubagentHandlers;
 }
 
-export function ToolCallItems({
+export const ToolCallItems = observer(function ToolCallItems({
   calls,
   approvalFor,
   onDecide,
@@ -539,7 +540,7 @@ export function ToolCallItems({
       );
     });
   });
-}
+});
 
 export default function ChatToolCalls(props: ToolCallItemsProps) {
   if (props.calls.length === 0) return null;
