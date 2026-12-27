@@ -24,6 +24,7 @@ import {
   SUBAGENTS_ROW,
   SUBAGENT_SETTINGS_ROW,
 } from "../subagents/subagentCopy";
+import { ARCHIVE_ROW } from "../chat/archive/archiveCopy";
 import { NOTES_ROW } from "../chat/notes/notesCopy";
 import { ENABLED_ROW, MEMORY_RECORDS_ROW, MODEL_ROW } from "../memory/memoryCopy";
 import { ABOUT_ROW, STYLE_ROW, TOOL_CALLS_ROW } from "./profileCopy";
@@ -199,6 +200,7 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { id: MEMORY_RECORDS_ROW.key, section: "memory", label: MEMORY_RECORDS_ROW.label },
   { id: NOTES_ROW.key, section: "memory", label: NOTES_ROW.label },
   { id: MODEL_ROW.key, section: "memory", label: MODEL_ROW.label, fallback: ENABLED_ROW.key },
+  { id: ARCHIVE_ROW.key, section: "data", label: ARCHIVE_ROW.label },
   { id: DATA_EXPORT_ID, section: "data", label: DATA_EXPORT_TITLE },
   { id: DATA_IMPORT_ID, section: "data", label: DATA_IMPORT_TITLE },
   { id: STORAGE_CLEAR_ID, section: "data", label: STORAGE_CLEAR_CACHE },

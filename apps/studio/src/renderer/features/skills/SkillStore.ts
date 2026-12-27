@@ -1,11 +1,13 @@
 import { makeAutoObservable, runInAction } from "mobx";
 import type { IpcClient } from "@zvs/ipc";
 import type { Contract, SkillDetailDto, SkillDto, SkillId } from "@zvs/shared";
+import type { ToastNotice } from "../../ui/molecules/toast";
 import { SkillFormVm, type PendingFile } from "./SkillFormVm";
 import {
   SKILL_INVALID_BANNER,
   skillErrorCopy,
   skillIssuesOf,
+  exportedNotice,
   UPDATE_GUARD,
   updatedAllNotice,
   updatedNotice,
@@ -46,7 +48,6 @@ export default class SkillStore {
   switchingIds: SkillId[] = [];
   updatingIds: SkillId[] = [];
   error: string | null = null;
-  notice: string | null = null;
 
   private revision = 0;
 
@@ -165,10 +166,6 @@ export default class SkillStore {
 
   dismissError(): void {
     this.error = null;
-  }
-
-  dismissNotice(): void {
-    this.notice = null;
   }
 
   async select(id: SkillId): Promise<void> {
@@ -372,20 +369,18 @@ export default class SkillStore {
     }
   }
 
-  async updateSkill(id: SkillId): Promise<void> {
-    if (this.isUpdating(id)) return;
+  async updateSkill(id: SkillId): Promise<ToastNotice | null> {
+    if (this.isUpdating(id)) return null;
     if (this.selectedId === id && this.form?.dirty === true) {
       this.error = UPDATE_GUARD;
-      return;
+      return null;
     }
     this.updatingIds = [...this.updatingIds, id];
     this.error = null;
-    this.notice = null;
     try {
       const detail = await this.ipc.call("skills.updateBundled", { id });
       runInAction(() => {
         this.mergeSkill(detail);
-        this.notice = updatedNotice(detail.name, detail.version);
         if (this.selectedId === detail.id) {
           this.detail = detail;
           this.form = new SkillFormVm({ skill: detail });
@@ -393,10 +388,12 @@ export default class SkillStore {
           this.openFile = null;
         }
       });
+      return updatedNotice(detail.name, detail.version);
     } catch (error: unknown) {
       runInAction(() => {
         this.error = skillErrorCopy(error);
       });
+      return null;
     } finally {
       runInAction(() => {
         this.updatingIds = this.updatingIds.filter((entry) => entry !== id);
@@ -404,26 +401,25 @@ export default class SkillStore {
     }
   }
 
-  async updateAll(): Promise<void> {
-    if (this.updatingAll) return;
+  async updateAll(): Promise<ToastNotice | null> {
+    if (this.updatingAll) return null;
     if (this.form?.dirty === true && (this.selectedSkill?.update ?? null) !== null) {
       this.error = UPDATE_GUARD;
-      return;
+      return null;
     }
     const count = this.updatable.length;
-    if (count === 0) return;
+    if (count === 0) return null;
     this.updatingAll = true;
     this.error = null;
-    this.notice = null;
     try {
       const skills = await this.ipc.call("skills.updateAllBundled", undefined);
       runInAction(() => {
         this.skills = [...skills];
         this.updatingAll = false;
-        this.notice = updatedAllNotice(count);
       });
       const selected = this.selectedId;
       if (selected !== null && this.form?.dirty !== true) await this.select(selected);
+      return updatedAllNotice(count);
     } catch (error: unknown) {
       const message = skillErrorCopy(error);
       await this.load();
@@ -431,6 +427,7 @@ export default class SkillStore {
         this.updatingAll = false;
         this.error = message;
       });
+      return null;
     }
   }
 
@@ -461,23 +458,23 @@ export default class SkillStore {
     }
   }
 
-  async exportSelected(): Promise<void> {
+  async exportSelected(): Promise<ToastNotice | null> {
     const id = this.selectedId;
-    if (id === null || this.exporting) return;
+    if (id === null || this.exporting) return null;
     this.exporting = true;
     this.error = null;
-    this.notice = null;
     try {
       const result = await this.ipc.call("skills.export", { id });
       runInAction(() => {
         this.exporting = false;
-        if (result.path !== null) this.notice = `Навык сохранён в папку ${result.path}`;
       });
+      return result.path === null ? null : exportedNotice(result.path);
     } catch (error: unknown) {
       runInAction(() => {
         this.exporting = false;
         this.error = skillErrorCopy(error);
       });
+      return null;
     }
   }
 

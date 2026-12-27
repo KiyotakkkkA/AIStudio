@@ -40,7 +40,7 @@ Imported providers, MCP servers, integrations and skills start disabled.
 The first two regular members are `manifest.json` and `data.json`; the remaining members
 are content-addressed files at `blobs/<lowercase-sha256>`. Duplicate content is written once.
 
-The manifest contains `format: "zvs-dbox"`, `version: 3`, the SHA-256 of `data.json` and its
+The manifest contains `format: "zvs-dbox"`, `version: 4`, the SHA-256 of `data.json` and its
 byte length. The data document contains the same format and version, `producerVersion`,
 `createdAt`, selected `categories`, `records` and `files`. Record kinds and fields are frozen
 by the versioned `TABLES` mapping in `data/repositories/data_transfer.rs`, independent
@@ -51,7 +51,10 @@ Field interpretation includes the record kind: `chat_compaction.summary` is plai
 `chat_compaction.trigger` is `manual` or `auto`. Compaction summaries are preserved verbatim
 during import. The `scenarios` category and scenario records of older archives are skipped.
 
-Version 3 adds `project` records, `conversation.project_id`, `conversation.working_folder`,
+Version 4 adds `conversation.archived`. The reader treats dialogs of older archives as not
+archived.
+
+Version 3 added `project` records, `conversation.project_id`, `conversation.working_folder`,
 `memory.project_id` and project files. Versions 1 and 2 remain readable: the reader fills the
 added fields with null before validation, and refuses an older archive that already contains
 them.

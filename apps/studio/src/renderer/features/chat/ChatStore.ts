@@ -979,8 +979,9 @@ export default class ChatStore {
     return this.conversations
       .filter(
         (conversation) =>
-          conversation.title.toLowerCase().includes(this.query.trim().toLowerCase()) ||
-          this.searchMatches.has(conversation.id),
+          !conversation.archived &&
+          (conversation.title.toLowerCase().includes(this.query.trim().toLowerCase()) ||
+            this.searchMatches.has(conversation.id)),
       )
       .slice()
       .sort((a, b) => b.updatedAt - a.updatedAt);
@@ -1553,10 +1554,29 @@ export default class ChatStore {
     const conversation = this.conversations.find((item) => item.id === id);
     if (!conversation) return;
     await this.ipc.call("chat.conversations.remove", { id });
-    runInAction(() => {
-      this.conversations = this.conversations.filter((item) => item.id !== id);
-      if (this.active?.id === id) this.newChat();
-    });
+    this.forgetConversation(id);
+  }
+
+  forgetConversation(id: ConversationId) {
+    this.conversations = this.conversations.filter((item) => item.id !== id);
+    if (this.active?.id === id) this.newChat();
+  }
+
+  async archiveConversation(id: ConversationId, archived: boolean): Promise<boolean> {
+    if (this.isRunning(id)) return false;
+    try {
+      const updated = await this.ipc.call("chat.conversations.archive", { id, archived });
+      runInAction(() => {
+        this.applyConversation(updated);
+        if (archived && this.active?.id === id) this.newChat();
+      });
+      return true;
+    } catch (error) {
+      runInAction(() => {
+        this.error = errorCopy(error);
+      });
+      return false;
+    }
   }
 
   async send() {
@@ -1643,6 +1663,8 @@ export default class ChatStore {
       runInAction(() => {
         this.run = run;
         this.lastSeq = -1;
+        if (this.active?.archived === true)
+          this.applyConversation({ ...this.active, archived: false });
         this.liveSelections = sentSelections;
         if (!form) {
           this.composer.setText("");
@@ -1750,7 +1772,7 @@ export default class ChatStore {
     }
   }
 
-  private applyConversation(conversation: ConversationDto) {
+  applyConversation(conversation: ConversationDto) {
     this.conversations = this.conversations.map((item) =>
       item.id === conversation.id ? conversation : item,
     );

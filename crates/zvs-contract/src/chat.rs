@@ -659,6 +659,8 @@ pub struct ConversationDto {
     pub working_folder_access: Option<WorkingFolderAccess>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub archived: bool,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -1314,6 +1316,13 @@ pub struct PinConversationInput {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ArchiveConversationInput {
+    pub id: ConversationId,
+    pub archived: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PinMessageInput {
     pub id: ConversationId,
     pub message_id: MessageId,
@@ -1508,6 +1517,7 @@ crate::validate::no_refinements!(
     ConversationRef,
     ExportConversationInput,
     PinConversationInput,
+    ArchiveConversationInput,
     PinMessageInput,
     TruncateConversationInput,
     UpdateConversationRelationsInput,

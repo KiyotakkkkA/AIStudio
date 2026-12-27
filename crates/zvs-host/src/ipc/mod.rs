@@ -163,6 +163,7 @@ mod tests {
                 "chat.compact",
                 "chat.compactions.undo",
                 "chat.context",
+                "chat.conversations.archive",
                 "chat.conversations.branch",
                 "chat.conversations.create",
                 "chat.conversations.export",

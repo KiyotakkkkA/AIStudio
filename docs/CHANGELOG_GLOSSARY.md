@@ -22,32 +22,39 @@ and the component that renders the affected control.
    internally. Keep source paths, internal identifiers and glossary links out of
    the reader's release notes.
 
+## Startup
+
+«Обновление данных» is the window shown when Studio migrates local data at startup. The percentage and byte counts refer to the current step. See `apps/studio/src/boot/`.
+
+«Восстановление» shows «Запуск приостановлен», the reason and the data location when Studio cannot start. See `apps/studio/src/recovery/`.
+
 ## Command palette
 
 «Палитра команд» is the title-bar search (Ctrl + K). «Быстрые действия» opens creation forms or a new dialog. «Недавние переходы» lists recent selections. The `>` and `@` prefixes filter commands and working-folder files respectively. See `../app/StudioSearch.tsx`.
 
 ## Chat and panels
 
-| User term                                               | What to look for                                                                                                                     | Source                                                          |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| «Чат», диалог                                           | «Чат» is the page. A saved exchange has a title and appears as one диалог in the list.                                               | `chat/ConversationList.tsx`                                     |
-| диаграмма Mermaid, «Показать код», «Показать диаграмму» | A Mermaid code block in a message switches between the diagram and its source.                                                       | `chat/ChatMarkdown.tsx`, `../ui/molecules/CodeView.tsx`         |
-| «Развернуть код», «Развернуть диаграмму»                | Open the current view of a code block in the preview overlay.                                                                        | `../ui/molecules/CodeView.tsx`                                  |
-| список диалогов                                         | The list on the left. Hovering over a title reveals the last update and an optional folder path.                                     | `chat/ConversationList.tsx`                                     |
-| проект, «Настройки проекта»                             | A group in the list of dialogs with shared instructions, files, notes and memory. Its working folder is optional.                    | `projects/`                                                     |
-| «Файлы проекта»                                         | A section of the panel «Контекст» with the files added in «Настройки проекта». Distinct from the panel «Файлы» of a working folder.  | `chat/RunContext.tsx`                                           |
-| общая память, память проекта, память диалога            | Saved facts by reach: every dialog, one project or one dialog. Longer texts are «Заметки».                                           | `memory/`                                                       |
-| лента сообщений                                         | The scrollable messages in the open dialog. Its width can change even when the window stays the same size.                           | `chat/ChatThread.tsx`                                           |
-| меню «Вкладки»                                          | The compact replacement for panel buttons above the messages. Browser tabs belong to «Браузер».                                      | `chat/thread/ThreadHeader.tsx`                                  |
-| панель, «Расположение панели»                           | A docked or floating area such as «Файлы», «Заметки» or «Терминал». Use the panel name when only one is affected.                    | `chat/PanelControls.tsx`, `chat/notes/`, `terminal/`            |
-| рабочая папка                                           | The folder selected for a dialog. «Рабочее пространство» is a group in the main navigation.                                          | `chat/ChatWorkingFolder.tsx`, `chat/workingFolderCopy.ts`       |
-| «Файлы», «Изменения Git»                                | The first panel lists files. The second shows changes and commit actions. Both depend on a working folder.                           | `chat/explorer/`, `chat/git/`                                   |
-| анкета                                                  | Several fields inside a model response with «Отправить ответы». Fields can be calculated and choices can carry «Рекомендуется».      | `chat/widgets/Questionnaire.tsx`, `chat/widgets/spec.ts`        |
-| компонент в ответе, «Запросить исправление»             | A chart, table, timeline, checklist, quiz or calculator inside a model response. A failed one shows its source and a repair request. | `chat/widgets/ChatWidget.tsx`, `chat/widgets/WidgetProblem.tsx` |
-| уточняющий вопрос                                       | A request for input during a task. A recommendation can also appear here. Check which surface the diff changes.                      | `chat/ChatQuestionCard.tsx`, `chat/questionCopy.ts`             |
-| цитата, вложение, «Источники ответа»                    | A quotation points to a fragment. An attachment is a file. Sources are the materials used for a response.                            | `chat/ChatMessage.tsx`                                          |
-| «Статистика», «Состав системного промпта»               | The dialog's context breakdown. Distinguish token counts from the text of an instruction.                                            | `chat/stats/`, `chat/ChatContextMeter.tsx`                      |
-| «Работа заняла…»                                        | One group of actions in a response. Its elapsed time can differ from the time for the whole response.                                | `chat/ToolWorkGroup.tsx`                                        |
+| User term                                               | What to look for                                                                                                                                 | Source                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| «Чат», диалог                                           | «Чат» is the page. A saved exchange has a title and appears as one диалог in the list.                                                           | `chat/ConversationList.tsx`                                     |
+| диаграмма Mermaid, «Показать код», «Показать диаграмму» | A Mermaid code block in a message switches between the diagram and its source.                                                                   | `chat/ChatMarkdown.tsx`, `../ui/molecules/CodeView.tsx`         |
+| «Развернуть код», «Развернуть диаграмму»                | Open the current view of a code block in the preview overlay.                                                                                    | `../ui/molecules/CodeView.tsx`                                  |
+| список диалогов                                         | The list on the left. Hovering over a title reveals the last update and an optional folder path.                                                 | `chat/ConversationList.tsx`                                     |
+| «Архивировать», «Архив диалогов»                        | A dialog hidden from the list of dialogs. It is restored or deleted in «Параметры» → «Данные». Distinct from the .dbox file of «Экспорт данных». | `chat/archive/`                                                 |
+| проект, «Настройки проекта»                             | A group in the list of dialogs with shared instructions, files, notes and memory. Its working folder is optional.                                | `projects/`                                                     |
+| «Файлы проекта»                                         | A section of the panel «Контекст» with the files added in «Настройки проекта». Distinct from the panel «Файлы» of a working folder.              | `chat/RunContext.tsx`                                           |
+| общая память, память проекта, память диалога            | Saved facts by reach: every dialog, one project or one dialog. Longer texts are «Заметки».                                                       | `memory/`                                                       |
+| лента сообщений                                         | The scrollable messages in the open dialog. Its width can change even when the window stays the same size.                                       | `chat/ChatThread.tsx`                                           |
+| меню «Вкладки»                                          | The compact replacement for panel buttons above the messages. Browser tabs belong to «Браузер».                                                  | `chat/thread/ThreadHeader.tsx`                                  |
+| панель, «Расположение панели»                           | A docked or floating area such as «Файлы», «Заметки» or «Терминал». Use the panel name when only one is affected.                                | `chat/PanelControls.tsx`, `chat/notes/`, `terminal/`            |
+| рабочая папка                                           | The folder selected for a dialog. «Рабочее пространство» is a group in the main navigation.                                                      | `chat/ChatWorkingFolder.tsx`, `chat/workingFolderCopy.ts`       |
+| «Файлы», «Изменения Git»                                | The first panel lists files. The second shows changes and commit actions. Both depend on a working folder.                                       | `chat/explorer/`, `chat/git/`                                   |
+| анкета                                                  | Several fields inside a model response with «Отправить ответы». Fields can be calculated and choices can carry «Рекомендуется».                  | `chat/widgets/Questionnaire.tsx`, `chat/widgets/spec.ts`        |
+| компонент в ответе, «Запросить исправление»             | A chart, table, timeline, checklist, quiz or calculator inside a model response. A failed one shows its source and a repair request.             | `chat/widgets/ChatWidget.tsx`, `chat/widgets/WidgetProblem.tsx` |
+| уточняющий вопрос                                       | A request for input during a task. A recommendation can also appear here. Check which surface the diff changes.                                  | `chat/ChatQuestionCard.tsx`, `chat/questionCopy.ts`             |
+| цитата, вложение, «Источники ответа»                    | A quotation points to a fragment. An attachment is a file. Sources are the materials used for a response.                                        | `chat/ChatMessage.tsx`                                          |
+| «Статистика», «Состав системного промпта»               | The dialog's context breakdown. Distinguish token counts from the text of an instruction.                                                        | `chat/stats/`, `chat/ChatContextMeter.tsx`                      |
+| «Работа заняла…»                                        | One group of actions in a response. Its elapsed time can differ from the time for the whole response.                                            | `chat/ToolWorkGroup.tsx`                                        |
 
 ## Tasks and runs
 

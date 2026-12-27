@@ -80,12 +80,14 @@ export function studioSearchSources(store: RootStore): SearchSource[] {
         }),
       ),
     async () =>
-      (await ipc.call("chat.conversations.list", undefined)).map(({ id, title }) => ({
-        key: `conversation:${id}`,
-        kind: "conversation",
-        label: title,
-        target: { type: "conversation", id },
-      })),
+      (await ipc.call("chat.conversations.list", undefined))
+        .filter(({ archived }) => !archived)
+        .map(({ id, title }) => ({
+          key: `conversation:${id}`,
+          kind: "conversation",
+          label: title,
+          target: { type: "conversation", id },
+        })),
     async () =>
       (await ipc.call("skills.list", undefined)).map(({ id, name, key, description }) =>
         entity("skill", id, name || key, ROUTES.skills, [key, description], () => {

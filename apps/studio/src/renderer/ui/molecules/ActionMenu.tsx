@@ -7,7 +7,7 @@ const MENU_SURFACE = "zvs-blur-surface rounded-[14px] border-line bg-main-900 p-
 export const MENU_PANEL = `${MENU_SURFACE} shadow-pop`;
 export const MENU_ITEM = "text-ui text-main-100";
 export const MENU_DANGER =
-  "text-ui text-err hover:bg-danger-medium! hover:text-white! focus-visible:bg-danger-medium! focus-visible:text-white!";
+  "text-ui text-err hover:bg-danger-medium! hover:text-white! focus-visible:bg-danger-medium! focus-visible:text-white! hover:[&_svg]:text-white focus-visible:[&_svg]:text-white";
 
 const SUBMENU_CLOSE_DELAY_MS = 140;
 const GEOMETRY = "min-h-8 px-2.5 py-1 leading-5 disabled:pointer-events-none disabled:opacity-40";

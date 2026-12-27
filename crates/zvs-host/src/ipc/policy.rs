@@ -97,6 +97,7 @@ pub const POLICY: &[ChannelPolicy] = &[
     studio("chat.compact", Effect::Act),
     studio("chat.compactions.undo", Effect::Act),
     studio("chat.context", Effect::Read),
+    studio("chat.conversations.archive", Effect::Act),
     studio("chat.conversations.branch", Effect::Act),
     studio("chat.conversations.create", Effect::Act),
     studio("chat.conversations.export", Effect::Act),

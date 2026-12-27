@@ -14,7 +14,8 @@ use crate::data::repositories::data_transfer::{Record, TABLES, invalid_package, 
 pub const MAX_JSON: u64 = 64 * 1024 * 1024;
 pub const MAX_FILES: usize = 100_000;
 pub const MAX_BYTES: u64 = zvs_contract::data_transfer::TRANSFER_MAX_BYTES;
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
+const PROJECTS_VERSION: u32 = 3;
 const DIALOG_HISTORY_VERSION: u32 = 2;
 
 pub const PROJECT_MEMBERS: [&str; 2] = ["work/files", "work/notes"];
@@ -200,21 +201,27 @@ impl Package {
         if self.version >= VERSION {
             return Ok(());
         }
-        if self.categories.contains(&TransferCategory::Projects) {
+        let before_projects = self.version < PROJECTS_VERSION;
+        if before_projects && self.categories.contains(&TransferCategory::Projects) {
             return Err(invalid_package());
         }
         for record in &mut self.records {
-            let added: &[&str] = match record.kind.as_str() {
-                "conversation" => &["working_folder", "project_id"],
-                "memory" => &["project_id"],
-                _ => &[],
-            };
-            for field in added {
-                if record
-                    .fields
-                    .insert((*field).to_owned(), serde_json::Value::Null)
-                    .is_some()
-                {
+            let mut added = Vec::new();
+            if before_projects {
+                match record.kind.as_str() {
+                    "conversation" => added.extend([
+                        ("working_folder", serde_json::Value::Null),
+                        ("project_id", serde_json::Value::Null),
+                    ]),
+                    "memory" => added.push(("project_id", serde_json::Value::Null)),
+                    _ => {}
+                }
+            }
+            if record.kind == "conversation" {
+                added.push(("archived", 0.into()));
+            }
+            for (field, value) in added {
+                if record.fields.insert(field.to_owned(), value).is_some() {
                     return Err(invalid_package());
                 }
             }

@@ -75,6 +75,25 @@
     }
   },
   {
+    "name": "archived",
+    "value": {
+      "id": "0199aa11-2222-7111-8111-111111111111",
+      "title": "New conversation",
+      "providerId": "0199aa11-1111-7111-8111-111111111111",
+      "modelId": "fake-model",
+      "settings": {},
+      "systemPrompt": "",
+      "attachedStoreIds": [],
+      "useRelations": false,
+      "retrievalMode": "hybrid",
+      "workingFolder": null,
+      "workingFolderAccess": null,
+      "archived": true,
+      "createdAt": 1,
+      "updatedAt": 2
+    }
+  },
+  {
     "name": "with a goal",
     "value": {
       "id": "0199aa11-2222-7111-8111-111111111111",

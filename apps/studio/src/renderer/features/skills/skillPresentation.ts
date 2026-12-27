@@ -1,3 +1,4 @@
+import type { ToastNotice } from "../../ui/molecules/toast";
 import {
   AppErrorCode,
   type SkillDto,
@@ -150,14 +151,20 @@ export function updateAllWarning(modified: number): string {
   return `Навыки будут заменены версиями из приложения. Изменения в ${plural(modified, "навыке", "навыках", "навыках")} будут потеряны.`;
 }
 
-export function updatedNotice(name: string, version: string | null): string {
-  return version === null
-    ? `Навык «${name}» обновлён`
-    : `Навык «${name}» обновлён до версии ${version}`;
+export function updatedNotice(name: string, version: string | null): ToastNotice {
+  return {
+    group: "skill-update",
+    message: "Навык обновлён",
+    detail: version === null ? name : `${name}, версия ${version}`,
+  };
 }
 
-export function updatedAllNotice(count: number): string {
-  return `Обновлено: ${skillsCount(count)}`;
+export function updatedAllNotice(count: number): ToastNotice {
+  return { group: "skill-update", message: "Навыки обновлены", detail: skillsCount(count) };
+}
+
+export function exportedNotice(path: string): ToastNotice {
+  return { group: "skill-export", message: `Навык сохранён в папку ${path}` };
 }
 
 const TRANSLIT: Record<string, string> = {

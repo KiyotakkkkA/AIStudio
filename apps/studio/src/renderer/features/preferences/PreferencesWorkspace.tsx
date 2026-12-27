@@ -185,6 +185,8 @@ import {
 } from "../voice/voiceCopy";
 import { formatBytes } from "../downloads/downloadPresentation";
 import { ENABLED_ROW, MEMORY_RECORDS_ROW, MEMORY_SAVED, MODEL_ROW } from "../memory/memoryCopy";
+import ArchivedConversations from "../chat/archive/ArchivedConversations";
+import { ARCHIVE_ROW } from "../chat/archive/archiveCopy";
 import NotesLibrary from "../chat/notes/NotesLibrary";
 import { NOTES_ROW } from "../chat/notes/notesCopy";
 import { aboutSettingId, SETTING_ENTRIES, SETTING_IDS, type AboutGroup } from "./settingsIndex";
@@ -1039,10 +1041,12 @@ const VoiceSection = observer(function VoiceSection() {
 
 const DataSection = observer(function DataSection() {
   const [transfer, setTransfer] = useState<"export" | "import" | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const { storage } = useStore();
   useEffect(() => {
     void storage.load();
   }, [storage]);
+  if (archiveOpen) return <ArchivedConversations onBack={() => setArchiveOpen(false)} />;
   if (transfer !== null)
     return (
       <DataTransferSettings
@@ -1164,6 +1168,12 @@ const DataSection = observer(function DataSection() {
         )}
       </section>
       <PreferenceContainer title="Управление данными">
+        <SettingRow id={ARCHIVE_ROW.key} label={ARCHIVE_ROW.label} hint={ARCHIVE_ROW.hint}>
+          <Button tone="primary" size="sm" onClick={() => setArchiveOpen(true)}>
+            <Icon path={mdiTune} />
+            {SETTINGS_MANAGE}
+          </Button>
+        </SettingRow>
         <SettingRow id={DATA_EXPORT_ID} label={DATA_EXPORT_TITLE} hint={DATA_EXPORT_HINT}>
           <Button tone="primary" size="sm" onClick={() => setTransfer("export")}>
             <Icon path={mdiFileExportOutline} />

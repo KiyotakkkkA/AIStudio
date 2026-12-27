@@ -882,6 +882,36 @@ async fn pins_mark_a_conversation_and_its_messages_without_reordering_the_list()
 }
 
 #[tokio::test]
+async fn an_archived_conversation_keeps_its_place_and_returns_with_a_new_message() {
+    let harness = Harness::new();
+    let created = harness.conversation();
+    within(harness.turn(created, "Question")).await;
+    let before = harness.chat.get(&created).expect("reads").conversation;
+    assert!(!before.archived);
+    let archived = harness.chat.archive(&created, true).expect("archives");
+    assert!(archived.archived);
+    assert_eq!(archived.updated_at, before.updated_at);
+    assert!(harness.chat.list().expect("lists")[0].archived);
+    assert!(
+        !harness
+            .chat
+            .archive(&created, false)
+            .expect("restores")
+            .archived
+    );
+    harness.chat.archive(&created, true).expect("archives");
+    within(harness.turn(created, "Another question")).await;
+    assert!(
+        !harness
+            .chat
+            .get(&created)
+            .expect("reads")
+            .conversation
+            .archived
+    );
+}
+
+#[tokio::test]
 async fn chat_generation_needs_no_tool_approval_and_completes() {
     let harness = Harness::new();
     harness

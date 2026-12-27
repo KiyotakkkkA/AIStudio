@@ -897,6 +897,10 @@ const TABLE: &[(&str, Check)] = &[
         round_trip::<zvs_contract::UpdateConversationRelationsInput>,
     ),
     (
+        "chat/ArchiveConversationInput",
+        round_trip::<zvs_contract::ArchiveConversationInput>,
+    ),
+    (
         "chat/PinConversationInput",
         round_trip::<zvs_contract::PinConversationInput>,
     ),

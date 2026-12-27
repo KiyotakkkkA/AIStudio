@@ -215,7 +215,7 @@ test("an outdated bundled skill updates in place and the open form follows the n
   await store.mount();
   expect(store.updatable.map((skill) => skill.id)).toEqual([SKILL_ID]);
   expect(store.modifiedUpdates).toBe(0);
-  await store.updateSkill(SKILL_ID);
+  const notice = await store.updateSkill(SKILL_ID);
   expect(bridge.calls.at(-1)).toEqual({
     channel: "skills.updateBundled",
     payload: { id: SKILL_ID },
@@ -223,7 +223,7 @@ test("an outdated bundled skill updates in place and the open form follows the n
   expect(store.updatable).toEqual([]);
   expect(store.selectedSkill?.version).toBe("1.1.0");
   expect(store.form?.instructions).toBe("# Заметки по разделам");
-  expect(store.notice).toBe(updatedNotice("Заметки о выпуске", "1.1.0"));
+  expect(notice).toEqual(updatedNotice("Заметки о выпуске", "1.1.0"));
   expect(store.isUpdating(SKILL_ID)).toBe(false);
 });
 
@@ -232,8 +232,8 @@ test("unsaved changes in a skill block its update", async () => {
   bridge.handle("skills.list", () => [outdated(true)]).handle("skills.get", () => outdated(true));
   await store.mount();
   store.form?.setName("Другое имя");
-  await store.updateSkill(SKILL_ID);
-  await store.updateAll();
+  expect(await store.updateSkill(SKILL_ID)).toBeNull();
+  expect(await store.updateAll()).toBeNull();
   expect(store.error).toBe(UPDATE_GUARD);
   expect(bridge.calls.some((call) => call.channel.startsWith("skills.update"))).toBe(false);
 });
@@ -247,10 +247,10 @@ test("updating everything replaces the list with the host's", async () => {
   await store.mount();
   expect(store.modifiedUpdates).toBe(1);
   bridge.handle("skills.get", () => current());
-  await store.updateAll();
+  const notice = await store.updateAll();
   expect(store.updatable).toEqual([]);
   expect(store.skills[0]?.version).toBe("1.1.0");
   expect(store.form?.instructions).toBe("# Заметки по разделам");
-  expect(store.notice).toBe(updatedAllNotice(1));
+  expect(notice).toEqual(updatedAllNotice(1));
   expect(store.updatingAll).toBe(false);
 });

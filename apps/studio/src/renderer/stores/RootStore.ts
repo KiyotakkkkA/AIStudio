@@ -24,6 +24,7 @@ import PermissionsStore from "../features/permissions/PermissionsStore";
 import StorageStore from "../features/preferences/StorageStore";
 import AppSettingsStore from "../features/preferences/AppSettingsStore";
 import MemoryStore from "../features/memory/MemoryStore";
+import ArchiveStore from "../features/chat/archive/ArchiveStore";
 import NotesLibraryStore from "../features/chat/notes/NotesLibraryStore";
 import ProjectStore from "../features/projects/ProjectStore";
 import ActivityStore from "../features/profile/ActivityStore";
@@ -68,6 +69,7 @@ export class RootStore {
   readonly appSettings: AppSettingsStore;
   readonly memory: MemoryStore;
   readonly notesLibrary: NotesLibraryStore;
+  readonly archive: ArchiveStore;
   readonly projects: ProjectStore;
   readonly activity: ActivityStore;
   readonly profile: ProfileStore;
@@ -112,6 +114,10 @@ export class RootStore {
       environment.ipc,
       () => void this.chat.notes.refresh(),
     );
+    this.archive = new ArchiveStore(environment.ipc, {
+      onRestored: (conversation) => this.chat.applyConversation(conversation),
+      onRemoved: (id) => this.chat.forgetConversation(id),
+    });
     this.projects = new ProjectStore(environment.ipc, {
       onRemoved: () => void this.chat.reloadConversations(),
       onFolderChanged: () => void this.chat.reloadConversations(),
@@ -177,6 +183,7 @@ export class RootStore {
         appSettings: false,
         memory: false,
         notesLibrary: false,
+        archive: false,
         projects: false,
         profile: false,
         execPolicy: false,

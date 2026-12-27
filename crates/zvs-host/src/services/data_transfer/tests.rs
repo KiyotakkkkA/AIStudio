@@ -1035,6 +1035,7 @@ fn a_version_two_archive_imports_without_projects() {
     for record in &mut package.records {
         if record.kind == "conversation" {
             record.fields.remove("working_folder");
+            record.fields.remove("archived");
         }
         record.fields.remove("project_id");
     }
@@ -1052,6 +1053,55 @@ fn a_version_two_archive_imports_without_projects() {
         &categories,
     )
     .expect("imports");
+}
+
+#[test]
+fn archived_dialogs_stay_archived_and_version_three_archives_are_still_read() {
+    let source = fixture();
+    seed(&source);
+    source
+        .database
+        .with_connection(|connection| {
+            connection.execute("UPDATE conversation SET archived = 1", [])?;
+            Ok(())
+        })
+        .expect("archives");
+    let archived = |package: &archive::Package, hash: &str, blobs: &std::path::Path| {
+        let target = fixture();
+        restore::restore(
+            &target.paths,
+            &target.database,
+            3,
+            package,
+            hash,
+            blobs,
+            &[Connections, Conversations],
+        )
+        .expect("imports");
+        target
+            .database
+            .with_connection(|connection| {
+                Ok(
+                    connection.query_row("SELECT archived FROM conversation", [], |row| {
+                        row.get::<_, bool>(0)
+                    })?,
+                )
+            })
+            .expect("reads")
+    };
+    let blobs = source._directory.join("blobs");
+    let mut package = package(&source, vec![Connections, Conversations], &blobs);
+    assert!(archived(&package, "current", &blobs));
+
+    package.version = 3;
+    for record in &mut package.records {
+        record.fields.remove("archived");
+    }
+    let path = source._directory.join("three.dbox");
+    archive::write_unchecked(&package, &blobs, &path).expect("archive");
+    let unpacked = source._directory.join("three");
+    let (package, hash) = archive::read(&path, &unpacked).expect("reads version three");
+    assert!(!archived(&package, &hash, &unpacked));
 }
 
 #[test]

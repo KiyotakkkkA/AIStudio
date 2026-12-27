@@ -17,6 +17,11 @@ pub(crate) fn ensure_dialog_columns(connection: &Connection) -> rusqlite::Result
             "project_id",
             super::migrate::CONVERSATION_PROJECT_SQL,
         ),
+        (
+            "conversation",
+            "archived",
+            super::migrate::CONVERSATION_ARCHIVE_SQL,
+        ),
     ] {
         let exists = connection.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",

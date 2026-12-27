@@ -47,6 +47,8 @@ impl Migration<'_> {
 pub(super) const MESSAGE_FILES_SQL: &str = include_str!("../../migrations/0050_message_files.sql");
 pub(super) const CONVERSATION_PROJECT_SQL: &str =
     include_str!("../../migrations/0053_conversation_project.sql");
+pub(super) const CONVERSATION_ARCHIVE_SQL: &str =
+    include_str!("../../migrations/0055_conversation_archive.sql");
 
 pub const MIGRATIONS: &[Migration<'static>] = &[
     Migration {
@@ -327,6 +329,11 @@ pub const MIGRATIONS: &[Migration<'static>] = &[
         id: 54,
         name: "0054_project_folder_trust",
         sql: include_str!("../../migrations/0054_project_folder_trust.sql"),
+    },
+    Migration {
+        id: 55,
+        name: "0055_conversation_archive",
+        sql: CONVERSATION_ARCHIVE_SQL,
     },
 ];
 
@@ -1744,7 +1751,8 @@ mod tests {
                 "0051_consolidate_browser_tools",
                 "0052_projects",
                 "0053_conversation_project",
-                "0054_project_folder_trust"
+                "0054_project_folder_trust",
+                "0055_conversation_archive"
             ]
         );
         let backup = rusqlite::Connection::open(report.backup.expect("upgrade backup"))

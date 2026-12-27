@@ -475,6 +475,10 @@ repositories.
   `ON DELETE CASCADE`. `conversation.project_id` (migration 0053) belongs to the dialog history
   and is restored by a projection rebuild. Each project owns `data/projects/<id>/work/` with
   `files/` and `notes/`; removing the project removes the folder.
+- `conversation.archived` (migration 0055) also belongs to the dialog history. The renderer hides
+  archived dialogs from the list and search; «Параметры» → «Данные» → «Архив диалогов» restores
+  or deletes them. `chat.conversations.archive` refuses a dialog with a running turn and leaves
+  `updated_at` unchanged. Starting a turn restores the dialog.
 - The Tauri-free dialog history repository uses `history.jsonl` in the owned dialog folder.
   Version 1 records carry the dialog ID and a batch of changes. A newline ends a commit.
   Replay applies complete commits in order and ignores an incomplete final record. One OS file

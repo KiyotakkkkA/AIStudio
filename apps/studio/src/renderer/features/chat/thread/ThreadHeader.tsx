@@ -25,6 +25,7 @@ import IconButton from "../../../ui/atoms/buttons/IconButton";
 import IconDropdownButton from "../../../ui/atoms/buttons/IconDropdownButton";
 import { ActionMenu, ActionMenuItem } from "../../../ui/molecules/ActionMenu";
 import Alert from "../../../ui/molecules/Alert";
+import ButtonGroup from "../../../ui/molecules/ButtonGroup";
 import BackgroundShellsIndicator from "../../backgroundShells/BackgroundShellsIndicator";
 import { BROWSER_PANEL } from "../../browser/browserCopy";
 import MemoryDropdown from "../../memory/MemoryDropdown";
@@ -103,11 +104,7 @@ export default observer(function ThreadHeader({ store }: { readonly store: ChatS
             </Chip>
           </span>
         ) : null}
-        <div
-          role="group"
-          aria-label={PANEL_GROUP_LABEL}
-          className="flex flex-none items-center gap-1"
-        >
+        <ButtonGroup label={PANEL_GROUP_LABEL}>
           <div className="hidden items-center gap-0.5 @min-[600px]/thread:flex">
             {tabs.map(({ id, label, path, active, onClick }) => (
               <PanelButton
@@ -156,12 +153,8 @@ export default observer(function ThreadHeader({ store }: { readonly store: ChatS
               </ActionMenu>
             </Dropdown>
           </div>
-        </div>
-        <div
-          role="group"
-          aria-label={PANEL_GROUP_LABEL}
-          className="flex flex-none items-center gap-1"
-        >
+        </ButtonGroup>
+        <ButtonGroup label={PANEL_GROUP_LABEL}>
           <BackgroundShellsIndicator
             store={store.backgroundShells}
             onOutput={store.openShellOutput}
@@ -176,12 +169,8 @@ export default observer(function ThreadHeader({ store }: { readonly store: ChatS
               onClick={store.togglePins}
             />
           )}
-        </div>
-        <div
-          role="group"
-          aria-label={STATS_EXPORT_GROUP}
-          className="flex flex-none items-center gap-1"
-        >
+        </ButtonGroup>
+        <ButtonGroup label={STATS_EXPORT_GROUP}>
           <PanelButton
             label={STATS_TOGGLE}
             path={mdiChartBoxOutline}
@@ -216,7 +205,7 @@ export default observer(function ThreadHeader({ store }: { readonly store: ChatS
               ))}
             </ActionMenu>
           </Dropdown>
-        </div>
+        </ButtonGroup>
       </header>
       {store.exports.notice === null ? null : (
         <div className="shrink-0 px-6 pb-2">

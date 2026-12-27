@@ -3,7 +3,7 @@ name: ai-studio-helper
 description: "Use when the user needs help using ZVS AI Studio, from first launch to troubleshooting. Explain where a control is, what a setting changes, or how to complete a task in Studio. Covers secrets, API and account providers, model selection, chat, documents, vector search, permissions, MCP servers, plugins, skills, browser and desktop control, downloads, tasks, logs and data transfer. Use for missing options, failed connections and onboarding. Exclude unrelated AI questions and requests to perform the underlying task without Studio guidance."
 metadata:
   display-name: AI Studio Helper
-  version: "1.1.0"
+  version: "1.1.1"
   author: ZVS AI Studio
 ---
 

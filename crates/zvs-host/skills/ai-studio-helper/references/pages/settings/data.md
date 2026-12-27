@@ -2,6 +2,8 @@
 
 «Занято на диске» shows usage. Inspect «По категориям» and use «Пересчитать» after cleanup. «Очистить кэш» targets temporary files from scripts, code runs and opened documents. Review «Очистить кэш?» and use «Очистить» only when those files can go.
 
+«Архив диалогов» → «Управление» lists archived conversations. «Восстановить» returns one to the conversation list. «Удалить» removes it permanently after confirmation.
+
 «Экспорт данных» creates a .dbox file. «Импорт данных» adds selected content from one. Inspect «Содержимое архива» and automatic dependencies before proceeding.
 
 - «Проекты» includes instructions, files, notes and the working folder path. The folder itself is not copied.

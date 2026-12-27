@@ -72,7 +72,7 @@ pub const TABLES: &[Table] = &[
     Table {
         name: "conversation",
         category: Conversations,
-        columns: "id,title,provider_id,model_id,settings,system_prompt,attached_store_ids,use_relations,retrieval_mode,profile,pinned,created_at,updated_at,working_folder,project_id",
+        columns: "id,title,provider_id,model_id,settings,system_prompt,attached_store_ids,use_relations,retrieval_mode,profile,pinned,created_at,updated_at,working_folder,project_id,archived",
         primary: true,
     },
     Table {
@@ -299,6 +299,7 @@ pub fn validate_fields(record: &Record) -> Result<(), AppError> {
                 | "is_free"
                 | "no_training"
                 | "pinned"
+                | "archived"
                 | "use_relations"
                 | "partial"
                 | "usage_estimated"

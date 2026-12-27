@@ -2,7 +2,7 @@
 
 ## Conversation list
 
-Choose «Новый чат» for a fresh conversation. «Поиск по диалогам» narrows the list. Hover a title for time and folder details. «Действия диалога» includes «Изменить название», «Закрепить» or «Открепить», «Переместить в проект» when another destination exists, «Экспорт» to JSON or Markdown and «Удалить». The header also has «Экспорт». «Скрыть список диалогов» collapses the list and «Показать список диалогов» restores it. «Отменить» in the notification reverses a pin change. Deletion is permanent and removes conversation-specific memory. Pinning a message instead places it under «Закреплённые сообщения».
+Choose «Новый чат» for a fresh conversation. «Поиск по диалогам» narrows the list. Hover a title for time and folder details. «Действия диалога» includes «Изменить название», «Закрепить» or «Открепить», «Переместить в проект» when another destination exists, «Экспорт» to JSON or Markdown, «Архивировать» and «Удалить». An archived conversation leaves the list until it is restored in «Параметры» → «Данные» → «Архив диалогов» or receives a new message. The header also has «Экспорт». «Скрыть список диалогов» collapses the list and «Показать список диалогов» restores it. «Отменить» in the notification reverses a pin change. Deletion is permanent and removes conversation-specific memory. Pinning a message instead places it under «Закреплённые сообщения».
 
 ## Projects
 

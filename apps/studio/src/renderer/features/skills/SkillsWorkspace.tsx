@@ -37,6 +37,7 @@ import {
   updateLabel,
 } from "./skillPresentation";
 import Alert from "../../ui/molecules/Alert";
+import { useToast, type ToastNotice } from "../../ui/molecules/toast";
 import { PaneSkeleton } from "../../ui/organisms/PageSkeletons";
 import { awaitingData } from "../../ui/molecules/LoadingSkeleton";
 
@@ -45,6 +46,11 @@ function SkillsWorkspace() {
   const form = store.form;
   const selected = store.selectedSkill;
   const update = selected?.update ?? null;
+
+  const notify = useToast();
+  const announce = (notice: ToastNotice | null) => {
+    if (notice !== null) notify(notice);
+  };
 
   const [confirmRemove, setConfirmRemove] = useState(false);
 
@@ -92,7 +98,7 @@ function SkillsWorkspace() {
                   content: updateAllWarning(store.modifiedUpdates),
                   confirmLabel: UPDATE_CONFIRM_LABEL,
                 }}
-                onClick={() => void store.updateAll()}
+                onClick={() => void store.updateAll().then(announce)}
               />
             )}
             <Button
@@ -115,14 +121,6 @@ function SkillsWorkspace() {
         <Alert className="mx-6 mt-3" onDismiss={store.dismissError}>
           {store.error}
         </Alert>
-      )}
-      {store.notice === null ? null : (
-        <div className="mx-6 mt-3 flex flex-none items-center gap-3 rounded-control bg-ok-soft px-3 py-2.25 text-[12px] text-ok">
-          <span className="flex-1">{store.notice}</span>
-          <button type="button" className="text-main-400" onClick={store.dismissNotice}>
-            Скрыть
-          </button>
-        </div>
       )}
 
       <div className="flex min-h-0 flex-1">
@@ -172,7 +170,7 @@ function SkillsWorkspace() {
                       content: UPDATE_MODIFIED_WARNING,
                       confirmLabel: UPDATE_CONFIRM_LABEL,
                     }}
-                    onClick={() => void store.updateSkill(selected.id)}
+                    onClick={() => void store.updateSkill(selected.id).then(announce)}
                   />
                 )}
                 {store.selectedSkill === null || form.isNew ? null : (
@@ -210,7 +208,10 @@ function SkillsWorkspace() {
                       <ActionMenuItem icon={mdiContentCopy} onClick={store.requestDuplicate}>
                         Дублировать
                       </ActionMenuItem>
-                      <ActionMenuItem icon={mdiExport} onClick={() => void store.exportSelected()}>
+                      <ActionMenuItem
+                        icon={mdiExport}
+                        onClick={() => void store.exportSelected().then(announce)}
+                      >
                         Экспорт в папку
                       </ActionMenuItem>
                       <ActionMenuSeparator />

@@ -3,6 +3,8 @@ import { observer } from "mobx-react-lite";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import CodeView from "../../ui/molecules/CodeView";
 import type { ReactNode } from "react";
+import ChatMarkdown from "../chat/ChatMarkdown";
+import { isMarkdown } from "../chat/explorer/explorerCopy";
 import Button from "../../ui/atoms/buttons/Button";
 import Icon from "../../ui/atoms/Icon";
 import EmptyState from "../../ui/molecules/EmptyState";
@@ -89,11 +91,15 @@ function SkillFileView({
           </div>
         ) : (
           <ScrollArea className="min-h-0 flex-1 rounded-card">
-            <CodeView
-              code={file.text}
-              language={languageOf(path)}
-              fileName={path.split("/").pop()}
-            />
+            {!store.editing && isMarkdown(path) ? (
+              <ChatMarkdown content={file.text} />
+            ) : (
+              <CodeView
+                code={file.text}
+                language={languageOf(path)}
+                fileName={path.split("/").pop()}
+              />
+            )}
           </ScrollArea>
         )}
       </div>

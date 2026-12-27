@@ -49,6 +49,7 @@ fn fixture() -> Fixture {
                 turn_folder: None,
                 profile: String::new(),
                 pinned: false,
+                archived: false,
                 goal: None,
                 project_id: None,
                 created_at: 1,

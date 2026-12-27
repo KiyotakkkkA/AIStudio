@@ -294,6 +294,7 @@ fn conversation_dto(
         working_folder: row.working_folder,
         working_folder_access,
         pinned: row.pinned,
+        archived: row.archived,
         goal: row.goal,
         project_id: row.project_id.as_deref().and_then(ProjectId::parse),
         created_at: row.created_at,
@@ -3442,6 +3443,7 @@ impl ChatService {
             turn_folder: None,
             profile: profile.about,
             pinned: false,
+            archived: false,
             goal: None,
             project_id: project.as_ref().map(|project| project.id.clone()),
             created_at: now,
@@ -3701,6 +3703,24 @@ impl ChatService {
         )
     }
 
+    pub fn archive(
+        &self,
+        id: &ConversationId,
+        archived: bool,
+    ) -> Result<ConversationDto, AppError> {
+        let id = id.to_string();
+        self.inner.require_idle(&id)?;
+        let _lease = self.inner.database.reserve_dialog(&id, ACTIVE_TURN)?;
+        self.inner.conversation(&id)?;
+        self.update(
+            &id,
+            &ConversationPatch {
+                archived: Some(archived),
+                ..ConversationPatch::default()
+            },
+        )
+    }
+
     pub fn pin_message(
         &self,
         conversation_id: &ConversationId,
@@ -3791,6 +3811,7 @@ impl ChatService {
                 js_slice(&parent.title, title_room)
             ),
             pinned: false,
+            archived: false,
             goal: None,
             created_at: now,
             updated_at: now,
@@ -4241,6 +4262,7 @@ impl ChatService {
                         model_id: Some(model_id.clone()),
                         settings: Some(saved_settings),
                         goal: goal.clone().map(Some),
+                        archived: Some(false),
                         ..ConversationPatch::touched(now)
                     },
                 )?;

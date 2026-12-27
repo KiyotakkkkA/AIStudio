@@ -1,28 +1,20 @@
 import { observer } from "mobx-react-lite";
 import { useState, type ReactNode } from "react";
-import { Dropdown } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   mdiBriefcaseOutline,
   mdiChevronDown,
   mdiChevronRight,
   mdiCogOutline,
   mdiDeleteOutline,
-  mdiDotsVertical,
   mdiPlus,
   mdiSquareEditOutline,
 } from "@mdi/js";
 import type { ConversationDto, ProjectDto } from "@zvs/shared";
 import Icon from "../../ui/atoms/Icon";
 import IconButton from "../../ui/atoms/buttons/IconButton";
-import IconDropdownButton from "../../ui/atoms/buttons/IconDropdownButton";
-import {
-  ActionMenu,
-  ActionMenuItem,
-  ActionMenuSeparator,
-  MENU_WIDTH,
-} from "../../ui/molecules/ActionMenu";
 import Alert from "../../ui/molecules/Alert";
 import ConfirmModal from "../../ui/molecules/ConfirmModal";
+import RowMenu from "../../ui/molecules/RowMenu";
 import type ChatStore from "../chat/ChatStore";
 import FolderWarning from "../chat/FolderWarning";
 import { FOLDER_RECONNECT } from "../chat/workingFolderCopy";
@@ -77,7 +69,25 @@ export default observer(function ProjectSection({
         const drafting = chat.active === null && chat.projectId === project.id;
         return (
           <div key={project.id}>
-            <div
+            <RowMenu
+              label={PROJECT_ACTIONS}
+              tooltip={PROJECT_ACTIONS}
+              entries={[
+                {
+                  key: "settings",
+                  icon: mdiCogOutline,
+                  label: PROJECT_SETTINGS,
+                  run: () => projects.openSettings(project.id),
+                },
+                { key: "before-remove", separator: true },
+                {
+                  key: "remove",
+                  icon: mdiDeleteOutline,
+                  label: PROJECT_DELETE,
+                  danger: true,
+                  run: () => setRemoving(project),
+                },
+              ]}
               className={`group mb-0.5 flex h-8.5 items-center rounded-control pr-1 pl-1.5 anim-on:transition-colors anim-on:duration-150 ${
                 drafting
                   ? "bg-accent-soft text-main-50"
@@ -104,42 +114,15 @@ export default observer(function ProjectSection({
                 <span className="truncate text-ui">{project.name}</span>
               </button>
               {project.folderAccess === "unreachable" ? <FolderWarning /> : null}
-              <div className="flex flex-none items-center">
-                <IconButton
-                  label={PROJECT_DIALOG}
-                  tooltip="right-center"
-                  className="invisible size-6 group-focus-within:visible group-hover:visible"
-                  path={mdiSquareEditOutline}
-                  disabled={chat.sending}
-                  onClick={() => chat.newProjectChat(project.id)}
-                />
-                <Dropdown menuWidth={MENU_WIDTH} menuPlacement="bottom-right">
-                  <IconDropdownButton
-                    label={PROJECT_ACTIONS}
-                    tooltip="right-center"
-                    path={mdiDotsVertical}
-                    size="xs"
-                    className="invisible group-focus-within:visible group-hover:visible"
-                  />
-                  <ActionMenu label={PROJECT_ACTIONS}>
-                    <ActionMenuItem
-                      icon={mdiCogOutline}
-                      onClick={() => projects.openSettings(project.id)}
-                    >
-                      {PROJECT_SETTINGS}
-                    </ActionMenuItem>
-                    <ActionMenuSeparator />
-                    <ActionMenuItem
-                      icon={mdiDeleteOutline}
-                      danger
-                      onClick={() => setRemoving(project)}
-                    >
-                      {PROJECT_DELETE}
-                    </ActionMenuItem>
-                  </ActionMenu>
-                </Dropdown>
-              </div>
-            </div>
+              <IconButton
+                label={PROJECT_DIALOG}
+                tooltip="right-center"
+                className="invisible size-6 group-focus-within:visible group-hover:visible"
+                path={mdiSquareEditOutline}
+                disabled={chat.sending}
+                onClick={() => chat.newProjectChat(project.id)}
+              />
+            </RowMenu>
             {open ? (
               <div className="ml-3 border-l border-line pl-1.5">
                 {rows.map(renderRow)}
@@ -160,7 +143,9 @@ export default observer(function ProjectSection({
             ? null
             : deleteProjectBody(
                 removing.name,
-                chat.conversations.filter((item) => item.projectId === removing.id).length,
+                chat.conversations.filter(
+                  (item) => item.projectId === removing.id && !item.archived,
+                ).length,
               )
         }
         onCancel={() => setRemoving(null)}

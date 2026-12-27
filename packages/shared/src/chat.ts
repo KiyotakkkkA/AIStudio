@@ -287,6 +287,7 @@ const ConversationFields = CreateConversationInput.extend({
   workingFolder: FolderPath.nullable().default(null),
   workingFolderAccess: WorkingFolderAccess.nullable().default(null),
   pinned: z.boolean().default(false),
+  archived: z.boolean().default(false),
   goal: ChatGoalDto.nullable().default(null),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
@@ -542,6 +543,8 @@ export const BranchConversationInput = ConversationRef.extend({ messageId: Messa
 export type BranchConversationInput = z.infer<typeof BranchConversationInput>;
 export const PinConversationInput = ConversationRef.extend({ pinned: z.boolean() });
 export type PinConversationInput = z.infer<typeof PinConversationInput>;
+export const ArchiveConversationInput = ConversationRef.extend({ archived: z.boolean() });
+export type ArchiveConversationInput = z.infer<typeof ArchiveConversationInput>;
 export const PinMessageInput = TruncateConversationInput.extend({ pinned: z.boolean() });
 export type PinMessageInput = z.infer<typeof PinMessageInput>;
 

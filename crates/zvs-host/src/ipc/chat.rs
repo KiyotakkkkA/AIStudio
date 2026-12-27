@@ -2,13 +2,13 @@ use std::sync::Arc;
 use zvs_contract::attachments::{AttachmentSource, ChatAttachmentInput};
 
 use zvs_contract::{
-    AppError, AppErrorCode, BindFolderInput, BranchConversationInput, ChatAnswerInput,
-    ChatAttachInput, ChatContextInput, ChatEvalInput, ChatGoalInput, ChatQueueAddInput,
-    ChatQueueEditInput, ChatQueueInput, ChatQueueRemoveInput, ChatSendInput, ChatSkipInput,
-    ConversationRef, CreateConversationInput, ImageDataDto, ImageReadInput, PickFolderResultDto,
-    PinConversationInput, PinMessageInput, RenameConversationInput, RunIdInput,
-    TruncateConversationInput, UpdateConversationRelationsInput, UpdateConversationRetrievalInput,
-    UpdateConversationStoresInput, VectorSourceKind,
+    AppError, AppErrorCode, ArchiveConversationInput, BindFolderInput, BranchConversationInput,
+    ChatAnswerInput, ChatAttachInput, ChatContextInput, ChatEvalInput, ChatGoalInput,
+    ChatQueueAddInput, ChatQueueEditInput, ChatQueueInput, ChatQueueRemoveInput, ChatSendInput,
+    ChatSkipInput, ConversationRef, CreateConversationInput, ImageDataDto, ImageReadInput,
+    PickFolderResultDto, PinConversationInput, PinMessageInput, RenameConversationInput,
+    RunIdInput, TruncateConversationInput, UpdateConversationRelationsInput,
+    UpdateConversationRetrievalInput, UpdateConversationStoresInput, VectorSourceKind,
 };
 
 use super::IpcServer;
@@ -79,6 +79,12 @@ pub fn register(server: &mut IpcServer) {
             "chat.conversations.pin",
             |services: Arc<Services>, input: PinConversationInput| async move {
                 services.chat.pin(&input.id, input.pinned)
+            },
+        )
+        .handle(
+            "chat.conversations.archive",
+            |services: Arc<Services>, input: ArchiveConversationInput| async move {
+                services.chat.archive(&input.id, input.archived)
             },
         )
         .handle(
