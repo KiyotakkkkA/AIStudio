@@ -452,6 +452,10 @@ repositories.
   progress is a `step` event `{ domain: "tool-call", index, call }` with one call. The full
   list is stored one row per call in `message_tool_call (message_id, idx)`: a change rewrites
   only that call, and reading a message assembles the list in order.
+- `project` (migration 0052) holds project settings; `memory` references it with
+  `ON DELETE CASCADE`. `conversation.project_id` (migration 0053) belongs to the dialog history
+  and is restored by a projection rebuild. Each project owns `data/projects/<id>/work/` with
+  `files/` and `notes/`; removing the project removes the folder.
 - The Tauri-free dialog history repository uses `history.jsonl` in the owned dialog folder.
   Version 1 records carry the dialog ID and a batch of changes. A newline ends a commit.
   Replay applies complete commits in order and ignores an incomplete final record. One OS file
@@ -580,7 +584,7 @@ Core concepts:
   `permission_for(input)`, so one call of a tool can need a stricter minimum tier than
   another; `fs.apply` asks at least `ask` when its batch deletes a file. The ceiling still
   applies on top, and `off` still denies. A call that touches only the app's own folders
-  (`chat:`, `skill:<key>/`) returns `PermissionRequirement::AppFolder`, and the permission
+  (`chat:`, `project:`, `skill:<key>/`) returns `PermissionRequirement::AppFolder`, and the permission
   service resolves it to allow unless the tool is disabled or `off`.
 - **Prepare, access, execute** (TASK_078) — nodes describe, the kernel decides. Every call,
   graph step or model tool call, runs `screen → prepare → access → admit → execute` in the
@@ -663,9 +667,10 @@ Core concepts:
   renderer). Adding an origin means a new `ChatSourceDto` variant with its validation, a
   fixture, the producer's `replace_sources` call, and a row kind in `ChatSources`; no new
   column, field or migration. The list holds at most `CHAT_SOURCES_MAX` = 400 entries.
-- **Dialog notes** (TASK_085, `zvs-host/src/notes.rs`, `services/chat_notes.rs`). A note is a
+- **Notes** (TASK_085, `zvs-host/src/notes.rs`, `services/chat_notes.rs`). A note is a
   Markdown file `chat:notes/<topic>.md` (physically `conversations/<id>/work/notes/`, a flat
-  folder; nested paths and non-`.md` files are refused for writes) holding knowledge whose
+  folder) or, for all dialogs of a project, `project:notes/<topic>.md`
+  (`projects/<id>/work/notes/`; nested paths and non-`.md` files are refused for writes) holding knowledge whose
   reconstruction would take substantial work. YAML frontmatter carries `schema_version` (1),
   `id` (UUID), `title` (≤ 200), `created_at`, `updated_at` (UTC, seconds), `context` (≤ 2 000),
   `read_when` (≤ 600), `update_when`, `delete_when` (≤ 2 000 each), then a non-empty body; the
@@ -681,21 +686,54 @@ Core concepts:
   writes approval-free; `off`, disabled tools and minimum tiers are unchanged. There is no
   cache or index: every listing scans the folder, a missing folder means no notes and is not
   created, and a scan never rewrites a file; an invalid file stays listed with its error and
-  is left out of the prompt. **Prompt.** The Memory section covers project facts
-  (conversation scope), global facts (account scope) and task notes. With `fs.read` available,
-  it includes one JSON line per valid note (`path`, `title`, `read_when`, `<`/`>` escaped)
+  is left out of the prompt. A project note must be read in the turn before it is changed, since
+  another dialog may have edited it. **Prompt.** With `fs.read` available, the Memory section
+  includes one JSON line per valid note (`path`, `title`, `read_when`, `<`/`>` escaped)
   inside `<notes shown total>`, never a body. The directory fits whole entries in path order
-  within `NOTES_PROMPT_TOKENS` = 2 000 tokens. Preview and turn preparation each take one
+  within `NOTES_PROMPT_TOKENS` = 2 000 tokens, split evenly when both folders hold notes. Preview and turn preparation each take one
   snapshot. Changes appear on the next turn. Subagents get no section. **Sources.** A
   successful `fs.read` of a valid note returns `FsReadOutput.notes` (`id`, `title`, path, hash
   of the bytes read); the answering turn's `NotesTurn` keeps them deduplicated by id and hash
   and replaces the message's `note` kind. Directory entries, listings, search hits, writes,
   failed reads and subagent reads never count, and notes are never cited in the answer text.
-  **Management.** `notes.list`, `notes.read` (by name or id; `NOT_FOUND` renders «Заметка
+  **Management.** `notes.listAll` groups every note by its owner for «Параметры» → «Память» →
+  «Заметки»; `notes.list`, `notes.read` (by name or id; `NOT_FOUND` renders «Заметка
   удалена»), `notes.save` (with the content hash the editor loaded; a changed file is a
   `CONFLICT`), `notes.rename` and `notes.remove` go through `Services.notes`; list, read and
-  remove operate on the selected dialog. Deletion is final. Branching copies
+  remove operate on one owner, a dialog or a project (`NoteOwnerInput`). Deletion is final. Branching copies
   `work/`, so a branch gets its own copies.
+- **Projects** (2026-12-27, `services/projects.rs`, `projects.rs`, `services/chat_project.rs`).
+  A project groups dialogs and holds what they share: instructions (≤ 16 000 characters),
+  knowledge files, notes, project-scope memory, default stores and an optional working folder.
+  `project` is a table of `studio.sqlite`; `conversation.project_id` is part of the dialog
+  history, has no foreign key and is absent for a dialog outside a project. *Copied once:* a
+  dialog created in a project, or moved into one while it has none of its own, receives the
+  project's folder and stores; later project edits do not touch it. The exception is a project
+  folder that is unreachable or not yet trusted: choosing a folder for the project also rebinds
+  the dialogs that still use the old path. *Read live every turn:*
+  instructions, files, notes and memory. *Files* live in `data/projects/<id>/work/files/` as
+  copies made through the native picker, at most 200, under the quota of a chat folder.
+  *Prompt.* The Project section follows Profile: name, description, the instructions (the
+  current request and the dialog's own instructions win) and a JSON listing of the files within
+  `PROJECT_FILES_TOKENS` = 1 500 tokens, offered only with `fs.read`. A draft dialog previews it
+  through `ChatContextInput.projectId`. *Lifecycle.* `projects.move` and `projects.remove`
+  refuse a dialog with a running turn. Leaving a project withdraws the grants the project gave
+  and unbinds the folder if it is the project's. Removal keeps the dialogs outside any project
+  and deletes the project's instructions, files, notes and memory; the working folder on disk is
+  never touched. A branch stays in the parent's project. A project has no model, no archive and
+  no pin of its own.
+- **Memory** (`services/memory.rs`, `services/chat_memory.rs`). A fact is one sentence of at most
+  500 characters in one of three scopes: `account` (every dialog, ≤ 100), `project` (every dialog
+  of the project, ≤ 100) and `conversation` (one dialog, ≤ 50). Notes hold everything longer. The Memory
+  section first gives the rules: decide who needs the information next (scope), then its form (a
+  sentence is a fact; a procedure, evidence or a decision with reasons is a note), check for an
+  existing fact before saving, and never store secrets. The model calls `memory` with `save`,
+  `update`, `move`, `forget` or `list`; refs are `a1`, `p1` and `d1` by scope. The `project`
+  scope is offered only inside a project and is the default there; elsewhere the default is
+  `account`. The prompt holds `MEMORY_PROMPT_CHARS` = 6 000 characters of facts: each scope is
+  guaranteed up to 1 500, the rest goes to conversation, project and account facts in that
+  order, and `list` returns the omitted ones. A moved fact keeps its id and merges with an equal
+  fact in the target scope. The person manages the same facts through `memory.*`.
 - **Message queue** (`services/chat/queue.rs`, 2026-11-02). While a dialog has a running turn
   (or an active goal), a message from the person goes to a per-dialog queue held in host
   memory (`chat.queue.*`, at most `CHAT_QUEUE_MAX` = 10, lost on restart); every change is
@@ -1090,10 +1128,19 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   with `PermissionDenied`. Binding an uncovered folder asks with the two stored scopes only.
   Revoking a grant in «Взаимодействие с ассистентом → Разрешения рабочих папок» keeps bindings;
   the chat then reports `workingFolderAccess: "missing"`.
+  A bound path that is not a local directory reports `"unreachable"`, whatever its grants are;
+  network paths are never probed. The host refuses to start a turn in such a dialog with
+  `Conflict`, and the renderer replaces the composer with a prompt to choose or disconnect the
+  folder. Access is recomputed on every read, and the renderer rereads it on window focus.
+  A dialog that receives a project's folder also receives a `conversation` grant with
+  `granted_by = project`, because the person chose that folder for the project's dialogs. It is
+  never an `always` grant, forbidden folders stay refused, and it is withdrawn when the dialog
+  leaves the project. A folder that came from an imported archive gives no grant until the
+  person chooses it (`project.folder_trusted`, migration 0054).
 - **One grant store** (TASK_082). Stored grants of every kind live in `access_grant`
   (`resource_kind` `folder | site | app | tool`, `resource`, `action`, `decision`
   `allow | ask | block`, `scope` `conversation | always`, `owner`, `granted_by`
-  `user | cli-confirmed` or the registry's own value for tool tiers, `granted_at`, `used_at`,
+  `user | project | cli-confirmed` or the registry's own value for tool tiers, `granted_at`, `used_at`,
   `detail`). Migration 0043 copied `folder_grant`, `app_grant`, `browser_site_rule` and
   `tool_permission` into it and dropped them. A `conversation` grant references its dialog with
   `ON DELETE CASCADE`, so deleting a dialog removes its grants in the same transaction.
@@ -1116,9 +1163,10 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
 - **File tools** (`zvs-host/src/files/`, TASK_036_EXTRA_2) are offered in every chat whose
   model can call tools: `fs.list`, `fs.read`, `fs.search` (`auto`, side-effect free, output
   fenced) and `fs.apply` (`ask` by default). Each resolves its paths through `FolderAccessService`
-  and acts on the canonical path, never the model's spelling. Two virtual roots
+  and acts on the canonical path, never the model's spelling. Three virtual roots
   (`files/roots.rs`, TASK_045_EXTRA_1) bypass folder access: `chat:` is the conversation's
-  file folder (below) and `skill:<key>/` a usable skill's folder, read-only — `fs.apply` and a
+  file folder (below), `project:` the folder of the dialog's own project, read-only except
+  `project:notes/` and refused as a `shell.run` cwd, and `skill:<key>/` a usable skill's folder, read-only — `fs.apply` and a
   `shell.run` cwd refuse it. Every segment under a root is checked (no `..`, hidden, drive or
   reserved names) and the resolved path must stay inside the root. `chat:` changes skip the
   read-before-write rule and the diff approval; a batch that mixes roots and real paths is
@@ -1276,7 +1324,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   skipped) for the chat page's «Статистика» view. It assembles the prompt through the same
   `PromptParts` as `chat.prepare` and reads ended processes without consuming them.
   Every dialog uses the same order on its next turn. Profile includes the saved user
-  information, reply style and any custom dialog instructions. Then come the working folder,
+  information, reply style and any custom dialog instructions. Then come the project, the working folder,
   tool descriptions, simple questions, chat-ui forms and visualizations, skills, memory, files, subagents and
   processes. Knowledge, MCP instructions, commands, ended processes, deferred tools and the
   goal follow. Tool schemas travel separately to the provider. The inspector keeps tool

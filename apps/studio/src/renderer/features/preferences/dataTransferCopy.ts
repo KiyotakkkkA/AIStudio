@@ -48,6 +48,7 @@ export const DATA_REFRESH = "Обновить";
 export const DATA_SELECTED = "Выбрано";
 
 export const DATA_CATEGORIES: readonly TransferCategory[] = [
+  "projects",
   "conversations",
   "stores",
   "skills",
@@ -57,13 +58,14 @@ export const DATA_CATEGORIES: readonly TransferCategory[] = [
 ];
 
 export const DATA_CATEGORY_COPY: Record<TransferCategory, { label: string; hint: string }> = {
+  projects: { label: "Проекты", hint: "Инструкции, файлы, заметки и путь к рабочей папке" },
   conversations: {
     label: "Диалоги",
     hint: "Сообщения, статистика, вложения, заметки и созданные файлы",
   },
   stores: { label: "Хранилища", hint: "Настройки и проиндексированные документы" },
   skills: { label: "Навыки", hint: "Инструкции и файлы" },
-  memory: { label: "Память", hint: "Общая память и память диалогов" },
+  memory: { label: "Память", hint: "Общая память, память проектов и диалогов" },
   connections: {
     label: "Провайдеры и коннекторы",
     hint: "Параметры провайдеров, MCP и интеграций",

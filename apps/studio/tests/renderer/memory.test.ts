@@ -7,6 +7,7 @@ import {
   type ConversationId,
   type MemoryDto,
   type MemoryId,
+  type ProjectId,
 } from "@zvs/shared";
 import { createFakeBridge } from "../../../../test/helpers/fakeBridge.ts";
 import MemoryStore from "../../src/renderer/features/memory/MemoryStore.ts";
@@ -18,6 +19,7 @@ import {
 
 const PLANS = "0199dd11-2222-7111-8111-000000000001" as ConversationId;
 const NOTES = "0199dd11-2222-7111-8111-000000000002" as ConversationId;
+const SITE = "0199dd11-9999-7111-8111-000000000001" as ProjectId;
 const FULL = "Общая память заполнена: удалите ненужные записи";
 
 function id(n: number): MemoryId {
@@ -29,6 +31,7 @@ function memory(n: number, overrides: Partial<MemoryDto> = {}): MemoryDto {
     id: id(n),
     scope: "account",
     conversation: null,
+    project: null,
     content: `Факт ${String(n)}`,
     source: "user",
     createdAt: 1_000,
@@ -48,6 +51,20 @@ function setup(memories: MemoryDto[]) {
   bridge
     .handle("memory.list", () => stored)
     .handle("chat.conversations.list", () => [])
+    .handle("projects.list", () => [])
+    .handle("memory.move", (input) => {
+      stored = stored.map((item) =>
+        item.id === input.id
+          ? {
+              ...item,
+              scope: input.scope,
+              conversation: null,
+              project: input.projectId === undefined ? null : { id: input.projectId, name: "Сайт" },
+            }
+          : item,
+      );
+      return stored.find((item) => item.id === input.id) ?? memory(0);
+    })
     .handle("memory.create", (input) => {
       const created = memory(next++, {
         content: input.content,
@@ -108,7 +125,9 @@ describe("MemoryStore", () => {
     const { bridge, store } = setup([memory(1)]);
     await store.load();
     expect(await store.add("Отвечать кратко")).toBe(true);
-    expect(await store.add("Ветка main", PLANS)).toBe(true);
+    expect(await store.add("Ветка main", { scope: "conversation", conversationId: PLANS })).toBe(
+      true,
+    );
     expect(bridge.calls.filter((call) => call.channel === "memory.create")).toEqual([
       { channel: "memory.create", payload: { scope: "account", content: "Отвечать кратко" } },
       {
@@ -127,7 +146,7 @@ describe("MemoryStore", () => {
   test("clears one scope at a time", async () => {
     const { bridge, store } = setup([memory(1), dialog(2, PLANS, "Планы"), dialog(3, NOTES, "N")]);
     await store.load();
-    await store.clear(PLANS);
+    await store.clear({ scope: "conversation", conversationId: PLANS });
     expect(store.dialogs.map((group) => group.conversation.id)).toEqual([NOTES]);
     await store.clear();
     expect(store.account).toEqual([]);
@@ -135,6 +154,20 @@ describe("MemoryStore", () => {
       { channel: "memory.clear", payload: { scope: "conversation", conversationId: PLANS } },
       { channel: "memory.clear", payload: { scope: "account" } },
     ]);
+  });
+
+  test("a moved fact leaves its scope and joins the project", async () => {
+    const { bridge, store } = setup([memory(1)]);
+    await store.load();
+    expect(await store.move(id(1), { scope: "project", projectId: SITE })).toBe(true);
+    expect(store.account).toEqual([]);
+    expect(store.projectFacts(SITE).map((item) => item.id)).toEqual([id(1)]);
+    expect(store.projectGroups.map((group) => group.project.id)).toEqual([SITE]);
+    expect(bridge.calls.find((call) => call.channel === "memory.move")?.payload).toEqual({
+      id: id(1),
+      scope: "project",
+      projectId: SITE,
+    });
   });
 
   test("shows the host wording for a full scope and fixed copy for a missing fact", async () => {
@@ -167,6 +200,8 @@ describe("memoryCallSummary", () => {
       "изменено: «Отвечать кратко»",
     );
     expect(memoryCallSummary({ action: "forget", ref: "d2" })).toBe("удалена запись d2");
+    expect(memoryCallSummary({ action: "move", ref: "a1", scope: "project" })).not.toBeNull();
+    expect(memoryCallSummary({ action: "list" })).not.toBeNull();
     expect(memoryCallSummary({ action: "shout" })).toBeNull();
     expect(memoryCallSummary("garbage")).toBeNull();
   });

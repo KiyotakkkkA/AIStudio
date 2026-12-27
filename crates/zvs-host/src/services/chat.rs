@@ -18,11 +18,12 @@ use zvs_contract::{
     CreateConversationInput, DEFAULT_CONVERSATION_TITLE, DeltaKind, DocumentId, FolderGrantScope,
     GRAPH_EXPANSION_DEFAULT_MAX, GoalReason, GoalStatus, GraphDirection, GraphExpansionDocument,
     GraphNeighborhood, GraphNeighborsInput, HostEvent, HostEventDraft, MessageDto, MessageId,
-    MessageRole, ProviderCapability, ProviderId, QuestionRecordDto, RetrievalMode, RunGraph,
-    RunHandleDto, RunId, RunKind, RunOutcomeStatus, RunStatus, SUBAGENT_DOMAIN, StartRunInput,
-    StreamId, ToolListFilter, ToolMode, ToolTier, Validate, VectorSearchHitDto, VectorStoreId,
-    VendorTurnOptions, WAKE_STEP_DOMAIN, WEB_SOURCES_MAX, WebSourceDto, log_line,
-    merge_graph_neighbors, model_tool_support, replace_sources, resolve_tool_mode, vector_sources,
+    MessageRole, NOTES_ROOT, PROJECT_NOTES_ROOT, ProjectId, ProviderCapability, ProviderId,
+    QuestionRecordDto, RetrievalMode, RunGraph, RunHandleDto, RunId, RunKind, RunOutcomeStatus,
+    RunStatus, SUBAGENT_DOMAIN, StartRunInput, StreamId, ToolListFilter, ToolMode, ToolTier,
+    Validate, VectorSearchHitDto, VectorStoreId, VendorTurnOptions, WAKE_STEP_DOMAIN,
+    WEB_SOURCES_MAX, WebSourceDto, log_line, merge_graph_neighbors, model_tool_support,
+    replace_sources, resolve_tool_mode, vector_sources,
 };
 
 use super::assistant::AssistantService;
@@ -42,8 +43,9 @@ use super::chat_history::{
 use super::chat_memory::{
     MEMORY_FAILED, MEMORY_TOOL, MemoryRefs, apply_memory_call, memory_section, memory_tool,
 };
-use super::chat_notes::{NotesTurn, notes_section};
+use super::chat_notes::{NotesTurn, notes_directory};
 use super::chat_plugins::{ChatPlugins, active_plugins, plugin_note, resolve_plugins};
+use super::chat_project::project_section;
 use super::chat_prompt::{
     PromptParts, compacted_entries, history_entries, model_history, sendable_messages,
     tool_guidance,
@@ -60,7 +62,7 @@ use super::chat_tools::{
     unoffered_text, wire_names,
 };
 use super::mcp::McpServers;
-use super::memory::MemoryService;
+use super::memory::{MemoryService, MemorySnapshot};
 use super::profile::{
     self, ProfileSettings, TOOL_CALLS_MAX, TOOL_CALLS_MIN, about_section, style_section,
 };
@@ -78,7 +80,10 @@ use crate::access::Admitted;
 use crate::background::{BACKGROUND_TOOLS, BackgroundShells, status_line};
 use crate::commands::PROCESS_TOOLS;
 use crate::data::repositories::{ConversationPatch, MessagePatch, RunPatch};
-use crate::data::schema::{CompactionRow, ConversationRow, FolderGrantRow, MemoryRow, MessageRow};
+use crate::data::schema::{
+    CompactionRow, ConversationRow, FolderGrantRow, GRANTED_BY_PROJECT, MemoryRow, MessageRow,
+    ProjectRow,
+};
 use crate::data::{DataError, Database, Repositories};
 use crate::drivers::ai::ports::SharedTextDriver;
 use crate::drivers::ai::{ChatMessage, GenerateRequest, TextDelta, ToolCall, TurnUsage};
@@ -158,6 +163,7 @@ pub const NO_DEFAULT_MODEL: &str =
     "Не выбрана модель по умолчанию ни у одного включённого провайдера";
 
 pub const NO_EVAL_CASES: &str = "Для проверки требуется хотя бы один вопрос";
+pub const FOLDER_UNREACHABLE: &str = "Рабочая папка недоступна";
 pub const WORKING_FOLDER_HEADING: &str = "Working folder";
 pub const NO_WORKING_FOLDER_NOTE: &str =
     "No working folder. Request approval before accessing external folders.";
@@ -166,7 +172,7 @@ pub const WORKING_FOLDER_CHANGED: &str = "The working folder changed since the p
 pub const FILE_TOOLS_HEADING: &str = "File tools";
 pub const PROCESS_TOOLS_HEADING: &str = "Process tools";
 pub const PROCESS_TOOLS_RULES: &str = "Use fs.apply for scripts and shell.run with separate argv entries. For more output, follow the result-page hint instead of rerunning. Request native approval only for a known missing sandbox capability, not a generic failure. Use waitMs to wait briefly before returning a live handle. For finite background jobs use notify and end the turn; for servers/watchers use shell.output and shell.kill.";
-pub const FILE_TOOLS_RULES: &str = "Read external files this turn before editing. Group changes in one apply call. Relative paths use the working folder. This dialog’s files (chat: or absolute) need no grant, prior read or diff approval. Other dialogs and app data are inaccessible. skill:<key>/ is read-only.";
+pub const FILE_TOOLS_RULES: &str = "Read external files this turn before editing. Group changes in one apply call. Relative paths use the working folder. This dialog’s files (chat: or absolute) need no grant, prior read or diff approval. Other dialogs and app data are inaccessible. In a project, project:files/ is read-only and project:notes/ holds shared notes. skill:<key>/ is read-only.";
 
 pub struct ChatServiceOptions {
     pub database: Arc<Database>,
@@ -186,6 +192,7 @@ pub struct ChatServiceOptions {
     pub images: Option<crate::images::ImageLoader>,
     pub browser: Option<crate::browser::BrowserSettings>,
     pub notes: Option<crate::notes::Notes>,
+    pub projects: Option<crate::projects::ProjectFolders>,
     pub accounts: Option<super::AccountService>,
     pub dialog_settings: Option<crate::dialog_settings::DialogSettingsFiles>,
 }
@@ -210,6 +217,7 @@ impl ChatServiceOptions {
             images: None,
             browser: None,
             notes: None,
+            projects: None,
             accounts: None,
             dialog_settings: None,
         }
@@ -246,6 +254,7 @@ struct Inner {
     images: Option<crate::images::ImageLoader>,
     browser: Option<crate::browser::BrowserSettings>,
     notes: Option<crate::notes::Notes>,
+    projects: Option<crate::projects::ProjectFolders>,
     accounts: Option<super::AccountService>,
     dialog_settings: Option<crate::dialog_settings::DialogSettingsFiles>,
 }
@@ -286,6 +295,7 @@ fn conversation_dto(
         working_folder_access,
         pinned: row.pinned,
         goal: row.goal,
+        project_id: row.project_id.as_deref().and_then(ProjectId::parse),
         created_at: row.created_at,
         updated_at: row.updated_at,
     })
@@ -495,32 +505,83 @@ impl Inner {
     fn memory_prompt(
         &self,
         conversation_id: &str,
+        project: Option<&ProjectRow>,
         tools_usable: bool,
         offered: &mut Vec<OfferedTool>,
     ) -> Result<(String, MemoryRefs), AppError> {
         let switches = self.memory.switches()?;
+        let project_id = project.map(|project| project.id.clone());
         if switches.enabled && switches.model && tools_usable {
-            offered.push(memory_tool(offered));
+            offered.push(memory_tool(offered, project.is_some()));
         }
         let snapshot = if switches.enabled {
-            self.memory.snapshot(conversation_id)?
+            self.memory.snapshot_in(conversation_id, project_id)?
         } else {
-            Default::default()
+            MemorySnapshot {
+                project_id,
+                ..MemorySnapshot::default()
+            }
         };
-        let (mut memory, refs) = memory_section(&snapshot);
-        if !conversation_id.is_empty()
-            && let Some(folder) = self
-                .notes
-                .as_ref()
-                .and_then(|notes| notes.folder(conversation_id))
-        {
-            let directory = notes_section(Some(&folder), offered);
-            if !directory.text.is_empty() {
+        let (mut memory, refs) = memory_section(&snapshot, offered);
+        if let Some(notes) = &self.notes {
+            let dialog = notes
+                .folder(conversation_id)
+                .filter(|_| !conversation_id.is_empty());
+            let shared = project.and_then(|project| notes.project_folder(&project.id));
+            let sources: Vec<(&str, &std::path::Path)> = [
+                (NOTES_ROOT, dialog.as_deref()),
+                (PROJECT_NOTES_ROOT, shared.as_deref()),
+            ]
+            .into_iter()
+            .filter_map(|(root, folder)| Some((root, folder?)))
+            .collect();
+            let directory = notes_directory(&sources, offered);
+            if !directory.is_empty() {
                 memory.push('\n');
-                memory.push_str(&directory.text);
+                memory.push_str(&directory);
             }
         }
         Ok((memory, refs))
+    }
+
+    fn project(&self, id: Option<&str>) -> Result<Option<ProjectRow>, AppError> {
+        match id {
+            Some(id) => self.read(|repositories| Ok(repositories.projects.get(id)?)),
+            None => Ok(None),
+        }
+    }
+
+    fn project_prompt(&self, project: Option<&ProjectRow>, offered: &[OfferedTool]) -> String {
+        project
+            .map(|project| {
+                let files = self
+                    .projects
+                    .as_ref()
+                    .map(|projects| projects.files(&project.id))
+                    .unwrap_or_default();
+                project_section(project, &files, offered)
+            })
+            .unwrap_or_default()
+    }
+
+    fn enter_project(&self, id: &str, project: &ProjectRow) -> Result<(), AppError> {
+        let Some(folder) = project
+            .folder
+            .as_deref()
+            .filter(|_| project.folder_trusted)
+            .and_then(|path| self.folders.working_folder(std::path::Path::new(path)).ok())
+        else {
+            return Ok(());
+        };
+        if !self.folders.covered(id, &folder)? {
+            self.folders.grant_as(
+                &folder,
+                FolderGrantScope::Conversation,
+                Some(id),
+                GRANTED_BY_PROJECT,
+            )?;
+        }
+        Ok(())
     }
 
     fn record_note_sources(
@@ -761,6 +822,18 @@ impl Inner {
             }
         }
         Ok(())
+    }
+
+    fn existing_stores(&self, ids: &[String]) -> Result<Vec<String>, AppError> {
+        self.read(|repositories| {
+            let mut kept = Vec::with_capacity(ids.len());
+            for id in ids {
+                if repositories.vector_stores.find_by_id(id)?.is_some() {
+                    kept.push(id.clone());
+                }
+            }
+            Ok(kept)
+        })
     }
 
     fn require_turn(
@@ -1982,8 +2055,13 @@ impl PlainNode for PrepareNode {
             let tools = goal_tools(&offered);
             offered.extend(tools);
         }
-        let (memory, memory_refs) =
-            inner.memory_prompt(&input.conversation_id, tools_usable, &mut offered)?;
+        let project = inner.project(row.project_id.as_deref())?;
+        let (memory, memory_refs) = inner.memory_prompt(
+            &input.conversation_id,
+            project.as_ref(),
+            tools_usable,
+            &mut offered,
+        )?;
         if !deferred.is_empty() {
             offered.push(search_tool(&offered, &deferred));
         }
@@ -2000,6 +2078,7 @@ impl PlainNode for PrepareNode {
         let parts = PromptParts {
             tool_guidance: tool_guidance(&offered, images_supported),
             profile,
+            project: inner.project_prompt(project.as_ref(), &offered),
             memory,
             knowledge: prompt,
             mcp_guidance: guidance,
@@ -3187,6 +3266,7 @@ impl ChatService {
             images: options.images,
             browser: options.browser,
             notes: options.notes,
+            projects: options.projects,
             accounts: options.accounts,
             dialog_settings: options.dialog_settings,
             database: options.database,
@@ -3333,6 +3413,19 @@ impl ChatService {
             .resolve_model(&input.provider_id.to_string(), &input.model_id, &settings)?;
         let stores = input.attached_store_ids();
         self.inner.require_stores(&stores)?;
+        let project = match input.project_id {
+            Some(id) => Some(self.inner.project(Some(&id.to_string()))?.ok_or_else(|| {
+                AppError::new(AppErrorCode::NotFound, super::projects::PROJECT_NOT_FOUND)
+            })?),
+            None => None,
+        };
+        let mut store_ids: Vec<String> = unique(&stores).iter().map(ToString::to_string).collect();
+        if input.attached_store_ids.is_none()
+            && let Some(project) = &project
+        {
+            store_ids = self.inner.existing_stores(&project.attached_store_ids)?;
+        }
+        let folder = project.as_ref().and_then(|project| project.folder.clone());
         let profile = self.inner.profile()?;
         let now = self.inner.now();
         let row = ConversationRow {
@@ -3342,21 +3435,128 @@ impl ChatService {
             model_id: input.model_id.clone(),
             settings,
             system_prompt: input.system_prompt(),
-            attached_store_ids: unique(&stores).iter().map(ToString::to_string).collect(),
+            attached_store_ids: store_ids,
             use_relations: input.use_relations(),
             retrieval_mode: input.retrieval_mode(),
-            working_folder: None,
+            working_folder: folder,
             turn_folder: None,
             profile: profile.about,
             pinned: false,
             goal: None,
+            project_id: project.as_ref().map(|project| project.id.clone()),
             created_at: now,
             updated_at: now,
         };
-        self.inner.dto(
-            self.inner
-                .read(|repositories| Ok(repositories.chat.create(&row)?))?,
-        )
+        let created = self
+            .inner
+            .read(|repositories| Ok(repositories.chat.create(&row)?))?;
+        if let Some(project) = &project {
+            self.inner.enter_project(&created.id, project)?;
+        }
+        self.inner.dto(created)
+    }
+
+    pub fn move_to_project(
+        &self,
+        id: &ConversationId,
+        target: Option<&ProjectRow>,
+    ) -> Result<ConversationDto, AppError> {
+        let id = id.to_string();
+        self.inner.require_idle(&id)?;
+        let _lease = self.inner.database.reserve_dialog(&id, ACTIVE_TURN)?;
+        let row = self.inner.conversation(&id)?;
+        if row.project_id.as_deref() == target.map(|project| project.id.as_str()) {
+            return self.inner.dto(row);
+        }
+        let previous = self.inner.project(row.project_id.as_deref())?;
+        self.inner.read(|repositories| {
+            Ok(repositories
+                .folder_grants
+                .revoke_by(&id, GRANTED_BY_PROJECT)?)
+        })?;
+        let inherited = previous
+            .as_ref()
+            .and_then(|project| project.folder.as_deref())
+            .is_some_and(|folder| row.working_folder.as_deref() == Some(folder));
+        let kept = row.working_folder.clone().filter(|_| !inherited);
+        let adopted = target
+            .and_then(|project| project.folder.clone())
+            .filter(|_| kept.is_none());
+        let stores = match target {
+            Some(project) if row.attached_store_ids.is_empty() => {
+                Some(self.inner.existing_stores(&project.attached_store_ids)?)
+            }
+            _ => None,
+        };
+        let moved = self.update(
+            &id,
+            &ConversationPatch {
+                project_id: Some(target.map(|project| project.id.clone())),
+                working_folder: Some(kept.or_else(|| adopted.clone())),
+                attached_store_ids: stores,
+                ..ConversationPatch::default()
+            },
+        )?;
+        match target.filter(|_| adopted.is_some()) {
+            Some(project) => {
+                self.inner.enter_project(&id, project)?;
+                self.inner.dto(self.inner.conversation(&id)?)
+            }
+            None => Ok(moved),
+        }
+    }
+
+    pub fn followers(&self, project: &str, folder: &str) -> Result<Vec<String>, AppError> {
+        let followers: Vec<String> = self.inner.read(|repositories| {
+            Ok(repositories
+                .chat
+                .list()?
+                .into_iter()
+                .filter(|row| {
+                    row.project_id.as_deref() == Some(project)
+                        && row.working_folder.as_deref() == Some(folder)
+                })
+                .map(|row| row.id)
+                .collect())
+        })?;
+        for id in &followers {
+            self.inner.require_idle(id)?;
+        }
+        Ok(followers)
+    }
+
+    pub fn follow_project(&self, ids: &[String], project: &ProjectRow) -> Result<(), AppError> {
+        for id in ids {
+            let _lease = self.inner.database.reserve_dialog(id, ACTIVE_TURN)?;
+            self.inner.read(|repositories| {
+                Ok(repositories
+                    .folder_grants
+                    .revoke_by(id, GRANTED_BY_PROJECT)?)
+            })?;
+            self.update(
+                id,
+                &ConversationPatch {
+                    working_folder: Some(project.folder.clone()),
+                    ..ConversationPatch::default()
+                },
+            )?;
+            self.inner.enter_project(id, project)?;
+        }
+        Ok(())
+    }
+
+    pub fn detach_project(&self, project: &ProjectRow) -> Result<(), AppError> {
+        let conversations = self
+            .inner
+            .read(|repositories| Ok(repositories.projects.conversations(&project.id)?))?;
+        for id in &conversations {
+            self.inner.require_idle(id)?;
+        }
+        for id in conversations {
+            let id = ConversationId::parse(&id).ok_or_else(|| malformed("id"))?;
+            self.move_to_project(&id, None)?;
+        }
+        Ok(())
     }
 
     fn update(&self, id: &str, patch: &ConversationPatch) -> Result<ConversationDto, AppError> {
@@ -3637,11 +3837,15 @@ impl ChatService {
             }
             for grant in repositories.folder_grants.applicable(&id)? {
                 if grant.scope == FolderGrantScope::Conversation {
-                    repositories.folder_grants.create(&FolderGrantRow {
-                        id: new_id().hyphenated().to_string(),
-                        conversation_id: Some(branch_id.clone()),
-                        ..grant
-                    })?;
+                    let granted_by = repositories.folder_grants.granted_by(&grant.id)?;
+                    repositories.folder_grants.create_by(
+                        &FolderGrantRow {
+                            id: new_id().hyphenated().to_string(),
+                            conversation_id: Some(branch_id.clone()),
+                            ..grant
+                        },
+                        &granted_by,
+                    )?;
                 }
             }
             if let Some(artifacts) = artifacts {
@@ -3799,6 +4003,10 @@ impl ChatService {
         );
         let conversation = self.get(&input.conversation_id)?;
         let details = &conversation.conversation;
+        if details.working_folder_access == Some(zvs_contract::WorkingFolderAccess::Unreachable) {
+            return Err(AppError::new(AppErrorCode::Conflict, FOLDER_UNREACHABLE)
+                .with_detail("path", details.working_folder.clone()));
+        }
         let provider_id = input.provider_id.unwrap_or(details.provider_id).to_string();
         let model_id = input
             .model_id
@@ -4188,9 +4396,30 @@ impl ChatService {
             .conversation_id
             .map(|id| id.to_string())
             .unwrap_or_default();
-        let (memory, _) = self
-            .inner
-            .memory_prompt(&conversation_id, tools_usable, &mut offered)?;
+        let project = match (&row, input.project_id) {
+            (Some(row), _) => self.inner.project(row.project_id.as_deref())?,
+            (None, id) => self.inner.project(id.map(|id| id.to_string()).as_deref())?,
+        };
+        if row.is_none()
+            && let Some(folder) = project
+                .as_ref()
+                .and_then(|project| project.folder.as_deref())
+        {
+            workspace = working_folder_section(Some(folder), None);
+            if offered
+                .iter()
+                .any(|tool| tool.key == crate::commands::SHELL_RUN)
+            {
+                workspace.push('\n');
+                workspace.push_str(self.inner.shell_capability(true)?);
+            }
+        }
+        let (memory, _) = self.inner.memory_prompt(
+            &conversation_id,
+            project.as_ref(),
+            tools_usable,
+            &mut offered,
+        )?;
         if !deferred.is_empty() {
             offered.push(search_tool(&offered, &deferred));
         }
@@ -4207,6 +4436,7 @@ impl ChatService {
         let parts = PromptParts {
             tool_guidance: tool_guidance(&offered, images_supported),
             profile,
+            project: self.inner.project_prompt(project.as_ref(), &offered),
             memory,
             knowledge,
             mcp_guidance,

@@ -1,12 +1,13 @@
 use serde::{Deserialize, Serialize};
 
 use crate::errors::AppError;
-use crate::ids::{ConversationId, NoteId};
+use crate::ids::{ConversationId, NoteId, ProjectId};
 use crate::primitives::Timestamp;
 use crate::validate::{Validate, check, invalid};
 
 pub const NOTES_FOLDER: &str = "notes";
 pub const NOTES_ROOT: &str = "chat:notes/";
+pub const PROJECT_NOTES_ROOT: &str = "project:notes/";
 pub const NOTE_EXTENSION: &str = ".md";
 pub const NOTE_SCHEMA_VERSION: u32 = 1;
 pub const NOTE_NAME_MAX: usize = 120;
@@ -34,8 +35,8 @@ pub fn is_note_name(name: &str) -> bool {
             .any(|character| character.is_control() || "<>\"|?*:/\\".contains(character))
 }
 
-pub fn note_path(name: &str) -> String {
-    format!("{NOTES_ROOT}{name}")
+pub fn note_path_in(root: &str, name: &str) -> String {
+    format!("{root}{name}")
 }
 
 pub fn check_note_name(field: &str, name: &str) -> Result<(), AppError> {
@@ -47,7 +48,10 @@ pub fn check_note_name(field: &str, name: &str) -> Result<(), AppError> {
 }
 
 fn check_note_path(field: &str, path: &str) -> Result<(), AppError> {
-    match path.strip_prefix(NOTES_ROOT) {
+    match path
+        .strip_prefix(NOTES_ROOT)
+        .or_else(|| path.strip_prefix(PROJECT_NOTES_ROOT))
+    {
         Some(name) if is_note_name(name) => Ok(()),
         _ => Err(invalid(field, "notePath")),
     }
@@ -191,15 +195,97 @@ impl Validate for NoteDto {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteOwner {
+    Conversation(ConversationId),
+    Project(ProjectId),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteOwnerInput {
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::present"
+    )]
+    pub conversation_id: Option<ConversationId>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::present"
+    )]
+    pub project_id: Option<ProjectId>,
+}
+
+impl NoteOwnerInput {
+    pub const fn conversation(id: ConversationId) -> Self {
+        Self {
+            conversation_id: Some(id),
+            project_id: None,
+        }
+    }
+
+    pub const fn project(id: ProjectId) -> Self {
+        Self {
+            conversation_id: None,
+            project_id: Some(id),
+        }
+    }
+
+    pub fn owner(&self) -> Result<NoteOwner, AppError> {
+        match (self.conversation_id, self.project_id) {
+            (Some(id), None) => Ok(NoteOwner::Conversation(id)),
+            (None, Some(id)) => Ok(NoteOwner::Project(id)),
+            _ => Err(invalid("conversationId", "oneOf")),
+        }
+    }
+}
+
+impl Validate for NoteOwnerInput {
+    fn validate(&self) -> Result<(), AppError> {
+        self.owner().map(|_| ())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteShelfDto {
+    #[serde(flatten)]
+    pub owner: NoteOwnerInput,
+    pub notes: Vec<NoteSummaryDto>,
+}
+
+impl Validate for NoteShelfDto {
+    fn validate(&self) -> Result<(), AppError> {
+        let root = match self.owner.owner()? {
+            NoteOwner::Conversation(_) => NOTES_ROOT,
+            NoteOwner::Project(_) => PROJECT_NOTES_ROOT,
+        };
+        if self.notes.is_empty() {
+            return Err(invalid("notes", "empty"));
+        }
+        for note in &self.notes {
+            crate::validate::nested("notes", note.validate())?;
+            if !note.path.starts_with(root) {
+                return Err(invalid("notes", "owner"));
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteRef {
-    pub conversation_id: ConversationId,
+    #[serde(flatten)]
+    pub owner: NoteOwnerInput,
     pub name: String,
 }
 
 impl Validate for NoteRef {
     fn validate(&self) -> Result<(), AppError> {
+        self.owner.validate()?;
         check_note_name("name", &self.name)
     }
 }
@@ -207,7 +293,8 @@ impl Validate for NoteRef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteReadInput {
-    pub conversation_id: ConversationId,
+    #[serde(flatten)]
+    pub owner: NoteOwnerInput,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -224,6 +311,7 @@ pub struct NoteReadInput {
 
 impl Validate for NoteReadInput {
     fn validate(&self) -> Result<(), AppError> {
+        self.owner.validate()?;
         if self.name.is_some() == self.id.is_some() {
             return Err(invalid("name", "oneOf"));
         }
@@ -236,7 +324,8 @@ impl Validate for NoteReadInput {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteSaveInput {
-    pub conversation_id: ConversationId,
+    #[serde(flatten)]
+    pub owner: NoteOwnerInput,
     pub name: String,
     pub content: String,
     pub expected_hash: String,
@@ -244,6 +333,7 @@ pub struct NoteSaveInput {
 
 impl Validate for NoteSaveInput {
     fn validate(&self) -> Result<(), AppError> {
+        self.owner.validate()?;
         check_note_name("name", &self.name)?;
         check::max_len("content", &self.content, NOTE_FILE_MAX_BYTES)?;
         check_note_hash("expectedHash", &self.expected_hash)
@@ -253,13 +343,15 @@ impl Validate for NoteSaveInput {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteRenameInput {
-    pub conversation_id: ConversationId,
+    #[serde(flatten)]
+    pub owner: NoteOwnerInput,
     pub name: String,
     pub to: String,
 }
 
 impl Validate for NoteRenameInput {
     fn validate(&self) -> Result<(), AppError> {
+        self.owner.validate()?;
         check_note_name("name", &self.name)?;
         check_note_name("to", &self.to)
     }
@@ -292,19 +384,35 @@ mod tests {
 
     #[test]
     fn a_read_names_exactly_one_target() {
-        let conversation_id =
-            ConversationId::parse("0199aa11-1111-7111-8111-111111111111").expect("an id");
+        let owner = NoteOwnerInput::conversation(
+            ConversationId::parse("0199aa11-1111-7111-8111-111111111111").expect("an id"),
+        );
         let both = NoteReadInput {
-            conversation_id,
+            owner,
             name: Some("a.md".to_owned()),
             id: NoteId::parse("0199aa11-2222-7111-8111-000000000001"),
         };
         assert!(both.validate().is_err());
         let neither = NoteReadInput {
-            conversation_id,
+            owner,
             name: None,
             id: None,
         };
         assert!(neither.validate().is_err());
+    }
+    #[test]
+    fn a_note_belongs_to_a_dialog_or_a_project_but_not_both() {
+        let conversation_id = ConversationId::parse("0199aa11-1111-7111-8111-111111111111");
+        let project_id = ProjectId::parse("0199aa11-9999-7111-8111-111111111111");
+        let owner = |conversation_id, project_id| NoteOwnerInput {
+            conversation_id,
+            project_id,
+        };
+        assert!(owner(conversation_id, None).validate().is_ok());
+        assert!(owner(None, project_id).validate().is_ok());
+        assert!(owner(conversation_id, project_id).validate().is_err());
+        assert!(owner(None, None).validate().is_err());
+        assert!(check_note_path("path", "project:notes/a.md").is_ok());
+        assert!(check_note_path("path", "project:files/a.md").is_err());
     }
 }

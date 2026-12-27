@@ -9,7 +9,7 @@ export const FolderPath = z.string().min(1).max(32767);
 export const FolderGrantScope = z.enum(["always", "conversation"]);
 export type FolderGrantScope = z.infer<typeof FolderGrantScope>;
 
-export const WorkingFolderAccess = z.enum(["granted", "missing"]);
+export const WorkingFolderAccess = z.enum(["granted", "missing", "unreachable"]);
 export type WorkingFolderAccess = z.infer<typeof WorkingFolderAccess>;
 
 export const FolderAccessAnswer = z.enum(["once", "conversation", "always", "deny"]);

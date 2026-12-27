@@ -539,6 +539,7 @@ async fn a_later_turn_carries_the_earlier_call_with_its_result_and_stats_list_it
         .harness
         .chat
         .stats(&zvs_contract::ChatContextInput {
+            project_id: None,
             conversation_id: Some(created),
             provider_id: test.harness.provider_id,
             model_id: test.harness.model_id.clone(),
@@ -1187,6 +1188,7 @@ async fn context_counts_the_offered_tools_one_by_one() {
         .harness
         .chat
         .context(&zvs_contract::ChatContextInput {
+            project_id: None,
             conversation_id: Some(created),
             provider_id: setup.harness.provider_id,
             model_id: setup.harness.model_id.clone(),
@@ -2482,6 +2484,7 @@ async fn vendor_usage_replaces_the_estimate_and_the_window_reaches_the_context_m
         .harness
         .chat
         .context(&zvs_contract::ChatContextInput {
+            project_id: None,
             conversation_id: Some(created),
             provider_id: test.harness.provider_id,
             model_id: test.harness.model_id.clone(),

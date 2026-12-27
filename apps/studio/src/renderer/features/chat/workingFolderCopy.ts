@@ -7,6 +7,11 @@ export const CHOOSE_FOLDER = "Выбрать папку";
 export const CHANGE_FOLDER = "Сменить папку";
 export const REMOVE_FOLDER = "Отключить папку";
 export const FOLDER_ACCESS_MISSING = "Нет доступа";
+export const FOLDER_UNREACHABLE = "Рабочая папка недоступна";
+export const FOLDER_RECONNECT = "Папка недоступна. Требуется выбрать другую папку.";
+export const FOLDER_UNREACHABLE_HINT = "Для продолжения диалога требуется выбрать другую папку.";
+export const PROJECT_FOLDER_UNREACHABLE_HINT =
+  "Выбранная папка будет назначена проекту и его диалогам.";
 export const RESTORE_FOLDER_ACCESS = "Предоставить доступ";
 export const FOLDER_LOCKED = "Изменение рабочей папки недоступно во время обработки запроса";
 

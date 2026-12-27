@@ -79,6 +79,7 @@ branded_ids!(
     MemoryId,
     BackgroundShellId,
     NoteId,
+    ProjectId,
 );
 
 pub fn is_wire_uuid(value: &str) -> bool {

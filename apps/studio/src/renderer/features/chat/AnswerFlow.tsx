@@ -61,7 +61,7 @@ export default function AnswerFlow({
     }
     const last = generating && index === blocks.length - 1;
     if (block.reasoning.trim().length > 0) {
-      if (pipelineItems.length === 0) pipelineKey = block.key;
+      if (pipelineItems.length === 0) pipelineKey = `${block.key}-reasoning`;
       pipelineReasoning = true;
       pipelineDurationMs += block.reasoningMs ?? 0;
       pipelineItems.push(

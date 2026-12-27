@@ -10,13 +10,15 @@ use tokio_util::sync::CancellationToken;
 use zvs_contract::validate::{check, invalid, js_slice};
 use zvs_contract::{
     AppError, AppErrorCode, FILE_CHANGES_MAX, FileChangeKind, FileChangesDto, FileDiffDto,
-    NoteSourceDto, ToolTier, Validate, note_path,
+    NOTES_ROOT, NoteSourceDto, PROJECT_NOTES_ROOT, ToolTier, Validate, note_path_in,
 };
 
 use super::commit::{Fault, commit, snapshot};
 use super::ledger::ReadLedger;
 use super::plan::{Change, Edit, Plan, RealDisk, plan};
-use super::roots::{Located, RootKind, SKILL_READ_ONLY, VirtualRoots, is_virtual};
+use super::roots::{
+    Located, PROJECT_READ_ONLY, RootKind, SKILL_READ_ONLY, VirtualRoots, is_virtual,
+};
 use super::text::{Decoded, content_hash, decode};
 use super::walk::{WalkOptions, walk};
 use crate::access::Admitted;
@@ -38,11 +40,11 @@ pub const FS_SEARCH: &str = "fs.search";
 pub const FS_APPLY: &str = "fs.apply";
 pub const FILE_TOOLS: [&str; 4] = [FS_LIST, FS_READ, FS_SEARCH, FS_APPLY];
 
-pub const LIST_DESCRIPTION: &str = "Lists files and folders. The path is absolute, relative to the conversation working folder, chat: (the conversation files folder), or skill:<key>/ (a skill folder, read-only). Files matched by .gitignore are skipped. recursive walks nested folders; glob filters files by pattern, e.g. **/*.rs. Access to a folder outside granted permissions is confirmed by the user.";
+pub const LIST_DESCRIPTION: &str = "Lists files and folders. The path is absolute, relative to the conversation working folder, chat: (the conversation files folder), project: (the files and notes of the dialog's project, if it has one; read-only except project:notes/), or skill:<key>/ (a skill folder, read-only). Files matched by .gitignore are skipped. recursive walks nested folders; glob filters files by pattern, e.g. **/*.rs. Access to a folder outside granted permissions is confirmed by the user.";
 pub const READ_DESCRIPTION: &str = "Reads up to 16 text files per call; each may specify a startLine–endLine range. Paths work as in fs.list, e.g. chat:_spec.json or skill:dashboard/references/spec.md. Absolute paths inside this conversation's own directory need no folder grant. Content size is limited; for binary files only the size is reported. An existing file outside the conversation's own directory must be read in the current turn before it is changed via fs.apply. Example arguments: {\"paths\": [{\"path\": \"src/main.rs\", \"startLine\": 1, \"endLine\": 80}, {\"path\": \"chat:_spec.json\"}]}.";
-pub const READ_IMAGE_DESCRIPTION: &str = "Reads up to 16 files. Set viewImage: true on a path entry to view PNG, JPEG, GIF or WebP pixels, at most 5 images per call. Text files support startLine and endLine. Paths are absolute, relative to the working folder, chat: or skill:<key>/. Browser screenshots can be read at their returned paths. Access outside granted folders requires user confirmation. Example arguments: {\"paths\": [{\"path\": \"src/main.rs\", \"startLine\": 1, \"endLine\": 80}, {\"path\": \"chat:screenshot.png\", \"viewImage\": true}]}.";
+pub const READ_IMAGE_DESCRIPTION: &str = "Reads up to 16 files. Set viewImage: true on a path entry to view PNG, JPEG, GIF or WebP pixels, at most 5 images per call. Text files support startLine and endLine. Paths are absolute, relative to the working folder, chat:, project: or skill:<key>/. Browser screenshots can be read at their returned paths. Access outside granted folders requires user confirmation. Example arguments: {\"paths\": [{\"path\": \"src/main.rs\", \"startLine\": 1, \"endLine\": 80}, {\"path\": \"chat:screenshot.png\", \"viewImage\": true}]}.";
 pub const SEARCH_DESCRIPTION: &str = "Searches text across the files of a folder, honoring .gitignore; paths work as in fs.list. By default query is a plain string; regex: true enables regular expressions; ignoreCase disables case sensitivity; glob limits the file set. Returns path, line number, and the line itself for each match.";
-pub const APPLY_DESCRIPTION: &str = "A batch of file changes in one call: write writes a whole file, edit replaces fragments old with new (each old must occur in the file exactly once), move renames a file, delete removes a file. Changes run in order; each sees the result of the previous ones. Paths work as in fs.list; skill: folders are read-only. An existing file outside this conversation's own directory must be read via fs.read in the current turn before changing it and must not change afterwards. The user confirms the whole batch from a combined diff; changes only inside the conversation's own directory need no folder grant or diff confirmation. The batch applies in full or not at all. Line endings and BOM are preserved; binary files are not modified. Example arguments: {\"changes\": [{\"op\": \"edit\", \"path\": \"src/app.ts\", \"edits\": [{\"old\": \"const limit = 10;\", \"new\": \"const limit = 20;\"}]}, {\"op\": \"write\", \"path\": \"notes.md\", \"content\": \"# Notes\\n\"}, {\"op\": \"move\", \"from\": \"old.txt\", \"to\": \"new.txt\"}, {\"op\": \"delete\", \"path\": \"tmp.txt\"}]}.";
+pub const APPLY_DESCRIPTION: &str = "A batch of file changes in one call: write writes a whole file, edit replaces fragments old with new (each old must occur in the file exactly once), move renames a file, delete removes a file. Changes run in order; each sees the result of the previous ones. Paths work as in fs.list; skill: folders and project: files are read-only, while notes in project:notes/ can be changed. An existing file outside this conversation's own directory must be read via fs.read in the current turn before changing it and must not change afterwards. The user confirms the whole batch from a combined diff; changes only inside the conversation's own directory need no folder grant or diff confirmation. The batch applies in full or not at all. Line endings and BOM are preserved; binary files are not modified. Example arguments: {\"changes\": [{\"op\": \"edit\", \"path\": \"src/app.ts\", \"edits\": [{\"old\": \"const limit = 10;\", \"new\": \"const limit = 20;\"}]}, {\"op\": \"write\", \"path\": \"notes.md\", \"content\": \"# Notes\\n\"}, {\"op\": \"move\", \"from\": \"old.txt\", \"to\": \"new.txt\"}, {\"op\": \"delete\", \"path\": \"tmp.txt\"}]}.";
 
 pub const LIST_ACTION: &str = "просмотр папки";
 pub const READ_ACTION: &str = "чтение файлов";
@@ -106,8 +108,26 @@ fn limit(value: Option<u64>, default: u64, max: u64) -> usize {
     usize::try_from(value.unwrap_or(default).clamp(1, max)).unwrap_or(usize::MAX)
 }
 
-fn read_only_skill() -> AppError {
-    AppError::new(AppErrorCode::PermissionDenied, SKILL_READ_ONLY)
+fn check_writable(found: &Located) -> Result<(), AppError> {
+    match found.kind {
+        RootKind::Skill => Err(AppError::new(
+            AppErrorCode::PermissionDenied,
+            SKILL_READ_ONLY,
+        )),
+        RootKind::Project if note_at(&found.base, &found.path).is_none() => Err(AppError::new(
+            AppErrorCode::PermissionDenied,
+            PROJECT_READ_ONLY,
+        )),
+        RootKind::Project | RootKind::Chat => Ok(()),
+    }
+}
+
+const fn notes_root(kind: RootKind) -> Option<&'static str> {
+    match kind {
+        RootKind::Chat => Some(NOTES_ROOT),
+        RootKind::Project => Some(PROJECT_NOTES_ROOT),
+        RootKind::Skill => None,
+    }
 }
 
 fn listing_permission(tools: &Tools, tool: &str, input: &Value) -> PermissionRequirement {
@@ -234,7 +254,7 @@ async fn blocking<T: Send + 'static>(
 pub struct FsListInput {
     #[serde(default)]
     #[schemars(
-        description = "Folder: absolute path, path relative to the working folder, chat: or skill:<key>/; defaults to the working folder"
+        description = "Folder: absolute path, path relative to the working folder, chat:, project: or skill:<key>/; defaults to the working folder"
     )]
     pub path: Option<String>,
     #[serde(default)]
@@ -627,14 +647,12 @@ impl PlainNode for FsReadNode {
         for target in &input.paths {
             found_roots.push(self.0.located(&input.conversation_id, &target.path)?);
         }
-        let note_names: Vec<Option<String>> = found_roots
+        let note_paths: Vec<Option<String>> = found_roots
             .iter()
             .map(|found| {
-                found
-                    .as_ref()
-                    .filter(|found| found.kind == RootKind::Chat)
-                    .and_then(|found| note_at(&found.base, &found.path))
-                    .flatten()
+                let found = found.as_ref()?;
+                let name = note_at(&found.base, &found.path).flatten()?;
+                Some(note_path_in(notes_root(found.kind)?, &name))
             })
             .collect();
         let located: Vec<Option<PathBuf>> = found_roots
@@ -673,7 +691,7 @@ impl PlainNode for FsReadNode {
             let mut notes: Vec<NoteSourceDto> = Vec::new();
             let image_paths: Vec<String> = resolved.iter().zip(&input.paths).filter(|(_, request)| request.view_image).map(|(path, _)| path_text(path)).collect();
             let images = if image_paths.is_empty() { Vec::new() } else { loader.import(&input.conversation_id, &image_paths)? };
-            for ((path, request), note) in resolved.iter().zip(&input.paths).zip(&note_names) {
+            for ((path, request), note) in resolved.iter().zip(&input.paths).zip(&note_paths) {
                 if request.view_image {
                     sections.push(format!("<file path=\"{}\" untrusted=\"true\">\n[image attached for viewing]\n</file>", path.display()));
                     files.push(FsReadFile { path: path_text(path), status: "image".to_owned(), lines: 0, truncated: false });
@@ -681,13 +699,13 @@ impl PlainNode for FsReadNode {
                 }
                 let mut read = None;
                 let (section, file) = read_one(path, request, &mut budget, &ledger, &run, &mut read);
-                if let (Some(name), Some(bytes)) = (note, read.as_deref())
+                if let (Some(note), Some(bytes)) = (note, read.as_deref())
                     && let Ok(parsed) = parse_note(bytes)
                 {
                     let source = NoteSourceDto {
                         id: parsed.id,
                         title: parsed.fields.title,
-                        path: note_path(name),
+                        path: note.clone(),
                         hash: content_hash(bytes),
                     };
                     if !notes.contains(&source) {
@@ -984,19 +1002,19 @@ pub struct AppliedNote {
     pub id: String,
 }
 
-fn applied_notes(planned: &Plan, bases: &[PathBuf]) -> Vec<AppliedNote> {
+fn applied_notes(planned: &Plan, bases: &[(RootKind, PathBuf)]) -> Vec<AppliedNote> {
     planned
         .files
         .iter()
         .filter_map(|file| {
             let after = file.after.as_deref()?;
-            let name = bases
-                .iter()
-                .find_map(|base| note_at(base, &file.path))
-                .flatten()?;
+            let (root, name) = bases.iter().find_map(|(kind, base)| {
+                let name = note_at(base, &file.path).flatten()?;
+                Some((notes_root(*kind)?, name))
+            })?;
             let note = parse_note(after).ok()?;
             Some(AppliedNote {
-                path: note_path(&name),
+                path: note_path_in(root, &name),
                 id: note.id.to_string(),
             })
         })
@@ -1204,11 +1222,8 @@ impl NodeDef for FsApplyNode {
         let mut located: Vec<Option<Located>> = Vec::with_capacity(paths.len());
         for path in &paths {
             let found = tools.located(&input.conversation_id, path)?;
-            if found
-                .as_ref()
-                .is_some_and(|found| found.kind == RootKind::Skill)
-            {
-                return Err(read_only_skill());
+            if let Some(found) = &found {
+                check_writable(found)?;
             }
             located.push(found);
         }
@@ -1224,12 +1239,19 @@ impl NodeDef for FsApplyNode {
         } else {
             Some(tools.folders.plan(&call, &real)?)
         };
-        let mut bases: Vec<PathBuf> = Vec::new();
+        let mut roots: Vec<(RootKind, PathBuf)> = Vec::new();
         for found in located.iter().flatten() {
-            if !bases.contains(&found.base) {
-                bases.push(found.base.clone());
+            let root = (found.kind, found.base.clone());
+            if !roots.contains(&root) {
+                roots.push(root);
             }
         }
+        let bases: Vec<PathBuf> = roots.iter().map(|(_, base)| base.clone()).collect();
+        let private: Vec<PathBuf> = roots
+            .iter()
+            .filter(|(kind, _)| *kind == RootKind::Chat)
+            .map(|(_, base)| base.clone())
+            .collect();
         let mut granted = folder
             .iter()
             .flat_map(|folder| folder.resolved.iter())
@@ -1253,9 +1275,9 @@ impl NodeDef for FsApplyNode {
             Ok(planned)
         })
         .await?;
-        let notes = applied_notes(&planned, &bases);
+        let notes = applied_notes(&planned, &roots);
         let run = context.run_id.to_string();
-        check_fresh(&planned, &tools.options.ledger, &run, &bases)?;
+        check_fresh(&planned, &tools.options.ledger, &run, &private)?;
         for base in &bases {
             let sized: Vec<(PathBuf, Option<u64>)> = planned
                 .files

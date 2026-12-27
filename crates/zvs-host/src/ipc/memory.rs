@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use zvs_contract::{AppError, ClearMemoryInput, CreateMemoryInput, MemoryRef, UpdateMemoryInput};
+use zvs_contract::{
+    AppError, ClearMemoryInput, CreateMemoryInput, MemoryRef, MoveMemoryInput, UpdateMemoryInput,
+};
 
 use super::IpcServer;
 use crate::services::Services;
@@ -28,6 +30,12 @@ pub fn register(server: &mut IpcServer) {
             |services: Arc<Services>, input: MemoryRef| async move {
                 services.memory.remove(&input.id.to_string())?;
                 Ok::<(), AppError>(())
+            },
+        )
+        .handle(
+            "memory.move",
+            |services: Arc<Services>, input: MoveMemoryInput| async move {
+                services.memory.move_fact(&input)
             },
         )
         .handle(

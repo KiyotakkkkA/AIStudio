@@ -14,6 +14,7 @@ import * as questions from "../src/questions.js";
 import * as folders from "../src/folders.js";
 import * as memory from "../src/memory.js";
 import * as notes from "../src/notes.js";
+import * as projects from "../src/projects.js";
 import * as agentic from "../src/agentic.js";
 import * as explorer from "../src/explorer.js";
 import * as terminal from "../src/terminal.js";
@@ -263,8 +264,19 @@ const schemas: Record<string, z.ZodType> = {
   "memory/UpdateMemoryInput": memory.UpdateMemoryInput,
   "memory/MemoryRef": memory.MemoryRef,
   "memory/ClearMemoryInput": memory.ClearMemoryInput,
+  "memory/MemoryProjectDto": memory.MemoryProjectDto,
+  "memory/MoveMemoryInput": memory.MoveMemoryInput,
+  "notes/NoteOwnerInput": notes.NoteOwnerInput,
+  "projects/ProjectDto": projects.ProjectDto,
+  "projects/ProjectRef": projects.ProjectRef,
+  "projects/CreateProjectInput": projects.CreateProjectInput,
+  "projects/UpdateProjectInput": projects.UpdateProjectInput,
+  "projects/MoveConversationInput": projects.MoveConversationInput,
+  "projects/ProjectFileDto": projects.ProjectFileDto,
+  "projects/ProjectFileRef": projects.ProjectFileRef,
   "notes/NoteSourceDto": notes.NoteSourceDto,
   "notes/NoteMetaDto": notes.NoteMetaDto,
+  "notes/NoteShelfDto": notes.NoteShelfDto,
   "notes/NoteSummaryDto": notes.NoteSummaryDto,
   "notes/NoteDto": notes.NoteDto,
   "notes/NoteRef": notes.NoteRef,

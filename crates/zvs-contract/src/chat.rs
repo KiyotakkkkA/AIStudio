@@ -9,7 +9,8 @@ use crate::exec_policy::ToolAuthorisationDto;
 use crate::folders::{WorkingFolderAccess, check_folder_path};
 use crate::goal::ChatGoalDto;
 use crate::ids::{
-    ConversationId, DocumentId, IntegrationId, MessageId, ProviderId, RunId, VectorStoreId,
+    ConversationId, DocumentId, IntegrationId, MessageId, ProjectId, ProviderId, RunId,
+    VectorStoreId,
 };
 use crate::integrations::{INTEGRATION_NAME_MAX, IntegrationKind};
 use crate::notes::NoteSourceDto;
@@ -512,6 +513,12 @@ pub struct CreateConversationInput {
         deserialize_with = "crate::wire::present"
     )]
     pub retrieval_mode: Option<RetrievalMode>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::present"
+    )]
+    pub project_id: Option<ProjectId>,
 }
 
 impl CreateConversationInput {
@@ -525,6 +532,7 @@ impl CreateConversationInput {
             attached_store_ids: None,
             use_relations: None,
             retrieval_mode: None,
+            project_id: None,
         }
     }
 
@@ -651,6 +659,12 @@ pub struct ConversationDto {
     pub working_folder_access: Option<WorkingFolderAccess>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::present"
+    )]
+    pub project_id: Option<ProjectId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub goal: Option<ChatGoalDto>,
     pub created_at: Timestamp,
@@ -984,6 +998,12 @@ pub struct ChatContextInput {
         deserialize_with = "crate::wire::present"
     )]
     pub conversation_id: Option<ConversationId>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::present"
+    )]
+    pub project_id: Option<ProjectId>,
     pub provider_id: ProviderId,
     pub model_id: String,
     #[serde(
@@ -1006,6 +1026,9 @@ pub struct ChatContextInput {
 
 impl Validate for ChatContextInput {
     fn validate(&self) -> Result<(), AppError> {
+        if self.conversation_id.is_some() && self.project_id.is_some() {
+            return Err(invalid("projectId", "conversationId"));
+        }
         check::non_empty("modelId", &self.model_id)?;
         if let Some(settings) = &self.settings {
             nested("settings", settings.validate())?;
@@ -1076,6 +1099,7 @@ const fn is_zero(value: &u64) -> bool {
 wire_enum!(ChatPromptSection {
     DialogPrompt => "dialogPrompt",
     Profile => "profile",
+    Project => "project",
     Memory => "memory",
     Notes => "notes",
     Knowledge => "knowledge",

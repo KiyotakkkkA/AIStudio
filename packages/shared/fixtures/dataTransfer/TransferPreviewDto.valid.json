@@ -42,5 +42,25 @@
       "warnings": [],
       "importedCategories": ["connections"]
     }
+  },
+  {
+    "name": "projects with dialogs",
+    "value": {
+      "createdAt": 1,
+      "categories": [
+        {
+          "category": "projects",
+          "count": 1,
+          "bytes": 1
+        },
+        {
+          "category": "conversations",
+          "count": 1,
+          "bytes": 1,
+          "requires": ["projects"]
+        }
+      ],
+      "warnings": []
+    }
   }
 ]

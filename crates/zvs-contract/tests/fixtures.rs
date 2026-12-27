@@ -1057,6 +1057,46 @@ const TABLE: &[(&str, Check)] = &[
         round_trip::<zvs_contract::memory::ClearMemoryInput>,
     ),
     (
+        "memory/MemoryProjectDto",
+        round_trip::<zvs_contract::memory::MemoryProjectDto>,
+    ),
+    (
+        "memory/MoveMemoryInput",
+        round_trip::<zvs_contract::memory::MoveMemoryInput>,
+    ),
+    (
+        "notes/NoteOwnerInput",
+        round_trip::<zvs_contract::notes::NoteOwnerInput>,
+    ),
+    (
+        "projects/ProjectDto",
+        round_trip::<zvs_contract::projects::ProjectDto>,
+    ),
+    (
+        "projects/ProjectRef",
+        round_trip::<zvs_contract::projects::ProjectRef>,
+    ),
+    (
+        "projects/CreateProjectInput",
+        round_trip::<zvs_contract::projects::CreateProjectInput>,
+    ),
+    (
+        "projects/UpdateProjectInput",
+        round_trip::<zvs_contract::projects::UpdateProjectInput>,
+    ),
+    (
+        "projects/MoveConversationInput",
+        round_trip::<zvs_contract::projects::MoveConversationInput>,
+    ),
+    (
+        "projects/ProjectFileDto",
+        round_trip::<zvs_contract::projects::ProjectFileDto>,
+    ),
+    (
+        "projects/ProjectFileRef",
+        round_trip::<zvs_contract::projects::ProjectFileRef>,
+    ),
+    (
         "notes/NoteSourceDto",
         round_trip::<zvs_contract::notes::NoteSourceDto>,
     ),
@@ -1067,6 +1107,10 @@ const TABLE: &[(&str, Check)] = &[
     (
         "notes/NoteSummaryDto",
         round_trip::<zvs_contract::notes::NoteSummaryDto>,
+    ),
+    (
+        "notes/NoteShelfDto",
+        round_trip::<zvs_contract::notes::NoteShelfDto>,
     ),
     ("notes/NoteDto", round_trip::<zvs_contract::notes::NoteDto>),
     ("notes/NoteRef", round_trip::<zvs_contract::notes::NoteRef>),

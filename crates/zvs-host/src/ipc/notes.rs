@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
-use zvs_contract::{
-    AppError, ConversationRef, NoteReadInput, NoteRef, NoteRenameInput, NoteSaveInput,
-};
+use zvs_contract::{NoteOwnerInput, NoteReadInput, NoteRef, NoteRenameInput, NoteSaveInput};
 
 use super::IpcServer;
 use crate::services::Services;
@@ -11,9 +9,13 @@ pub fn register(server: &mut IpcServer) {
     server
         .handle(
             "notes.list",
-            |services: Arc<Services>, input: ConversationRef| async move {
-                Ok::<_, AppError>(services.notes.list(&input.id))
+            |services: Arc<Services>, input: NoteOwnerInput| async move {
+                services.notes.list(&input)
             },
+        )
+        .handle(
+            "notes.listAll",
+            |services: Arc<Services>, _input: ()| async move { services.notes.list_all() },
         )
         .handle(
             "notes.read",

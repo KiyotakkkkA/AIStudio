@@ -32,7 +32,7 @@ For Python skills with simple pinned manifests, the worker can use a matching ex
 uv environment read-only. It does not install packages or grant writes to shared
 caches. A missing dependency may require an approved native invocation.
 
-Standalone `chat:` path arguments resolve from the conversation work root before
+Standalone `chat:` and `project:` path arguments resolve from the conversation or project root before
 script inspection and approval, even when the process cwd is a subdirectory.
 Windows launches obtain `LOCALAPPDATA` from the OS known folder. In MXC the
 generic WindowsApps Python alias resolves to a local Python install manager

@@ -3,28 +3,24 @@ import { observer } from "mobx-react-lite";
 import Chip from "../../ui/atoms/Chip";
 import Icon from "../../ui/atoms/Icon";
 import IconButton from "../../ui/atoms/buttons/IconButton";
-import ConfirmModal from "../../ui/molecules/ConfirmModal";
 import type ChatStore from "./ChatStore";
 import ChatContextMeter from "./ChatContextMeter";
 import ChatToolsBadge from "./ChatToolsBadge";
+import FolderBindModal from "./FolderBindModal";
 import {
-  ALLOW_ALWAYS,
-  ALLOW_CONVERSATION,
-  BIND_TITLE,
-  CANCEL,
   CHANGE_FOLDER,
   CHOOSE_FOLDER,
   FOLDER_ACCESS_MISSING,
   FOLDER_LOCKED,
   REMOVE_FOLDER,
   RESTORE_FOLDER_ACCESS,
-  SUBFOLDERS_NOTE,
   WORKING_FOLDER_LABEL,
   folderName,
 } from "./workingFolderCopy";
 
 export default observer(function ChatWorkingFolder({ store }: { readonly store: ChatStore }) {
-  const folder = store.workingFolder;
+  const inherited = store.active === null ? (store.project?.folder ?? null) : null;
+  const folder = store.workingFolder ?? inherited;
   const locked = !store.canChangeFolder;
   const hint = store.generating ? FOLDER_LOCKED : undefined;
 
@@ -66,22 +62,26 @@ export default observer(function ChatWorkingFolder({ store }: { readonly store: 
                   </Chip>
                 </>
               ) : null}
-              <IconButton
-                aria-label={CHANGE_FOLDER}
-                label={hint ?? CHANGE_FOLDER}
-                tooltip="top-center"
-                path={mdiFolderSwapOutline}
-                disabled={locked}
-                onClick={() => void store.pickFolder()}
-              />
-              <IconButton
-                aria-label={REMOVE_FOLDER}
-                label={hint ?? REMOVE_FOLDER}
-                tooltip="top-center"
-                path={mdiClose}
-                disabled={locked}
-                onClick={() => void store.unbindFolder()}
-              />
+              {inherited === null ? (
+                <>
+                  <IconButton
+                    aria-label={CHANGE_FOLDER}
+                    label={hint ?? CHANGE_FOLDER}
+                    tooltip="top-center"
+                    path={mdiFolderSwapOutline}
+                    disabled={locked}
+                    onClick={() => void store.pickFolder()}
+                  />
+                  <IconButton
+                    aria-label={REMOVE_FOLDER}
+                    label={hint ?? REMOVE_FOLDER}
+                    tooltip="top-center"
+                    path={mdiClose}
+                    disabled={locked}
+                    onClick={() => void store.unbindFolder()}
+                  />
+                </>
+              ) : null}
             </>
           )}
         </div>
@@ -93,30 +93,7 @@ export default observer(function ChatWorkingFolder({ store }: { readonly store: 
           {store.folderError}
         </p>
       )}
-      <ConfirmModal
-        open={store.folderPrompt !== null}
-        title={BIND_TITLE}
-        tone="primary"
-        cancelLabel={CANCEL}
-        disabled={store.folderBusy}
-        content={
-          <div className="space-y-2">
-            <p className="font-mono text-[12.5px] break-all text-main-100">
-              {store.folderPrompt?.path}
-            </p>
-            <p>{SUBFOLDERS_NOTE}</p>
-          </div>
-        }
-        actions={[
-          {
-            label: ALLOW_CONVERSATION,
-            tone: "secondary",
-            onSelect: () => void store.confirmFolder("conversation"),
-          },
-          { label: ALLOW_ALWAYS, onSelect: () => void store.confirmFolder("always") },
-        ]}
-        onCancel={store.cancelFolderPrompt}
-      />
+      <FolderBindModal store={store} />
     </div>
   );
 });

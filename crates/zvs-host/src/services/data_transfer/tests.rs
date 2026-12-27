@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use serde_json::json;
-use zvs_contract::TransferCategory::{Connections, Conversations, Memory, Settings};
+use zvs_contract::TransferCategory::{Connections, Conversations, Memory, Projects, Settings};
 
 use super::*;
 use crate::data::repositories::data_transfer::{Record, set};
@@ -558,6 +558,7 @@ fn failed_import_rolls_back_records_and_removes_published_files() {
         ("id", json!(uuid::Uuid::new_v4().to_string())),
         ("scope", json!("invalid")),
         ("conversation_id", json!(null)),
+        ("project_id", json!(null)),
         ("content", json!("test")),
         ("source", json!("user")),
         ("created_at", json!(1)),
@@ -893,6 +894,164 @@ fn import_cannot_exceed_memory_limits_or_attach_messages_to_an_existing_dialog()
         .expect("message");
     set(message, "tokens_in", -1);
     assert!(messages.validate().is_err());
+}
+
+const PROJECT: &str = "0199aa11-9999-7111-8111-111111111111";
+
+fn seed_project(fixture: &Fixture) {
+    seed(fixture);
+    fixture
+        .database
+        .with_connection(|connection| {
+            connection.execute("INSERT INTO project (id, name, instructions, folder, created_at, updated_at) VALUES (?1, 'Site', 'Be brief.', 'Q:\\gone\\site', 1, 1)", [PROJECT])?;
+            connection.execute("UPDATE conversation SET project_id = ?1, working_folder = 'Q:\\gone\\site'", [PROJECT])?;
+            connection.execute("INSERT INTO memory (id, scope, project_id, content, source, created_at, updated_at) VALUES (?1, 'project', ?2, 'Uses pnpm', 'user', 1, 1)", rusqlite::params![uuid::Uuid::new_v4().to_string(), PROJECT])?;
+            Ok(())
+        })
+        .expect("a project");
+    for (folder, text) in [("files", "brief"), ("notes", "note")] {
+        let folder = fixture
+            .paths
+            .projects_dir
+            .join(PROJECT)
+            .join("work")
+            .join(folder);
+        fs::create_dir_all(&folder).expect("a project folder");
+        fs::write(folder.join("a.md"), text).expect("a project file");
+    }
+}
+
+#[test]
+fn a_project_round_trips_with_its_dialogs_facts_files_and_an_untrusted_folder() {
+    let source = fixture();
+    seed_project(&source);
+    let blobs = source._directory.join("blobs");
+    let categories = vec![Connections, Projects, Conversations, Memory];
+    let package = package(&source, categories.clone(), &blobs);
+    let required = |category| {
+        package
+            .preview()
+            .categories
+            .into_iter()
+            .find(|item| item.category == category)
+            .expect("a category")
+            .requires
+    };
+    assert_eq!(required(Conversations), [Connections, Projects]);
+    assert_eq!(required(Memory), [Projects]);
+    let path = source._directory.join("archive.dbox");
+    archive::write(&package, &blobs, &path).expect("archive");
+    let unpacked = source._directory.join("unpacked");
+    let (package, hash) = archive::read(&path, &unpacked).expect("reads");
+    let target = fixture();
+    restore::restore(
+        &target.paths,
+        &target.database,
+        3,
+        &package,
+        &hash,
+        &unpacked,
+        &categories,
+    )
+    .expect("imports");
+    let (project, folder, trusted) = target
+        .database
+        .with_connection(|connection| {
+            let (project, folder, trusted): (String, String, bool) = connection.query_row(
+                "SELECT id, folder, folder_trusted FROM project WHERE name = 'Site' AND instructions = 'Be brief.'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )?;
+            let dialog: (String, String) = connection.query_row(
+                "SELECT project_id, working_folder FROM conversation",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
+            assert_eq!(dialog, (project.clone(), folder.clone()));
+            let owner: String =
+                connection.query_row("SELECT project_id FROM memory", [], |row| row.get(0))?;
+            assert_eq!(owner, project);
+            assert_eq!(
+                connection.query_row("SELECT count(*) FROM access_grant", [], |row| row
+                    .get::<_, i64>(0))?,
+                0
+            );
+            Ok((project, folder, trusted))
+        })
+        .expect("imported records");
+    assert_ne!(project, PROJECT);
+    assert_eq!(folder, "Q:\\gone\\site");
+    assert!(!trusted);
+    let work = target.paths.projects_dir.join(project).join("work");
+    assert_eq!(
+        fs::read_to_string(work.join("files/a.md")).expect("file"),
+        "brief"
+    );
+    assert_eq!(
+        fs::read_to_string(work.join("notes/a.md")).expect("note"),
+        "note"
+    );
+}
+
+#[test]
+fn a_selection_without_projects_leaves_their_links_and_facts_out() {
+    let source = fixture();
+    seed_project(&source);
+    let package = package(
+        &source,
+        vec![Conversations, Memory],
+        &source._directory.join("blobs"),
+    );
+    assert!(!package.records.iter().any(|record| record.kind == "memory"));
+    let dialog = package
+        .records
+        .iter()
+        .find(|record| record.kind == "conversation")
+        .expect("the dialog");
+    assert!(dialog.fields["project_id"].is_null());
+}
+
+#[test]
+fn a_version_two_archive_imports_without_projects() {
+    let source = fixture();
+    seed(&source);
+    source
+        .database
+        .with_connection(|connection| {
+            connection.execute("INSERT INTO memory (id,scope,content,source,created_at,updated_at) VALUES (?1,'account','Fact','user',1,2)", [uuid::Uuid::new_v4().to_string()])?;
+            Ok(())
+        })
+        .expect("memory");
+    let blobs = source._directory.join("blobs");
+    let categories = vec![Connections, Conversations, Memory];
+    let mut package = package(&source, categories.clone(), &blobs);
+    let path = source._directory.join("old.dbox");
+    package.version = 2;
+    archive::write(&package, &blobs, &path).expect("archive");
+    assert!(
+        archive::read(&path, &source._directory.join("refused")).is_err(),
+        "version two never carried project fields"
+    );
+    for record in &mut package.records {
+        if record.kind == "conversation" {
+            record.fields.remove("working_folder");
+        }
+        record.fields.remove("project_id");
+    }
+    archive::write_unchecked(&package, &blobs, &path).expect("archive");
+    let unpacked = source._directory.join("unpacked");
+    let (package, hash) = archive::read(&path, &unpacked).expect("reads version two");
+    let target = fixture();
+    restore::restore(
+        &target.paths,
+        &target.database,
+        3,
+        &package,
+        &hash,
+        &unpacked,
+        &categories,
+    )
+    .expect("imports");
 }
 
 #[test]

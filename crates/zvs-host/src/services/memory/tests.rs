@@ -9,6 +9,7 @@ use crate::platform::clock::FakeClock;
 use crate::testing::{TemporaryDatabase, temporary_database};
 
 const CHAT: &str = "0199aa11-2222-7111-8111-111111111111";
+const PROJECT: &str = "0199aa11-9999-7111-8111-111111111111";
 const MISSING_CHAT: &str = "0199aa11-2222-7111-8111-999999999999";
 
 struct Fixture {
@@ -49,6 +50,7 @@ fn fixture() -> Fixture {
                 profile: String::new(),
                 pinned: false,
                 goal: None,
+                project_id: None,
                 created_at: 1,
                 updated_at: 1,
             })?;
@@ -69,6 +71,7 @@ fn account(content: &str) -> CreateMemoryInput {
     CreateMemoryInput {
         scope: MemoryScope::Account,
         conversation_id: None,
+        project_id: None,
         content: content.to_owned(),
     }
 }
@@ -77,6 +80,7 @@ fn dialog(content: &str) -> CreateMemoryInput {
     CreateMemoryInput {
         scope: MemoryScope::Conversation,
         conversation_id: ConversationId::parse(CHAT),
+        project_id: None,
         content: content.to_owned(),
     }
 }
@@ -233,6 +237,7 @@ fn update_remove_and_clear() {
         .clear(&ClearMemoryInput {
             scope: MemoryScope::Conversation,
             conversation_id: ConversationId::parse(CHAT),
+            project_id: None,
         })
         .expect("cleared");
     let snapshot = fixture.service.snapshot(CHAT).expect("a snapshot");
@@ -267,4 +272,113 @@ fn switches_default_on_and_follow_the_settings() {
         })
         .expect("a setting");
     assert!(!fixture.service.switches().expect("switches").model);
+}
+
+fn with_project(fixture: &Fixture) {
+    fixture
+        .database
+        .with_connection(|connection| {
+            Repositories::new(connection).projects.save(&ProjectRow {
+                id: PROJECT.to_owned(),
+                name: "Site".to_owned(),
+                description: String::new(),
+                instructions: String::new(),
+                folder: None,
+                folder_trusted: true,
+                attached_store_ids: Vec::new(),
+                created_at: 1,
+                updated_at: 1,
+            })?;
+            Ok(())
+        })
+        .expect("a project");
+}
+
+fn project(content: &str) -> CreateMemoryInput {
+    CreateMemoryInput {
+        scope: MemoryScope::Project,
+        conversation_id: None,
+        project_id: ProjectId::parse(PROJECT),
+        content: content.to_owned(),
+    }
+}
+
+#[test]
+fn project_facts_need_a_project_and_have_their_own_cap() {
+    let fixture = fixture();
+    assert_eq!(
+        fixture
+            .service
+            .create(&project("Uses pnpm"))
+            .expect_err("no project")
+            .message,
+        PROJECT_NOT_FOUND
+    );
+    with_project(&fixture);
+    for index in 0..MEMORY_PROJECT_MAX {
+        fixture
+            .service
+            .create(&project(&format!("Fact {index}")))
+            .expect("saved");
+    }
+    assert_eq!(
+        fixture
+            .service
+            .create(&project("One more"))
+            .expect_err("full")
+            .message,
+        PROJECT_MEMORY_FULL
+    );
+    fixture
+        .service
+        .clear(&ClearMemoryInput {
+            scope: MemoryScope::Project,
+            conversation_id: None,
+            project_id: ProjectId::parse(PROJECT),
+        })
+        .expect("cleared");
+    let saved = fixture
+        .service
+        .create(&project("Uses pnpm"))
+        .expect("saved");
+    assert_eq!(
+        saved.project.map(|project| project.name).as_deref(),
+        Some("Site")
+    );
+}
+
+#[test]
+fn a_moved_fact_keeps_its_id_and_merges_with_a_duplicate() {
+    let fixture = fixture();
+    with_project(&fixture);
+    let saved = fixture
+        .service
+        .create(&account("Uses pnpm"))
+        .expect("saved");
+    let moved = fixture
+        .service
+        .move_fact(&MoveMemoryInput {
+            id: saved.id,
+            scope: MemoryScope::Project,
+            conversation_id: None,
+            project_id: ProjectId::parse(PROJECT),
+        })
+        .expect("moved");
+    assert_eq!(moved.id, saved.id);
+    assert_eq!(moved.scope, MemoryScope::Project);
+    let copy = fixture
+        .service
+        .create(&account("uses  PNPM"))
+        .expect("saved");
+    let merged = fixture
+        .service
+        .move_fact(&MoveMemoryInput {
+            id: copy.id,
+            scope: MemoryScope::Project,
+            conversation_id: None,
+            project_id: ProjectId::parse(PROJECT),
+        })
+        .expect("merged");
+    assert_eq!(merged.id, saved.id);
+    assert_eq!(fixture.service.list().expect("listed").len(), 1);
 }

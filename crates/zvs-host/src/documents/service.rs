@@ -56,6 +56,7 @@ pub struct DocumentServiceOptions {
     pub bytes_page_max: usize,
     pub forbidden: Option<ForbiddenFolders>,
     pub artifacts: Option<ArtifactStore>,
+    pub projects: Option<crate::projects::ProjectFolders>,
     pub picker: Option<SharedPicker>,
     pub reveal: PathRevealer,
     pub clock: SharedClock,
@@ -75,6 +76,7 @@ impl DocumentServiceOptions {
             bytes_page_max: DOCUMENT_BYTES_PAGE_MAX,
             forbidden: None,
             artifacts: None,
+            projects: None,
             picker: None,
             reveal: system_path_revealer(),
             clock: Arc::new(SystemClock),
@@ -271,6 +273,16 @@ impl DocumentService {
                     )?,
                     None,
                 ))
+            }
+            DocumentRef::ProjectFile { project_id, name } => {
+                let path = self
+                    .options()
+                    .projects
+                    .as_ref()
+                    .ok_or_else(|| not_found(DOCUMENT_FILE_NOT_FOUND))?
+                    .file(&project_id.to_string(), name)?;
+                let resolved = canonical(&path).map_err(|error| io_failure(&path, &error))?;
+                Ok((resolved, None))
             }
             DocumentRef::Citation { citation } => self.resolve_citation(citation),
             DocumentRef::StoreDocument { document_id } => {

@@ -16,6 +16,7 @@ pub mod mcp;
 pub mod memory;
 pub mod model;
 pub mod permission;
+pub mod project;
 pub mod provider;
 pub mod run;
 pub mod secret;
@@ -28,7 +29,9 @@ pub mod vector_eval_case;
 pub mod vector_source;
 pub mod vector_store;
 
-pub use access_grant::{AccessGrantRow, GRANTED_BY_USER, GrantDecision, GrantKind, GrantScope};
+pub use access_grant::{
+    AccessGrantRow, GRANTED_BY_PROJECT, GRANTED_BY_USER, GrantDecision, GrantKind, GrantScope,
+};
 pub use account::{AccountRow, SESSION_EXPIRED_DETAIL};
 pub use app_grant::AppGrantRow;
 pub use browser_download::BrowserDownloadRow;
@@ -48,6 +51,7 @@ pub use model::ModelRow;
 pub use permission::{
     ApprovalDecision, PendingApprovalRow, PermissionUseRow, ToolCeilingRow, ToolPermissionRow,
 };
+pub use project::ProjectRow;
 pub use provider::{ProviderRow, ProviderSettings};
 pub use run::{RunRow, StepRow};
 pub use secret::{SecretCipherRow, SecretRow};

@@ -76,6 +76,11 @@ pub enum DocumentRef {
         conversation_id: crate::ConversationId,
         file: crate::attachments::FileAttachmentDto,
     },
+    #[serde(rename_all = "camelCase")]
+    ProjectFile {
+        project_id: crate::ProjectId,
+        name: String,
+    },
 }
 
 impl Validate for DocumentRef {
@@ -92,6 +97,7 @@ impl Validate for DocumentRef {
             Self::StoreDocument { .. } | Self::Document { .. } => Ok(()),
             Self::Artifact { artifact_id } => check_artifact_id("artifactId", artifact_id),
             Self::Attachment { file, .. } => nested("file", file.validate()),
+            Self::ProjectFile { name, .. } => crate::projects::check_file_name("name", name),
         }
     }
 }

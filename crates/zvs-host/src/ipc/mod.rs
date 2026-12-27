@@ -20,6 +20,7 @@ pub mod notes;
 pub mod notifications;
 mod policy;
 pub mod profile;
+pub mod projects;
 pub mod providers;
 pub mod runs;
 pub mod runtimes;
@@ -67,6 +68,7 @@ pub fn register(server: &mut IpcServer) {
     folders::register(server);
     memory::register(server);
     notes::register(server);
+    projects::register(server);
     workspace::register(server);
     terminal::register(server);
     shells::register(server);
@@ -270,9 +272,11 @@ mod tests {
                 "memory.clear",
                 "memory.create",
                 "memory.list",
+                "memory.move",
                 "memory.remove",
                 "memory.update",
                 "notes.list",
+                "notes.listAll",
                 "notes.read",
                 "notes.remove",
                 "notes.rename",
@@ -280,6 +284,14 @@ mod tests {
                 "notifications.clear",
                 "notifications.pending",
                 "profile.avatar",
+                "projects.create",
+                "projects.files.add",
+                "projects.files.list",
+                "projects.files.remove",
+                "projects.list",
+                "projects.move",
+                "projects.remove",
+                "projects.update",
                 "providers.adapters",
                 "providers.create",
                 "providers.get",

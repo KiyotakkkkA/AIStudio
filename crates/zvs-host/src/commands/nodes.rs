@@ -17,7 +17,8 @@ use crate::background::{BackgroundShells, NO_OWNER, ShellStart, status_line};
 use crate::chat_files::{CHAT_DIR_ENV, is_working};
 use crate::conversations::is_owner;
 use crate::files::roots::{
-    PathRoot, ROOTS_UNAVAILABLE, RootKind, SKILL_READ_ONLY, VirtualRoots, path_root,
+    CHAT_ROOT, PROJECT_READ_ONLY, PROJECT_ROOT, PathRoot, ROOTS_UNAVAILABLE, RootKind,
+    SKILL_READ_ONLY, VirtualRoots, path_root,
 };
 use crate::kernel::{NodeDef, NodeRegistry, PermissionRequirement, StepContext};
 use crate::skills::script::{
@@ -515,11 +516,13 @@ impl ShellRunNode {
             .transpose()?
             .flatten();
         if let Some(located) = located {
-            if located.kind == RootKind::Skill {
-                return Err(AppError::new(
-                    AppErrorCode::PermissionDenied,
-                    SKILL_READ_ONLY,
-                ));
+            let refused = match located.kind {
+                RootKind::Chat => None,
+                RootKind::Skill => Some(SKILL_READ_ONLY),
+                RootKind::Project => Some(PROJECT_READ_ONLY),
+            };
+            if let Some(message) = refused {
+                return Err(AppError::new(AppErrorCode::PermissionDenied, message));
             }
             return if located.path.is_dir() {
                 Ok((located.path, None))
@@ -605,7 +608,10 @@ impl NodeDef for ShellRunNode {
         // Resolve once, before script inspection, approval and either launch path.
         // Never substitute inside a command string or an option value.
         for argument in input.argv.iter_mut().skip(1) {
-            if argument.starts_with(crate::files::roots::CHAT_ROOT) {
+            if [CHAT_ROOT, PROJECT_ROOT]
+                .iter()
+                .any(|root| argument.starts_with(root))
+            {
                 let located = tools
                     .options
                     .roots

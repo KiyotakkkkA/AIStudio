@@ -7,12 +7,21 @@ validation, archives and persistence.
 
 ## Scope
 
-Categories are conversations, vector stores, scenarios, skills, memory, connections and
+Categories are projects, conversations, vector stores, scenarios, skills, memory, connections and
 portable application settings. Connections include provider configuration, discovered model
 metadata, MCP configuration and integration configuration. Conversation transfer includes
 messages, tool-call records, compactions, managed attachments, work files, outputs, notes and
 summaries of finished chat runs referenced by assistant replies. Model binaries, execution
 graphs, run inputs and outputs, run steps, events and snapshots are excluded.
+
+Project transfer includes the name, description, instructions, attached stores, files and notes
+(`work/files` and `work/notes`) and the path of the working folder. Dialogs carry their
+`project_id` and working-folder path, so conversations require projects when any selected dialog
+belongs to one, and project-scope memory requires projects. An export without the projects
+category clears the link and leaves project-scope memory out. The working folder itself is never
+copied. An archive can name any path, so imported folder paths carry no grants: a project is
+stored with `folder_trusted = 0` until the person chooses its folder, and a path that is not a
+local directory blocks its dialogs (PASSPORT, Folder access).
 
 Store transfer includes configuration and copies of indexed source documents. Index files
 are rebuilt. Imported document identities survive rebuilding so dialog citations retain
@@ -31,7 +40,7 @@ Imported providers, MCP servers, integrations, skills and scenarios start disabl
 The first two regular members are `manifest.json` and `data.json`; the remaining members
 are content-addressed files at `blobs/<lowercase-sha256>`. Duplicate content is written once.
 
-The manifest contains `format: "zvs-dbox"`, `version: 2`, the SHA-256 of `data.json` and its
+The manifest contains `format: "zvs-dbox"`, `version: 3`, the SHA-256 of `data.json` and its
 byte length. The data document contains the same format and version, `producerVersion`,
 `createdAt`, selected `categories`, `records` and `files`. Record kinds and fields are frozen
 by the versioned `TABLES` mapping in `data/repositories/data_transfer.rs`, independent
@@ -42,7 +51,12 @@ Field interpretation includes the record kind: `chat_compaction.summary` is plai
 `chat_compaction.trigger` is `manual` or `auto`; `scenario_version.summary` and
 `scenario.trigger` are JSON. Compaction summaries are preserved verbatim during import.
 
-Version 2 carries dialog records projected from JSONL, including `message.run_id` and `run`
+Version 3 adds `project` records, `conversation.project_id`, `conversation.working_folder`,
+`memory.project_id` and project files. Versions 1 and 2 remain readable: the reader fills the
+added fields with null before validation, and refuses an older archive that already contains
+them.
+
+Version 2 introduced dialog records projected from JSONL, including `message.run_id` and `run`
 records for completed chat runs. One run record
 carries its ID, optional conversation owner, terminal status and creation, start and finish times.
 Import assigns a new ID to each run, restores it as a historical chat run and uses the same ID for
@@ -85,7 +99,7 @@ These historical references do not block preview or import and do not create pro
 configurations. Store embedding providers and message/dialog ownership remain required.
 
 Before publishing files, the host writes and synchronizes a journal under
-`data/transfer-journals`. New conversation and skill directories and an import-owned document
+`data/transfer-journals`. New project, conversation and skill directories and an import-owned document
 directory under `data/imports/<batch>` are created without replacing existing directories.
 Files and database records are validated before commit. Dialog history is synced to the new
 folders before publishing the SQLite transaction. A transaction failure rolls back records and

@@ -21,6 +21,7 @@ wire_enum!(FolderGrantScope {
 wire_enum!(WorkingFolderAccess {
     Granted => "granted",
     Missing => "missing",
+    Unreachable => "unreachable",
 });
 
 wire_enum!(FolderAccessAnswer {

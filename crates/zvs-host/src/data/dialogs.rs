@@ -9,14 +9,23 @@ use super::repositories::ChatRepository;
 use super::schema::CompactionRow;
 use crate::dialog_history::{DialogChange, DialogHistory, DialogWriter};
 
-pub(crate) fn ensure_message_files(connection: &Connection) -> rusqlite::Result<()> {
-    let exists = connection.query_row(
-        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('message') WHERE name = 'files')",
-        [],
-        |row| row.get::<_, bool>(0),
-    )?;
-    if !exists {
-        connection.execute_batch(super::migrate::MESSAGE_FILES_SQL)?;
+pub(crate) fn ensure_dialog_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (table, column, sql) in [
+        ("message", "files", super::migrate::MESSAGE_FILES_SQL),
+        (
+            "conversation",
+            "project_id",
+            super::migrate::CONVERSATION_PROJECT_SQL,
+        ),
+    ] {
+        let exists = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+            [table, column],
+            |row| row.get::<_, bool>(0),
+        )?;
+        if !exists {
+            connection.execute_batch(sql)?;
+        }
     }
     Ok(())
 }
@@ -70,7 +79,7 @@ impl DialogJournal {
              DELETE FROM dialog_checkpoint;",
             include_str!("dialogs_search.sql"),
         ))?;
-        ensure_message_files(connection)?;
+        ensure_dialog_columns(connection)?;
         let chat = ChatRepository::new(connection);
         let mut recovered = HashSet::new();
         for id in history.dialogs()? {

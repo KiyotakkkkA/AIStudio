@@ -7,6 +7,9 @@ import type {
   MemoryChatDto,
   MemoryDto,
   MemoryId,
+  MemoryProjectDto,
+  ProjectDto,
+  ProjectId,
 } from "@zvs/shared";
 import { LOAD_ERROR, memoryErrorCopy } from "./memoryCopy";
 
@@ -15,9 +18,22 @@ export interface DialogMemory {
   readonly memories: readonly MemoryDto[];
 }
 
+export interface ProjectMemory {
+  readonly project: MemoryProjectDto;
+  readonly memories: readonly MemoryDto[];
+}
+
+export type MemoryOwner =
+  | { readonly scope: "account" }
+  | { readonly scope: "project"; readonly projectId: ProjectId }
+  | { readonly scope: "conversation"; readonly conversationId: ConversationId };
+
+export const ACCOUNT_OWNER: MemoryOwner = { scope: "account" };
+
 export default class MemoryStore {
   memories: MemoryDto[] = [];
   conversations: ConversationDto[] = [];
+  projects: ProjectDto[] = [];
   loading = false;
   loaded = false;
   saving = false;
@@ -49,6 +65,23 @@ export default class MemoryStore {
     return [...groups.values()];
   }
 
+  get projectGroups(): ProjectMemory[] {
+    const groups = new Map<ProjectId, ProjectMemory>();
+    for (const memory of this.memories) {
+      if (memory.project === null) continue;
+      const group = groups.get(memory.project.id);
+      groups.set(memory.project.id, {
+        project: memory.project,
+        memories: [...(group?.memories ?? []), memory],
+      });
+    }
+    return [...groups.values()];
+  }
+
+  projectFacts(id: ProjectId): MemoryDto[] {
+    return this.memories.filter((memory) => memory.project?.id === id);
+  }
+
   conversationFacts(id: ConversationId): MemoryDto[] {
     return this.memories.filter((memory) => memory.conversation?.id === id);
   }
@@ -61,14 +94,16 @@ export default class MemoryStore {
     const revision = ++this.revision;
     this.loading = true;
     try {
-      const [memories, conversations] = await Promise.all([
+      const [memories, conversations, projects] = await Promise.all([
         this.ipc.call("memory.list", undefined),
         this.ipc.call("chat.conversations.list", undefined),
+        this.ipc.call("projects.list", undefined),
       ]);
       runInAction(() => {
         if (revision !== this.revision) return;
         this.memories = memories;
         this.conversations = conversations;
+        this.projects = projects;
         this.loaded = true;
         if (this.error === LOAD_ERROR) this.error = null;
       });
@@ -83,15 +118,12 @@ export default class MemoryStore {
     }
   }
 
-  async add(content: string, conversationId?: ConversationId): Promise<boolean> {
-    return this.mutate(() =>
-      this.ipc.call(
-        "memory.create",
-        conversationId === undefined
-          ? { scope: "account", content }
-          : { scope: "conversation", conversationId, content },
-      ),
-    );
+  async add(content: string, owner: MemoryOwner = ACCOUNT_OWNER): Promise<boolean> {
+    return this.mutate(() => this.ipc.call("memory.create", { ...owner, content }));
+  }
+
+  async move(id: MemoryId, owner: MemoryOwner): Promise<boolean> {
+    return this.mutate(() => this.ipc.call("memory.move", { id, ...owner }));
   }
 
   async edit(id: MemoryId, content: string): Promise<boolean> {
@@ -102,15 +134,8 @@ export default class MemoryStore {
     return this.mutate(() => this.ipc.call("memory.remove", { id }));
   }
 
-  async clear(conversationId?: ConversationId): Promise<boolean> {
-    return this.mutate(() =>
-      this.ipc.call(
-        "memory.clear",
-        conversationId === undefined
-          ? { scope: "account" }
-          : { scope: "conversation", conversationId },
-      ),
-    );
+  async clear(owner: MemoryOwner = ACCOUNT_OWNER): Promise<boolean> {
+    return this.mutate(() => this.ipc.call("memory.clear", owner));
   }
 
   private async mutate(work: () => Promise<unknown>): Promise<boolean> {

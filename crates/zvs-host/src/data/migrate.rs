@@ -45,6 +45,8 @@ impl Migration<'_> {
 }
 
 pub(super) const MESSAGE_FILES_SQL: &str = include_str!("../../migrations/0050_message_files.sql");
+pub(super) const CONVERSATION_PROJECT_SQL: &str =
+    include_str!("../../migrations/0053_conversation_project.sql");
 
 pub const MIGRATIONS: &[Migration<'static>] = &[
     Migration {
@@ -310,6 +312,21 @@ pub const MIGRATIONS: &[Migration<'static>] = &[
         id: 51,
         name: "0051_consolidate_browser_tools",
         sql: include_str!("../../migrations/0051_consolidate_browser_tools.sql"),
+    },
+    Migration {
+        id: 52,
+        name: "0052_projects",
+        sql: include_str!("../../migrations/0052_projects.sql"),
+    },
+    Migration {
+        id: 53,
+        name: "0053_conversation_project",
+        sql: CONVERSATION_PROJECT_SQL,
+    },
+    Migration {
+        id: 54,
+        name: "0054_project_folder_trust",
+        sql: include_str!("../../migrations/0054_project_folder_trust.sql"),
     },
 ];
 
@@ -1613,6 +1630,53 @@ mod tests {
     }
 
     #[test]
+    fn projects_arrive_without_losing_saved_facts_and_guard_their_scope() {
+        let (database, clock) = fresh();
+        let backups = database.backups_dir();
+        let options = options(&backups, &clock);
+        let before = MIGRATIONS.partition_point(|migration| migration.id < 52);
+        migrate(&database, &MIGRATIONS[..before], &options).unwrap();
+        database
+            .with_connection(|connection| {
+                connection.execute_batch(
+                    "INSERT INTO conversation (id, title, provider_id, model_id, settings, system_prompt, attached_store_ids, created_at, updated_at) VALUES
+                     ('c1', 't', 'p', 'm', '{}', '', '[]', 1, 1);
+                     INSERT INTO memory (id, scope, conversation_id, content, source, created_at, updated_at) VALUES
+                     ('a', 'account', NULL, 'Short replies', 'user', 1, 2),
+                     ('d', 'conversation', 'c1', 'Branch main', 'model', 3, 4);",
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        migrate(&database, MIGRATIONS, &options).unwrap();
+        assert_eq!(
+            query(
+                &database,
+                "SELECT id || ':' || scope || ':' || coalesce(conversation_id, '-') || ':' || content || ':' || source || ':' || created_at || ':' || updated_at FROM memory ORDER BY id"
+            ),
+            [
+                "a:account:-:Short replies:user:1:2",
+                "d:conversation:c1:Branch main:model:3:4"
+            ]
+        );
+        database
+            .with_connection(|connection| {
+                assert!(
+                    connection
+                        .execute(
+                            "INSERT INTO memory (id, scope, content, source, created_at, updated_at) VALUES ('p', 'project', 'x', 'user', 1, 1)",
+                            [],
+                        )
+                        .is_err()
+                );
+                connection.execute("DELETE FROM conversation WHERE id = 'c1'", [])?;
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(query(&database, "SELECT id FROM memory"), ["a"]);
+    }
+
+    #[test]
     fn merged_browser_tools_keep_the_stricter_permissions() {
         let (database, clock) = fresh();
         let backups = database.backups_dir();
@@ -1677,7 +1741,10 @@ mod tests {
                 "0048_remove_retired_feature_tables",
                 "0049_simplify_connections",
                 "0050_message_files",
-                "0051_consolidate_browser_tools"
+                "0051_consolidate_browser_tools",
+                "0052_projects",
+                "0053_conversation_project",
+                "0054_project_folder_trust"
             ]
         );
         let backup = rusqlite::Connection::open(report.backup.expect("upgrade backup"))

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Timestamp } from "./primitives/time.js";
 
 export const TransferCategory = z.enum([
+  "projects",
   "conversations",
   "stores",
   "skills",

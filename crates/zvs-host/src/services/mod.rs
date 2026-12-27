@@ -10,6 +10,7 @@ pub mod chat_memory;
 pub mod chat_notes;
 mod chat_plan;
 pub mod chat_plugins;
+pub mod chat_project;
 pub mod chat_prompt;
 pub mod chat_reply;
 pub mod chat_tools;
@@ -22,6 +23,7 @@ pub mod memory;
 pub mod permissions;
 pub mod probe_outcome;
 pub mod profile;
+pub mod projects;
 pub mod provider_status;
 pub mod providers;
 pub mod questions;
@@ -59,6 +61,7 @@ pub use health_check::{HealthCheckOptions, HealthCheckService};
 pub use mcp::{McpServers, McpService, McpServiceOptions};
 pub use memory::MemoryService;
 pub use permissions::{Admission, PermissionContext, PermissionService};
+pub use projects::ProjectService;
 pub use providers::{
     DriverSource, ProbeInput, ProbeResult, ProviderDraftInput, ProviderService,
     ProviderServiceOptions,
@@ -119,6 +122,7 @@ pub struct Services {
     pub skills: SkillService,
     pub chat: ChatService,
     pub memory: MemoryService,
+    pub projects: ProjectService,
     pub notes: crate::notes::Notes,
     pub folders: FolderAccessService,
     pub explorer: ExplorerService,

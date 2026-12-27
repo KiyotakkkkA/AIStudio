@@ -33,5 +33,13 @@
       "source": "document",
       "documentId": "d1"
     }
+  },
+  {
+    "name": "project file outside its folder",
+    "value": {
+      "source": "projectFile",
+      "projectId": "0199aa11-9999-7111-8111-111111111111",
+      "name": "../notes/a.md"
+    }
   }
 ]

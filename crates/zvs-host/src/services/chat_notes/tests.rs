@@ -1,4 +1,5 @@
 use serde_json::json;
+use zvs_contract::{NOTES_ROOT, PROJECT_NOTES_ROOT};
 
 use super::*;
 use crate::files::FS_APPLY;
@@ -26,6 +27,10 @@ fn file_tools() -> Vec<OfferedTool> {
         tool(FS_READ, "fs_read"),
         tool(FS_APPLY, "fs_apply"),
     ]
+}
+
+fn dialog_section(folder: &Path, offered: &[OfferedTool]) -> NotesSection {
+    notes_section(NOTES_ROOT, folder, offered, NOTES_PROMPT_TOKENS)
 }
 
 fn note(id: u32, title: &str, read_when: &str, body: &str) -> String {
@@ -64,7 +69,7 @@ fn the_directory_lists_valid_notes_without_their_bodies() {
         ),
         ("broken.md", "no frontmatter".to_owned()),
     ]);
-    let section = notes_section(Some(root.path()), &file_tools());
+    let section = dialog_section(root.path(), &file_tools());
     assert_eq!((section.shown, section.total), (2, 2));
     assert!(section.text.starts_with("<notes "));
     assert!(!section.text.contains("SECRET BODY"));
@@ -80,11 +85,11 @@ fn the_directory_lists_valid_notes_without_their_bodies() {
 fn no_read_tool_means_no_section_and_no_folder_means_no_notes() {
     let root = folder_with(&[("a.md", note(1, "First", "Before a", "Body"))]);
     assert_eq!(
-        notes_section(Some(root.path()), &[tool(FS_APPLY, "fs_apply")]),
+        dialog_section(root.path(), &[tool(FS_APPLY, "fs_apply")]),
         NotesSection::default()
     );
     let missing = root.path().join("missing");
-    let section = notes_section(Some(&missing), &file_tools());
+    let section = dialog_section(&missing, &file_tools());
     assert_eq!(section.total, 0);
     assert!(section.text.is_empty());
     assert!(!missing.exists());
@@ -106,7 +111,7 @@ fn the_section_fits_whole_entries_and_reports_the_rest() {
         .map(|(name, text)| (name.as_str(), text.clone()))
         .collect();
     let root = folder_with(&borrowed);
-    let section = notes_section(Some(root.path()), &file_tools());
+    let section = dialog_section(root.path(), &file_tools());
     assert!(tokens(&section.text) <= NOTES_PROMPT_TOKENS);
     assert_eq!(section.total, 60);
     assert!(section.shown > 0 && section.shown < 60);
@@ -145,4 +150,33 @@ fn successful_reads_record_each_note_version_once() {
             .len(),
         2
     );
+}
+
+#[test]
+fn dialog_and_project_notes_share_one_budget() {
+    let long = "x".repeat(550);
+    let notes: Vec<(String, String)> = (0..60)
+        .map(|index| {
+            (
+                format!("topic-{index:02}.md"),
+                note(index, &format!("Topic {index}"), &long, "Body"),
+            )
+        })
+        .collect();
+    let borrowed: Vec<(&str, String)> = notes
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.clone()))
+        .collect();
+    let dialog = folder_with(&borrowed);
+    let project = folder_with(&borrowed);
+    let directory = notes_directory(
+        &[
+            (NOTES_ROOT, dialog.path()),
+            (PROJECT_NOTES_ROOT, project.path()),
+        ],
+        &file_tools(),
+    );
+    assert!(directory.contains("chat:notes/topic-00.md"));
+    assert!(directory.contains("project:notes/topic-00.md"));
+    assert!(tokens(&directory) <= NOTES_PROMPT_TOKENS + 1);
 }

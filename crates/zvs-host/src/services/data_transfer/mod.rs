@@ -397,9 +397,24 @@ fn collect_files(
     package: &mut Package,
     blobs: Option<&Path>,
 ) -> Result<(), AppError> {
-    use zvs_contract::TransferCategory::{Conversations, Skills, Stores};
+    use zvs_contract::TransferCategory::{Conversations, Projects, Skills, Stores};
     for record in package.records.clone() {
         match record.kind.as_str() {
+            "project" => {
+                let id = text(&record, "id")?;
+                let base = paths.projects_dir.join(id);
+                for directory in archive::PROJECT_MEMBERS {
+                    tree(
+                        paths,
+                        package,
+                        Projects,
+                        id,
+                        &base,
+                        &base.join(directory),
+                        blobs,
+                    )?;
+                }
+            }
             "conversation" => {
                 let id = text(&record, "id")?;
                 let base = paths.conversations_dir.join(id);

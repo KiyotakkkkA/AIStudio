@@ -31,7 +31,7 @@ fn the_full_chat_tool_catalogue_is_measured() {
     let mut offered = offered_tools(&keys, &registered);
     offered.push(ask_tool(&offered));
     offered.push(delegate_tool(&offered));
-    offered.push(memory_tool(&offered));
+    offered.push(memory_tool(&offered, true));
     let size = tool_specs_json(&offered).chars().count();
     println!(
         "chat tool catalogue: {} tools, {size} characters",

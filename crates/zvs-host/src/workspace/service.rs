@@ -10,8 +10,8 @@ use zvs_contract::{
 };
 
 use super::paths::{
-    ForbiddenFolders, GrantTarget, TargetKind, canonical, covers, grant_target, relative_to,
-    resolve, same_folder,
+    ForbiddenFolders, GrantTarget, TargetKind, canonical, covers, grant_target, is_network,
+    relative_to, resolve, same_folder,
 };
 use crate::access::{AccessGrants, AccessRequest, Asking, Attendant, GrantQuery, Resource};
 use crate::data::schema::{ConversationRow, FolderGrantRow, GRANTED_BY_USER, GrantKind};
@@ -249,12 +249,20 @@ fn io_error(path: &Path, error: &std::io::Error) -> AppError {
     AppError::new(code, message).with_detail("path", path_text(path))
 }
 
+pub fn reachable(folder: &str) -> bool {
+    let path = Path::new(folder);
+    path.is_absolute() && !is_network(path) && path.is_dir()
+}
+
 pub fn folder_access(
     folder: Option<&str>,
     grants: &[FolderGrantRow],
     conversation_id: &str,
 ) -> Option<WorkingFolderAccess> {
     folder.map(|folder| {
+        if !reachable(folder) {
+            return WorkingFolderAccess::Unreachable;
+        }
         let covered = grants.iter().any(|grant| {
             (grant.scope == FolderGrantScope::Always
                 || grant.conversation_id.as_deref() == Some(conversation_id))

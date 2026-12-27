@@ -41,6 +41,7 @@ pub mod notifications;
 pub mod primitives;
 pub mod process;
 pub mod profile;
+pub mod projects;
 pub mod providers;
 pub mod questions;
 pub mod queue;
@@ -218,15 +219,17 @@ pub use mcp::{
 };
 pub use memory::{
     ClearMemoryInput, CreateMemoryInput, MEMORY_ACCOUNT_MAX, MEMORY_CONTENT_MAX,
-    MEMORY_CONVERSATION_MAX, MemoryChatDto, MemoryDto, MemoryListOutput, MemoryRef, MemoryScope,
-    MemorySource, UpdateMemoryInput, check_memory_content,
+    MEMORY_CONVERSATION_MAX, MEMORY_PROJECT_MAX, MemoryChatDto, MemoryDto, MemoryListOutput,
+    MemoryProjectDto, MemoryRef, MemoryScope, MemorySource, MoveMemoryInput, UpdateMemoryInput,
+    check_memory_content,
 };
 pub use notes::{
     NOTE_CONDITION_MAX, NOTE_CONTEXT_MAX, NOTE_ERROR_MAX, NOTE_EXTENSION, NOTE_FILE_MAX_BYTES,
     NOTE_HASH_LEN, NOTE_NAME_MAX, NOTE_READ_WHEN_MAX, NOTE_SCHEMA_VERSION, NOTE_TIME_MAX,
-    NOTE_TITLE_MAX, NOTES_FOLDER, NOTES_LIST_MAX, NOTES_ROOT, NoteDto, NoteMetaDto, NoteReadInput,
-    NoteRef, NoteRenameInput, NoteSaveInput, NoteSourceDto, NoteSummaryDto, NotesListOutput,
-    check_note_hash, check_note_name, is_note_name, note_path,
+    NOTE_TITLE_MAX, NOTES_FOLDER, NOTES_LIST_MAX, NOTES_ROOT, NoteDto, NoteMetaDto, NoteOwner,
+    NoteOwnerInput, NoteReadInput, NoteRef, NoteRenameInput, NoteSaveInput, NoteShelfDto,
+    NoteSourceDto, NoteSummaryDto, NotesListOutput, PROJECT_NOTES_ROOT, check_note_hash,
+    check_note_name, is_note_name, note_path_in,
 };
 pub use notifications::{
     NAVIGATION_STEP_DOMAIN, NOTIFICATION_SCHEME, NOTIFICATION_URL_MAX, NotificationTargetDto,
@@ -238,6 +241,12 @@ pub use process::{
     ProcessPlanDto, ProcessResultDto,
 };
 pub use profile::{PROFILE_AVATAR_MAX, ProfileAvatarDto};
+pub use projects::{
+    CreateProjectInput, MoveConversationInput, PROJECT_DESCRIPTION_MAX, PROJECT_FILE_NAME_MAX,
+    PROJECT_FILES_MAX, PROJECT_INSTRUCTIONS_MAX, PROJECT_NAME_MAX, ProjectDto, ProjectFileDto,
+    ProjectFileRef, ProjectFilesOutput, ProjectRef, ProjectsListOutput, UpdateProjectInput,
+    is_project_file_name,
+};
 pub use providers::{
     CreateProviderInput, DiscoveredModelDto, ModelCapability, ModelDto, ProbeOutcomeDto,
     ProbeRequest, ProbeResultDto, ProviderCapability, ProviderConnectionInput, ProviderDto,

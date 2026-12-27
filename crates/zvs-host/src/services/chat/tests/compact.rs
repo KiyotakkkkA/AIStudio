@@ -193,6 +193,7 @@ async fn compact_summarizes_the_dialog_and_later_turns_send_the_summary_instead(
     let context = harness
         .chat
         .context(&ChatContextInput {
+            project_id: None,
             conversation_id: Some(conversation),
             provider_id: harness.provider_id,
             model_id: harness.model_id.clone(),

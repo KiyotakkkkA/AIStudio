@@ -16,6 +16,7 @@ pub mod mcp_server;
 pub mod memory;
 pub mod model;
 pub mod permission;
+pub mod project;
 pub mod provider;
 pub mod run;
 pub mod secret;
@@ -48,6 +49,7 @@ pub use mcp_server::{CapabilityCounts, McpServerPatch, McpServerRepository};
 pub use memory::MemoryRepository;
 pub use model::{ModelDraft, ModelRepository};
 pub use permission::PermissionRepository;
+pub use project::ProjectRepository;
 pub use provider::{ProviderDraft, ProviderFilter, ProviderPatch, ProviderRepository};
 pub use run::{
     RunCounts, RunCursor, RunDraft, RunPageQuery, RunPatch, RunRepository, RunningNode,
@@ -66,6 +68,7 @@ pub struct Repositories<'c> {
     pub access_grants: AccessGrantRepository<'c>,
     pub settings: SettingRepository<'c>,
     pub secrets: SecretRepository<'c>,
+    pub projects: ProjectRepository<'c>,
     pub providers: ProviderRepository<'c>,
     pub models: ModelRepository<'c>,
     pub accounts: AccountRepository<'c>,
@@ -99,6 +102,7 @@ impl<'c> Repositories<'c> {
             access_grants: AccessGrantRepository::new(connection),
             settings: SettingRepository::new(connection),
             secrets: SecretRepository::new(connection),
+            projects: ProjectRepository::new(connection),
             providers: ProviderRepository::new(connection),
             models: ModelRepository::new(connection),
             accounts: AccountRepository::new(connection),

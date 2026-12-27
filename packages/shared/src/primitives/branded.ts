@@ -84,3 +84,6 @@ export type BackgroundShellId = z.infer<typeof BackgroundShellId>;
 
 export const NoteId = brandedId("NoteId");
 export type NoteId = z.infer<typeof NoteId>;
+
+export const ProjectId = brandedId("ProjectId");
+export type ProjectId = z.infer<typeof ProjectId>;

@@ -95,6 +95,9 @@ The top level classifies files by lifecycle. `StudioPaths` in
 │   │   ├── work/
 │   │   ├── outputs/
 │   │   └── snapshots/<run-id>/
+│   ├── projects/<project-id>/work/
+│   │   ├── files/
+│   │   └── notes/
 │   ├── scenarios/
 │   ├── imports/<batch-id>/stores/<store-id>/
 │   ├── transfer-journals/<batch-id>.json
@@ -169,6 +172,7 @@ Desktop uninstall preserves the Desktop state tree by default. The app-data opti
 | `aistudio.toml`                | Versions of the on-disk schemas and the legacy migration record. See [Boot and schema migrations](#boot-and-schema-migrations). |
 | `data/studio.sqlite`           | Source of truth for settings and structured records, together with its `-wal` and `-shm` files.                                 |
 | `data/conversations`           | Attachments, working files, retained outputs with their `manifest.json`, and pre-run snapshots owned by a conversation.         |
+| `data/projects`                | Knowledge files and notes of a project. Its working folder stays where the user selected it.                                    |
 | `data/scenarios`               | Persistent files written by scenarios.                                                                                          |
 | `data/library`                 | User-authored or adopted dashboards and policy packs.                                                                           |
 | `assets/models`, `embeddings`  | Downloaded model files. Discovery reads the folder, so the purpose is part of the location.                                     |

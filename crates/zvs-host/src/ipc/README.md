@@ -17,7 +17,7 @@ through the Tauri `ipc_call` command, which calls
 - One file (or folder, for large domains such as `chat/`, `runs/`, `mcp/`, `vector_stores/`)
   per channel prefix: `accounts`, `agentic`, `artifacts`, `browser_*`, `chat`,
   `computer`, `documents`, `downloads`, `exec_policy`, `folders`, `graph_relations`,
-  `integrations`, `mcp`, `memory`, `notes`, `notifications`, `providers`, `runs`, `runtimes`,
+  `integrations`, `mcp`, `memory`, `notes`, `notifications`, `projects`, `providers`, `runs`, `runtimes`,
   `scenarios`, `secrets`, `settings`, `shells`, `sites`, `skills`, `storage`, `system`,
   `terminal`, `toolchain`, `tools`, `vector_stores`, `voice`, `workspace`.
 

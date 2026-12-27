@@ -3,6 +3,7 @@ import { observer } from "mobx-react-lite";
 import {
   mdiBookOpenPageVariantOutline,
   mdiBrain,
+  mdiBriefcaseOutline,
   mdiChatOutline,
   mdiChevronRight,
   mdiCogOutline,
@@ -25,6 +26,7 @@ import {
 import type DataTransferStore from "./DataTransferStore";
 
 const CATEGORY_ICONS: Record<TransferCategory, string> = {
+  projects: mdiBriefcaseOutline,
   conversations: mdiChatOutline,
   stores: mdiDatabaseOutline,
   skills: mdiBookOpenPageVariantOutline,

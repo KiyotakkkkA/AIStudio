@@ -1,0 +1,13 @@
+[
+  {
+    "name": "no owner",
+    "value": {}
+  },
+  {
+    "name": "two owners",
+    "value": {
+      "conversationId": "0199aa11-2222-7111-8111-111111111111",
+      "projectId": "0199aa11-9999-7111-8111-111111111111"
+    }
+  }
+]

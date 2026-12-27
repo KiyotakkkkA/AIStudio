@@ -126,7 +126,7 @@ impl StorageRoots {
             categories: vec![
                 StorageRoot::new(
                     StorageCategory::Conversations,
-                    vec![paths.conversations_dir.clone()],
+                    vec![paths.conversations_dir.clone(), paths.projects_dir.clone()],
                 ),
                 StorageRoot::new(
                     StorageCategory::Dashboards,

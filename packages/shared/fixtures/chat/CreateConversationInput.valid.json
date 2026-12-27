@@ -19,5 +19,13 @@
       "attachedStoreIds": ["0199aa11-5555-7111-8111-111111111111"],
       "useRelations": true
     }
+  },
+  {
+    "name": "in a project",
+    "value": {
+      "providerId": "0199aa11-1111-7111-8111-111111111111",
+      "modelId": "fake-model",
+      "projectId": "0199aa11-9999-7111-8111-111111111111"
+    }
   }
 ]

@@ -101,6 +101,7 @@ async fn profile_information_reaches_only_dialogs_created_after_it_was_saved() {
 async fn the_context_breakdown_counts_the_profile_a_new_dialog_would_carry() {
     let test = Profile::new();
     let input = |conversation_id| ChatContextInput {
+        project_id: None,
         conversation_id,
         provider_id: test.harness.provider_id,
         model_id: test.harness.model_id.clone(),

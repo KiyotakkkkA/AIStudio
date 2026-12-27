@@ -6,6 +6,7 @@ import {
   DocumentId,
   IntegrationId,
   MessageId,
+  ProjectId,
   ProviderId,
   RunId,
   VectorStoreId,
@@ -192,6 +193,7 @@ export const CreateConversationInput = z.object({
   attachedStoreIds: z.array(VectorStoreId).max(64).default([]),
   useRelations: z.boolean().default(false),
   retrievalMode: RetrievalMode.default("hybrid"),
+  projectId: ProjectId.optional(),
 });
 export type CreateConversationInput = z.infer<typeof CreateConversationInput>;
 export const ConversationRef = z.object({ id: ConversationId });
@@ -427,15 +429,20 @@ export type ChatQueueEditInput = z.infer<typeof ChatQueueEditInput>;
 export const ChatQueueRemoveInput = ChatQueueInput.extend({ messageId: QueuedMessageId });
 export type ChatQueueRemoveInput = z.infer<typeof ChatQueueRemoveInput>;
 
-export const ChatContextInput = z.object({
-  conversationId: ConversationId.optional(),
-  providerId: ProviderId,
-  modelId: z.string().min(1),
-  settings: ChatSettings.optional(),
-  systemPrompt: z.string().max(100000).optional(),
-  commands: ChatCommands.default([]),
-  plugins: ChatPluginIds.default([]),
-});
+export const ChatContextInput = z
+  .object({
+    conversationId: ConversationId.optional(),
+    projectId: ProjectId.optional(),
+    providerId: ProviderId,
+    modelId: z.string().min(1),
+    settings: ChatSettings.optional(),
+    systemPrompt: z.string().max(100000).optional(),
+    commands: ChatCommands.default([]),
+    plugins: ChatPluginIds.default([]),
+  })
+  .refine((input) => input.conversationId === undefined || input.projectId === undefined, {
+    path: ["projectId"],
+  });
 export type ChatContextInput = z.infer<typeof ChatContextInput>;
 export const ChatContextToolDto = z.object({
   key: ToolKey,
@@ -459,6 +466,7 @@ export type ChatContextDto = z.infer<typeof ChatContextDto>;
 export const CHAT_PROMPT_SECTIONS = [
   "dialogPrompt",
   "profile",
+  "project",
   "memory",
   "notes",
   "knowledge",

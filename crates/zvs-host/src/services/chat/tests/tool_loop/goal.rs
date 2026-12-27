@@ -472,6 +472,7 @@ async fn the_composer_lists_the_goal_tools_only_for_a_goal() {
         test.harness
             .chat
             .context(&zvs_contract::ChatContextInput {
+                project_id: None,
                 conversation_id: Some(created),
                 provider_id: test.harness.provider_id,
                 model_id: test.harness.model_id.clone(),

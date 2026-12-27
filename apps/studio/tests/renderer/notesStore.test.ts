@@ -9,6 +9,7 @@ import {
   type NoteDto,
   type NoteId,
   type NoteSummaryDto,
+  type ProjectId,
 } from "@zvs/shared";
 import { createFakeBridge } from "../../../../test/helpers/fakeBridge.ts";
 import NotesStore from "../../src/renderer/features/chat/notes/NotesStore.ts";
@@ -20,8 +21,14 @@ import {
 
 const DIALOG = "0199dd11-2222-7111-8111-000000000001" as ConversationId;
 const OTHER = "0199dd11-2222-7111-8111-000000000002" as ConversationId;
+const PROJECT = "0199dd11-9999-7111-8111-000000000001" as ProjectId;
+const PATH = "chat:notes/shutdown.md";
 const NOTE_ID = "0199dd11-4444-7111-8111-000000000001" as NoteId;
 const CONFLICT = "Заметка изменилась после открытия";
+
+function owners(conversationId: ConversationId, projectId: ProjectId | null = null) {
+  return { conversationId, projectId };
+}
 
 function note(name: string, content: string, hash = "a".repeat(64)): NoteDto {
   return {
@@ -96,28 +103,28 @@ function setup() {
 describe("NotesStore", () => {
   test("shows a dialog's notes and switches cleanly to another dialog", async () => {
     const { store, bridge } = setup();
-    await store.show(DIALOG);
+    await store.show(owners(DIALOG));
     expect(store.notes.map((item) => item.name)).toEqual(["shutdown.md"]);
-    await store.open("shutdown.md");
+    await store.open(PATH);
     expect(store.note?.content).toBe("original");
-    await store.show(OTHER);
+    await store.show(owners(OTHER));
     expect(store.note).toBeNull();
-    expect(store.conversationId).toBe(OTHER);
+    expect(store.owners?.conversationId).toBe(OTHER);
     expect(bridge.calls.filter((call) => call.channel === "notes.list")).toHaveLength(2);
   });
 
   test("a list failure keeps the panel usable", async () => {
     const { store, bridge } = setup();
     bridge.fail("notes.list", AppErrorCode.UNKNOWN, "x");
-    await store.show(DIALOG);
+    await store.show(owners(DIALOG));
     expect(store.error).toBe(NOTES_LOAD_ERROR);
     expect(store.loaded).toBe(false);
   });
 
   test("an edit saves with the loaded hash and leaves edit mode", async () => {
     const { store, bridge } = setup();
-    await store.show(DIALOG);
-    await store.open("shutdown.md");
+    await store.show(owners(DIALOG));
+    await store.open(PATH);
     store.edit();
     store.setDraft("changed");
     expect(store.dirty).toBe(true);
@@ -130,8 +137,8 @@ describe("NotesStore", () => {
 
   test("a save over a changed file reports the conflict and keeps the draft", async () => {
     const { store, replace } = setup();
-    await store.show(DIALOG);
-    await store.open("shutdown.md");
+    await store.show(owners(DIALOG));
+    await store.open(PATH);
     replace(note("shutdown.md", "changed elsewhere", "c".repeat(64)));
     store.edit();
     store.setDraft("mine");
@@ -147,7 +154,7 @@ describe("NotesStore", () => {
   test("a source of a deleted note opens as removed", async () => {
     const { store, replace } = setup();
     replace(null);
-    await store.openById(DIALOG, NOTE_ID);
+    await store.openById(owners(DIALOG), PATH, NOTE_ID);
     expect(store.removed).toBe(true);
     expect(store.viewOpen).toBe(true);
     expect(store.note).toBeNull();
@@ -156,29 +163,29 @@ describe("NotesStore", () => {
   test("a source opens the current version of the note by id", async () => {
     const { store, replace } = setup();
     replace(note("renamed.md", "current"));
-    await store.openById(DIALOG, NOTE_ID);
-    expect(store.openName).toBe("renamed.md");
+    await store.openById(owners(DIALOG), PATH, NOTE_ID);
+    expect(store.openPath).toBe("chat:notes/renamed.md");
     expect(store.note?.content).toBe("current");
   });
 
   test("rename checks the name and follows the note", async () => {
     const { store } = setup();
-    await store.show(DIALOG);
-    await store.open("shutdown.md");
+    await store.show(owners(DIALOG));
+    await store.open(PATH);
     store.startRename();
     store.setRenameDraft("bad/name.md");
     expect(store.renameHint).toBe(NOTE_RENAME_INVALID);
     expect(await store.rename()).toBe(false);
     store.setRenameDraft("process.md");
     expect(await store.rename()).toBe(true);
-    expect(store.openName).toBe("process.md");
+    expect(store.openPath).toBe("chat:notes/process.md");
   });
 
   test("delete waits for confirmation and closes the open note", async () => {
     const { store, bridge } = setup();
-    await store.show(DIALOG);
-    await store.open("shutdown.md");
-    store.requestRemove("shutdown.md");
+    await store.show(owners(DIALOG));
+    await store.open(PATH);
+    store.requestRemove(PATH);
     expect(bridge.calls.some((call) => call.channel === "notes.remove")).toBe(false);
     expect(await store.confirmRemove()).toBe(true);
     expect(store.viewOpen).toBe(false);
@@ -187,13 +194,45 @@ describe("NotesStore", () => {
 
   test("an action on a note deleted meanwhile shows it as removed", async () => {
     const { store, replace } = setup();
-    await store.show(DIALOG);
-    await store.open("shutdown.md");
+    await store.show(owners(DIALOG));
+    await store.open(PATH);
     replace(null);
     store.edit();
     store.setDraft("late");
     expect(await store.save()).toBe(false);
     expect(store.removed).toBe(true);
     expect(store.actionError).toBe(NOTE_REMOVED);
+  });
+
+  test("project notes are listed beside dialog notes and addressed to the project", async () => {
+    const { store, bridge } = setup();
+    const shared = { ...note("shutdown.md", "shared"), path: "project:notes/shutdown.md" };
+    bridge
+      .handle("notes.list", (input) => [
+        input.projectId === undefined
+          ? summary("shutdown.md")
+          : { ...summary("shutdown.md"), path: shared.path },
+      ])
+      .handle("notes.read", (input) =>
+        input.projectId === undefined ? note("shutdown.md", "original") : shared,
+      );
+    await store.show(owners(DIALOG, PROJECT));
+    expect(store.notes.map((item) => item.path)).toEqual([PATH, shared.path]);
+    await store.open(shared.path);
+    expect(store.note?.content).toBe("shared");
+    expect(bridge.calls.at(-1)?.payload).toEqual({ projectId: PROJECT, name: "shutdown.md" });
+    store.requestRemove(shared.path);
+    await store.confirmRemove();
+    expect(bridge.calls.find((call) => call.channel === "notes.remove")?.payload).toEqual({
+      projectId: PROJECT,
+      name: "shutdown.md",
+    });
+  });
+
+  test("a project note source outside the project opens as removed", async () => {
+    const { store, bridge } = setup();
+    await store.openById(owners(DIALOG), "project:notes/shutdown.md", NOTE_ID);
+    expect(store.removed).toBe(true);
+    expect(bridge.calls.some((call) => call.channel === "notes.read")).toBe(false);
   });
 });

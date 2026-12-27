@@ -69,6 +69,7 @@ export const HINTS_EMPTY = "Рекомендаций по сокращению �
 export const SECTION_LABELS: Readonly<Record<ChatPromptSection, string>> = {
   dialogPrompt: "Промпт диалога",
   profile: "Профиль",
+  project: "Проект",
   memory: "Память",
   notes: "Заметки",
   knowledge: "Хранилища",

@@ -33,6 +33,7 @@ use crate::testing::{TestServices, temporary_directory, test_services};
 use crate::workspace::canonical;
 
 mod notes;
+mod projects;
 mod roots;
 
 #[derive(Default)]

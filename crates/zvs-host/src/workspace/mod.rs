@@ -12,5 +12,5 @@ pub use paths::{
 };
 pub use service::{
     AccessPlan, CHANGES_DENIED, FOLDER_ACCESS_DENIED, FOLDER_FORBIDDEN, FOLDER_SUBJECT,
-    FolderAccess, FolderAccessService, FolderCall, FolderTarget, folder_access,
+    FolderAccess, FolderAccessService, FolderCall, FolderTarget, folder_access, reachable,
 };

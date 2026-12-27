@@ -24,5 +24,18 @@
       "updatedAt": null,
       "error": null
     }
+  },
+  {
+    "name": "outside the notes folder",
+    "value": {
+      "name": "process-shutdown.md",
+      "path": "project:files/process-shutdown.md",
+      "size": 512,
+      "modifiedAt": 1763121600000,
+      "id": "0199aa11-2222-7111-8111-000000000001",
+      "title": "Остановка фоновых процессов",
+      "updatedAt": "2026-11-14T12:30:00Z",
+      "error": null
+    }
   }
 ]

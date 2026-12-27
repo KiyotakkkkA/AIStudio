@@ -184,7 +184,9 @@ import {
   VOICE_REFRESH,
 } from "../voice/voiceCopy";
 import { formatBytes } from "../downloads/downloadPresentation";
-import { ENABLED_ROW, MEMORY_RECORDS_ROW, MODEL_ROW } from "../memory/memoryCopy";
+import { ENABLED_ROW, MEMORY_RECORDS_ROW, MEMORY_SAVED, MODEL_ROW } from "../memory/memoryCopy";
+import NotesLibrary from "../chat/notes/NotesLibrary";
+import { NOTES_ROW } from "../chat/notes/notesCopy";
 import { aboutSettingId, SETTING_ENTRIES, SETTING_IDS, type AboutGroup } from "./settingsIndex";
 import {
   PROFILE_ABOUT_MAX,
@@ -861,18 +863,19 @@ const NotificationsSection = observer(function NotificationsSection() {
 });
 
 const MemorySection = observer(function MemorySection() {
-  const [managingMemory, setManagingMemory] = useState(false);
+  const [page, setPage] = useState<"main" | "facts" | "notes">("main");
   const { appSettings } = useStore();
   useEffect(() => {
     void appSettings.load();
   }, [appSettings]);
   const enabled = appSettings.values[ENABLED_ROW.key];
-  if (managingMemory)
+  if (page === "notes") return <NotesLibrary onBack={() => setPage("main")} />;
+  if (page === "facts")
     return (
       <SettingsSubPage
         title={MEMORY_RECORDS_ROW.label}
         hint={MEMORY_RECORDS_ROW.hint}
-        onBack={() => setManagingMemory(false)}
+        onBack={() => setPage("main")}
       >
         <MemoryFacts />
       </SettingsSubPage>
@@ -890,13 +893,19 @@ const MemorySection = observer(function MemorySection() {
           disabled={!enabled || appSettings.pending[ENABLED_ROW.key] !== undefined}
         />
       </PreferenceContainer>
-      <PreferenceContainer title={MEMORY_RECORDS_ROW.label}>
+      <PreferenceContainer title={MEMORY_SAVED}>
         <SettingRow
           id={MEMORY_RECORDS_ROW.key}
           label={MEMORY_RECORDS_ROW.label}
           hint={MEMORY_RECORDS_ROW.hint}
         >
-          <Button tone="primary" size="sm" onClick={() => setManagingMemory(true)}>
+          <Button tone="primary" size="sm" onClick={() => setPage("facts")}>
+            <Icon path={mdiTune} />
+            {SETTINGS_MANAGE}
+          </Button>
+        </SettingRow>
+        <SettingRow id={NOTES_ROW.key} label={NOTES_ROW.label} hint={NOTES_ROW.hint}>
+          <Button tone="primary" size="sm" onClick={() => setPage("notes")}>
             <Icon path={mdiTune} />
             {SETTINGS_MANAGE}
           </Button>

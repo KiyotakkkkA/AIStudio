@@ -452,10 +452,13 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
             workspace.join(crate::skills::SKILLS_DIR),
         )
     });
+    let project_folders =
+        crate::projects::ProjectFolders::new(database.shared(), workspace.join("projects"));
     let roots = crate::files::VirtualRoots::new(
         Some(test_artifacts(workspace.join("conversations"))),
         Some(skill_library.clone()),
-    );
+    )
+    .with_projects(project_folders.clone());
     crate::skills::register_skill_nodes(&nodes, &skill_library).expect("registers the skill nodes");
     crate::tools::register_kernel_tools(&nodes, &tools).expect("registers the kernel tools");
     let exec_policy = crate::policy::ExecPolicyService::new(crate::policy::ExecPolicyOptions::new(
@@ -541,10 +544,12 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
         crate::conversations::ConversationFolders::new(workspace.join("conversations")),
         clock.clone(),
         crate::platform::ids::system_ids(),
-    );
+    )
+    .with_projects(project_folders.folders().clone());
     let chat = crate::services::ChatService::new(crate::services::ChatServiceOptions {
         accounts: Some(accounts.clone()),
         notes: Some(notes.clone()),
+        projects: Some(project_folders.clone()),
         browser: Some(browser_settings.clone()),
         images: Some(crate::images::ImageLoader::new(test_artifacts(
             workspace.join("conversations"),
@@ -638,6 +643,13 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
             workers,
             skills,
             memory: chat.memory(),
+            projects: crate::services::ProjectService::new(
+                database.shared(),
+                clock.clone(),
+                chat.clone(),
+                project_folders.clone(),
+                Some(picker.clone()),
+            ),
             notes: notes.clone(),
             chat,
             explorer: crate::workspace::ExplorerService::with_debounce(
@@ -694,6 +706,7 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
                     clock: clock.clone(),
                     reveal: Arc::new(|_: &Path| Ok(())),
                     artifacts: Some(test_artifacts(workspace.join("conversations"))),
+                    projects: Some(project_folders.clone()),
                     picker: Some(picker.clone()),
                     ..crate::documents::DocumentServiceOptions::new(
                         database.shared(),

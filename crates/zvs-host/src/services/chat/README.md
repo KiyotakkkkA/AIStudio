@@ -6,22 +6,23 @@ pieces split out of `chat.rs`: the message queue, ended-process wake-ups, and su
 
 ## Files
 
-| File (in `services/`)                                              | Contents                                                                                     |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `chat.rs`                                                          | `ChatService`: send, cancel, conversations, the `chat.prepare/generate/persist` nodes, goals |
-| `chat/queue.rs`                                                    | Messages queued while a turn runs: add, edit, remove, flush                                  |
-| `chat/wake.rs`                                                     | Continuing the conversation when a `notify` background process ends                          |
-| `chat/subagent.rs`                                                 | Delegated runs (`agent.delegate`): presets, budgets, report back                             |
-| `chat/compact.rs`                                                  | Compaction (`/compact`, automatic), the summarizer, recaps, the `chat.compact/recap` nodes   |
-| `chat_prompt.rs`                                                   | `PromptParts`: the system prompt assembled from dialog, profile, memory, knowledge, tools, … |
-| `chat_history.rs`                                                  | `window_chat_history`: fits sources and history into the context window                      |
-| `chat_carry.rs`                                                    | Carrying earlier answers' tool results, sources and reasoning into later turns               |
-| `chat_tools.rs`                                                    | `OfferedTool`: which tools a turn offers, wire-safe names, tiers                             |
-| `tool_loop.rs`                                                     | The model ↔ tool rounds, budgets, shedding old results                                       |
-| `tool_arguments.rs`                                                | Repairing and validating tool-call arguments against the schema                              |
-| `chat_reply.rs`                                                    | Buffering streamed text, reasoning and tool-call deltas into persisted rounds                |
-| `chat_ask.rs`, `chat_goal.rs`, `chat_memory.rs`, `chat_plugins.rs` | The ask-user tool, `/goal`, memory tools, plugin tools                                       |
-| `chat_notes.rs`                                                    | The `Notes` prompt section and `NotesTurn`: per-round refresh and note sources               |
+| File (in `services/`)                                              | Contents                                                                                              |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `chat.rs`                                                          | `ChatService`: send, cancel, conversations, the `chat.prepare/generate/persist` nodes, goals          |
+| `chat/queue.rs`                                                    | Messages queued while a turn runs: add, edit, remove, flush                                           |
+| `chat/wake.rs`                                                     | Continuing the conversation when a `notify` background process ends                                   |
+| `chat/subagent.rs`                                                 | Delegated runs (`agent.delegate`): presets, budgets, report back                                      |
+| `chat/compact.rs`                                                  | Compaction (`/compact`, automatic), the summarizer, recaps, the `chat.compact/recap` nodes            |
+| `chat_prompt.rs`                                                   | `PromptParts`: the system prompt assembled from dialog, profile, project, memory, knowledge, tools, … |
+| `chat_history.rs`                                                  | `window_chat_history`: fits sources and history into the context window                               |
+| `chat_carry.rs`                                                    | Carrying earlier answers' tool results, sources and reasoning into later turns                        |
+| `chat_tools.rs`                                                    | `OfferedTool`: which tools a turn offers, wire-safe names, tiers                                      |
+| `tool_loop.rs`                                                     | The model ↔ tool rounds, budgets, shedding old results                                                |
+| `tool_arguments.rs`                                                | Repairing and validating tool-call arguments against the schema                                       |
+| `chat_reply.rs`                                                    | Buffering streamed text, reasoning and tool-call deltas into persisted rounds                         |
+| `chat_ask.rs`, `chat_goal.rs`, `chat_memory.rs`, `chat_plugins.rs` | The ask-user tool, `/goal`, memory tools, plugin tools                                                |
+| `chat_notes.rs`                                                    | The notes directory of the dialog and its project, the note rules and `NotesTurn` (note sources)      |
+| `chat_project.rs`                                                  | The Project prompt section: instructions and the file listing                                         |
 
 ## Pipeline: `send`
 

@@ -47,7 +47,7 @@ function setup() {
   return { bridge, events, store };
 }
 
-const bound = (access: "granted" | "missing") => ({
+const bound = (access: "granted" | "missing" | "unreachable") => ({
   status: "bound" as const,
   conversation: { ...conversation, workingFolder: FOLDER, workingFolderAccess: access },
 });
@@ -180,5 +180,37 @@ test("Git and Files disappear together when the working folder is removed", asyn
   await store.unbindFolder();
   expect(store.isPanelShown("files")).toBe(false);
   expect(store.isPanelShown("git")).toBe(false);
+  store.dispose();
+});
+
+test("a folder that disappears blocks the dialog and a new one unblocks it", async () => {
+  const { bridge, store } = setup();
+  await store.mount();
+  bridge.handle("chat.conversations.get", () => bound("granted").conversation);
+  await store.select(conversation.id);
+  store.composer.setText("Write it");
+  expect(store.canSend).toBe(true);
+  bridge.handle("chat.conversations.list", () => [bound("unreachable").conversation]);
+  bridge.fail("chat.send", AppErrorCode.CONFLICT, "host text");
+  await store.send();
+  expect(store.folderUnreachable).toBe(true);
+  expect(store.canSend).toBe(false);
+  expect(store.error).toBeNull();
+  expect(store.composer.text).toBe("Write it");
+  bridge.handle("chat.bindFolder", () => bound("granted"));
+  await store.pickFolder();
+  expect(store.folderUnreachable).toBe(false);
+  expect(store.canSend).toBe(true);
+  store.dispose();
+});
+
+test("a focus refresh keeps identities when no folder changed", async () => {
+  const { store } = setup();
+  await store.mount();
+  await store.select(conversation.id);
+  const { active, conversations } = store;
+  await store.refreshFolders();
+  expect(store.active).toBe(active);
+  expect(store.conversations).toBe(conversations);
   store.dispose();
 });

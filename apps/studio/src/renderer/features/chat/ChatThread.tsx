@@ -11,6 +11,7 @@ import {
   mdiChartBoxOutline,
   mdiCheck,
   mdiBookOutline,
+  mdiBriefcaseOutline,
   mdiCodeJson,
   mdiSourceBranch,
   mdiConsole,
@@ -40,6 +41,7 @@ import ChatComposer from "./ChatComposer";
 import type { ExecPolicyBinding } from "../execPolicy/ExecPolicyMenu";
 import type { VoiceBinding } from "../voice/VoiceMenu";
 import ChatApprovals from "./ChatApprovals";
+import ChatFolderBlock from "./ChatFolderBlock";
 import ChatWorkingFolder from "./ChatWorkingFolder";
 import ChatGoalBar from "./ChatGoalBar";
 import ChatQueueBar from "./ChatQueueBar";
@@ -65,6 +67,7 @@ import { SHOW_CONVERSATIONS } from "./conversationListCopy";
 import Alert from "../../ui/molecules/Alert";
 import PanelButton from "./PanelButton";
 import { NOTES_PANEL } from "./notes/notesCopy";
+import { PROJECT_SETTINGS } from "../projects/projectCopy";
 import IconDropdownButton from "../../ui/atoms/buttons/IconDropdownButton";
 import { ActionMenu, ActionMenuItem } from "../../ui/molecules/ActionMenu";
 import { EXPORT, EXPORT_FORMATS } from "./ConversationExport";
@@ -97,7 +100,8 @@ export default observer(function ChatThread({
   readonly policy?: ExecPolicyBinding;
   readonly voice?: VoiceBinding;
 }) {
-  const { browserSettings, ui } = useStore();
+  const { browserSettings, projects, ui } = useStore();
+  const project = store.project;
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -245,7 +249,9 @@ export default observer(function ChatThread({
   const tabs = [
     panel("context", CONTEXT_PANEL, mdiTuneVariant),
     ...(store.workingFolder === null ? [] : [panel("files", FILES_PANEL, mdiFolderOutline)]),
-    ...(store.active === null ? [] : [panel("notes", NOTES_PANEL, mdiNoteTextOutline)]),
+    ...(store.active === null && project === null
+      ? []
+      : [panel("notes", NOTES_PANEL, mdiNoteTextOutline)]),
     ...(browserSettings.enabled ? [panel("browser", BROWSER_PANEL, mdiWeb)] : []),
     ...(store.workingFolder === null ? [] : [panel("git", "Изменения Git", mdiSourceBranch)]),
     {
@@ -270,6 +276,17 @@ export default observer(function ChatThread({
             iconSize={17}
             className="-ml-2.5 rotate-180"
             onClick={store.toggleList}
+          />
+        )}
+        {project === null ? null : (
+          <IconButton
+            label={project.name}
+            aria-label={`${PROJECT_SETTINGS}: ${project.name}`}
+            tooltip="bottom-left"
+            path={mdiBriefcaseOutline}
+            iconSize={17}
+            className="-mr-1.5 -ml-1.5"
+            onClick={() => projects.openSettings(project.id)}
           />
         )}
         <h2 className="min-w-0 flex-1 truncate text-section font-semibold text-main-100">
@@ -346,7 +363,7 @@ export default observer(function ChatThread({
             store={store.backgroundShells}
             onOutput={store.openShellOutput}
           />
-          <MemoryDropdown conversationId={store.active?.id ?? null} />
+          <MemoryDropdown conversationId={store.active?.id ?? null} projectId={store.projectId} />
           {store.pinnedMessages.length > 0 && (
             <PanelButton
               label={PINS_PANEL}
@@ -779,6 +796,8 @@ export default observer(function ChatThread({
             <span>В другом диалоге идёт генерация ответа</span>
           </div>
         </div>
+      ) : store.folderUnreachable && !store.generating ? (
+        <ChatFolderBlock store={store} />
       ) : (
         <>
           <div className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-3">

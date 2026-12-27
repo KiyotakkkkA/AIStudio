@@ -10,7 +10,8 @@ use zvs_contract::{AppError, AppErrorCode, TransferCategory, TransferImportDto};
 use super::archive::{Package, local_path};
 use super::{failure, io_error};
 use crate::data::repositories::data_transfer::{
-    Record, TABLES, TransferRepository, id_map, invalid_package, is_json_field, set, table, text,
+    Record, TABLES, TransferRepository, id_map, invalid_package, is_json_field, name_limit, set,
+    table, text,
 };
 use crate::data::{DataError, Database};
 use crate::platform::paths::StudioPaths;
@@ -21,6 +22,8 @@ struct Journal {
     batch: String,
     conversations: Vec<String>,
     skills: Vec<String>,
+    #[serde(default)]
+    projects: Vec<String>,
 }
 
 impl Journal {
@@ -28,6 +31,7 @@ impl Journal {
         for id in std::iter::once(&self.batch)
             .chain(&self.conversations)
             .chain(&self.skills)
+            .chain(&self.projects)
         {
             if uuid::Uuid::parse_str(id).is_err() {
                 return Err(invalid_package());
@@ -44,6 +48,7 @@ impl Journal {
                 .iter()
                 .map(|id| paths.skills_dir.join(format!("import-{id}"))),
         );
+        targets.extend(self.projects.iter().map(|id| paths.projects_dir.join(id)));
         Ok(targets)
     }
 
@@ -196,6 +201,7 @@ fn prepare(
                     | "store_id"
                     | "current_version_id"
                     | "conversation_id"
+                    | "project_id"
                     | "message_id"
                     | "boundary_message_id"
                     | "run_id"
@@ -276,7 +282,7 @@ fn prepare(
                     } else if field == "key" {
                         63
                     } else {
-                        120
+                        name_limit(&kind)
                     },
                     if field == "namespace" { "" } else { "-" },
                 );
@@ -445,10 +451,14 @@ pub fn restore(
         batch: batch.clone(),
         conversations: Vec::new(),
         skills: Vec::new(),
+        projects: Vec::new(),
     };
     for record in &records {
         if record.kind == "conversation" {
             journal.conversations.push(ids[text(record, "id")?].clone());
+        }
+        if record.kind == "project" {
+            journal.projects.push(ids[text(record, "id")?].clone());
         }
         if record.kind == "skill" {
             journal.skills.push(ids[text(record, "id")?].clone());
@@ -494,6 +504,7 @@ pub fn restore(
         {
             let owner = ids.get(&member.owner).ok_or_else(invalid_package)?;
             let root = match member.category {
+                TransferCategory::Projects => paths.projects_dir.join(owner),
                 TransferCategory::Conversations => paths.conversations_dir.join(owner),
                 TransferCategory::Skills => paths.skills_dir.join(format!("import-{owner}")),
                 TransferCategory::Stores => {

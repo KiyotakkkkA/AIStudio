@@ -24,6 +24,8 @@ import PermissionsStore from "../features/permissions/PermissionsStore";
 import StorageStore from "../features/preferences/StorageStore";
 import AppSettingsStore from "../features/preferences/AppSettingsStore";
 import MemoryStore from "../features/memory/MemoryStore";
+import NotesLibraryStore from "../features/chat/notes/NotesLibraryStore";
+import ProjectStore from "../features/projects/ProjectStore";
 import ActivityStore from "../features/profile/ActivityStore";
 import ProfileStore from "../features/preferences/ProfileStore";
 import ExecPolicyStore from "../features/execPolicy/ExecPolicyStore";
@@ -65,6 +67,8 @@ export class RootStore {
   readonly storage: StorageStore;
   readonly appSettings: AppSettingsStore;
   readonly memory: MemoryStore;
+  readonly notesLibrary: NotesLibraryStore;
+  readonly projects: ProjectStore;
   readonly activity: ActivityStore;
   readonly profile: ProfileStore;
   readonly execPolicy: ExecPolicyStore;
@@ -104,6 +108,15 @@ export class RootStore {
       () => this.appSettings.values["memory.enabled"] && this.appSettings.values["memory.model"],
     );
     this.memory = new MemoryStore(environment.ipc);
+    this.notesLibrary = new NotesLibraryStore(
+      environment.ipc,
+      () => void this.chat.notes.refresh(),
+    );
+    this.projects = new ProjectStore(environment.ipc, {
+      onRemoved: () => void this.chat.reloadConversations(),
+      onFolderChanged: () => void this.chat.reloadConversations(),
+    });
+    this.chat.useProjects(() => this.projects.items);
     this.activity = new ActivityStore(environment.ipc);
     this.profile = new ProfileStore(environment.ipc);
     this.execPolicy = new ExecPolicyStore(environment.ipc);
@@ -163,6 +176,8 @@ export class RootStore {
         devicePermissions: false,
         appSettings: false,
         memory: false,
+        notesLibrary: false,
+        projects: false,
         profile: false,
         execPolicy: false,
         subagents: false,
@@ -203,6 +218,8 @@ export class RootStore {
     this.skills.dispose();
     this.permissions.dispose();
     this.memory.dispose();
+    this.notesLibrary.dispose();
+    this.projects.dispose();
     this.environment.events.dispose();
   }
 }

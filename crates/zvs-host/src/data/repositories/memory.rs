@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OptionalExtension, params};
-use zvs_contract::Timestamp;
+use zvs_contract::{MemoryScope, Timestamp};
 
 use crate::data::schema::MemoryRow;
 use crate::data::schema::columns::EnumColumn;
@@ -43,6 +43,38 @@ impl<'c> MemoryRepository<'c> {
             .collect()
     }
 
+    pub fn list_project(&self, project_id: &str) -> rusqlite::Result<Vec<MemoryRow>> {
+        self.connection
+            .prepare_cached(&format!(
+                "SELECT {} FROM memory WHERE project_id = ?1 ORDER BY updated_at DESC, id",
+                MemoryRow::COLUMNS
+            ))?
+            .query_map([project_id], MemoryRow::from_row)?
+            .collect()
+    }
+
+    pub fn move_to(
+        &self,
+        id: &str,
+        scope: MemoryScope,
+        owner: Option<&str>,
+        updated_at: Timestamp,
+    ) -> rusqlite::Result<Option<MemoryRow>> {
+        let conversation = owner.filter(|_| scope == MemoryScope::Conversation);
+        let project = owner.filter(|_| scope == MemoryScope::Project);
+        self.connection
+            .prepare_cached(&format!(
+                "UPDATE memory SET scope = ?2, conversation_id = ?3, project_id = ?4, \
+                 updated_at = ?5 WHERE id = ?1 RETURNING {}",
+                MemoryRow::COLUMNS
+            ))?
+            .query_row(
+                params![id, EnumColumn(scope), conversation, project, updated_at],
+                MemoryRow::from_row,
+            )
+            .optional()
+    }
+
     pub fn find(&self, id: &str) -> rusqlite::Result<Option<MemoryRow>> {
         self.connection
             .prepare_cached(&format!(
@@ -56,7 +88,7 @@ impl<'c> MemoryRepository<'c> {
     pub fn create(&self, row: &MemoryRow) -> rusqlite::Result<MemoryRow> {
         self.connection
             .prepare_cached(&format!(
-                "INSERT INTO memory ({columns}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
+                "INSERT INTO memory ({columns}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) \
                  RETURNING {columns}",
                 columns = MemoryRow::COLUMNS
             ))?
@@ -65,6 +97,7 @@ impl<'c> MemoryRepository<'c> {
                     row.id,
                     EnumColumn(row.scope),
                     row.conversation_id,
+                    row.project_id,
                     row.content,
                     EnumColumn(row.source),
                     row.created_at,
@@ -103,6 +136,12 @@ impl<'c> MemoryRepository<'c> {
             .execute([])
     }
 
+    pub fn clear_project(&self, project_id: &str) -> rusqlite::Result<usize> {
+        self.connection
+            .prepare_cached("DELETE FROM memory WHERE project_id = ?1")?
+            .execute([project_id])
+    }
+
     pub fn clear_conversation(&self, conversation_id: &str) -> rusqlite::Result<usize> {
         self.connection
             .prepare_cached("DELETE FROM memory WHERE conversation_id = ?1")?
@@ -118,7 +157,7 @@ mod tests {
     use crate::data::schema::ConversationRow;
     use crate::testing::temporary_database;
     use zvs_contract::{
-        ChatSettings, MemoryScope, MemorySource, ProviderCapability, ProviderKind, RetrievalMode,
+        ChatSettings, MemorySource, ProviderCapability, ProviderKind, RetrievalMode,
     };
 
     fn conversation(id: &str, provider_id: &str) -> ConversationRow {
@@ -137,6 +176,7 @@ mod tests {
             profile: String::new(),
             pinned: false,
             goal: None,
+            project_id: None,
             created_at: 1,
             updated_at: 1,
         }
@@ -151,6 +191,7 @@ mod tests {
                 MemoryScope::Account
             },
             conversation_id: conversation_id.map(str::to_owned),
+            project_id: None,
             content: format!("fact {id}"),
             source: MemorySource::Model,
             created_at: 1,
@@ -199,6 +240,12 @@ mod tests {
                     ..memory("bad", Some("c1"), 1)
                 };
                 assert!(store.create(&mismatched).is_err());
+                let moved = store
+                    .move_to("b", MemoryScope::Conversation, Some("c2"), 30)?
+                    .expect("the row");
+                assert_eq!(moved.conversation_id.as_deref(), Some("c2"));
+                store.move_to("b", MemoryScope::Account, None, 31)?;
+                assert_eq!(ids(store.list_account()?), ["b", "a"]);
                 repositories.chat.remove("c1")?;
                 assert_eq!(store.find("d")?, None);
                 assert_eq!(store.clear_conversation("c2")?, 1);

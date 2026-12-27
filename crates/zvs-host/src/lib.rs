@@ -29,6 +29,7 @@ pub mod notes;
 pub mod notifications;
 pub mod platform;
 pub mod policy;
+pub mod projects;
 pub mod runtimes;
 pub mod services;
 pub mod sites;

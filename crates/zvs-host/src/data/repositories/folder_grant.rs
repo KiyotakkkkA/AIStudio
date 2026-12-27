@@ -65,6 +65,21 @@ impl<'c> FolderGrantRepository<'c> {
             )
     }
 
+    pub fn granted_by(&self, id: &str) -> rusqlite::Result<String> {
+        self.connection
+            .prepare_cached("SELECT granted_by FROM access_grant WHERE id = ?1")?
+            .query_row([id], |row| row.get(0))
+    }
+
+    pub fn revoke_by(&self, conversation_id: &str, granted_by: &str) -> rusqlite::Result<usize> {
+        self.connection
+            .prepare_cached(
+                "DELETE FROM access_grant WHERE resource_kind = 'folder' AND owner = ?1 \
+                 AND granted_by = ?2",
+            )?
+            .execute([conversation_id, granted_by])
+    }
+
     pub fn remove(&self, id: &str) -> rusqlite::Result<bool> {
         Ok(self
             .connection

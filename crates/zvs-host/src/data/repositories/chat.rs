@@ -56,6 +56,7 @@ pub struct ConversationPatch {
     pub turn_folder: Option<Option<String>>,
     pub pinned: Option<bool>,
     pub goal: Option<Option<ChatGoalDto>>,
+    pub project_id: Option<Option<String>>,
     pub updated_at: Option<Timestamp>,
 }
 
@@ -112,6 +113,12 @@ impl ConversationPatch {
                     Some(goal) => SqlValue::Text(json_text(goal)?),
                     None => SqlValue::Null,
                 },
+            ));
+        }
+        if let Some(project) = &self.project_id {
+            assignments.push((
+                "project_id",
+                project.clone().map_or(SqlValue::Null, SqlValue::Text),
             ));
         }
         if let Some(updated_at) = self.updated_at {
@@ -252,7 +259,7 @@ impl<'c> ChatRepository<'c> {
     ) -> rusqlite::Result<ConversationRow> {
         self.connection
             .prepare_cached(&format!(
-                "INSERT INTO conversation ({0}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16) {conflict} RETURNING {0}",
+                "INSERT INTO conversation ({0}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17) {conflict} RETURNING {0}",
                 ConversationRow::COLUMNS
             ))?
             .query_row(
@@ -271,6 +278,7 @@ impl<'c> ChatRepository<'c> {
                     row.profile,
                     row.pinned,
                     row.goal.as_ref().map(json_text).transpose()?,
+                    row.project_id,
                     row.created_at,
                     row.updated_at,
                 ],
@@ -587,6 +595,7 @@ mod tests {
             profile: String::new(),
             pinned: false,
             goal: None,
+            project_id: None,
             created_at: 1,
             updated_at,
         }

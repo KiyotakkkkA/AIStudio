@@ -5,8 +5,9 @@ use serde_yaml_ng::{Mapping, Value as Yaml};
 use zvs_contract::{
     AppError, AppErrorCode, ConversationId, NOTE_CONDITION_MAX, NOTE_CONTEXT_MAX,
     NOTE_FILE_MAX_BYTES, NOTE_READ_WHEN_MAX, NOTE_SCHEMA_VERSION, NOTE_TITLE_MAX, NOTES_FOLDER,
-    NOTES_LIST_MAX, NoteDto, NoteId, NoteMetaDto, NoteReadInput, NoteRef, NoteRenameInput,
-    NoteSaveInput, NoteSourceDto, NoteSummaryDto, Timestamp, is_note_name, note_path,
+    NOTES_LIST_MAX, NOTES_ROOT, NoteDto, NoteId, NoteMetaDto, NoteOwner, NoteOwnerInput,
+    NoteReadInput, NoteRef, NoteRenameInput, NoteSaveInput, NoteShelfDto, NoteSourceDto,
+    NoteSummaryDto, PROJECT_NOTES_ROOT, ProjectId, Timestamp, is_note_name, note_path_in,
 };
 
 use crate::chat_files::within_quota;
@@ -363,7 +364,7 @@ pub struct Scanned {
 }
 
 impl Scanned {
-    pub fn summary(&self) -> NoteSummaryDto {
+    pub fn summary(&self, root: &str) -> NoteSummaryDto {
         let (id, title, updated_at, error) = match &self.note {
             Ok(note) => (
                 Some(note.id),
@@ -375,7 +376,7 @@ impl Scanned {
         };
         NoteSummaryDto {
             name: self.name.clone(),
-            path: note_path(&self.name),
+            path: note_path_in(root, &self.name),
             size: self.size,
             modified_at: self.modified_at,
             id,
@@ -385,7 +386,7 @@ impl Scanned {
         }
     }
 
-    pub fn dto(&self) -> Result<NoteDto, AppError> {
+    pub fn dto(&self, root: &str) -> Result<NoteDto, AppError> {
         let bytes = self
             .bytes
             .as_deref()
@@ -400,7 +401,7 @@ impl Scanned {
         };
         Ok(NoteDto {
             name: self.name.clone(),
-            path: note_path(&self.name),
+            path: note_path_in(root, &self.name),
             hash: content_hash(bytes),
             content,
             modified_at: self.modified_at,
@@ -410,12 +411,12 @@ impl Scanned {
         })
     }
 
-    pub fn source(&self) -> Option<NoteSourceDto> {
+    pub fn source(&self, root: &str) -> Option<NoteSourceDto> {
         let note = self.note.as_ref().ok()?;
         Some(NoteSourceDto {
             id: note.id,
             title: note.fields.title.clone(),
-            path: note_path(&self.name),
+            path: note_path_in(root, &self.name),
             hash: content_hash(self.bytes.as_deref()?),
         })
     }
@@ -503,42 +504,112 @@ fn write_failed(error: &std::io::Error) -> AppError {
 #[derive(Clone)]
 pub struct Notes {
     folders: ConversationFolders,
+    projects: Option<ConversationFolders>,
     clock: SharedClock,
     ids: IdGenerator,
+}
+
+struct Shelf {
+    root: &'static str,
+    work: PathBuf,
+}
+
+impl Shelf {
+    fn folder(&self) -> PathBuf {
+        self.work.join(NOTES_FOLDER)
+    }
+
+    fn scan(&self) -> Vec<Scanned> {
+        scan(&self.folder())
+    }
+}
+
+fn owners(folders: &ConversationFolders) -> impl Iterator<Item = String> + use<> {
+    std::fs::read_dir(extended(folders.root()))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
 }
 
 impl Notes {
     pub const fn new(folders: ConversationFolders, clock: SharedClock, ids: IdGenerator) -> Self {
         Self {
             folders,
+            projects: None,
             clock,
             ids,
         }
     }
 
-    pub fn work(&self, conversation: &str) -> Option<PathBuf> {
-        self.folders.work(conversation)
+    #[must_use]
+    pub fn with_projects(mut self, projects: ConversationFolders) -> Self {
+        self.projects = Some(projects);
+        self
     }
 
     pub fn folder(&self, conversation: &str) -> Option<PathBuf> {
-        self.work(conversation).map(|work| work.join(NOTES_FOLDER))
+        self.folders
+            .work(conversation)
+            .map(|work| work.join(NOTES_FOLDER))
     }
 
-    pub fn scan(&self, conversation: &str) -> Vec<Scanned> {
-        self.folder(conversation)
-            .map(|folder| scan(&folder))
-            .unwrap_or_default()
+    pub fn project_folder(&self, project: &str) -> Option<PathBuf> {
+        self.projects
+            .as_ref()?
+            .work(project)
+            .map(|work| work.join(NOTES_FOLDER))
     }
 
-    pub fn list(&self, conversation: &ConversationId) -> Vec<NoteSummaryDto> {
-        self.scan(&conversation.to_string())
+    fn shelf(&self, owner: &NoteOwnerInput) -> Result<Shelf, AppError> {
+        let (root, work) = match owner.owner()? {
+            NoteOwner::Conversation(id) => (NOTES_ROOT, self.folders.work(&id.to_string())),
+            NoteOwner::Project(id) => (
+                PROJECT_NOTES_ROOT,
+                self.projects
+                    .as_ref()
+                    .and_then(|projects| projects.work(&id.to_string())),
+            ),
+        };
+        Ok(Shelf {
+            root,
+            work: work.ok_or_else(missing)?,
+        })
+    }
+
+    pub fn list(&self, owner: &NoteOwnerInput) -> Result<Vec<NoteSummaryDto>, AppError> {
+        let shelf = self.shelf(owner)?;
+        Ok(shelf
+            .scan()
             .iter()
-            .map(Scanned::summary)
-            .collect()
+            .map(|entry| entry.summary(shelf.root))
+            .collect())
+    }
+
+    pub fn list_all(&self) -> Result<Vec<NoteShelfDto>, AppError> {
+        let dialogs = owners(&self.folders)
+            .filter_map(|name| ConversationId::parse(&name))
+            .map(NoteOwnerInput::conversation);
+        let projects = self
+            .projects
+            .iter()
+            .flat_map(owners)
+            .filter_map(|name| ProjectId::parse(&name))
+            .map(NoteOwnerInput::project);
+        let mut shelves = Vec::new();
+        for owner in projects.chain(dialogs) {
+            let notes = self.list(&owner)?;
+            if !notes.is_empty() {
+                shelves.push(NoteShelfDto { owner, notes });
+            }
+        }
+        Ok(shelves)
     }
 
     pub fn read(&self, input: &NoteReadInput) -> Result<NoteDto, AppError> {
-        let scanned = self.scan(&input.conversation_id.to_string());
+        let shelf = self.shelf(&input.owner)?;
+        let scanned = shelf.scan();
         let found = match (&input.name, input.id) {
             (Some(name), _) => find(&scanned, name),
             (None, Some(id)) => scanned
@@ -546,12 +617,12 @@ impl Notes {
                 .find(|entry| entry.note.as_ref().is_ok_and(|note| note.id == id)),
             (None, None) => None,
         };
-        found.ok_or_else(missing)?.dto()
+        found.ok_or_else(missing)?.dto(shelf.root)
     }
 
     pub fn save(&self, input: &NoteSaveInput) -> Result<NoteDto, AppError> {
-        let conversation = input.conversation_id.to_string();
-        let scanned = self.scan(&conversation);
+        let shelf = self.shelf(&input.owner)?;
+        let scanned = shelf.scan();
         let entry = find(&scanned, &input.name).ok_or_else(missing)?;
         let current = entry
             .bytes
@@ -581,22 +652,23 @@ impl Notes {
             &self.ids,
         )?;
         let bytes = encode(&rendered, format);
-        if let Some(work) = self.work(&conversation) {
-            within_quota(&work, &[(entry.path.clone(), Some(bytes.len() as u64))])?;
-        }
+        within_quota(
+            &shelf.work,
+            &[(entry.path.clone(), Some(bytes.len() as u64))],
+        )?;
         replace(&entry.path, &bytes).map_err(|error| write_failed(&error))?;
         scan_file(&entry.path, &entry.name)
             .ok_or_else(missing)?
-            .dto()
+            .dto(shelf.root)
     }
 
     pub fn rename(&self, input: &NoteRenameInput) -> Result<NoteDto, AppError> {
-        let conversation = input.conversation_id.to_string();
-        let folder = self.folder(&conversation).ok_or_else(missing)?;
+        let shelf = self.shelf(&input.owner)?;
+        let folder = shelf.folder();
         let scanned = scan(&folder);
         let entry = find(&scanned, &input.name).ok_or_else(missing)?;
         if entry.name == input.to {
-            return entry.dto();
+            return entry.dto(shelf.root);
         }
         if scanned.iter().any(|other| {
             other.path != entry.path && other.name.to_lowercase() == input.to.to_lowercase()
@@ -606,11 +678,13 @@ impl Notes {
         let target = folder.join(&input.to);
         std::fs::rename(extended(&entry.path), extended(&target))
             .map_err(|error| write_failed(&error))?;
-        scan_file(&target, &input.to).ok_or_else(missing)?.dto()
+        scan_file(&target, &input.to)
+            .ok_or_else(missing)?
+            .dto(shelf.root)
     }
 
     pub fn remove(&self, input: &NoteRef) -> Result<(), AppError> {
-        let scanned = self.scan(&input.conversation_id.to_string());
+        let scanned = self.shelf(&input.owner)?.scan();
         let entry = find(&scanned, &input.name).ok_or_else(missing)?;
         std::fs::remove_file(extended(&entry.path)).map_err(|error| write_failed(&error))
     }

@@ -72,7 +72,8 @@ Progress text is a state, not a narration: `Индексация продолж�
   compact lines; `…` as one character, never three dots
 - `ё` where it is written: `ещё`, `её`, `перенесён`
 - Terminology is fixed. One term per concept, in the UI and in user-facing host messages:
-  **диалог** (never «разговор» or «беседа»), **хранилище**, **фрагмент** (never «чанк» in
+  **диалог** (never «разговор» or «беседа»), **проект** (a group of dialogs, never «папка» or
+  «пространство»), **хранилище**, **фрагмент** (never «чанк» in
   prose), **инструмент**, **коннектор**, **секрет**, **запуск**, **провайдер**
 - Latin technical tokens stay latin and lower case where they name a value the user also sees
   in code or in a payload: `auto`, `ask`, `off`, `stdio`, `http`, `bm25`. Explain them in a

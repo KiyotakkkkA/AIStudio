@@ -6,5 +6,9 @@
   {
     "name": "conversation",
     "value": "conversation"
+  },
+  {
+    "name": "project",
+    "value": "project"
   }
 ]

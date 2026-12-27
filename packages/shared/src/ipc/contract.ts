@@ -79,6 +79,7 @@ import {
   CreateMemoryInput,
   MemoryDto,
   MemoryRef,
+  MoveMemoryInput,
   UpdateMemoryInput,
 } from "../memory.js";
 import {
@@ -110,12 +111,23 @@ import {
 import { NotificationTargetDto } from "../notifications.js";
 import {
   NoteDto,
+  NoteOwnerInput,
   NoteReadInput,
   NoteRef,
   NoteRenameInput,
   NoteSaveInput,
+  NoteShelfDto,
   NoteSummaryDto,
 } from "../notes.js";
+import {
+  CreateProjectInput,
+  MoveConversationInput,
+  ProjectDto,
+  ProjectFileDto,
+  ProjectFileRef,
+  ProjectRef,
+  UpdateProjectInput,
+} from "../projects.js";
 import {
   ArtifactApplicationDto,
   ArtifactBrowsersDto,
@@ -415,11 +427,21 @@ export const contract = defineContract({
   "memory.update": { input: UpdateMemoryInput, output: MemoryDto },
   "memory.remove": { input: MemoryRef, output: z.void() },
   "memory.clear": { input: ClearMemoryInput, output: z.void() },
-  "notes.list": { input: ConversationRef, output: z.array(NoteSummaryDto) },
+  "memory.move": { input: MoveMemoryInput, output: MemoryDto },
+  "notes.list": { input: NoteOwnerInput, output: z.array(NoteSummaryDto) },
+  "notes.listAll": { input: z.void(), output: z.array(NoteShelfDto) },
   "notes.read": { input: NoteReadInput, output: NoteDto },
   "notes.save": { input: NoteSaveInput, output: NoteDto },
   "notes.rename": { input: NoteRenameInput, output: NoteDto },
   "notes.remove": { input: NoteRef, output: z.void() },
+  "projects.list": { input: z.void(), output: z.array(ProjectDto) },
+  "projects.create": { input: CreateProjectInput, output: ProjectDto },
+  "projects.update": { input: UpdateProjectInput, output: ProjectDto },
+  "projects.remove": { input: ProjectRef, output: z.void() },
+  "projects.move": { input: MoveConversationInput, output: ConversationDto },
+  "projects.files.list": { input: ProjectRef, output: z.array(ProjectFileDto) },
+  "projects.files.add": { input: ProjectRef, output: z.array(ProjectFileDto) },
+  "projects.files.remove": { input: ProjectFileRef, output: z.void() },
   "workspace.git": { input: ConversationRef, output: GitChangesDto.nullable() },
   "workspace.gitAction": { input: GitActionInput, output: z.void() },
   "workspace.list": { input: ExplorerListInput, output: ExplorerListingDto },

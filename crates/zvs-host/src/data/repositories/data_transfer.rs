@@ -22,7 +22,7 @@ pub struct Table {
     pub primary: bool,
 }
 
-use TransferCategory::{Connections, Conversations, Memory, Settings, Skills, Stores};
+use TransferCategory::{Connections, Conversations, Memory, Projects, Settings, Skills, Stores};
 
 const PORTABLE_CHAT_RUN: &str = "kind = 'chat' AND status IN ('succeeded','failed','cancelled','interrupted') AND finished_at IS NOT NULL";
 
@@ -64,9 +64,15 @@ pub const TABLES: &[Table] = &[
         primary: false,
     },
     Table {
+        name: "project",
+        category: Projects,
+        columns: "id,name,description,instructions,folder,attached_store_ids,created_at,updated_at",
+        primary: true,
+    },
+    Table {
         name: "conversation",
         category: Conversations,
-        columns: "id,title,provider_id,model_id,settings,system_prompt,attached_store_ids,use_relations,retrieval_mode,profile,pinned,created_at,updated_at",
+        columns: "id,title,provider_id,model_id,settings,system_prompt,attached_store_ids,use_relations,retrieval_mode,profile,pinned,created_at,updated_at,working_folder,project_id",
         primary: true,
     },
     Table {
@@ -102,7 +108,7 @@ pub const TABLES: &[Table] = &[
     Table {
         name: "memory",
         category: Memory,
-        columns: "id,scope,conversation_id,content,source,created_at,updated_at",
+        columns: "id,scope,conversation_id,project_id,content,source,created_at,updated_at",
         primary: true,
     },
     Table {
@@ -218,6 +224,14 @@ pub fn is_json_field(field: &str) -> bool {
     )
 }
 
+pub fn name_limit(kind: &str) -> usize {
+    if kind == "project" {
+        zvs_contract::projects::PROJECT_NAME_MAX
+    } else {
+        120
+    }
+}
+
 pub fn validate_fields(record: &Record) -> Result<(), AppError> {
     use zvs_contract::validate::check;
     if record.kind == "run"
@@ -298,8 +312,21 @@ pub fn validate_fields(record: &Record) -> Result<(), AppError> {
         }
     }
     if let Some(name) = record.fields.get("name") {
-        check::trimmed_name("name", name.as_str().ok_or_else(invalid_package)?, 120)
+        check::trimmed_name(
+            "name",
+            name.as_str().ok_or_else(invalid_package)?,
+            name_limit(&record.kind),
+        )
+        .map_err(|_| invalid_package())?;
+    }
+    for key in ["folder", "working_folder"] {
+        if let Some(folder) = record.fields.get(key).filter(|value| !value.is_null()) {
+            zvs_contract::folders::check_folder_path(
+                key,
+                folder.as_str().ok_or_else(invalid_package)?,
+            )
             .map_err(|_| invalid_package())?;
+        }
     }
     if record.kind == "memory" {
         check::trimmed_name(
@@ -417,11 +444,18 @@ impl<'a> TransferRepository<'a> {
                 if table.name == "setting" && !portable_setting(text(&record, "key")?) {
                     continue;
                 }
-                if table.name == "memory"
-                    && !categories.contains(&Conversations)
-                    && text(&record, "scope")? != "account"
-                {
-                    continue;
+                if table.name == "memory" {
+                    let owner = match text(&record, "scope")? {
+                        "account" => None,
+                        "project" => Some(Projects),
+                        _ => Some(Conversations),
+                    };
+                    if owner.is_some_and(|owner| !categories.contains(&owner)) {
+                        continue;
+                    }
+                }
+                if table.name == "conversation" && !categories.contains(&Projects) {
+                    set(&mut record, "project_id", Value::Null);
                 }
                 sanitized(&mut record)?;
                 records.push(record);
@@ -461,6 +495,11 @@ impl<'a> TransferRepository<'a> {
             .filter(|record| record.kind == "conversation")
             .map(|record| text(record, "id"))
             .collect::<Result<_, _>>()?;
+        let projects: HashSet<_> = records
+            .iter()
+            .filter(|record| record.kind == "project")
+            .map(|record| text(record, "id"))
+            .collect::<Result<_, _>>()?;
         let mut blocked = Vec::new();
         for record in records {
             let missing = match record.kind.as_str() {
@@ -470,6 +509,12 @@ impl<'a> TransferRepository<'a> {
                 }
                 "memory" if text(record, "scope")? == "conversation" => {
                     !conversations.contains(text(record, "conversation_id")?)
+                }
+                "memory" if text(record, "scope")? == "project" => {
+                    !projects.contains(text(record, "project_id")?)
+                }
+                "conversation" if !record.fields["project_id"].is_null() => {
+                    !projects.contains(text(record, "project_id")?)
                 }
                 _ => false,
             };
@@ -563,6 +608,7 @@ impl<'a> TransferRepository<'a> {
         let placeholders = vec!["?"; columns.len()].join(",");
         let (extra, extra_value) = match spec.name {
             "provider" | "mcp_server" | "integration_account" | "skill" => (",enabled", ",0"),
+            "project" => (",folder_trusted", ",0"),
             "run" => {
                 values.push(uuid::Uuid::new_v4().to_string().into());
                 values.push(
@@ -599,17 +645,17 @@ impl<'a> TransferRepository<'a> {
     }
 
     pub fn check_memory_limits(&self) -> Result<(), DataError> {
-        let mut query = self
-            .connection
-            .prepare("SELECT scope, count(*) FROM memory GROUP BY scope, conversation_id")?;
+        let mut query = self.connection.prepare(
+            "SELECT scope, count(*) FROM memory GROUP BY scope, conversation_id, project_id",
+        )?;
         let mut rows = query.query([])?;
         while let Some(row) = rows.next()? {
             let scope: String = row.get(0)?;
             let count: i64 = row.get(1)?;
-            let limit = if scope == "account" {
-                zvs_contract::MEMORY_ACCOUNT_MAX
-            } else {
-                zvs_contract::MEMORY_CONVERSATION_MAX
+            let limit = match scope.as_str() {
+                "account" => zvs_contract::MEMORY_ACCOUNT_MAX,
+                "project" => zvs_contract::MEMORY_PROJECT_MAX,
+                _ => zvs_contract::MEMORY_CONVERSATION_MAX,
             };
             if count > limit as i64 {
                 return Err(
@@ -664,6 +710,17 @@ impl<'a> TransferRepository<'a> {
                     "chunkOverlap": row.chunk_overlap, "rerank": row.rerank, "ocr": row.ocr,
                     "searchMode": row.search_mode, "chatMinScore": row.chat_min_score,
                 })).map_err(|_| invalid_package())?;
+            }
+            "project" => {
+                let row = row!(ProjectRow);
+                zvs_contract::validate::parse::<zvs_contract::CreateProjectInput>(
+                    serde_json::json!({
+                        "name": row.name, "description": row.description,
+                        "instructions": row.instructions,
+                        "attachedStoreIds": row.attached_store_ids,
+                    }),
+                )
+                .map_err(|_| invalid_package())?;
             }
             "conversation" => {
                 let row = row!(ConversationRow);

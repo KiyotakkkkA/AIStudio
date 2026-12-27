@@ -1,7 +1,8 @@
 # notes
 
-Dialog notes: named Markdown files under `chat:notes/` (physically
-`conversations/<id>/work/notes/`) that keep substantial, reusable knowledge for one dialog.
+Named Markdown files that keep substantial, reusable knowledge for one dialog (`chat:notes/`,
+physically `conversations/<id>/work/notes/`) or for every dialog of a project (`project:notes/`,
+physically `projects/<id>/work/notes/`).
 The module root is `../notes.rs`; this folder holds the write path and the tests. Nothing here
 depends on Tauri, and the clock and the id generator are injected.
 
@@ -53,7 +54,7 @@ folder is replaced.
 
 ## `fs.apply` (`writes::check_plan`)
 
-Runs on the plan of every batch, for each chat base it touches, before the quota check and the
+Runs on the plan of every batch, for each chat or project base it touches, before the quota check and the
 approval. Planned files whose first component is `notes` are in the namespace: a write of a
 nested path, a non-Markdown name or a `Notes` spelling fails with `NOTE_BAD_PATH`, a create whose
 name differs only in case from another note on disk fails with `NOTE_NAME_TAKEN`, and every
@@ -70,7 +71,9 @@ error (`Scanned::summary`), is left out of the prompt directory, and is never re
 
 ## Service (`Notes`)
 
-`list`, `read` (by name, case-insensitively, or by id), `save` (refuses with `CONFLICT` when the
+Every call names one owner, a dialog or a project (`NoteOwnerInput`); returned paths use the
+owner's root. `list_all` returns every
+non-empty folder with its owner. `list`, `read` (by name, case-insensitively, or by id), `save` (refuses with `CONFLICT` when the
 file's SHA-256 differs from the hash the editor loaded, then validates like `fs.apply` and
-checks the dialog quota), `rename` (refuses another note's name, case-insensitively; keeps the
+checks the owner's folder quota), `rename` (refuses another note's name, case-insensitively; keeps the
 content) and `remove` (final). A missing note is `NOT_FOUND`.

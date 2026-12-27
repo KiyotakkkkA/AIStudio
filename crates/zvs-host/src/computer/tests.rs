@@ -56,6 +56,7 @@ fn seed_grant_dialogs(host: &Host) {
                     profile: String::new(),
                     pinned: false,
                     goal: None,
+                    project_id: None,
                     created_at: 1,
                     updated_at: 1,
                 })?;

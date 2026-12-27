@@ -1,10 +1,25 @@
 import { AppErrorCode } from "@zvs/shared";
 import { isIpcError } from "@zvs/ipc";
+import { plural } from "../../connections/connectionPresentation";
 
 export const NOTES_PANEL = "Заметки";
 export const NOTES_LIST_LABEL = "Заметки диалога";
+export const NOTES_DIALOG_GROUP = "Диалог";
+export const NOTES_PROJECT_GROUP = "Проект";
 export const NOTES_EMPTY = "Заметок нет";
-export const NOTES_EMPTY_HINT = "Подробные сведения, сохранённые в ходе диалога.";
+export const NOTES_EMPTY_HINT = "Подробные сведения, сохранённые в ходе диалога или для проекта.";
+export const NOTES_ROW = {
+  key: "memory.notes",
+  label: "Заметки",
+  hint: "Просмотр, изменение и удаление заметок проектов и диалогов.",
+} as const;
+export const NOTES_TABS_LABEL = "Принадлежность заметок";
+export const NOTES_PROJECTS_TAB = "Проекты";
+export const NOTES_DIALOGS_TAB = "Диалоги";
+export const NOTES_PROJECTS_EMPTY = "Заметок проектов нет";
+export const NOTES_PROJECTS_EMPTY_HINT = "Заметки проекта доступны во всех его диалогах.";
+export const NOTES_DIALOGS_EMPTY = "Заметок диалогов нет";
+export const NOTES_DIALOGS_EMPTY_HINT = "Заметки диалога доступны только в нём.";
 export const NOTES_LOADING = "Загрузка заметок";
 export const NOTES_LOAD_ERROR = "Не удалось загрузить заметки";
 export const NOTES_LOAD_HINT = "Список заметок недоступен.";
@@ -13,7 +28,7 @@ export const NOTE_INVALID = "Ошибка";
 export const NOTE_VIEW_LABEL = "Просмотр заметки";
 export const NOTE_LOADING = "Загрузка заметки";
 export const NOTE_REMOVED = "Заметка удалена";
-export const NOTE_REMOVED_HINT = "Заметка отсутствует в текущем диалоге.";
+export const NOTE_REMOVED_HINT = "Файл заметки отсутствует.";
 export const NOTE_CLOSE = "Закрыть заметку";
 export const NOTE_BACK = "Назад к диалогу";
 export const NOTE_EDIT = "Изменить";
@@ -39,6 +54,10 @@ export const NOTE_UPDATED = "Изменена";
 const SAVE_FALLBACK = "Не удалось сохранить заметку";
 const ACTION_FALLBACK = "Не удалось выполнить действие с заметкой";
 const OPEN_FALLBACK = "Не удалось открыть заметку";
+
+export function notesLabel(count: number): string {
+  return plural(count, "заметка", "заметки", "заметок");
+}
 
 export function noteDeleteBody(name: string): string {
   return `Заметка «${name}» будет удалена без возможности восстановления.`;

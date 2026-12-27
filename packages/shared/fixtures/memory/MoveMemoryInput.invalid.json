@@ -1,0 +1,23 @@
+[
+  {
+    "name": "project without an id",
+    "value": {
+      "id": "0199aa11-7777-7111-8111-111111111111",
+      "scope": "project"
+    }
+  },
+  {
+    "name": "account with a project",
+    "value": {
+      "id": "0199aa11-7777-7111-8111-111111111111",
+      "scope": "account",
+      "projectId": "0199aa11-9999-7111-8111-111111111111"
+    }
+  },
+  {
+    "name": "missing id",
+    "value": {
+      "scope": "account"
+    }
+  }
+]

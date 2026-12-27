@@ -25,13 +25,16 @@ if (!container) throw new Error("Renderer root is missing");
 const store = createRootStore({ ipc, events });
 const disposeAppearance = bindAppearance(store.ui);
 const reactRoot = createRoot(container);
+let disposed = false;
 void store.boot().finally(() => {
+  if (disposed) return;
   reactRoot.render(<Root store={store} />);
 });
 
 if (import.meta.hot) {
   import.meta.hot.accept();
   import.meta.hot.dispose(() => {
+    disposed = true;
     reactRoot.unmount();
     disposeAppearance();
     store.dispose();

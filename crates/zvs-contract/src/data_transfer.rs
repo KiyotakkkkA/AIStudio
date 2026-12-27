@@ -7,6 +7,7 @@ use crate::{AppError, Timestamp};
 pub const TRANSFER_MAX_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
 wire_enum!(TransferCategory {
+    Projects => "projects",
     Conversations => "conversations",
     Stores => "stores",
     Skills => "skills",

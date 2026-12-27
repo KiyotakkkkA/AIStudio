@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use zvs_contract::{
-    AppErrorCode, ConversationId, NOTE_READ_WHEN_MAX, NoteId, NoteReadInput, NoteRef,
-    NoteRenameInput, NoteSaveInput,
+    AppErrorCode, NOTE_READ_WHEN_MAX, NoteId, NoteReadInput, NoteRef, NoteRenameInput,
+    NoteSaveInput,
 };
 
 use super::writes::{Prior, prepare};
@@ -291,7 +291,7 @@ fn note_times_are_utc_seconds() {
 struct Fixture {
     _root: crate::testing::TemporaryDirectory,
     notes: Notes,
-    conversation: ConversationId,
+    owner: NoteOwnerInput,
     folder: PathBuf,
 }
 
@@ -299,12 +299,14 @@ fn fixture(generated: &[&str]) -> Fixture {
     let root = temporary_directory("notes-");
     let folders = ConversationFolders::new(root.path().to_path_buf());
     let notes = Notes::new(folders, Arc::new(FakeClock::new(START)), ids(generated));
-    let conversation = ConversationId::parse(CONVERSATION).expect("an id");
+    let owner = NoteOwnerInput::conversation(
+        zvs_contract::ConversationId::parse(CONVERSATION).expect("an id"),
+    );
     let folder = notes.folder(CONVERSATION).expect("a folder");
     Fixture {
         _root: root,
         notes,
-        conversation,
+        owner,
         folder,
     }
 }
@@ -319,7 +321,13 @@ fn store(fixture: &Fixture, name: &str, text: &str) -> PathBuf {
 #[test]
 fn a_missing_folder_lists_nothing_and_creates_nothing() {
     let fixture = fixture(&[]);
-    assert!(fixture.notes.list(&fixture.conversation).is_empty());
+    assert!(
+        fixture
+            .notes
+            .list(&fixture.owner)
+            .expect("lists")
+            .is_empty()
+    );
     assert!(!fixture.folder.exists());
     assert!(!fixture.folder.parent().expect("work").exists());
 }
@@ -331,7 +339,7 @@ fn an_invalid_file_stays_listed_with_its_error_and_is_never_rewritten() {
     store(&fixture, "valid.md", &valid);
     let broken = store(&fixture, "broken.md", "no frontmatter");
     store(&fixture, "ignored.txt", "x");
-    let listed = fixture.notes.list(&fixture.conversation);
+    let listed = fixture.notes.list(&fixture.owner).expect("lists");
     assert_eq!(
         listed
             .iter()
@@ -355,7 +363,7 @@ fn a_note_reads_by_name_or_by_id() {
     let by_id = fixture
         .notes
         .read(&NoteReadInput {
-            conversation_id: fixture.conversation,
+            owner: fixture.owner,
             name: None,
             id: NoteId::parse(FIRST_ID),
         })
@@ -365,7 +373,7 @@ fn a_note_reads_by_name_or_by_id() {
     let gone = fixture
         .notes
         .read(&NoteReadInput {
-            conversation_id: fixture.conversation,
+            owner: fixture.owner,
             name: None,
             id: NoteId::parse(SECOND_ID),
         })
@@ -380,7 +388,7 @@ fn an_editor_save_checks_the_loaded_hash() {
     let path = store(&fixture, "valid.md", &valid);
     let save = |content: &str, hash: &str| {
         fixture.notes.save(&NoteSaveInput {
-            conversation_id: fixture.conversation,
+            owner: fixture.owner,
             name: "valid.md".to_owned(),
             content: content.to_owned(),
             expected_hash: hash.to_owned(),
@@ -412,7 +420,7 @@ fn rename_refuses_another_notes_name_and_delete_is_final() {
     store(&fixture, "second.md", &second);
     let rename = |to: &str| {
         fixture.notes.rename(&NoteRenameInput {
-            conversation_id: fixture.conversation,
+            owner: fixture.owner,
             name: "first.md".to_owned(),
             to: to.to_owned(),
         })
@@ -427,17 +435,63 @@ fn rename_refuses_another_notes_name_and_delete_is_final() {
     fixture
         .notes
         .remove(&NoteRef {
-            conversation_id: fixture.conversation,
+            owner: fixture.owner,
             name: "renamed.md".to_owned(),
         })
         .expect("removes");
     assert_eq!(
         fixture
             .notes
-            .list(&fixture.conversation)
+            .list(&fixture.owner)
+            .expect("lists")
             .iter()
             .map(|note| note.name.as_str())
             .collect::<Vec<_>>(),
         ["second.md"]
     );
+}
+
+#[test]
+fn project_notes_are_kept_apart_from_dialog_notes() {
+    const PROJECT: &str = "0199aa11-9999-7111-8111-111111111111";
+    let root = temporary_directory("project-notes-");
+    let notes = Notes::new(
+        ConversationFolders::new(root.path().join("conversations")),
+        Arc::new(FakeClock::new(START)),
+        ids(&[]),
+    )
+    .with_projects(ConversationFolders::new(root.path().join("projects")));
+    let folder = notes.project_folder(PROJECT).expect("a folder");
+    std::fs::create_dir_all(&folder).expect("creates");
+    let text = render(&fresh(&draft("Shared", "Body"), &ids(&[FIRST_ID]))).expect("renders");
+    std::fs::write(folder.join("shared.md"), text).expect("writes");
+    let project = NoteOwnerInput::project(zvs_contract::ProjectId::parse(PROJECT).expect("an id"));
+    let dialog = NoteOwnerInput::conversation(
+        zvs_contract::ConversationId::parse(CONVERSATION).expect("an id"),
+    );
+    assert_eq!(
+        notes.list(&project).expect("lists")[0].path,
+        "project:notes/shared.md"
+    );
+    assert!(notes.list(&dialog).expect("lists").is_empty());
+    let shelves = notes.list_all().expect("lists everything");
+    assert_eq!(shelves.len(), 1);
+    assert_eq!(shelves[0].owner, project);
+
+    let own = notes.folder(CONVERSATION).expect("a folder");
+    std::fs::create_dir_all(&own).expect("creates");
+    std::fs::write(own.join("broken.md"), "no header").expect("writes");
+    std::fs::create_dir_all(root.path().join("conversations/.locks/work/notes")).expect("creates");
+    std::fs::write(
+        root.path().join("conversations/.locks/work/notes/stray.md"),
+        "stray",
+    )
+    .expect("writes");
+    let shelves = notes.list_all().expect("lists everything");
+    assert_eq!(
+        shelves.iter().map(|shelf| shelf.owner).collect::<Vec<_>>(),
+        [project, dialog]
+    );
+    assert_eq!(shelves[1].notes[0].path, "chat:notes/broken.md");
+    assert!(shelves[1].notes[0].error.is_some());
 }

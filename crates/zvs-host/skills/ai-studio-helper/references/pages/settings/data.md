@@ -4,10 +4,11 @@
 
 «Экспорт данных» creates a .dbox file. «Импорт данных» adds selected content from one. Inspect «Содержимое архива» and automatic dependencies before proceeding.
 
+- «Проекты» includes instructions, files, notes and the working folder path. The folder itself is not copied.
 - «Диалоги» includes messages, statistics, attachments, notes and created files.
 - «Хранилища» includes settings and indexed documents.
 - «Навыки» includes instructions and files.
-- «Память» covers shared and conversation facts.
+- «Память» covers shared, project and conversation facts.
 - «Провайдеры и коннекторы» covers provider, MCP and integration settings. Verify credentials separately on the destination.
 - «Настройки приложения» covers appearance, profile and notifications.
 

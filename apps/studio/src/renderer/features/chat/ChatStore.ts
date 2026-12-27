@@ -16,6 +16,8 @@ import {
   FolderApprovalDto,
   type FileDiffDto,
   type NoteId,
+  type ProjectDto,
+  type ProjectId,
   type ProcessPlanDto,
   MessageDto,
   VectorSearchHitDto,
@@ -211,6 +213,8 @@ export default class ChatStore {
   private revision = 0;
   private mounted = false;
   private pendingOpen: ConversationId | null | "new" = null;
+  draftProjectId: ProjectId | null = null;
+  private projectSource: () => readonly ProjectDto[] = () => [];
   private remembered: ConversationId | null | undefined;
   private ready = false;
   readonly readingPositions = new Map<string, number>();
@@ -281,10 +285,12 @@ export default class ChatStore {
       | "refreshing"
       | "memoryTool"
       | "commandSwitch"
+      | "projectSource"
     >(
       this,
       {
         ipc: false,
+        projectSource: false,
         readingPositions: false,
         events: false,
         explorer: false,
@@ -494,6 +500,22 @@ export default class ChatStore {
   get workingFolderAccess() {
     return this.active?.workingFolderAccess ?? null;
   }
+  get folderProject(): ProjectDto | null {
+    const project = this.project;
+    return project !== null &&
+      project.folder !== null &&
+      (this.active === null || project.folder === this.workingFolder)
+      ? project
+      : null;
+  }
+  get effectiveFolder() {
+    return this.active === null ? (this.project?.folder ?? null) : this.workingFolder;
+  }
+  get folderUnreachable() {
+    const access =
+      this.active === null ? this.project?.folderAccess : this.active.workingFolderAccess;
+    return access === "unreachable";
+  }
   get canChangeFolder() {
     return !this.generating && !this.folderBusy && !this.loading;
   }
@@ -608,6 +630,16 @@ export default class ChatStore {
   }
   get toolSections() {
     return toolSections(this.context?.toolItems ?? []);
+  }
+  useProjects(source: () => readonly ProjectDto[]) {
+    this.projectSource = source;
+  }
+  get projectId(): ProjectId | null {
+    return this.active === null ? this.draftProjectId : (this.active.projectId ?? null);
+  }
+  get project(): ProjectDto | null {
+    const id = this.projectId;
+    return id === null ? null : (this.projectSource().find((item) => item.id === id) ?? null);
   }
   useMemorySwitch(source: () => boolean) {
     this.memoryTool = source;
@@ -843,6 +875,7 @@ export default class ChatStore {
   get readyForTurn() {
     return (
       !this.otherChatRunning &&
+      !this.folderUnreachable &&
       this.available &&
       !this.loading &&
       !this.generating &&
@@ -862,6 +895,7 @@ export default class ChatStore {
   get canQueue() {
     return (
       !this.otherChatRunning &&
+      !this.folderUnreachable &&
       this.available &&
       !this.loading &&
       this.active !== null &&
@@ -912,6 +946,7 @@ export default class ChatStore {
     return {
       providerId,
       modelId,
+      ...(this.draftProjectId === null ? {} : { projectId: this.draftProjectId }),
       systemPrompt: this.composer.systemPrompt,
       commands,
       plugins,
@@ -1049,7 +1084,7 @@ export default class ChatStore {
   }
   isPanelShown(panel: SidePanel) {
     if ((panel === "files" || panel === "git") && this.workingFolder === null) return false;
-    if (panel === "notes" && this.active === null) return false;
+    if (panel === "notes" && this.active === null && this.projectId === null) return false;
     return this.openPanels.includes(panel);
   }
   showPanel(panel: SidePanel) {
@@ -1060,11 +1095,11 @@ export default class ChatStore {
     if (!this.openPanels.includes(panel)) this.openPanels.push(panel);
     if (panel === "files" || panel === "notes") this.previewPanel = panel;
   }
-  openNote(id: NoteId) {
+  openNote(id: NoteId, path: string) {
     const conversationId = this.active?.id;
     if (conversationId === undefined) return;
     this.openPanel("notes");
-    void this.notes.openById(conversationId, id);
+    void this.notes.openById({ conversationId, projectId: this.projectId }, path, id);
   }
   closePanel(panel?: SidePanel) {
     this.openPanels = panel === undefined ? [] : this.openPanels.filter((item) => item !== panel);
@@ -1233,6 +1268,7 @@ export default class ChatStore {
             this.active?.messages.length ?? 0,
             this.active?.compactions.length ?? 0,
             this.active?.updatedAt ?? 0,
+            this.project,
             this.generating,
             this.memoryTool(),
           ]),
@@ -1333,6 +1369,7 @@ export default class ChatStore {
         if (revision !== this.revision) return;
         this.leaveRunningChat();
         this.forgetBackgroundRun(id);
+        this.leaveDraftProject();
         this.active = active;
         this.remember(active.id);
         const activeProvider = this.providers.find((provider) => provider.id === active.providerId);
@@ -1374,8 +1411,26 @@ export default class ChatStore {
     }
   }
 
+  newProjectChat(id: ProjectId) {
+    if (this.sending || this.attaching) return;
+    const project = this.projectSource().find((item) => item.id === id);
+    if (project === undefined) return;
+    this.newChat();
+    this.draftProjectId = id;
+    this.composer.attachedStoreIds = project.attachedStoreIds.filter((store) =>
+      this.stores.some((item) => item.id === store),
+    );
+  }
+
+  private leaveDraftProject() {
+    if (this.draftProjectId === null) return;
+    this.draftProjectId = null;
+    this.composer.attachedStoreIds = [];
+  }
+
   newChat() {
     if (this.sending || this.attaching) return;
+    this.leaveDraftProject();
     this.leaveRunningChat();
     this.subagents.clear();
     ++this.revision;
@@ -1602,6 +1657,12 @@ export default class ChatStore {
         this.runStartedAt = null;
         this.pendingTurn = false;
       });
+      await this.refreshFolders();
+      runInAction(() => {
+        if (!this.folderUnreachable || this.generating) return;
+        this.error = null;
+        this.outcome = null;
+      });
       return false;
     }
   }
@@ -1617,8 +1678,10 @@ export default class ChatStore {
       attachedStoreIds: [...this.composer.attachedStoreIds],
       useRelations: this.composer.useRelations,
       retrievalMode: this.composer.retrievalMode,
+      ...(this.draftProjectId === null ? {} : { projectId: this.draftProjectId }),
     });
     runInAction(() => {
+      this.leaveDraftProject();
       this.active = { ...conversation, messages: [], compactions: [] };
       this.remember(conversation.id);
       this.conversations.unshift(conversation);
@@ -1626,11 +1689,72 @@ export default class ChatStore {
     return conversation.id;
   }
 
+  async moveToProject(id: ConversationId, projectId: ProjectId | null): Promise<boolean> {
+    try {
+      const moved = await this.ipc.call("projects.move", { conversationId: id, projectId });
+      runInAction(() => this.applyConversation(moved));
+      return true;
+    } catch (error) {
+      runInAction(() => {
+        this.error = errorCopy(error);
+      });
+      return false;
+    }
+  }
+
+  async reloadConversations() {
+    if (this.draftProjectId !== null && this.project === null) this.leaveDraftProject();
+    try {
+      const conversations = await this.ipc.call("chat.conversations.list", undefined);
+      runInAction(() => {
+        this.conversations = conversations;
+        const current = conversations.find((item) => item.id === this.active?.id);
+        if (current) this.applyConversation(current);
+      });
+    } catch (error) {
+      runInAction(() => {
+        this.error = errorCopy(error);
+      });
+    }
+  }
+
+  async refreshFolders() {
+    try {
+      const listed = await this.ipc.call("chat.conversations.list", undefined);
+      const fresh = new Map(listed.map((item) => [item.id, item]));
+      const current = <T extends ConversationDto>(item: T): T => {
+        const next = fresh.get(item.id);
+        return next === undefined ||
+          (next.workingFolder === item.workingFolder &&
+            next.workingFolderAccess === item.workingFolderAccess)
+          ? item
+          : {
+              ...item,
+              workingFolder: next.workingFolder,
+              workingFolderAccess: next.workingFolderAccess,
+            };
+      };
+      runInAction(() => {
+        const next = this.conversations.map(current);
+        if (next.some((item, index) => item !== this.conversations[index]))
+          this.conversations = next;
+        const active = this.active === null ? null : current(this.active);
+        if (active !== this.active) this.active = active;
+      });
+    } catch {
+      return;
+    }
+  }
+
   private applyConversation(conversation: ConversationDto) {
     this.conversations = this.conversations.map((item) =>
       item.id === conversation.id ? conversation : item,
     );
-    if (this.active?.id === conversation.id) this.active = { ...this.active, ...conversation };
+    if (this.active?.id === conversation.id) {
+      const active = { ...this.active };
+      delete active.projectId;
+      this.active = { ...active, ...conversation };
+    }
   }
 
   get canPickFolder() {
@@ -2195,7 +2319,7 @@ export default class ChatStore {
     const follow = this.followPending;
     this.followPending = false;
     const id = this.active?.id;
-    if (id !== undefined && this.notes.conversationId === id) void this.notes.refresh();
+    if (id !== undefined && this.notes.owners?.conversationId === id) void this.notes.refresh();
     this.refreshing = this.refreshCompleted();
     if (follow && id !== undefined) void this.followLive(id);
   }

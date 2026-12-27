@@ -9,7 +9,7 @@ reviewable change set with a diff the user approves.
 | File        | Contents                                                                                   |
 | ----------- | ------------------------------------------------------------------------------------------ |
 | `nodes.rs`  | The four kernel tools, grant checks, approvals, quota, output shaping                      |
-| `roots.rs`  | `VirtualRoots` and `PathRoot`: `chat:` (conversation folder), `skill:<key>/…`, real paths  |
+| `roots.rs`  | `VirtualRoots` and `PathRoot`: `chat:`, `project:`, `skill:<key>/…` and real paths         |
 | `walk.rs`   | Directory walk with `.gitignore` support, depth/entry limits and cancellation              |
 | `text.rs`   | `decode` (UTF-8 with BOM/CRLF detection, binary refusal), `encode`, SHA-256 `content_hash` |
 | `plan.rs`   | `plan(changes)`: turns writes, edits, moves and deletes into before/after bytes and diffs  |
@@ -20,7 +20,8 @@ reviewable change set with a diff the user approves.
 ## Paths
 
 `PathRoot` parses every path argument: `chat:` maps to the conversation's working folder
-(`../chat_files/README.md`), `skill:<key>/<rest>` to a skill's folder (read-only), anything
+(`../chat_files/README.md`), `project:` to the folder of the dialog's own project
+(`../projects.rs`), `skill:<key>/<rest>` to a skill's folder (read-only), anything
 else is a real path (absolute, or relative to the conversation's working folder) that must be
 inside a granted folder. Outside a grant the tool asks for folder access instead of failing.
 
@@ -29,7 +30,7 @@ inside a granted folder. Outside a grant the tool asks for folder access instead
 `fs.read` records `(run, path) → SHA-256 of the bytes read` in the `ReadLedger` (the last 64
 runs, `LEDGER_RUNS`; paths compared case-insensitively). For existing files outside the
 conversation's own folder, `fs.apply` refuses to edit or replace a file the run has not read
-(`NOT_READ`), or whose current bytes no longer match what was read (`STALE`). The model therefore always edits the version it has seen, never a file the
+(`NOT_READ`; this includes notes in `project:notes/`, which dialogs share), or whose current bytes no longer match what was read (`STALE`). The model therefore always edits the version it has seen, never a file the
 user changed in the meantime.
 
 ## Pipeline: `fs.apply`
@@ -44,7 +45,8 @@ user changed in the meantime.
      Binary or non-UTF-8 files cannot be changed (`BINARY_REFUSED`). Text keeps its original
      format: content is edited with LF and re-encoded with the file's BOM and CRLF choice. The
      result is a list of `PlannedFile { path, before, after }` plus a `FileDiffDto` per file.
-2. **Check** dialog notes (`../notes/README.md`: every planned file under `chat:notes/` is
+2. **Check** notes (`../notes/README.md`: every planned file under `chat:notes/` or
+   `project:notes/` is
    validated and gets its host-managed identity and dates; one invalid note fails the batch),
    then the chat-folder quota for chat paths and the read ledger for existing files.
 3. **Approve.** Steps 1 and 2 run in `prepare`; `access` declares `Effect::Files` with the
@@ -52,7 +54,8 @@ user changed in the meantime.
    through the execution policy or asks the user, folders and diff in one modal. `execute`
    commits only the admitted plan. A batch that only touches the conversation's own folder
    needs neither a folder grant nor diff confirmation; a batch that changes nothing asks
-   nothing. `skill:` paths are refused (`SKILL_READ_ONLY`).
+   nothing. `skill:` paths are refused (`SKILL_READ_ONLY`), and so are `project:` paths outside
+   `project:notes/` (`PROJECT_READ_ONLY`).
 4. **Commit** (`commit.rs`), on a blocking thread:
    - `unchanged_since_plan` re-reads every file and aborts if anything changed while the user
      was looking at the diff;
@@ -67,8 +70,8 @@ user changed in the meantime.
 
 ## Note reads
 
-`fs.read` of a valid note under a chat base adds a `NoteSourceDto` (id, title,
-`chat:notes/<name>`, SHA-256 of the bytes read) to `FsReadOutput.notes`; the chat tool loop
+`fs.read` of a valid note under a chat or project base adds a `NoteSourceDto` (id, title,
+`chat:notes/<name>` or `project:notes/<name>`, SHA-256 of the bytes read) to `FsReadOutput.notes`; the chat tool loop
 turns these into the answer's `note` sources. `fs.apply` reports each written note's canonical
 path and id in `FsApplyOutput.notes` and in its summary text.
 

@@ -29,6 +29,7 @@ static DELEGATION: LazyLock<String> = LazyLock::new(|| {
 pub struct PromptParts {
     pub tool_guidance: String,
     pub profile: String,
+    pub project: String,
     pub memory: String,
     pub knowledge: String,
     pub mcp_guidance: String,
@@ -41,10 +42,11 @@ pub struct PromptParts {
 }
 
 impl PromptParts {
-    pub fn sections(&self) -> [(ChatPromptSection, &str); 16] {
+    pub fn sections(&self) -> [(ChatPromptSection, &str); 17] {
         use ChatPromptSection::*;
         [
             (Profile, &self.profile),
+            (Project, &self.project),
             (Workspace, &self.workspace),
             (ToolSpecs, &self.tool_guidance),
             (Ask, ASK_RULES),
@@ -249,6 +251,7 @@ mod tests {
     fn sections_join_in_a_fixed_order_and_skip_blank_parts() {
         let parts = PromptParts {
             profile: "Profile".to_owned(),
+            project: "Project".to_owned(),
             tool_guidance: "Tools".to_owned(),
             memory: "  ".to_owned(),
             goal: "Goal".to_owned(),
@@ -259,6 +262,7 @@ mod tests {
             parts.compose(),
             [
                 "Profile",
+                "Project",
                 "Folder",
                 "Tools",
                 ASK_RULES,

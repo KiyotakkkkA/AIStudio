@@ -5,6 +5,7 @@
       "id": "0199aa11-7777-7111-8111-111111111111",
       "scope": "conversation",
       "conversation": null,
+      "project": null,
       "content": "Проект называется ZVS",
       "source": "user",
       "createdAt": 1,
@@ -20,6 +21,7 @@
         "id": "0199aa11-2222-7111-8111-111111111111",
         "title": "Планы"
       },
+      "project": null,
       "content": "Пишет на Rust и TypeScript",
       "source": "model",
       "createdAt": 1,
@@ -32,6 +34,7 @@
       "id": "0199aa11-7777-7111-8111-111111111111",
       "scope": "account",
       "conversation": null,
+      "project": null,
       "content": "   ",
       "source": "model",
       "createdAt": 1,
@@ -44,6 +47,7 @@
       "id": "0199aa11-7777-7111-8111-111111111111",
       "scope": "account",
       "conversation": null,
+      "project": null,
       "content": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя",
       "source": "model",
       "createdAt": 1,
@@ -56,8 +60,38 @@
       "id": "0199aa11-7777-7111-8111-111111111111",
       "scope": "account",
       "conversation": null,
+      "project": null,
       "content": "Пишет на Rust и TypeScript",
       "source": "system",
+      "createdAt": 1,
+      "updatedAt": 2
+    }
+  },
+  {
+    "name": "project without its name",
+    "value": {
+      "id": "0199aa11-7777-7111-8111-111111111111",
+      "scope": "project",
+      "conversation": null,
+      "project": null,
+      "content": "Пишет на Rust и TypeScript",
+      "source": "model",
+      "createdAt": 1,
+      "updatedAt": 2
+    }
+  },
+  {
+    "name": "account with a project",
+    "value": {
+      "id": "0199aa11-7777-7111-8111-111111111111",
+      "scope": "account",
+      "conversation": null,
+      "project": {
+        "id": "0199aa11-9999-7111-8111-111111111111",
+        "name": "Сайт"
+      },
+      "content": "Пишет на Rust и TypeScript",
+      "source": "model",
       "createdAt": 1,
       "updatedAt": 2
     }

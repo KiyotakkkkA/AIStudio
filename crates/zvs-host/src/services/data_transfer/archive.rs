@@ -14,7 +14,10 @@ use crate::data::repositories::data_transfer::{Record, TABLES, invalid_package, 
 pub const MAX_JSON: u64 = 64 * 1024 * 1024;
 pub const MAX_FILES: usize = 100_000;
 pub const MAX_BYTES: u64 = zvs_contract::data_transfer::TRANSFER_MAX_BYTES;
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
+const DIALOG_HISTORY_VERSION: u32 = 2;
+
+pub const PROJECT_MEMBERS: [&str; 2] = ["work/files", "work/notes"];
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -193,6 +196,32 @@ pub fn snapshot(source: &Path, blobs: &Path) -> Result<(String, u64), zvs_contra
 }
 
 impl Package {
+    fn upgrade(&mut self) -> Result<(), zvs_contract::AppError> {
+        if self.version >= VERSION {
+            return Ok(());
+        }
+        if self.categories.contains(&TransferCategory::Projects) {
+            return Err(invalid_package());
+        }
+        for record in &mut self.records {
+            let added: &[&str] = match record.kind.as_str() {
+                "conversation" => &["working_folder", "project_id"],
+                "memory" => &["project_id"],
+                _ => &[],
+            };
+            for field in added {
+                if record
+                    .fields
+                    .insert((*field).to_owned(), serde_json::Value::Null)
+                    .is_some()
+                {
+                    return Err(invalid_package());
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn validate(&self) -> Result<(), zvs_contract::AppError> {
         use zvs_contract::Validate;
         if self.format != "zvs-dbox"
@@ -206,7 +235,9 @@ impl Package {
             categories: self.categories.clone(),
         }
         .validate()?;
-        if self.version < VERSION && self.categories.contains(&TransferCategory::Conversations) {
+        if self.version < DIALOG_HISTORY_VERSION
+            && self.categories.contains(&TransferCategory::Conversations)
+        {
             return Err(invalid_package());
         }
         let mut ids = HashSet::new();
@@ -256,7 +287,7 @@ impl Package {
                     .map(|id| (record.kind.as_str(), id))
             })
             .collect();
-        if self.version == VERSION {
+        if self.version >= DIALOG_HISTORY_VERSION {
             let mut referenced_runs = HashSet::new();
             for record in &self.records {
                 match record.kind.as_str() {
@@ -286,6 +317,7 @@ impl Package {
         let mut bytes = 0_u64;
         for file in &self.files {
             let kind = match file.category {
+                TransferCategory::Projects => "project",
                 TransferCategory::Conversations => "conversation",
                 TransferCategory::Skills => "skill",
                 TransferCategory::Stores => "vector_store",
@@ -297,6 +329,10 @@ impl Package {
                         file.path.split_once('/'),
                         Some(("attachments" | "work" | "outputs" | "notes", _))
                     ))
+                || (file.category == TransferCategory::Projects
+                    && !PROJECT_MEMBERS
+                        .iter()
+                        .any(|folder| file.path.starts_with(&format!("{folder}/"))))
                 || !valid_hash(&file.hash)
                 || !ids.contains(file.owner.as_str())
                 || !owners.contains(&(kind, file.owner.as_str()))
@@ -314,6 +350,45 @@ impl Package {
             }
         }
         self.preview().validate()
+    }
+
+    fn requires(&self, category: TransferCategory) -> Vec<TransferCategory> {
+        let any = |matches: &dyn Fn(&Record) -> bool| self.records.iter().any(matches);
+        let owned = |kind: &str, field: &str| {
+            any(&|record| {
+                record.kind == kind
+                    && record
+                        .fields
+                        .get(field)
+                        .is_some_and(|value| !value.is_null())
+            })
+        };
+        let mut required = Vec::new();
+        match category {
+            TransferCategory::Conversations | TransferCategory::Stores => {
+                let used = any(&|record| {
+                    table(&record.kind).is_some_and(|spec| spec.category == category)
+                });
+                if used && any(&|record| record.kind == "provider") {
+                    required.push(TransferCategory::Connections);
+                }
+                if category == TransferCategory::Conversations
+                    && owned("conversation", "project_id")
+                {
+                    required.push(TransferCategory::Projects);
+                }
+            }
+            TransferCategory::Memory => {
+                if owned("memory", "project_id") {
+                    required.push(TransferCategory::Projects);
+                }
+                if owned("memory", "conversation_id") {
+                    required.push(TransferCategory::Conversations);
+                }
+            }
+            _ => {}
+        }
+        required
     }
 
     pub fn preview(&self) -> TransferPreviewDto {
@@ -344,26 +419,7 @@ impl Package {
                         .take(20)
                         .map(preview_name)
                         .collect(),
-                    requires: match category {
-                        TransferCategory::Conversations | TransferCategory::Stores
-                            if !records.is_empty()
-                                && self.records.iter().any(|record| record.kind == "provider") =>
-                        {
-                            vec![TransferCategory::Connections]
-                        }
-                        TransferCategory::Memory
-                            if records.iter().any(|record| {
-                                record
-                                    .fields
-                                    .get("scope")
-                                    .and_then(serde_json::Value::as_str)
-                                    == Some("conversation")
-                            }) =>
-                        {
-                            vec![TransferCategory::Conversations]
-                        }
-                        _ => Vec::new(),
-                    },
+                    requires: self.requires(*category),
                     count: records
                         .iter()
                         .filter(|record| table(&record.kind).is_some_and(|spec| spec.primary))
@@ -432,6 +488,23 @@ pub fn write(
     destination: &Path,
 ) -> Result<(), zvs_contract::AppError> {
     package.validate()?;
+    write_package(package, blobs, destination)
+}
+
+#[cfg(test)]
+pub fn write_unchecked(
+    package: &Package,
+    blobs: &Path,
+    destination: &Path,
+) -> Result<(), zvs_contract::AppError> {
+    write_package(package, blobs, destination)
+}
+
+fn write_package(
+    package: &Package,
+    blobs: &Path,
+    destination: &Path,
+) -> Result<(), zvs_contract::AppError> {
     let data = serde_json::to_vec(package).map_err(io_error)?;
     if data.len() as u64 > MAX_JSON {
         return Err(invalid_package());
@@ -511,10 +584,11 @@ pub fn read(source: &Path, blobs: &Path) -> Result<(Package, String), zvs_contra
     {
         return Err(invalid_package());
     }
-    let package: Package = serde_json::from_slice(&bytes).map_err(|_| invalid_package())?;
+    let mut package: Package = serde_json::from_slice(&bytes).map_err(|_| invalid_package())?;
     if package.version != manifest.version {
         return Err(invalid_package());
     }
+    package.upgrade()?;
     package.validate()?;
     let mut expected = BTreeMap::new();
     for member in &package.files {

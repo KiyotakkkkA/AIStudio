@@ -58,7 +58,7 @@ Tone is neutral and formal. No `мы` about what the app is doing (`Провер
 `Проверяем…`), no anthropomorphised model (`Обработка запроса`, not `Думает`), no
 reassurance, no implementation trivia, no notes about what is still unbuilt, no exclamation
 marks or emoji. Counts go through `plural()`; numbers through `toLocaleString("ru-RU")`.
-Terminology is fixed — «диалог», «хранилище», «фрагмент», «инструмент», «коннектор».
+Terminology is fixed — «диалог», «проект», «хранилище», «фрагмент», «инструмент», «коннектор».
 
 Assert against the exported string constant, never against a substring of Russian prose: a
 test that greps for `"active turn"` breaks the moment the message is translated.

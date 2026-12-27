@@ -29,7 +29,7 @@ pub struct OutputEntry {
     pub run_id: String,
 }
 
-fn unique_name(name: &str, taken: &mut HashSet<String>) -> String {
+pub(crate) fn unique_name(name: &str, taken: &mut HashSet<String>) -> String {
     let path = Path::new(name);
     let stem = path.file_stem().map_or_else(
         || name.to_owned(),

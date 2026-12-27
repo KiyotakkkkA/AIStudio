@@ -7,13 +7,23 @@ import ConversationList from "./ConversationList";
 import ChatThread from "./ChatThread";
 import ExplorerFileView from "./explorer/ExplorerFileView";
 import NoteView from "./notes/NoteView";
+import ProjectSettingsModal from "../projects/ProjectSettingsModal";
 import ViewerDock from "../../viewer/ViewerDock";
 import { THREAD_MIN_WIDTH } from "../../viewer/viewerModel";
 import { JUDGE_ROW } from "../execPolicy/execPolicyCopy";
 import { VOICE_DEVICE_ROW } from "../voice/voiceCopy";
 
 export default observer(function ChatWorkspace() {
-  const { chat, viewer, execPolicy, ui, voice } = useStore();
+  const { chat, projects, viewer, execPolicy, ui, voice } = useStore();
+  useEffect(() => {
+    void projects.load();
+    const refresh = (): void => {
+      void projects.load();
+      void chat.refreshFolders();
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [chat, projects]);
   useEffect(() => {
     void chat.mount();
     return chat.unmount;
@@ -37,7 +47,9 @@ export default observer(function ChatWorkspace() {
       data-list-open={chat.listOpen ? "true" : "false"}
     >
       <AnimatePresence initial={false}>
-        {chat.listOpen ? <ConversationList key="conversation-list" store={chat} /> : null}
+        {chat.listOpen ? (
+          <ConversationList key="conversation-list" store={chat} projects={projects} />
+        ) : null}
       </AnimatePresence>
       <PanelWorkspace>
         <div
@@ -64,6 +76,7 @@ export default observer(function ChatWorkspace() {
           <NoteView notes={chat.notes} />
         ) : null}
       </PanelWorkspace>
+      <ProjectSettingsModal />
     </div>
   );
 });

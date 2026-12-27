@@ -144,15 +144,15 @@ function StatusMark({ status }: { readonly status: ChatToolCallDto["status"] }) 
   const icon = STATUS_ICON[status];
   const waiting = status === "awaiting-approval" || status === "awaiting-answer";
   return (
-    <span aria-hidden="true" className="relative flex size-3.5 items-center justify-center">
-      <AnimatePresence initial={false} mode="popLayout">
+    <span aria-hidden="true" className="relative block size-3.5">
+      <AnimatePresence initial={false}>
         <motion.span
           key={icon === undefined ? `dot-${tone}` : status}
           initial={{ scale: 0.3, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.3, opacity: 0 }}
           transition={transition}
-          className={`flex items-center justify-center ${STATUS_TONE_TEXT[tone]}`}
+          className={`absolute inset-0 flex items-center justify-center ${STATUS_TONE_TEXT[tone]}`}
         >
           {icon === undefined ? (
             <span

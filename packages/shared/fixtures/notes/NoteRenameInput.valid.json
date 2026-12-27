@@ -6,5 +6,13 @@
       "name": "a.md",
       "to": "b.md"
     }
+  },
+  {
+    "name": "in a project",
+    "value": {
+      "projectId": "0199aa11-9999-7111-8111-111111111111",
+      "name": "a.md",
+      "to": "b.md"
+    }
   }
 ]

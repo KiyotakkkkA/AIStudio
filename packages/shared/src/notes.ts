@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { ConversationId, NoteId } from "./primitives/branded.js";
+import { ConversationId, NoteId, ProjectId } from "./primitives/branded.js";
 
 export const NOTES_FOLDER = "notes";
 export const NOTES_ROOT = "chat:notes/";
+export const PROJECT_NOTES_ROOT = "project:notes/";
 export const NOTE_EXTENSION = ".md";
 export const NOTE_SCHEMA_VERSION = 1;
 export const NOTE_NAME_MAX = 120;
@@ -30,14 +31,18 @@ export function isNoteName(name: string): boolean {
   );
 }
 
-export function notePath(name: string): string {
-  return `${NOTES_ROOT}${name}`;
+export function isProjectNotePath(path: string): boolean {
+  return path.startsWith(PROJECT_NOTES_ROOT);
 }
 
 const NoteName = z.string().refine(isNoteName);
 const NotePath = z
   .string()
-  .refine((path) => path.startsWith(NOTES_ROOT) && isNoteName(path.slice(NOTES_ROOT.length)));
+  .refine((path) =>
+    [NOTES_ROOT, PROJECT_NOTES_ROOT].some(
+      (root) => path.startsWith(root) && isNoteName(path.slice(root.length)),
+    ),
+  );
 const NoteHash = z.string().regex(/^[0-9a-f]{64}$/);
 const NoteTime = z.string().min(1).max(NOTE_TIME_MAX);
 const NoteError = z.string().min(1).max(NOTE_ERROR_MAX);
@@ -102,31 +107,57 @@ export const NoteDto = z
   );
 export type NoteDto = z.infer<typeof NoteDto>;
 
-export const NoteRef = z.object({ conversationId: ConversationId, name: NoteName });
+const NoteOwner = {
+  conversationId: ConversationId.optional(),
+  projectId: ProjectId.optional(),
+};
+
+const owned = (input: {
+  conversationId?: ConversationId | undefined;
+  projectId?: ProjectId | undefined;
+}) => (input.conversationId === undefined) !== (input.projectId === undefined);
+
+export const NoteOwnerInput = z.object(NoteOwner).refine(owned, { path: ["conversationId"] });
+export type NoteOwnerInput = z.infer<typeof NoteOwnerInput>;
+
+export const NoteShelfDto = z
+  .object({ ...NoteOwner, notes: z.array(NoteSummaryDto).min(1) })
+  .refine(owned, { path: ["conversationId"] })
+  .refine(
+    (shelf) =>
+      shelf.notes.every((note) => isProjectNotePath(note.path) === (shelf.projectId !== undefined)),
+    { path: ["notes"] },
+  );
+export type NoteShelfDto = z.infer<typeof NoteShelfDto>;
+
+export const NoteRef = z
+  .object({ ...NoteOwner, name: NoteName })
+  .refine(owned, { path: ["conversationId"] });
 export type NoteRef = z.infer<typeof NoteRef>;
 
 export const NoteReadInput = z
   .object({
-    conversationId: ConversationId,
+    ...NoteOwner,
     name: NoteName.optional(),
     id: NoteId.optional(),
   })
+  .refine(owned, { path: ["conversationId"] })
   .refine((input) => (input.name === undefined) !== (input.id === undefined), {
     path: ["name"],
   });
 export type NoteReadInput = z.infer<typeof NoteReadInput>;
 
-export const NoteSaveInput = z.object({
-  conversationId: ConversationId,
-  name: NoteName,
-  content: z.string().max(NOTE_FILE_MAX_BYTES),
-  expectedHash: NoteHash,
-});
+export const NoteSaveInput = z
+  .object({
+    ...NoteOwner,
+    name: NoteName,
+    content: z.string().max(NOTE_FILE_MAX_BYTES),
+    expectedHash: NoteHash,
+  })
+  .refine(owned, { path: ["conversationId"] });
 export type NoteSaveInput = z.infer<typeof NoteSaveInput>;
 
-export const NoteRenameInput = z.object({
-  conversationId: ConversationId,
-  name: NoteName,
-  to: NoteName,
-});
+export const NoteRenameInput = z
+  .object({ ...NoteOwner, name: NoteName, to: NoteName })
+  .refine(owned, { path: ["conversationId"] });
 export type NoteRenameInput = z.infer<typeof NoteRenameInput>;

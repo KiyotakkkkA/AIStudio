@@ -1,24 +1,30 @@
 import { observer } from "mobx-react-lite";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Dropdown } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   mdiAccountOutline,
   mdiBrain,
+  mdiBriefcaseOutline,
   mdiCreationOutline,
   mdiDeleteOutline,
+  mdiFolderMoveOutline,
   mdiForumOutline,
   mdiMessageOutline,
   mdiPencilOutline,
 } from "@mdi/js";
-import { MEMORY_CONTENT_MAX, type ConversationId, type MemoryDto } from "@zvs/shared";
+import { MEMORY_CONTENT_MAX, type MemoryDto, type ProjectId } from "@zvs/shared";
 import Button from "../../ui/atoms/buttons/Button";
 import IconButton from "../../ui/atoms/buttons/IconButton";
 import Chip from "../../ui/atoms/Chip";
 import Icon from "../../ui/atoms/Icon";
+import IconDropdownButton from "../../ui/atoms/buttons/IconDropdownButton";
 import SegmentedControl from "../../ui/atoms/SegmentedControl";
 import SelectInput from "../../ui/atoms/SelectInput";
+import { ActionMenu, ActionMenuItem, MENU_WIDTH } from "../../ui/molecules/ActionMenu";
 import ConfirmModal from "../../ui/molecules/ConfirmModal";
-import EmptyState from "../../ui/molecules/EmptyState";
+import EmptyPane from "../../ui/molecules/EmptyPane";
 import TextComposer from "../../ui/molecules/TextComposer";
+import { ACCOUNT_OWNER, type MemoryOwner } from "./MemoryStore";
 import { useStore } from "../../stores/useStore";
 import {
   ACCOUNT_EMPTY,
@@ -32,6 +38,7 @@ import {
   CLEAR_ACCOUNT_TITLE,
   CLEAR_CONSEQUENCE,
   CLEAR_DIALOG_TITLE,
+  CLEAR_PROJECT_TITLE,
   DIALOG_EMPTY,
   DIALOG_EMPTY_TITLE,
   DIALOG_HINT,
@@ -40,7 +47,18 @@ import {
   DIALOG_TAB,
   EDIT,
   LOADING,
+  MOVE,
+  MOVE_TO_ACCOUNT,
   NO_DIALOGS,
+  NO_PROJECTS,
+  PROJECT_EMPTY,
+  PROJECT_EMPTY_TITLE,
+  PROJECT_FACTS_HINT,
+  PROJECT_FACTS_TITLE,
+  PROJECT_HINT,
+  PROJECT_PICKER,
+  PROJECT_PLACEHOLDER,
+  PROJECT_TAB,
   REMOVE,
   REMOVE_TITLE,
   SAVE,
@@ -54,13 +72,28 @@ import Alert from "../../ui/molecules/Alert";
 import ListRowSkeleton from "../../ui/molecules/ListRowSkeleton";
 import { LoadingStatus } from "../../ui/molecules/LoadingSkeleton";
 
-type Scope = "account" | "dialog";
+type Scope = "account" | "project" | "dialog";
+
+const HINTS: Readonly<Record<Scope, string>> = {
+  account: ACCOUNT_HINT,
+  project: PROJECT_HINT,
+  dialog: DIALOG_HINT,
+};
 
 const MemoryRow = observer(function MemoryRow({ memory }: { readonly memory: MemoryDto }) {
   const { memory: store } = useStore();
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const byModel = memory.source === "model";
+  const targets: readonly { label: string; owner: MemoryOwner }[] = [
+    ...(memory.scope === "account" ? [] : [{ label: MOVE_TO_ACCOUNT, owner: ACCOUNT_OWNER }]),
+    ...store.projects
+      .filter((project) => project.id !== memory.project?.id)
+      .map((project) => ({
+        label: project.name,
+        owner: { scope: "project" as const, projectId: project.id },
+      })),
+  ];
   if (editing !== null)
     return (
       <li className="p-3">
@@ -109,6 +142,22 @@ const MemoryRow = observer(function MemoryRow({ memory }: { readonly memory: Mem
           disabled={store.saving}
           onClick={() => setEditing(memory.content)}
         />
+        {targets.length === 0 ? null : (
+          <Dropdown menuWidth={MENU_WIDTH} menuPlacement="bottom-right">
+            <IconDropdownButton label={MOVE} path={mdiFolderMoveOutline} disabled={store.saving} />
+            <ActionMenu label={MOVE}>
+              {targets.map((target) => (
+                <ActionMenuItem
+                  key={target.owner.scope === "project" ? target.owner.projectId : "account"}
+                  icon={target.owner.scope === "account" ? mdiAccountOutline : mdiBriefcaseOutline}
+                  onClick={() => void store.move(memory.id, target.owner)}
+                >
+                  {target.label}
+                </ActionMenuItem>
+              ))}
+            </ActionMenu>
+          </Dropdown>
+        )}
         <IconButton
           path={mdiDeleteOutline}
           label={REMOVE}
@@ -144,10 +193,10 @@ function MemoryList({ memories }: { readonly memories: readonly MemoryDto[] }) {
 
 const ClearButton = observer(function ClearButton({
   title,
-  conversationId,
+  owner,
 }: {
   readonly title: string;
-  readonly conversationId?: ConversationId;
+  readonly owner: MemoryOwner;
 }) {
   const { memory } = useStore();
   return (
@@ -156,78 +205,153 @@ const ClearButton = observer(function ClearButton({
       disabled={memory.saving}
       needConfirm
       modalSetup={{ title, content: CLEAR_CONSEQUENCE, confirmLabel: CLEAR }}
-      onClick={() => void memory.clear(conversationId)}
+      onClick={() => void memory.clear(owner)}
     >
       {CLEAR}
     </Button>
   );
 });
 
-const Composer = observer(function Composer({ scope }: { readonly scope: Scope }) {
+const Composer = observer(function Composer({
+  placeholder,
+  owner,
+  leading,
+}: {
+  readonly placeholder: string;
+  readonly owner: MemoryOwner | null;
+  readonly leading?: ReactNode;
+}) {
   const { memory } = useStore();
   const [content, setContent] = useState("");
-  const [target, setTarget] = useState("");
-  const dialog = scope === "dialog";
-  const conversations = memory.conversations;
-  const chosen = conversations.find((conversation) => conversation.id === target)?.id;
-  if (dialog && conversations.length === 0)
-    return (
-      <p className="m-0 rounded-card bg-main-850 px-4 py-3 text-[12px] text-main-500">
-        {NO_DIALOGS}
-      </p>
-    );
-  const ready = content.trim().length > 0 && (!dialog || chosen !== undefined);
   return (
     <TextComposer
-      label={dialog ? DIALOG_PLACEHOLDER : ACCOUNT_PLACEHOLDER}
-      placeholder={dialog ? DIALOG_PLACEHOLDER : ACCOUNT_PLACEHOLDER}
+      label={placeholder}
+      placeholder={placeholder}
       value={content}
       max={MEMORY_CONTENT_MAX}
       submitLabel={ADD}
-      canSubmit={ready}
+      canSubmit={content.trim().length > 0 && owner !== null}
       disabled={memory.saving}
       onChange={setContent}
       onSubmit={() => {
-        void memory.add(content, dialog ? chosen : undefined).then((saved) => {
+        if (owner === null) return;
+        void memory.add(content, owner).then((saved) => {
           if (saved) setContent("");
         });
       }}
-      leading={
-        dialog ? (
-          <div className="w-60 min-w-0">
-            <SelectInput
-              label={DIALOG_PICKER}
-              placeholder={DIALOG_PICKER}
-              value={target}
-              options={conversations.map((conversation) => ({
-                value: conversation.id,
-                label: conversation.title,
-              }))}
-              onChange={setTarget}
-            />
-          </div>
-        ) : null
-      }
+      leading={leading}
     />
   );
 });
 
-const AccountFacts = observer(function AccountFacts() {
-  const { memory } = useStore();
-  if (memory.account.length === 0)
+interface OwnerOption {
+  readonly value: string;
+  readonly label: string;
+  readonly owner: MemoryOwner;
+}
+
+function OwnedComposer({
+  options,
+  picker,
+  placeholder,
+  empty,
+}: {
+  readonly options: readonly OwnerOption[];
+  readonly picker: string;
+  readonly placeholder: string;
+  readonly empty: string;
+}) {
+  const [target, setTarget] = useState("");
+  if (options.length === 0)
     return (
-      <div className="flex justify-center">
-        <EmptyState
-          icon={mdiBrain}
-          title={ACCOUNT_EMPTY_TITLE}
-          description={ACCOUNT_EMPTY}
-          compact
-        />
-      </div>
+      <p className="m-0 rounded-card bg-main-850 px-4 py-3 text-[12px] text-main-500">{empty}</p>
     );
   return (
+    <Composer
+      placeholder={placeholder}
+      owner={options.find((option) => option.value === target)?.owner ?? null}
+      leading={
+        <div className="w-60 min-w-0">
+          <SelectInput
+            label={picker}
+            placeholder={picker}
+            value={target}
+            options={options.map(({ value, label }) => ({ value, label }))}
+            onChange={setTarget}
+          />
+        </div>
+      }
+    />
+  );
+}
+
+function FactCard({ memories }: { readonly memories: readonly MemoryDto[] }) {
+  return (
     <div className="overflow-hidden rounded-card border border-line">
-      <MemoryList memories={memory.account} />
+      <MemoryList memories={memories} />
+    </div>
+  );
+}
+
+function FactGroup({
+  icon,
+  title,
+  clearTitle,
+  owner,
+  memories,
+}: {
+  readonly icon: string;
+  readonly title: string;
+  readonly clearTitle: string;
+  readonly owner: MemoryOwner;
+  readonly memories: readonly MemoryDto[];
+}) {
+  return (
+    <section className="overflow-hidden rounded-card border border-line">
+      <header className="flex items-center gap-2.5 border-b border-line bg-main-850 py-1.5 pr-1.5 pl-4">
+        <Icon path={icon} size={15} className="flex-none text-main-400" />
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-main-100">
+          {title}
+        </span>
+        <Chip>{factsLabel(memories.length)}</Chip>
+        <ClearButton title={clearTitle} owner={owner} />
+      </header>
+      <MemoryList memories={memories} />
+    </section>
+  );
+}
+
+const AccountFacts = observer(function AccountFacts() {
+  const { memory } = useStore();
+  return memory.account.length === 0 ? (
+    <EmptyPane icon={mdiBrain} title={ACCOUNT_EMPTY_TITLE} description={ACCOUNT_EMPTY} />
+  ) : (
+    <FactCard memories={memory.account} />
+  );
+});
+
+const GroupedProjectFacts = observer(function GroupedProjectFacts() {
+  const { memory } = useStore();
+  if (memory.projectGroups.length === 0)
+    return (
+      <EmptyPane
+        icon={mdiBriefcaseOutline}
+        title={PROJECT_EMPTY_TITLE}
+        description={PROJECT_EMPTY}
+      />
+    );
+  return (
+    <div className="flex flex-col gap-3">
+      {memory.projectGroups.map((group) => (
+        <FactGroup
+          key={group.project.id}
+          icon={mdiBriefcaseOutline}
+          title={group.project.name}
+          clearTitle={CLEAR_PROJECT_TITLE}
+          owner={{ scope: "project", projectId: group.project.id }}
+          memories={group.memories}
+        />
+      ))}
     </div>
   );
 });
@@ -236,33 +360,41 @@ const DialogFacts = observer(function DialogFacts() {
   const { memory } = useStore();
   if (memory.dialogs.length === 0)
     return (
-      <div className="flex justify-center">
-        <EmptyState
-          icon={mdiForumOutline}
-          title={DIALOG_EMPTY_TITLE}
-          description={DIALOG_EMPTY}
-          compact
-        />
-      </div>
+      <EmptyPane icon={mdiForumOutline} title={DIALOG_EMPTY_TITLE} description={DIALOG_EMPTY} />
     );
   return (
     <div className="flex flex-col gap-3">
       {memory.dialogs.map((group) => (
-        <section
+        <FactGroup
           key={group.conversation.id}
-          className="overflow-hidden rounded-card border border-line"
-        >
-          <header className="flex items-center gap-2.5 border-b border-line bg-main-850 py-1.5 pr-1.5 pl-4">
-            <Icon path={mdiForumOutline} size={15} className="flex-none text-main-400" />
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-main-100">
-              {group.conversation.title}
-            </span>
-            <Chip>{factsLabel(group.memories.length)}</Chip>
-            <ClearButton title={CLEAR_DIALOG_TITLE} conversationId={group.conversation.id} />
-          </header>
-          <MemoryList memories={group.memories} />
-        </section>
+          icon={mdiForumOutline}
+          title={group.conversation.title}
+          clearTitle={CLEAR_DIALOG_TITLE}
+          owner={{ scope: "conversation", conversationId: group.conversation.id }}
+          memories={group.memories}
+        />
       ))}
+    </div>
+  );
+});
+
+export const ProjectFacts = observer(function ProjectFacts({
+  projectId,
+}: {
+  readonly projectId: ProjectId;
+}) {
+  const { memory } = useStore();
+  const memories = memory.projectFacts(projectId);
+  const owner: MemoryOwner = { scope: "project", projectId };
+  return (
+    <div className="flex flex-col gap-3">
+      {memory.error === null ? null : <Alert>{memory.error}</Alert>}
+      <Composer placeholder={PROJECT_PLACEHOLDER} owner={owner} />
+      {memories.length === 0 ? (
+        <EmptyPane icon={mdiBrain} title={PROJECT_FACTS_TITLE} description={PROJECT_FACTS_HINT} />
+      ) : (
+        <FactCard memories={memories} />
+      )}
     </div>
   );
 });
@@ -282,11 +414,17 @@ function MemoryFacts() {
       </LoadingStatus>
     );
   const dialogCount = memory.dialogs.reduce((sum, group) => sum + group.memories.length, 0);
+  const projectCount = memory.projectGroups.reduce((sum, group) => sum + group.memories.length, 0);
   const options = [
     {
       value: "account" as const,
       icon: mdiAccountOutline,
       label: `${ACCOUNT_TAB} · ${memory.account.length.toLocaleString("ru-RU")}`,
+    },
+    {
+      value: "project" as const,
+      icon: mdiBriefcaseOutline,
+      label: `${PROJECT_TAB} · ${projectCount.toLocaleString("ru-RU")}`,
     },
     {
       value: "dialog" as const,
@@ -305,15 +443,47 @@ function MemoryFacts() {
         />
         <span className="flex-1" />
         {scope === "account" && memory.account.length > 0 ? (
-          <ClearButton title={CLEAR_ACCOUNT_TITLE} />
+          <ClearButton title={CLEAR_ACCOUNT_TITLE} owner={ACCOUNT_OWNER} />
         ) : null}
       </div>
       {memory.error === null ? null : <Alert>{memory.error}</Alert>}
-      <p className="m-0 text-[12px] text-main-500">
-        {scope === "account" ? ACCOUNT_HINT : DIALOG_HINT}
-      </p>
-      <Composer key={scope} scope={scope} />
-      {scope === "account" ? <AccountFacts /> : <DialogFacts />}
+      <p className="m-0 text-[12px] text-main-500">{HINTS[scope]}</p>
+      {scope === "account" ? (
+        <>
+          <Composer placeholder={ACCOUNT_PLACEHOLDER} owner={ACCOUNT_OWNER} />
+          <AccountFacts />
+        </>
+      ) : scope === "project" ? (
+        <>
+          <OwnedComposer
+            key="project"
+            picker={PROJECT_PICKER}
+            placeholder={PROJECT_PLACEHOLDER}
+            empty={NO_PROJECTS}
+            options={memory.projects.map((project) => ({
+              value: project.id,
+              label: project.name,
+              owner: { scope: "project", projectId: project.id },
+            }))}
+          />
+          <GroupedProjectFacts />
+        </>
+      ) : (
+        <>
+          <OwnedComposer
+            key="dialog"
+            picker={DIALOG_PICKER}
+            placeholder={DIALOG_PLACEHOLDER}
+            empty={NO_DIALOGS}
+            options={memory.conversations.map((conversation) => ({
+              value: conversation.id,
+              label: conversation.title,
+              owner: { scope: "conversation", conversationId: conversation.id },
+            }))}
+          />
+          <DialogFacts />
+        </>
+      )}
     </div>
   );
 }

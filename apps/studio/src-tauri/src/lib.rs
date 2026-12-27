@@ -1094,7 +1094,10 @@ fn compose(
         ))),
         ..zvs_host::sites::SiteServiceOptions::default()
     });
-    let roots = VirtualRoots::new(Some(artifacts.clone()), Some(skill_library.clone()));
+    let project_folders =
+        zvs_host::projects::ProjectFolders::new(Arc::clone(&database), paths.projects_dir.clone());
+    let roots = VirtualRoots::new(Some(artifacts.clone()), Some(skill_library.clone()))
+        .with_projects(project_folders.clone());
     register_skill_nodes(&nodes, &skill_library)?;
     register_kernel_tools(&nodes, &tools)?;
     if let Err(error) = skill_library.install_bundled() {
@@ -1180,6 +1183,7 @@ fn compose(
     let documents = DocumentService::new(DocumentServiceOptions {
         forbidden: Some(forbidden),
         artifacts: Some(artifacts.clone()),
+        projects: Some(project_folders.clone()),
         picker: Some(Arc::clone(&picker)),
         clock: clock.clone(),
         logger: logger.clone(),
@@ -1316,11 +1320,13 @@ fn compose(
         artifacts.folders().clone(),
         clock.clone(),
         zvs_host::platform::ids::system_ids(),
-    );
+    )
+    .with_projects(project_folders.folders().clone());
     let chat = ChatService::new(ChatServiceOptions {
         accounts: Some(accounts.clone()),
         dialog_settings: Some(scopes),
         notes: Some(notes.clone()),
+        projects: Some(project_folders.clone()),
         browser: Some(browser_settings.clone()),
         images: Some(zvs_host::images::ImageLoader::new(artifacts.clone())),
         tools: Some(tools.clone()),
@@ -1538,6 +1544,13 @@ fn compose(
         workers,
         skills,
         memory: chat.memory(),
+        projects: zvs_host::services::ProjectService::new(
+            Arc::clone(&database),
+            clock.clone(),
+            chat.clone(),
+            project_folders,
+            Some(Arc::clone(&picker)),
+        ),
         notes: notes.clone(),
         chat,
         explorer: explorer.clone(),

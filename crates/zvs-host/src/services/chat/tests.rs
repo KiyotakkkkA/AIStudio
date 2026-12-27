@@ -1531,6 +1531,7 @@ async fn branching_copies_the_dialog_up_to_the_message_into_a_new_conversation()
                 id: "memory-1".to_owned(),
                 scope: zvs_contract::MemoryScope::Conversation,
                 conversation_id: Some(key.clone()),
+                project_id: None,
                 content: "Prefers short answers".to_owned(),
                 source: zvs_contract::MemorySource::User,
                 created_at: 1,
@@ -1668,6 +1669,7 @@ async fn context_breaks_down_the_prompt_and_history_the_next_turn_will_carry() {
     let draft = harness
         .chat
         .context(&ChatContextInput {
+            project_id: None,
             conversation_id: None,
             provider_id: harness.provider_id,
             model_id: harness.model_id.clone(),
@@ -1703,6 +1705,7 @@ async fn context_breaks_down_the_prompt_and_history_the_next_turn_will_carry() {
     let measured = harness
         .chat
         .context(&ChatContextInput {
+            project_id: None,
             conversation_id: Some(created),
             provider_id: harness.provider_id,
             model_id: harness.model_id.clone(),
@@ -1735,6 +1738,7 @@ async fn stats_preview_the_exact_system_prompt_the_next_turn_sends() {
     });
     within(harness.turn(created, "first question")).await;
     let input = ChatContextInput {
+        project_id: None,
         conversation_id: Some(created),
         provider_id: harness.provider_id,
         model_id: harness.model_id.clone(),
@@ -1759,6 +1763,7 @@ async fn stats_preview_the_exact_system_prompt_the_next_turn_sends() {
         stats.sections.iter().map(|s| s.key).collect::<Vec<_>>(),
         [
             Profile,
+            Project,
             Workspace,
             ToolSpecs,
             Ask,
@@ -1832,6 +1837,7 @@ async fn an_empty_answer_is_skipped_in_the_next_request_and_marked_in_stats() {
     let stats = harness
         .chat
         .stats(&ChatContextInput {
+            project_id: None,
             conversation_id: Some(created),
             provider_id: harness.provider_id,
             model_id: harness.model_id.clone(),
@@ -1866,7 +1872,7 @@ fn expected_with_tools(system: &str) -> String {
         profile: format!("Custom instructions\n{system}"),
         workspace: NO_WORKING_FOLDER_NOTE.to_owned(),
         tool_guidance: crate::services::chat_tools::TOOL_RESULTS_INSTRUCTION.to_owned(),
-        memory: memory_section(&Default::default()).0,
+        memory: memory_section(&Default::default(), &[]).0,
         ..PromptParts::default()
     };
     parts.compose()
@@ -1874,4 +1880,75 @@ fn expected_with_tools(system: &str) -> String {
 
 fn as_u64(value: i64) -> u64 {
     u64::try_from(value).expect("a non-negative count")
+}
+
+#[tokio::test]
+async fn project_instructions_reach_a_draft_preview_and_every_turn() {
+    let harness = Harness::with(HarnessOptions {
+        context_window: 16384,
+        ..HarnessOptions::default()
+    });
+    let project = zvs_contract::ProjectId::parse("0199aa11-9999-7111-8111-111111111111");
+    let row = |instructions: &str| ProjectRow {
+        id: project.expect("an id").to_string(),
+        name: "Site".to_owned(),
+        description: String::new(),
+        instructions: instructions.to_owned(),
+        folder: None,
+        folder_trusted: true,
+        attached_store_ids: Vec::new(),
+        created_at: 1,
+        updated_at: 1,
+    };
+    let save = |instructions: &str| {
+        harness
+            .database
+            .with_connection(|connection| {
+                Repositories::new(connection)
+                    .projects
+                    .save(&row(instructions))?;
+                Ok(())
+            })
+            .expect("a project");
+    };
+    save("Use British spelling.");
+    let stats = harness
+        .chat
+        .stats(&ChatContextInput {
+            conversation_id: None,
+            project_id: project,
+            provider_id: harness.provider_id,
+            model_id: harness.model_id.clone(),
+            settings: None,
+            system_prompt: None,
+            commands: Vec::new(),
+            plugins: Vec::new(),
+        })
+        .await
+        .expect("stats");
+    let section = stats
+        .sections
+        .iter()
+        .find(|section| section.key == zvs_contract::ChatPromptSection::Project)
+        .expect("a project section");
+    assert!(section.text.contains("Use British spelling."));
+
+    let created = harness.create(CreateConversationInput {
+        project_id: project,
+        ..harness.input()
+    });
+    let system = |harness: &Harness| {
+        harness
+            .driver
+            .requests()
+            .last()
+            .and_then(|request| request.system.clone())
+            .expect("a system prompt")
+    };
+    within(harness.turn(created, "first")).await;
+    assert!(system(&harness).contains("Use British spelling."));
+    save("Use American spelling.");
+    within(harness.turn(created, "second")).await;
+    assert!(system(&harness).contains("Use American spelling."));
+    assert!(!system(&harness).contains("Use British spelling."));
 }

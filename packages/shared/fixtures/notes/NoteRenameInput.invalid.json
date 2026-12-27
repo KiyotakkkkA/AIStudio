@@ -6,5 +6,14 @@
       "name": "a.md",
       "to": "b.txt"
     }
+  },
+  {
+    "name": "two owners",
+    "value": {
+      "conversationId": "0199aa11-1111-7111-8111-111111111111",
+      "name": "a.md",
+      "to": "b.md",
+      "projectId": "0199aa11-9999-7111-8111-111111111111"
+    }
   }
 ]

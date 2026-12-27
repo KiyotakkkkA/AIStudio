@@ -24,6 +24,8 @@ pub struct ConversationRow {
     pub profile: String,
     pub pinned: bool,
     pub goal: Option<ChatGoalDto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -31,7 +33,7 @@ pub struct ConversationRow {
 impl ConversationRow {
     pub const COLUMNS: &str = "id, title, provider_id, model_id, settings, system_prompt, \
         attached_store_ids, use_relations, retrieval_mode, working_folder, turn_folder, \
-        profile, pinned, goal, created_at, updated_at";
+        profile, pinned, goal, project_id, created_at, updated_at";
 
     pub fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
         Ok(Self {
@@ -49,6 +51,7 @@ impl ConversationRow {
             profile: row.get("profile")?,
             pinned: row.get("pinned")?,
             goal: optional_json_column(row, "goal")?,
+            project_id: row.get("project_id")?,
             created_at: row.get("created_at")?,
             updated_at: row.get("updated_at")?,
         })

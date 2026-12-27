@@ -1,0 +1,44 @@
+[
+  {
+    "name": "minimal",
+    "value": {
+      "id": "0199aa11-9999-7111-8111-111111111111",
+      "name": "Сайт",
+      "description": "",
+      "instructions": "",
+      "folder": null,
+      "folderAccess": null,
+      "attachedStoreIds": [],
+      "createdAt": 1,
+      "updatedAt": 2
+    }
+  },
+  {
+    "name": "full",
+    "value": {
+      "id": "0199aa11-9999-7111-8111-111111111111",
+      "name": "Сайт",
+      "description": "Корпоративный сайт",
+      "instructions": "Отвечать кратко.",
+      "folder": "D:\\work\\site",
+      "folderAccess": "granted",
+      "attachedStoreIds": ["0199aa11-5555-7111-8111-111111111111"],
+      "createdAt": 1,
+      "updatedAt": 2
+    }
+  },
+  {
+    "name": "unreachable folder",
+    "value": {
+      "id": "0199aa11-9999-7111-8111-111111111111",
+      "name": "Сайт",
+      "description": "Корпоративный сайт",
+      "instructions": "Отвечать кратко.",
+      "folder": "D:\\work\\site",
+      "folderAccess": "unreachable",
+      "attachedStoreIds": ["0199aa11-5555-7111-8111-111111111111"],
+      "createdAt": 1,
+      "updatedAt": 2
+    }
+  }
+]

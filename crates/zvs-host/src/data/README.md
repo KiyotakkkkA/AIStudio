@@ -62,6 +62,9 @@ regular dialog history (migration 0046). The `Database` transaction captures cha
 tables, syncs the corresponding `history.jsonl` commit and publishes the projection. The
 history owns stable IDs and run links. Foreign keys still remove compactions and calls when
 their message is removed, and remove scoped grants and memory when the owning dialog is deleted.
+`conversation.project_id` (migration 0053) travels in the history; `ensure_dialog_columns` adds
+it and `message.files` to a rebuilt projection. `project` (migration 0052) is an ordinary table,
+and removing a row removes its project-scope memory.
 `dialogs_schema.sql` and `dialogs_search.sql` are part of the migration 0046 checksum and
 are reused during projection rebuild. Future schema changes use a new migration.
 

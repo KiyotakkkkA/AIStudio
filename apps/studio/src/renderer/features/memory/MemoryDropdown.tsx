@@ -4,11 +4,12 @@ import { Dropdown, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import {
   mdiAccountOutline,
   mdiBrain,
+  mdiBriefcaseOutline,
   mdiCogOutline,
   mdiCreationOutline,
   mdiForumOutline,
 } from "@mdi/js";
-import type { ConversationId, MemoryDto } from "@zvs/shared";
+import type { ConversationId, MemoryDto, ProjectId } from "@zvs/shared";
 import IconDropdownButton from "../../ui/atoms/buttons/IconDropdownButton";
 import Chip from "../../ui/atoms/Chip";
 import Icon from "../../ui/atoms/Icon";
@@ -22,6 +23,7 @@ import {
   PANEL_EMPTY,
   PANEL_MANAGE,
   PANEL_OFF,
+  PANEL_PROJECT,
   SOURCE_MODEL,
   SOURCE_USER,
 } from "./memoryCopy";
@@ -78,7 +80,13 @@ function FactSection({
   );
 }
 
-function MemoryDropdown({ conversationId }: { readonly conversationId: ConversationId | null }) {
+function MemoryDropdown({
+  conversationId,
+  projectId,
+}: {
+  readonly conversationId: ConversationId | null;
+  readonly projectId: ProjectId | null;
+}) {
   const { memory, appSettings, ui } = useStore();
   const [open, setOpen] = useState(false);
   const enabled = appSettings.values[ENABLED_ROW.key];
@@ -133,6 +141,13 @@ function MemoryDropdown({ conversationId }: { readonly conversationId: Conversat
                 icon={mdiAccountOutline}
                 memories={memory.account}
               />
+              {projectId === null ? null : (
+                <FactSection
+                  title={PANEL_PROJECT}
+                  icon={mdiBriefcaseOutline}
+                  memories={memory.projectFacts(projectId)}
+                />
+              )}
               {conversationId === null ? null : (
                 <FactSection
                   title={PANEL_DIALOG}

@@ -142,7 +142,7 @@ export default function ChatMessage({
   const openNote = (source: NoteSourceDto) => {
     setSourcesOpen(false);
     viewer.close();
-    chat.openNote(source.id);
+    chat.openNote(source.id, source.path);
   };
   const counts = new Map<VectorStoreId, number>();
   for (const { storeId } of citations) counts.set(storeId, (counts.get(storeId) ?? 0) + 1);

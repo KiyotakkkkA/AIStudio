@@ -1,0 +1,21 @@
+[
+  {
+    "name": "blank name",
+    "value": {
+      "name": " "
+    }
+  },
+  {
+    "name": "long name",
+    "value": {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  {
+    "name": "null folder",
+    "value": {
+      "name": "Сайт",
+      "folder": null
+    }
+  }
+]
