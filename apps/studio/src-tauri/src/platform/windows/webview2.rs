@@ -434,7 +434,7 @@ pub fn clip_to_rounded_frame(
     platform: &PlatformWebview,
     [left, top, right, bottom]: [i32; 4],
     radius: i32,
-    hole: Option<([i32; 4], i32)>,
+    holes: &[([i32; 4], i32)],
 ) -> ::windows::core::Result<()> {
     let controller = platform.controller();
     let mut host = HWND::default();
@@ -460,7 +460,7 @@ pub fn clip_to_rounded_frame(
             let _ = DeleteObject(region.into());
             return Err(error);
         }
-        if let Some(([left, top, right, bottom], radius)) = hole {
+        for &([left, top, right, bottom], radius) in holes {
             let diameter = radius.saturating_mul(2);
             let hole = CreateRoundRectRgn(left, top, right + 1, bottom + 1, diameter, diameter);
             if !hole.is_invalid() {

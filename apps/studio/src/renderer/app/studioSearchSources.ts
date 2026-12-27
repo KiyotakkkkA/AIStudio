@@ -1,6 +1,8 @@
 import { PROVIDER_CAPABILITIES } from "@zvs/shared";
 import { openEntry } from "../features/chat/explorer/openEntry";
 import { accountPath, pluginPath } from "../features/plugins/pluginRoutes";
+import type WorkshopStore from "../features/workshop/WorkshopStore";
+import { serviceTerms, WORKSHOP_CATALOG } from "../features/workshop/workshopServices";
 import type { RootStore } from "../stores/RootStore";
 import { visibleNavGroups } from "./navigation";
 import { ROUTES } from "./routes";
@@ -34,6 +36,21 @@ function entity(
     aliases,
     target: select ? { type: "entity", path, select } : { type: "route", path },
   };
+}
+
+export function workshopSearchEntries(workshop: WorkshopStore): SearchEntry[] {
+  return WORKSHOP_CATALOG.flatMap((section) =>
+    section.services.map((service) =>
+      entity(
+        "service",
+        service.id,
+        service.label,
+        ROUTES.workshop,
+        serviceTerms(section, service),
+        () => workshop.selectService(service.id),
+      ),
+    ),
+  );
 }
 
 export function studioSearchSources(store: RootStore): SearchSource[] {

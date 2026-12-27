@@ -9,6 +9,7 @@ import {
   mdiLayersOutline,
   mdiMagnify,
   mdiPowerPlugOutline,
+  mdiToolboxOutline,
   mdiToyBrickOutline,
   mdiViewGridOutline,
   mdiWrenchOutline,
@@ -29,7 +30,12 @@ import {
   type SearchKind,
   type SearchMatch,
 } from "./studioSearchModel";
-import { appSearchPages, studioSearchSources, quickActions } from "./studioSearchSources";
+import {
+  appSearchPages,
+  quickActions,
+  studioSearchSources,
+  workshopSearchEntries,
+} from "./studioSearchSources";
 
 const LABEL = "Поиск по приложению";
 const KINDS: Record<SearchKind, { readonly label: string; readonly icon: string }> = {
@@ -43,6 +49,7 @@ const KINDS: Record<SearchKind, { readonly label: string; readonly icon: string 
   skill: { label: "Навык", icon: mdiBookOpenOutline },
   plugin: { label: "Плагин", icon: mdiToyBrickOutline },
   connector: { label: "Коннектор", icon: mdiPowerPlugOutline },
+  service: { label: "Сервис мастерской", icon: mdiToolboxOutline },
   page: { label: "Раздел", icon: mdiViewGridOutline },
 };
 const EMPTY = { entries: [], pending: 0, failed: 0 } as const;
@@ -85,8 +92,12 @@ function StudioSearch() {
   const actions = useMemo(() => quickActions(store), [store]);
   const browserEnabled = store.browserSettings.enabled;
   const entries = useMemo(
-    () => [...appSearchPages(browserEnabled), ...snapshot.entries],
-    [browserEnabled, snapshot.entries],
+    () => [
+      ...appSearchPages(browserEnabled),
+      ...workshopSearchEntries(store.workshop),
+      ...snapshot.entries,
+    ],
+    [browserEnabled, snapshot.entries, store],
   );
   const matches = useMemo(() => {
     if (!expanded) return [];

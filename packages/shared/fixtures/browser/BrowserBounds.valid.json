@@ -7,7 +7,8 @@
       "width": 1186.25,
       "height": 873.75,
       "compact": true,
-      "backgroundBlur": true
+      "backgroundBlur": true,
+      "overlays": [{ "x": 600.5, "y": 10.5, "width": 240.5, "height": 120.5 }]
     }
   }
 ]

@@ -43,22 +43,12 @@ function fit(rect: Rect, bounds: Rect) {
   };
 }
 
-function overlaps(a: Rect, b: Rect) {
-  return (
-    a.left < b.left + b.width &&
-    b.left < a.left + a.width &&
-    a.top < b.top + b.height &&
-    b.top < a.top + a.height
-  );
-}
-
 export default observer(function PanelWorkspace({ children }: { readonly children: ReactNode }) {
   const { chat, viewer, browserSettings } = useStore();
   const root = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const { placements, setPlacements, floats, setFloats, sizes, setSizes } = usePanelLayout();
   const [filled, setFilled] = useState<Tool | null>(null);
-  const [menu, setMenu] = useState<Tool | null>(null);
   useLayoutEffect(() => {
     const element = root.current;
     if (!element) return;
@@ -92,20 +82,9 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
   }
   if (full) boxes.set(full, bounds);
   const browser = boxes.get("browser");
-  const covered =
-    browser &&
-    !full &&
-    floating.some((tool, index) => {
-      const box = boxes.get(tool);
-      return (
-        box &&
-        (floating.indexOf("browser") === -1 || index < floating.indexOf("browser")) &&
-        overlaps(box, browser)
-      );
-    });
+  const browserIndex = floating.indexOf("browser");
 
   function place(tool: Tool, command: Command) {
-    setMenu(null);
     setFilled(command === "fill" && !full ? tool : null);
     if (command === "fill") return;
     if (command === "reset") {
@@ -162,8 +141,6 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
           suspended={
             chat.folderRequest !== null ||
             viewer.expanded ||
-            (menu !== null && tools.includes(menu)) ||
-            Boolean(covered) ||
             (full !== null && full !== "browser") ||
             !bounds.width
           }
@@ -172,7 +149,10 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
     ),
   };
   return (
-    <div ref={root} className="relative col-start-2 row-start-1 min-h-0 min-w-0">
+    <div
+      ref={root}
+      className={`relative col-start-2 row-start-1 min-h-0 min-w-0 ${tools.length ? "m-[8px]" : ""}`}
+    >
       <div
         className="@container/reading absolute flex min-h-0 min-w-0"
         style={{ ...boxes.get("chat"), visibility: full ? "hidden" : "visible" }}
@@ -222,10 +202,8 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
             key={tool}
             value={{
               current: full === tool ? "fill" : (edge ?? "auto"),
-              menu: (open) => setMenu(open ? tool : null),
               close: () => {
                 setFilled(null);
-                setMenu(null);
                 if (tool === "terminal") chat.terminal.hide();
                 else chat.closePanel(tool);
               },
@@ -233,6 +211,10 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
             }}
           >
             <div
+              data-chat-panel={tool}
+              data-browser-overlay={
+                (free && (browserIndex < 0 || index < browserIndex)) || undefined
+              }
               style={{
                 ...box,
                 zIndex: free ? 20 - index : 1,

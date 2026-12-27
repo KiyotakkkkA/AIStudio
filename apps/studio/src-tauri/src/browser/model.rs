@@ -229,6 +229,7 @@ pub struct Layout {
     pub chrome: Rect,
     pub site: Option<(String, Rect)>,
     pub overlay: Option<Rect>,
+    pub studio_overlays: Vec<Rect>,
 }
 
 #[derive(Debug, Default)]
@@ -658,6 +659,18 @@ impl Model {
             chrome,
             site,
             overlay,
+            // Studio sends window coordinates with interface zoom already applied.
+            studio_overlays: self
+                .bounds
+                .overlays
+                .iter()
+                .map(|area| Rect {
+                    x: area.x.min(window_width),
+                    y: area.y.min(window_height),
+                    width: area.width.min(window_width),
+                    height: area.height.min(window_height),
+                })
+                .collect(),
         }
     }
 }
@@ -1045,6 +1058,12 @@ mod tests {
             y: 10.0,
             width: 800.0,
             height: 600.0,
+            overlays: vec![BrowserArea {
+                x: 120.0,
+                y: 30.0,
+                width: 80.0,
+                height: 40.0,
+            }],
             ..BrowserBounds::default()
         });
         model.set_zoom(1.25);
@@ -1065,6 +1084,15 @@ mod tests {
         );
         model.set_overlay(None);
         assert_eq!(model.layout(1000.0, 800.0).overlay, None);
+        assert_eq!(
+            model.layout(1000.0, 800.0).studio_overlays,
+            vec![Rect {
+                x: 120.0,
+                y: 30.0,
+                width: 80.0,
+                height: 40.0
+            }]
+        );
     }
 
     #[test]
@@ -1143,7 +1171,7 @@ mod tests {
         model.set_zoom(1.25);
         assert!(model.mount(BrowserBounds {
             compact: true,
-            ..bounds
+            ..bounds.clone()
         }));
         let site = |model: &Model| model.layout(800.0, 600.0).site.map(|(_, rect)| rect);
         assert_eq!(

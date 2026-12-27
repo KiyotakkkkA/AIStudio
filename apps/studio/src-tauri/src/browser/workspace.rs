@@ -158,7 +158,7 @@ fn clip_browser_frame(
     webview: &Webview,
     viewport: Rect,
     (frame, radius): (Rect, f64),
-    hole: Option<(Rect, f64)>,
+    holes: &[(Rect, f64)],
     scale: f64,
 ) {
     let px = |value: f64| (value * scale).round() as i32;
@@ -169,9 +169,12 @@ fn clip_browser_frame(
     };
     let bounds = local(frame);
     let radius = px(radius);
-    let hole = hole.map(|(rect, radius)| (local(rect), px(radius)));
+    let holes: Vec<_> = holes
+        .iter()
+        .map(|&(rect, radius)| (local(rect), px(radius)))
+        .collect();
     let _ = webview.with_webview(move |platform| {
-        let _ = site::clip_to_rounded_frame(&platform, bounds, radius, hole);
+        let _ = site::clip_to_rounded_frame(&platform, bounds, radius, &holes);
     });
 }
 
@@ -253,10 +256,11 @@ impl BrowserWorkspace {
 
     pub fn mount(&self, bounds: BrowserBounds) -> Result<(), String> {
         let _creating = lock(&self.0.creating);
+        let display = (bounds.compact, bounds.background_blur);
         let display_changed = lock(&self.0.model).mount(bounds);
         self.ensure_chrome()?;
         if display_changed && let Some(chrome) = lock(&self.0.chrome).clone() {
-            apply_chrome_display(&chrome, (bounds.compact, bounds.background_blur));
+            apply_chrome_display(&chrome, display);
         }
         if lock(&self.0.model).is_empty() {
             self.open_tab(None, &Placement::End)?;
@@ -1256,9 +1260,11 @@ impl BrowserWorkspace {
                 model.chrome_display().0,
             )
         };
-        let hole = layout
-            .overlay
-            .map(|rect| (rect, OVERLAY_RADIUS * lock(&self.0.model).zoom()));
+        let mut holes: Vec<_> = layout
+            .studio_overlays
+            .iter()
+            .map(|&rect| (rect, 0.0))
+            .collect();
         let mut frame = layout.chrome;
         if compact {
             // The dock meets the chat divider on the left. Only its outer edge is rounded.
@@ -1267,7 +1273,7 @@ impl BrowserWorkspace {
         }
         if layout.visible {
             let _ = chrome.set_bounds(logical(layout.chrome));
-            clip_browser_frame(&chrome, layout.chrome, (frame, radius), None, scale);
+            clip_browser_frame(&chrome, layout.chrome, (frame, radius), &holes, scale);
             let _ = chrome.show();
         } else {
             let _ = chrome.hide();
@@ -1288,7 +1294,10 @@ impl BrowserWorkspace {
         });
         if let Some((webview, rect)) = target {
             let _ = webview.set_bounds(logical(rect));
-            clip_browser_frame(&webview, rect, (frame, radius), hole, scale);
+            if let Some(rect) = layout.overlay {
+                holes.push((rect, OVERLAY_RADIUS * lock(&self.0.model).zoom()));
+            }
+            clip_browser_frame(&webview, rect, (frame, radius), &holes, scale);
             let _ = webview.show();
         }
     }

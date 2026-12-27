@@ -1,19 +1,16 @@
 import { z } from "zod";
 
 const tabId = z.string().uuid();
-export const BrowserBounds = z.object({
-  x: z.number().finite().min(0),
-  y: z.number().finite().min(0),
-  width: z.number().finite().min(0),
-  height: z.number().finite().min(0),
-  compact: z.boolean().default(false),
-  backgroundBlur: z.boolean().default(false),
-});
 export const BrowserArea = z.object({
   x: z.number().finite().min(0),
   y: z.number().finite().min(0),
   width: z.number().finite().min(0),
   height: z.number().finite().min(0),
+});
+export const BrowserBounds = BrowserArea.extend({
+  compact: z.boolean().default(false),
+  backgroundBlur: z.boolean().default(false),
+  overlays: z.array(BrowserArea).max(32).default([]),
 });
 export type BrowserArea = z.infer<typeof BrowserArea>;
 export const BrowserZoomStep = z.enum(["in", "out", "reset"]);

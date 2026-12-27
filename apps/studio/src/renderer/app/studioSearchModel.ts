@@ -14,6 +14,7 @@ export type SearchKind =
   | "skill"
   | "plugin"
   | "connector"
+  | "service"
   | "page";
 
 export type SearchTarget =

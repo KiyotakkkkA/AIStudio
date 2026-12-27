@@ -9,6 +9,7 @@ export default function useOpenPdfArtifact() {
   const { go } = useAppNavigation();
   return (artifactId: ArtifactId) => {
     if (workshop.busy) return;
+    workshop.selectService("pdf");
     go(ROUTES.workshop);
     void openPdfArtifact(workshop, ipc, artifactId);
   };

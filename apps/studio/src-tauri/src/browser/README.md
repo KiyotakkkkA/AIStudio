@@ -46,6 +46,9 @@ tier) lives in `zvs_host::browser`; this module is the WebView2/CDP mechanics be
   page as `PageSignal`s. `Model` keeps pinned tabs in front and remembers closed addresses.
 - The chrome lies under the site webview. When it opens a menu it sends `overlay` with the menu's
   rectangle, and `clip_to_rounded_frame` cuts that hole in the site's window region.
+- Studio popups and floating panels send their intersections with the browser via
+  `BrowserBounds.overlays` in logical window coordinates. Both child windows exclude
+  those areas, leaving the rest of the browser visible at its original size.
 
 ## Pipeline: an agent action (`automation.rs`)
 

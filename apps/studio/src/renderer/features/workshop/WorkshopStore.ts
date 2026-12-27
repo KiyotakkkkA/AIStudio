@@ -1,4 +1,5 @@
 import type { RunStyle } from "./pdf-editor/pdfFonts";
+import type { ServiceId } from "./workshopServices";
 import { selectionValue, replaceFragments, type PdfSelection } from "./pdf-editor/pdfSelection";
 import { makeAutoObservable, runInAction } from "mobx";
 import type { PDFDocumentProxy as PdfDocument } from "pdfjs-dist";
@@ -53,6 +54,7 @@ export function selectPages(pages: Sheet[], range: string) {
 }
 
 export default class WorkshopStore {
+  service: ServiceId = "pdf";
   state = empty();
   past: Snapshot[] = [];
   future: Snapshot[] = [];
@@ -105,6 +107,9 @@ export default class WorkshopStore {
   format = "pdf";
   constructor() {
     makeAutoObservable(this, {}, { autoBind: true, deep: false });
+  }
+  selectService(service: ServiceId) {
+    this.service = service;
   }
   get page() {
     return this.state.pages[this.state.index];

@@ -32,7 +32,7 @@ pub fn clip_to_rounded_frame(
     _platform: &PlatformWebview,
     _bounds: [i32; 4],
     _radius: i32,
-    _hole: Option<([i32; 4], i32)>,
+    _holes: &[([i32; 4], i32)],
 ) -> Result<(), String> {
     Err(UNSUPPORTED.to_owned())
 }

@@ -18,7 +18,6 @@ export const PanelContext = createContext<{
   current: Command;
   close: () => void;
   place: (command: Command) => void;
-  menu: (open: boolean) => void;
 } | null>(null);
 const label = "Расположение панели";
 const frame =
@@ -36,7 +35,7 @@ export default function PanelControls() {
   const { current, place } = panel;
   return (
     <>
-      <Dropdown menuWidth={214} menuPlacement="bottom-right" onOpenChange={panel.menu}>
+      <Dropdown menuWidth={214} menuPlacement="bottom-right">
         <IconDropdownButton
           label={label}
           tooltip="bottom-right"

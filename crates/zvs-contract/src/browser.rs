@@ -10,7 +10,7 @@ pub const COOKIE_ID_MAX: usize = 32768;
 pub const DOMAIN_MAX: usize = 253;
 pub const NETWORK_ENTRY_ID_MAX: usize = 256;
 
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserBounds {
     pub x: f64,
@@ -21,10 +21,18 @@ pub struct BrowserBounds {
     pub compact: bool,
     #[serde(default)]
     pub background_blur: bool,
+    #[serde(default)]
+    pub overlays: Vec<BrowserArea>,
 }
 
 impl Validate for BrowserBounds {
     fn validate(&self) -> Result<(), AppError> {
+        if self.overlays.len() > 32 {
+            return Err(invalid("overlays", "maxLength"));
+        }
+        for area in &self.overlays {
+            area.validate()?;
+        }
         for (field, value) in [
             ("x", self.x),
             ("y", self.y),

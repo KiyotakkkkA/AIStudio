@@ -4,6 +4,7 @@ import usePdfFullscreen from "./usePdfFullscreen";
 import { printPages } from "./pdfPrint";
 import "./pdfPrint.css";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
+import PdfEmptyState from "./PdfEmptyState";
 import PdfPages from "./PdfPages";
 import { PdfTooltip } from "./PdfTooltip";
 import { useEffect, useState } from "react";
@@ -14,16 +15,13 @@ import {
   mdiFullscreen,
   mdiFullscreenExit,
   mdiPrinterOutline,
-  mdiFilePdfBox,
   mdiFilePlusOutline,
   mdiClose,
   mdiUndo,
   mdiRedo,
 } from "@mdi/js";
 import { useStore } from "../../../stores/useStore";
-import Button from "../../../ui/atoms/buttons/Button";
 import IconButton from "../../../ui/atoms/buttons/IconButton";
-import Icon from "../../../ui/atoms/Icon";
 import { openFiles } from "./pdfOpen";
 import usePdfZoom from "./usePdfZoom";
 import PdfSurface from "./PdfSurface";
@@ -155,27 +153,7 @@ function PdfEditor() {
             </div>
           </>
         ) : (
-          <div className="mx-auto flex w-full max-w-240 flex-1 flex-col gap-4">
-            <h2 className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">
-              Редактор PDF
-            </h2>
-            <div className="flex min-h-72 flex-1 flex-col items-center justify-center gap-4 rounded-card text-center">
-              <Icon path={mdiFilePdfBox} size={52} className="text-main-400" />
-              <div className="max-w-96">
-                <h3 className="mb-2 text-lg font-medium">Откройте один или несколько файлов</h3>
-                <p className="leading-relaxed text-main-400">
-                  Добавьте текст и подпись, измените порядок страниц или объедините документы.
-                  Выбранные страницы можно сохранить отдельно, сжать или преобразовать в изображения
-                  и текст.
-                </p>
-              </div>
-              <Button tone="primary" onClick={open} disabled={w.busy}>
-                <Icon path={mdiFilePlusOutline} size={16} />
-                Открыть PDF
-              </Button>
-              <span className="text-xs text-main-500">До 48 МБ в сумме</span>
-            </div>
-          </div>
+          <PdfEmptyState busy={w.busy} onOpen={open} />
         )}
         {w.busy || w.message ? (
           <p role="status" className="break-words text-main-300">
