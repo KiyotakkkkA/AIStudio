@@ -29,6 +29,13 @@ struct Appearance {
     dark: String,
     light: String,
     background_blur: bool,
+    fill: Option<Fill>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fill {
+    Material,
+    Solid([u8; 3]),
 }
 
 impl Default for Appearance {
@@ -38,6 +45,7 @@ impl Default for Appearance {
             dark: "zvs-dark".into(),
             light: "zvs-light".into(),
             background_blur: false,
+            fill: None,
         }
     }
 }
@@ -55,6 +63,15 @@ impl Appearance {
             background: rgb(&colors.frame),
             foreground: rgb(&colors.ink),
         }
+    }
+
+    fn changed_fill(&mut self, background: [u8; 3]) -> Option<Fill> {
+        let fill = if cfg!(windows) && self.background_blur {
+            Fill::Material
+        } else {
+            Fill::Solid(background)
+        };
+        (self.fill.replace(fill) != Some(fill)).then_some(fill)
     }
 }
 
@@ -135,23 +152,26 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
         let Some(state) = app.try_state::<StudioChrome>() else {
             return;
         };
-        let (colors, acrylic) = {
-            let appearance = state.0.lock().unwrap_or_else(PoisonError::into_inner);
-            (
-                appearance.colors(target.theme().unwrap_or(Theme::Light)),
-                cfg!(windows) && appearance.background_blur,
-            )
+        let system = target.theme().unwrap_or(Theme::Light);
+        let (colors, fill) = {
+            let mut appearance = state.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let colors = appearance.colors(system);
+            let fill = appearance.changed_fill(colors.background);
+            (colors, fill)
         };
-        let [r, g, b] = colors.background;
-        if acrylic {
-            // Windows ignores alpha for the native fill. Clear it separately so DWM and
-            // the transparent WebView2 canvas can expose the material.
-            let _ = target.as_ref().window().set_background_color(None);
-            let _ = target
-                .as_ref()
-                .set_background_color(Some(Color(0, 0, 0, 0)));
-        } else {
-            let _ = target.set_background_color(Some(Color(r, g, b, 255)));
+        match fill {
+            Some(Fill::Material) => {
+                // Windows ignores alpha for the native fill. Clear it separately so DWM and
+                // the transparent WebView2 canvas can expose the material.
+                let _ = target.as_ref().window().set_background_color(None);
+                let _ = target
+                    .as_ref()
+                    .set_background_color(Some(Color(0, 0, 0, 0)));
+            }
+            Some(Fill::Solid([r, g, b])) => {
+                let _ = target.set_background_color(Some(Color(r, g, b, 255)));
+            }
+            None => {}
         }
         #[cfg(windows)]
         if let Ok(hwnd) = target.hwnd() {
@@ -174,6 +194,26 @@ mod tests {
         assert_eq!(appearance.colors(Theme::Light).background, [15, 13, 11]);
         appearance.source = ThemeSource::Light;
         assert_eq!(appearance.colors(Theme::Dark).background, [236, 230, 221]);
+    }
+
+    #[test]
+    fn the_window_is_repainted_only_when_its_fill_changes() {
+        let mut appearance = Appearance::default();
+        assert_eq!(
+            appearance.changed_fill([1, 2, 3]),
+            Some(Fill::Solid([1, 2, 3]))
+        );
+        assert_eq!(appearance.changed_fill([1, 2, 3]), None);
+        assert_eq!(
+            appearance.changed_fill([4, 5, 6]),
+            Some(Fill::Solid([4, 5, 6]))
+        );
+        appearance.background_blur = cfg!(windows);
+        assert_eq!(
+            appearance.changed_fill([4, 5, 6]),
+            cfg!(windows).then_some(Fill::Material)
+        );
+        assert_eq!(appearance.changed_fill([4, 5, 6]), None);
     }
 
     #[test]

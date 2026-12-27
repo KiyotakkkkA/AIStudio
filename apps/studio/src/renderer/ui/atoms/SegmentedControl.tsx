@@ -87,6 +87,7 @@ export default function SegmentedControl<T extends string>({
               {checked ? (
                 <motion.span
                   layoutId="segment"
+                  layoutDependency={value}
                   transition={transition}
                   aria-hidden="true"
                   className="absolute inset-0 rounded-pill bg-main-900"

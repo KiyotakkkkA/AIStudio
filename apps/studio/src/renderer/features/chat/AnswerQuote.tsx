@@ -88,7 +88,7 @@ export default function AnswerQuote({
                 type="button"
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={ask}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-main-900 px-3 text-[12.5px] font-medium whitespace-nowrap text-main-100 shadow-pop transition-colors hover:bg-main-800 hover:text-accent-medium"
+                className="zvs-solid inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-main-900 px-3 text-[12.5px] font-medium whitespace-nowrap text-main-100 shadow-pop transition-colors hover:bg-main-800 hover:text-accent-medium"
               >
                 <Icon path={mdiCommentQuoteOutline} size={15} />
                 {ASK_IN_CHAT}

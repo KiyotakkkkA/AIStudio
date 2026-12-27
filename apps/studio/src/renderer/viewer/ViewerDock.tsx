@@ -266,8 +266,8 @@ function ViewerDock() {
       style={viewer.expanded ? undefined : { width: `${String(viewer.dockWidth)}px` }}
       className={`@container flex min-h-0 min-w-0 flex-col bg-main-900 outline-none ${
         viewer.expanded
-          ? "zvs-blur-surface fixed inset-0 z-40"
-          : "zvs-viewer-dock relative border-l border-line @max-[820px]/reading:absolute @max-[820px]/reading:inset-0 @max-[820px]/reading:z-20 @max-[820px]/reading:w-auto! @max-[820px]/reading:border-l-0"
+          ? "fixed inset-0 z-40"
+          : "relative border-l border-line @max-[820px]/reading:absolute @max-[820px]/reading:inset-0 @max-[820px]/reading:z-20 @max-[820px]/reading:w-auto! @max-[820px]/reading:border-l-0"
       }`}
     >
       {viewer.expanded ? null : (

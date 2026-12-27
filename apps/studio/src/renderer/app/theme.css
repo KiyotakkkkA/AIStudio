@@ -313,18 +313,18 @@ body,
 :root[data-background-blur] {
   --zvs-window-canvas: color-mix(in srgb, var(--color-main-950) 60%, transparent);
   --zvs-window-frame: transparent;
-  --zvs-tile: color-mix(in srgb, var(--color-main-800) 72%, transparent);
-  --zvs-window-workspace: color-mix(in srgb, var(--color-main-900) 48%, transparent);
-  --zvs-window-section: color-mix(in srgb, var(--color-main-850) 32%, transparent);
-  --zvs-window-sidebar: color-mix(in srgb, var(--color-main-800) 48%, transparent);
+  --zvs-glass: color-mix(in srgb, var(--color-main-900) 80%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-background-blur] {
+    --zvs-window-canvas: var(--color-main-950);
+    --zvs-glass: var(--color-main-900);
+  }
 }
 
 .studio-workspace {
   isolation: isolate;
-}
-:root[data-background-blur] .studio-workspace {
-  box-shadow: none;
-  clip-path: inset(0 round var(--radius-frame));
 }
 :root[data-background-blur] body {
   background: transparent;
@@ -524,8 +524,12 @@ select:focus-visible,
   backdrop-filter: none !important;
 }
 
-:root[data-background-blur] :is(.zvs-blur-backdrop, .fixed:has(> [aria-modal="true"])) {
-  backdrop-filter: blur(16px) !important;
+:root[data-background-blur]
+  :is(.zvs-blur-backdrop, .fixed:has(> [aria-modal="true"])):not([inert]) {
+  backdrop-filter: blur(12px) !important;
+}
+:root[data-background-blur] .fixed:has(> [aria-modal="true"]):not([inert], .zvs-blur-backdrop) {
+  background-color: rgb(0 0 0 / 0.45);
 }
 
 :is(.zvs-blur-surface, .shadow-pop.bg-main-900, .shadow-pop.bg-main-850, [role="menu"]) {
@@ -541,16 +545,21 @@ select:focus-visible,
   color: var(--color-main-50);
 }
 :root[data-background-blur]
-  :is(.zvs-blur-surface, .shadow-pop.bg-main-900, .shadow-pop.bg-main-850, [role="menu"]) {
-  background-color: color-mix(in srgb, var(--color-main-900) 91%, transparent);
-  backdrop-filter: blur(12px) !important;
+  :is(.zvs-blur-surface, .shadow-pop.bg-main-900, .shadow-pop.bg-main-850, [role="menu"]):not(
+    [aria-modal="true"],
+    .zvs-solid
+  ) {
+  background-color: var(--zvs-glass);
+  backdrop-filter: blur(20px) saturate(1.4) !important;
 }
-
-@media (width <= 1250px) {
-  :root[data-background-blur] .zvs-viewer-dock {
-    background-color: color-mix(in srgb, var(--color-main-900) 82%, transparent);
-    backdrop-filter: blur(12px) !important;
-  }
+:root[data-background-blur]
+  :is(.zvs-blur-surface, .shadow-pop, [role="menu"])
+  :is(.zvs-blur-surface, .shadow-pop.bg-main-900, .shadow-pop.bg-main-850, [role="menu"]):not(
+    [aria-modal="true"],
+    .zvs-solid
+  ) {
+  background-color: var(--color-main-900);
+  backdrop-filter: none !important;
 }
 
 .zvs-shimmer::after {

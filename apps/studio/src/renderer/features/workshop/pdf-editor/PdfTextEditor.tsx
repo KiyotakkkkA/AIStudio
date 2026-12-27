@@ -84,7 +84,7 @@ function PdfTextEditor({ mark, zoom }: { mark: TextDraft; zoom: number }) {
       ))}
       <div
         ref={panel}
-        className="pointer-events-auto absolute flex flex-col gap-2 rounded-card border border-line bg-main-900 p-3 shadow-pop"
+        className="zvs-solid pointer-events-auto absolute flex flex-col gap-2 rounded-card border border-line bg-main-900 p-3 shadow-pop"
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
           if (e.key === "Escape") {

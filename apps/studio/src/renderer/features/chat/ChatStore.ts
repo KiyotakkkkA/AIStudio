@@ -146,6 +146,7 @@ export default class ChatStore {
   pinsOpen = true;
   artifactTarget: { messageId: MessageId; artifactId: string; nonce: number } | null = null;
   loading = false;
+  settling = false;
   loadingOlder = false;
   sending = false;
   compacting = false;
@@ -835,6 +836,10 @@ export default class ChatStore {
       });
     }
   }
+  get opening() {
+    return this.loading && !this.settling;
+  }
+
   get readyForTurn() {
     return (
       !this.otherChatRunning &&
@@ -1168,6 +1173,7 @@ export default class ChatStore {
     this.mounted = true;
     this.stopWakes ??= this.events.observe(this.observeWake);
     this.loading = true;
+    this.settling = false;
     this.error = null;
     const revision = ++this.revision;
     try {
@@ -1300,6 +1306,7 @@ export default class ChatStore {
     const revision = ++this.revision;
     this.loadingOlder = false;
     this.loading = true;
+    this.settling = false;
     this.error = null;
     this.folderError = null;
     this.folderPrompt = null;
@@ -2227,6 +2234,7 @@ export default class ChatStore {
     const revision = this.revision;
     if (!id) return;
     this.loading = true;
+    this.settling = true;
     try {
       const active = await this.ipc.call("chat.conversations.get", {
         id,

@@ -203,7 +203,7 @@ export const FONT_SIZE_HINT = "Масштаб текста и элементов
 
 export const BACKGROUND_BLUR_LABEL = "Размытие фона";
 export const BACKGROUND_BLUR_HINT =
-  "Размытие рабочего стола и окон за полупрозрачным интерфейсом приложения.";
+  "Полупрозрачные заголовок окна, боковая навигация, меню и фон диалоговых окон.";
 
 export const FX_LABEL = "Эффекты";
 export const FX_HINT = "Анимации переходов и состояний.";

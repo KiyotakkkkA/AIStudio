@@ -20,13 +20,6 @@ body {
   min-height: 100vh;
   background: var(--color-main-900);
 }
-:root[data-background-blur],
-:root[data-background-blur] :is(body, header) {
-  background: transparent;
-}
-:root[data-background-blur] :is(.tabs, .toolbar) {
-  background: color-mix(in srgb, var(--color-main-850) 30%, transparent);
-}
 button,
 input {
   font: inherit;
@@ -1266,10 +1259,6 @@ tbody tr:hover .row-action,
   border-radius: var(--radius-card);
   background: var(--color-main-900);
   box-shadow: var(--shadow-pop);
-}
-:root[data-background-blur] .overlay [role="dialog"] {
-  background: color-mix(in srgb, var(--color-main-900) 92%, transparent);
-  backdrop-filter: blur(12px);
 }
 .dialog-mark {
   display: grid;

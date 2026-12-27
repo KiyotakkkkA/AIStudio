@@ -238,7 +238,7 @@ export default observer(function PanelWorkspace({ children }: { readonly childre
                 zIndex: free ? 20 - index : 1,
                 visibility: full && full !== tool ? "hidden" : "visible",
               }}
-              className={`absolute flex overflow-hidden rounded-card border bg-main-900 ${free ? "border-accent-line shadow-pop [&_[data-panel-header]]:cursor-move [&_div[data-panel-header]]:pl-4" : "border-line"}`}
+              className={`zvs-solid absolute flex overflow-hidden rounded-card border bg-main-900 ${free ? "border-accent-line shadow-pop [&_[data-panel-header]]:cursor-move [&_div[data-panel-header]]:pl-4" : "border-line"}`}
               onPointerDownCapture={(event) => {
                 if (!free) return;
                 if (index > 0)

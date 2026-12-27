@@ -86,6 +86,8 @@ const USER_MESSAGE_CLASS =
 
 const TABS = "Вкладки";
 
+const ThreadScrollArea = motion.create(ScrollArea);
+
 export default observer(function ChatThread({
   store,
   policy,
@@ -133,7 +135,7 @@ export default observer(function ChatThread({
     return () => {
       pinJump.current = null;
     };
-  }, [store, activeId, store.revealed, store.loading]);
+  }, [store, activeId, store.revealed, store.opening]);
   useLayoutEffect(() => {
     if (pinned.current) scrollLatest();
   }, [
@@ -421,8 +423,9 @@ export default observer(function ChatThread({
       ) : null}
       <div className={`relative min-h-0 flex-1 flex-col ${statsOpen ? "hidden" : "flex"}`}>
         {empty && !statsOpen && <ChatFlow viewport={viewport} palette={ui.palette} />}
-        <ScrollArea
+        <ThreadScrollArea
           ref={viewport}
+          layoutScroll
           showScrollbar={false}
           onScroll={(event) => {
             updateBottomFollowing(event.currentTarget);
@@ -441,14 +444,14 @@ export default observer(function ChatThread({
           className="min-h-0 flex-1 px-6 pt-7 [overflow-anchor:none]"
         >
           <div ref={content} className="mx-auto w-full max-w-4xl space-y-7 pb-6">
-            {store.active?.older !== undefined && !store.loading && (
+            {store.active?.older !== undefined && !store.opening && (
               <div className="flex justify-center">
                 <Button disabled={store.loadingOlder} onClick={() => void loadOlder()}>
                   {store.loadingOlder ? "Загрузка…" : "Загрузить предыдущие сообщения"}
                 </Button>
               </div>
             )}
-            {store.loading && (
+            {store.opening && (
               <LoadingStatus label="Загрузка диалога…" className="space-y-7">
                 <div className="flex justify-end">
                   <Skeleton rounded="xl" className="h-10 w-[46%]" />
@@ -494,7 +497,7 @@ export default observer(function ChatThread({
                         onOpenImage={setPreview}
                       />
                       {editingId === message.id ? (
-                        <div className="w-[min(78vw,620px)] space-y-2 rounded-card bg-main-900 p-2.5 shadow-pop">
+                        <div className="zvs-solid w-[min(78vw,620px)] space-y-2 rounded-card bg-main-900 p-2.5 shadow-pop">
                           <TextArea
                             aria-label="Редактировать сообщение"
                             value={editingText}
@@ -731,7 +734,7 @@ export default observer(function ChatThread({
               </FadeIn>
             )}
           </div>
-        </ScrollArea>
+        </ThreadScrollArea>
         {store.pinsShown && (
           <PinnedNavigator
             items={store.pinnedMessages.map((message) => ({

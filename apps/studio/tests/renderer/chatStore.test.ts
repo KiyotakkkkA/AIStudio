@@ -73,6 +73,34 @@ function setup() {
 
 afterEach(() => vi.useRealTimers());
 
+test("saving a finished answer is not reported as opening a dialog", async () => {
+  const { store, bridge, end, events } = setup();
+  await store.mount();
+  await store.open(conversation.id);
+  store.composer.setText("Question");
+  await store.send();
+  let resolve!: (value: typeof conversation) => void;
+  bridge.handle(
+    "chat.conversations.get",
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  end("ok");
+  expect(store.loading).toBe(true);
+  expect(store.opening).toBe(false);
+  resolve(conversation);
+  await vi.waitFor(() => expect(store.loading).toBe(false));
+  const selected = store.select(conversation.id);
+  expect(store.opening).toBe(true);
+  resolve(conversation);
+  await selected;
+  expect(store.opening).toBe(false);
+  store.dispose();
+  events.dispose();
+});
+
 test("form replies send once as plain text and leave the composer draft alone", async () => {
   const { store, bridge, setDetail } = setup();
   const message = MessageDto.parse({
