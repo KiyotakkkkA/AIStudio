@@ -1,7 +1,7 @@
 # platform (shell)
 
 Windows implementations of the host's platform ports. `mod.rs` exposes one factory per port
-(`crypto_backend`, `gpu_probe`, `audio_input`, `file_launcher`, `toaster`)
+(`gpu_probe`, `audio_input`, `file_launcher`, `toaster`)
 and picks the Windows type under `cfg(windows)` or a no-op host type otherwise. `site` and
 `overlay` are re-exported the same way, with `site_stub.rs` and `overlay_stub.rs` as the
 non-Windows stand-ins. The Win32 and COM calls need `unsafe`; each `windows/*.rs` file opts in
@@ -19,6 +19,7 @@ with `#![allow(unsafe_code)]` (the only other opt-in in the shell is one functio
 | computer-use overlay | `overlay.rs`            | Capture-excluded, non-activating overlay windows; pointer state; Shift+Esc stop key             |
 | Studio caption       | `chrome.rs`             | Native caption icon suppression and palette-matched DWM caption colors (Windows 11+)            |
 | installed browsers   | `browsers.rs`           | `SOFTWARE\Clients\StartMenuInternet` under HKCU and HKLM                                        |
+| clipboard            | `clipboard.rs`          | Files and images read from the clipboard as chat attachments for `picker.rs`                    |
 
 ## Notes per adapter
 

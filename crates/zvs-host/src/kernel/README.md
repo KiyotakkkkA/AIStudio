@@ -7,8 +7,8 @@ what they must do.
 `RunService` owns admission, inspection, cancellation and boot recovery. `Scheduler` runs one
 graph with one `CancellationToken` and a per-run concurrency cap. Register node definitions in
 `NodeRegistry` before calling `recover()`. Production registers `llm.generate`,
-`vector.search`, `flow.branch`, `flow.map`, `chat.prepare`, `chat.generate` and
-`chat.persist`, plus the job, download, MCP and `browser.*` nodes.
+`vector.*`, `flow.branch`, `flow.map`, the knowledge and `chat.*` nodes, plus the job,
+download, MCP, skill, file, shell, computer and `browser.*` nodes.
 
 ## Graphs
 
@@ -25,7 +25,8 @@ linear: `backoffMs * failedAttempt`, without occupying a concurrency slot. Cance
 interrupts backoff and cancels all active nodes. The default grace period is 500 ms; nodes
 that ignore cancellation become abandoned, emit an error log, and cannot publish late
 results or events. Abandonment cannot stop external effects; implementations must honour the
-token. A terminal node failure cancels sibling work and fails the run.
+token. A terminal node failure cancels sibling work and fails the run, unless the node sets
+`continueOnError`.
 
 ## Recovery and shutdown
 
@@ -47,7 +48,8 @@ optional recorder failures cannot invalidate a checkpoint.
 
 `StepContext` gives a node its run and step identity, its cancellation token, event emission,
 the kernel services and tool invocation. Nodes emit event drafts; the kernel supplies stream
-envelopes. `KernelServices` exposes provider driver acquisition, vector search and the graph.
+envelopes. `KernelServices` exposes provider driver acquisition, vector search and indexing,
+the graph, sidecar jobs, downloads and execution policy review.
 
 ## Permissions and approvals
 
@@ -59,9 +61,8 @@ a side effect must declare a tool permission or `PermissionRequirement::Kernel`,
 fails with `UNDECLARED_ACCESS`. The step timeout covers `execute`, not the approval.
 
 `PermissionService::admit` composes the node requirement, the global ceiling and every
-matching graph `permissionScopes` entry using `off > ask > auto`. A scenario's subject also
-adds its scenario scope (`admit_subject`). Scope names are `skill:<id>`, `scenario:<id>` and
-`site:<origin>`. Graph producers must include all applicable scopes. Missing global policy
+matching graph `permissionScopes` entry using `off > ask > auto`. Scope names are `skill:<id>`
+and `site:<origin>`. Graph producers must include all applicable scopes. Missing global policy
 means `ask`; a scoped `auto` cannot widen that default or an explicit global `ask`/`off`.
 
 Admission persists a pending approval before emitting its event. It blocks new scheduling,
@@ -113,7 +114,8 @@ IPC: `runs.start`, `runs.cancel`, `runs.list`, `runs.get`, `runs.steps`, `runs.d
 paging) and answers with `RunSummaryDto` rows plus global counts, so the Tasks page and Runs &
 Logs are the same query at different filters. `live` means unfinished plus failures from the
 last 24 hours. `runs.retry` re-runs a finished graph as a new run carrying `retryOfId`; chat
-turns are refused because their graph binds the messages of the original turn.
+turns and subagent runs are refused because their graph binds the messages of the original turn.
+The retired `scenario` and `agentic` run kinds cannot be started.
 
 `RetentionService` sweeps finished runs on a timer: past `runs.retention.days` (default 30) a
 run keeps its summary, steps, timings and errors while step inputs, outputs and recorded events
@@ -125,11 +127,11 @@ are dropped and `prunedAt` is stamped. Whole runs are only ever deleted by
 Construct `ChatService` with the same registry and run service before recovery. A turn runs
 one `vector.search` per attached store, followed by `chat.prepare`, `chat.generate` and
 `chat.persist`. Retrieval nodes are independent and run within the kernel concurrency cap;
-no retrieval nodes exist for a conversation without stores. Embedding receives the run's
+no retrieval nodes exist for a conversation without stores or with agentic retrieval. Embedding receives the run's
 cancellation token. A native search cannot be interrupted, but cancelled results are
 discarded.
 
-The channels are `chat.conversations.list|get|create|remove|rename`, `chat.send` and
+The core channels are `chat.conversations.list|get|create|remove|rename`, `chat.send` and
 `chat.cancel`. Create accepts providerId, modelId (a discovered model row ID or external ID),
 settings, systemPrompt, attachedStoreIds and an optional title. Get returns the conversation
 with ordered messages. Send accepts `{ conversationId, text }` and returns `{ id, streamId }`;
@@ -166,38 +168,8 @@ passages that fit are included and cited. Citations contain storeId, documentId,
 chunkIndex and score. Remaining space holds a contiguous recent history, without a leading
 orphan assistant message. Trimming is logged both to the run and the host log.
 
-Counts use `estimate_tokens`, a conservative script-aware estimate, and are marked
+Counts use `estimate_tokens` (the `o200k_base` tokenizer) and are marked
 `usageEstimated: true`. Unknown context windows use 8192;
 output defaults to at most 1024, the model's output limit, and one quarter of context. An
 untouched default title is derived from the first question after an answer arrives, without
 another model call.
-
-## Agentic sessions
-
-`AgenticService` (`zvs-host/src/agentic/`) owns the `agentic_session` row: goal, permission
-mode, workspace, provider and model, the permitted tool keys, budget, usage, plan, pending
-user edits, changed files and the model transcript. Each start or extension is one
-`RunKind::Agentic` run of a single `agentic.session` node whose `allowedTools` is the
-session's tool set. The node runs the loop: at every boundary it applies pending plan edits,
-mode changes and instructions (and tells the model in a user message), checks the budget, then
-makes one model round offering the registry tools and three bridges that are not registry
-tools: `update_plan` (replaces the steps that are not done), `complete_step` and `finish`.
-Each registry call goes through `StepContext::invoke_tool`, so it is its own step
-(`session.callN`) under the same admission and approval rules as chat, and its step id is
-linked to the running plan step. A step is one model round; usage tokens are estimated.
-
-Modes narrow, never widen: `read-only` offers only read-only tools, `ask` asks at least for
-every tool that is not read-only, `auto` asks for destructive tools; the Tools page tier and
-`off` still apply on top. File and process tools receive the session id as their owner, and
-`FolderAccessService` resolves it to the workspace: relative paths resolve against it, nothing
-outside it is reachable, and no folder request is raised.
-
-A session ends `completed` (`finish`, or an answer without tool calls), `paused` on the step,
-token or time budget (`agentic.extend` raises the limits and starts a new run from the saved
-transcript), `stopped` on a loop (three identical rounds in a row, or four plan revisions
-without a completed step), or `failed`/`cancelled` when its run ends that way; reads settle a
-session whose run ended without the node closing it. The default budget is 25 steps, 200 000
-tokens and 15 minutes, overridable by the settings `agentic.budget.maxSteps`, `maxTokens` and
-`maxMinutes`. Channels: `agentic.list|get|create|updatePlan|setMode|instruct|extend|cancel|
-remove`. Live state travels as `step` events `{ domain: "agentic", sessionId, session }` on the
-run stream.

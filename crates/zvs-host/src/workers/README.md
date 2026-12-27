@@ -1,8 +1,8 @@
 # workers
 
-`WorkerSupervisor`: long-running background tasks with status, restarts and backoff, shown on
-the «Фоновые процессы» list (`workers.list`, `workers.restart`). Plugin accounts
-(`../integrations/README.md`) are the main users; anything that should keep running and
+`WorkerSupervisor`: long-running background tasks with status, restarts and backoff, exposed
+through `workers.list` and `workers.restart`. Plugin accounts (`../integrations/README.md`, whose
+status the «Плагины» page shows) are the main users; anything that should keep running and
 recover from transient failures can register a worker.
 
 ## API

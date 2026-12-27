@@ -1,8 +1,9 @@
 # Shared boundary data
 
-This package is imported by host and renderer and imports neither. Keep reusable schemas
-in `src/primitives`, the error vocabulary in `src/errors`, and future feature DTOs in
-`src/dtos/<domain>/<Thing>Dto.ts`. Export public schemas and inferred types from `src/index.ts`.
+This package is imported by the renderer and `@zvs/ipc` and imports neither; the host mirrors
+it in `crates/zvs-contract`. Keep reusable schemas in `src/primitives`, the error vocabulary in
+`src/errors`, and feature DTOs in `src/<domain>.ts` or `src/<domain>/<Thing>Dto.ts`. Export
+public schemas and inferred types from `src/index.ts`.
 
 - Plain JSON only: no class instances, `Date`, `Map`/`Set`, functions, or getters.
 - Timestamps are nonnegative epoch milliseconds (`z.number().int()`). Format in the view.
@@ -10,7 +11,7 @@ in `src/primitives`, the error vocabulary in `src/errors`, and future feature DT
   validates and brands that string without importing host code.
 - Precision values (money and ratios that must not drift) are strings.
 - Optional means optional: never allow both `null` and `undefined` for one field.
-- One DTO per file, named `<Thing>Dto`. Its TypeScript type is always `z.infer`, never handwritten.
+- DTOs are grouped by domain and named `<Thing>Dto`. The TypeScript type is always `z.infer`, never handwritten.
 - DTOs are not database entities. Services explicitly map host rows to DTOs.
 - A breaking DTO change requires a new channel version; never edit the existing contract in place.
 
@@ -28,8 +29,8 @@ to copy and never parses message strings. Error codes are append-only, never ren
 
 `src/ipc/contract.ts` is the single source of truth for every channel: `domain.verb`,
 lowercase, dot-separated. `defineContract` preserves the literal channel names so
-`ChannelName`, `InputOf` and `OutputOf` stay exact; `@zvs/ipc` derives the typed client and
-the exhaustive handler map from them. A breaking change adds `domain.verb@2` instead of
+`ChannelName`, `InputOf` and `OutputOf` stay exact; `@zvs/ipc` derives the typed client from
+them. A breaking change adds `domain.verb@2` instead of
 editing a released channel. `AppError` is what host code throws when it already knows the
 code to report; anything else becomes `UNKNOWN` at the boundary.
 
@@ -38,7 +39,7 @@ a `t()` shim. Code identifiers and error codes remain English.
 
 `src/events/HostEvent.ts` holds the one multiplexed event channel (PASSPORT §7, decision D4).
 `EVENT_CHANNEL` is `zvs:events`; `HostEvent` is a discriminated union over `type` with the
-variants `token`, `progress`, `step`, `log`, `approval` and `end`. Every variant carries the
+variants `token`, `progress`, `step`, `log`, `approval`, `question` and `end`. Every variant carries the
 same envelope — `streamId`, a per-stream monotonic `seq` and `ts`. `HostEventDraft` is the
 same union without that envelope: producers describe the payload, the host stamps the rest.
 `StepEventDto`, `LogLineDto` and `ApprovalRequestDto` are still loose JSON records; TASK_022

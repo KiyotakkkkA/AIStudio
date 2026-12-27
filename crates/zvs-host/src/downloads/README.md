@@ -11,7 +11,7 @@ usage. The crate README's "Downloads" section is the short contract; this file m
 | `service.rs`   | `DownloadService`: start, pause, resume, prioritise, cancel, remove, queue pump, execute, recover  |
 | `catalogue.rs` | `CatalogueService` and its providers: `CuratedProvider`, `OllamaProvider`, offered engine archives |
 | `curated.rs`   | The built-in curated list of models                                                                |
-| `disk.rs`      | `DiskService`: usage per category (models, engines, stores, user data), free space, the probe port |
+| `disk.rs`      | `DiskService`: usage per category (`DiskCategory`), free space, the probe port                     |
 
 ## Pipeline: one download
 
@@ -20,10 +20,10 @@ start ──► row "queued" ──► pump ──► run "download" (node downl
                                        │
                                        ▼
                        DownloadService::execute ──► sidecar job.download
-                                       │             (resume from <target>.part,
+                                       │             (resume from <staged>.part,
                                        │              checksum, then rename)
                                        ▼
-                             installer (RuntimeService) ──► row "succeeded"
+                             installer ──► publish into assets ──► row "succeeded"
 ```
 
 1. **Start.** Refused when the catalogue does not know the ref, the item is already active,
@@ -35,8 +35,10 @@ start ──► row "queued" ──► pump ──► run "download" (node downl
 3. **Execute.** Each row becomes a kernel run with one `download.fetch` node, which calls
    `execute`; the sidecar streams progress. Byte counts are written to the database at most
    once per second; events go to the renderer as they arrive.
-4. **Install.** If an installer is attached (engines: unpack and register), it runs after the
-   transfer and before the row turns `succeeded`.
+4. **Install and publish.** With a `staging_dir` the sidecar writes to
+   `temp/downloads/<id>/<file>`. Attached installers (engines, toolchain, speech) run on the
+   staged file, and what they leave is published into `assets` (copy, size check, rename)
+   before the row turns `succeeded`.
 
 ## Queue pump: serialised and re-entrant safe
 
@@ -53,7 +55,8 @@ start ──► row "queued" ──► pump ──► run "download" (node downl
 Pause and cancel record an _intent_ on the row and cancel the run. When the run ends,
 the intent decides the status (`paused` keeps the `.part` file, `cancelled` deletes it). A
 cancellation with no intent is an app shutdown: the row is left `paused` with its partial file.
-`recover()` at boot requeues rows still `running` after a crash.
+`recover()` at boot requeues rows still `running` after a crash and removes staged folders that
+no resumable row owns or that are older than 14 days (`STAGED_EXPIRY`).
 
 ## Catalogue
 
@@ -61,7 +64,8 @@ cancellation with no intent is an app shutdown: the row is left `paused` with it
 
 - `CuratedProvider` — the static list in `curated.rs`;
 - `OllamaProvider` — `/api/tags` from the first enabled Ollama provider (a live provider);
-- engine archives offered by `RuntimeService` (`offer`), which `find` checks first.
+- the engine, toolchain and speech providers added with `add_provider`;
+- items offered with `offer` (engine and toolchain archives), which `find` checks first.
 
 The merged list and the installed snapshot are cached for 60 s. Live providers are skipped
 unless `refresh` is requested, and a refresh that reaches nothing keeps the previous list

@@ -1,6 +1,6 @@
 # Find an output and refresh a dashboard
 
-Start in the original conversation's «Созданные файлы» or open «Галерея» and search by title or conversation. Choose «Дашборды» and «Сначала новые». Use «Открыть» to verify the correct item and «Показать в папке» to locate it.
+Start in the original conversation's «Контекст» → «Артефакты» or open «Галерея» and search by title or conversation. Choose «Дашборды» and «Сначала новые». Use «Открыть» to verify the correct item and «Показать в папке» to locate it.
 
 For a refreshable item, note a known value or timestamp and use «Обновить данные». If «Ожидание подтверждения» appears, open «Подтвердить скрипты…». Review the data sources, destinations and operations. A truncated preview is insufficient to verify unknown code. Leave refresh disabled if the source is unclear.
 

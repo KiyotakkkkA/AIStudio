@@ -3,7 +3,7 @@
 Background shells: long-running processes the model starts from a conversation (a dev server,
 a watcher, a build) that keep running after the tool call returns. The model checks on them
 with `shell_output` and stops them with `shell_kill`; the user sees them in the processes
-panel and the CLI's `/processes`.
+panel.
 
 ## Files
 

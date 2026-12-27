@@ -14,13 +14,15 @@ providers; everything else depends on it. Ports are traits implemented for real 
 | `recorder.rs`                                  | `FileEventRecorder`, enabled by `ZVS_RECORD_EVENTS` (for e2e replay)                   |
 | `clock.rs`, `ids.rs`                           | `Clock` / `SystemClock` / `FakeClock`; UUID v7 ids and the injectable `IdGenerator`    |
 | `shutdown.rs`                                  | `ShutdownCoordinator`: `Stop` → `Drain` → `Dispose`, capped at 5 s                     |
-| `shell.rs`                                     | `ShellPort`: tray, notifications (`NotificationKind`, `NotificationDraft`)             |
+| `shell.rs`                                     | `ShellPort`: tray, autostart, notifications (`NotificationKind`, `NotificationDraft`)  |
 | `theme.rs`, `window_state.rs`, `navigation.rs` | Theme source and palette mirroring, window geometry, workspace routes                  |
 | `picker.rs`, `external.rs`                     | File/folder dialogs; opening URLs, revealing paths, default apps (`FileLauncher`)      |
 | `audio.rs`                                     | `AudioInput` / `Recording` ports for voice input                                       |
 | `device.rs`, `gpu.rs`, `metrics.rs`, `disk.rs` | Hardware readings, device tier, GPU choice, resource sampling, free space              |
 | `archive.rs`                                   | Zip and tar.gz extraction with path sanitising                                         |
 | `long_path.rs`                                 | The Windows `\\?\` extended-path prefix                                                |
+| `console_text.rs`                              | Decoding console output: UTF-8 or the OEM / ANSI code page                             |
+| `dpapi.rs`                                     | The Windows DPAPI crypto backend for stored secrets                                    |
 
 ## Logging and redaction
 

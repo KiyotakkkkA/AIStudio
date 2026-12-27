@@ -23,8 +23,8 @@ identifiers stay English.
 |                                                               | Enum values and tier tokens (`auto`, `ask`, `off`)            |
 
 A host message reaches the user unchanged when its code is in a renderer `HOST_WORDED` set
-(`features/tools/toolPresentation.ts`, `features/connections/connectionErrors.ts`) or when a
-store shows `error.message` directly (`ChatStore`, `VectorStoreStore`). **Those messages are
+(one per feature, for example `features/tools/toolPresentation.ts` and
+`features/connections/connectionErrors.ts`) or when a store shows `error.message` directly (`ChatStore`, `VectorStoreStore`). **Those messages are
 user-facing copy and must be Russian.** Everything else a host service logs is diagnostics and
 stays English. Never parse an error string in the renderer — map the code (PASSPORT §7).
 
@@ -81,8 +81,7 @@ Progress text is a state, not a narration: `Индексация продолж�
   token itself, and do not replace it with an English phrase either — `Ask first` is neither.
 - Numbers: `toLocaleString("ru-RU")` for counts a user reads; units are Russian abbreviations
   (`мс`, `с`, `мин`, `ч`, `Б`, `КБ`, `МБ`, `ГБ`)
-- Plurals go through `plural(count, one, few, many)` from
-  `features/connections/connectionPresentation.ts`, which returns the count with the form
+- Plurals go through `plural(count, one, few, many)` from `ui/plural.ts`, which returns the count with the form
   (`5 моделей`). Russian has three forms and an exception for 11–14; hand-rolled branches get
   it wrong. Add a `…Word(count)` wrapper next to the existing ones rather than inlining the
   arithmetic. `src/browser-ui` is a separate Vite entry that imports nothing from the

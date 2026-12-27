@@ -2,7 +2,7 @@
 
 The desktop executable. It owns windows, webviews, the tray, OS integrations and the Tauri
 command surface; all business logic is in `zvs-host`. The shell implements the host's ports
-(theme, picker, crypto, GPU, audio, toasts, browser automation) and wires
+(theme, picker, GPU, audio, toasts, browser automation) and wires
 everything together in one composition root, `lib.rs::compose`.
 
 `zvs-studio` builds and is verified on Windows only (PASSPORT §18.3). On other platforms the
@@ -10,33 +10,37 @@ everything together in one composition root, `lib.rs::compose`.
 
 ## Layout
 
-| Path            | Contents                                                                                       |
-| --------------- | ---------------------------------------------------------------------------------------------- |
-| `lib.rs`        | `run()`: plugins, commands, `compose`, boot, shutdown, deep links, sidecar warm-up             |
-| `commands.rs`   | The Tauri commands and the per-window guard                                                    |
-| `window.rs`     | The studio and recovery windows, geometry persistence, same-origin navigation checks           |
-| `shell.rs`      | `TauriShell`: tray, autostart, hide-to-tray, the shell state shared with the host              |
-| `computer.rs`   | `ComputerShell`: the computer-use overlay windows (panel and glow) and their channels          |
-| `picker.rs`     | `DialogPicker`: the host `PickerPort` over `tauri-plugin-dialog`                               |
-| `theme.rs`      | `TauriTheme`: applies the host theme source to windows and the browser                         |
-| `toast.rs`      | The `Toaster` port, toast XML, and parsing of `zvs://` launch targets                          |
-| `e2e.rs`        | Overrides used only under the `e2e` feature: data dir, WebView2 args and folders               |
-| `browser/`      | The built-in browser: workspace, CDP automation, network capture, account gateway              |
-| `platform/`     | Windows implementations of host ports, with stubs for other targets                            |
-| `isolation/`    | The Tauri isolation-pattern script that filters IPC from the renderer                          |
-| `capabilities/` | Tauri capability files per window (`studio`, `browser-ui`, `computer-ui`)                      |
-| `build.rs`      | Reads `../../../app.env` (`ZVS_APP_VERSION`, `ZVS_APP_CHANNEL` required) into compile-time env |
+| Path               | Contents                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `lib.rs`           | `run()`: plugins, commands, `compose`, boot, shutdown, deep links, sidecar warm-up             |
+| `commands.rs`      | The Tauri commands and the per-window guard                                                    |
+| `window.rs`        | The studio, boot and recovery windows, geometry persistence, same-origin navigation checks     |
+| `shell.rs`         | `TauriShell`: tray, autostart, hide-to-tray, the shell state shared with the host              |
+| `computer.rs`      | `ComputerShell`: the computer-use overlay windows (panel and glow) and their channels          |
+| `picker.rs`        | `DialogPicker`: the host `PickerPort` over `tauri-plugin-dialog`                               |
+| `theme.rs`         | `TauriTheme`: applies the host theme source to windows and the browser                         |
+| `studio_chrome.rs` | Frame colours and background blur of the studio window per theme and palette                   |
+| `dev_app.rs`       | The `ZVS_DEV_APP` switch behind `dev --app`                                                    |
+| `toast.rs`         | The `Toaster` port, toast XML, and parsing of `zvs://` launch targets                          |
+| `e2e.rs`           | Overrides used only under the `e2e` feature: data dir, WebView2 args and folders               |
+| `browser/`         | The built-in browser: workspace, CDP automation, network capture, account gateway              |
+| `platform/`        | Windows implementations of host ports, with stubs for other targets                            |
+| `isolation/`       | The Tauri isolation-pattern script that filters IPC from the renderer                          |
+| `capabilities/`    | Tauri capability files per window (`studio`, `browser-ui`, `computer-ui`)                      |
+| `build.rs`         | Reads `../../../app.env` (`ZVS_APP_VERSION`, `ZVS_APP_CHANNEL` required) into compile-time env |
 
 ## Pipeline: boot (`run` → `compose`)
 
 1. Clear inherited WebView2 environment variables before any thread starts (`e2e.rs`), then
    register plugins: single-instance (a second launch forwards its arguments, typically a
    `zvs://` link, to the running app), deep link, dialog, autostart.
-2. `compose` resolves `StudioPaths` (data, resources, executable folder, packaged or dev),
-   opens the `FileLogger`, then `prepare_database`: open SQLite and apply pending migrations,
-   backing the file up first (`BACKUPS_KEPT` copies, see `crates/zvs-host/src/data/README.md`). A migration
-   failure does not crash; it boots the **recovery window** instead
-   (`Boot::Recovery`, `window::create_recovery`) with the failure in the URL.
+2. `start` resolves `StudioPaths` (data, resources, executable folder, packaged or dev) and
+   runs the on-disk layout boot (`zvs_host::boot`, with the boot window while it migrates).
+   `compose` then opens the `FileLogger` and runs `prepare_database`: open SQLite and apply
+   pending migrations, backing the file up first (`BACKUPS_KEPT` copies, see
+   `crates/zvs-host/src/data/README.md`). A migration failure does not crash; it boots the
+   **recovery window** instead (`Launch::Recovery`, `window::create_recovery`) with the failure
+   in the URL.
 3. With a database, `compose` builds the host: crypto backend (DPAPI), `Services`, the IPC
    server, the event bus, the kernel registry and node definitions, the sidecar driver
    (`zvs-jobd`), the browser workspace, the account gateway, and the computer shell. Once the registry is complete it recovers what the previous exit interrupted:

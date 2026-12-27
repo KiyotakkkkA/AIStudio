@@ -13,6 +13,7 @@ apps/studio/src-tauri      the shell: Tauri commands, ports, webviews
 crates/zvs-contract        DTOs and AppError, mirrored by packages/shared
 crates/zvs-host            services, execution kernel, repositories, drivers
 crates/zvs-core            vectors and indexing      crates/zvs-jobd  sidecar
+crates/zvs-{qwen-web,zai-web,openai,copilot}   provider protocols
 packages/shared            Zod schemas + fixtures     packages/ipc   typed client
 docs/PASSPORT.md           binding architecture reference
 test/helpers/             Shared test fakes
@@ -62,6 +63,25 @@ Terminology is fixed — «диалог», «проект», «хранилищ�
 
 Assert against the exported string constant, never against a substring of Russian prose: a
 test that greps for `"active turn"` breaks the moment the message is translated.
+
+## Release notes
+
+- For a user-visible change, update `changelogs/MAJOR.MINOR.PATCH.md` for the upcoming
+  release. Check `ZVS_APP_VERSION` in `app.env` and the release history first. Never guess
+  a version or rewrite an already published release. If the next version is unknown, flag it.
+- Use SemVer. Bump major for breaking changes, minor for backward-compatible features,
+  patch for backward-compatible fixes. Reset lower components to zero after a bump.
+- Before drafting or reviewing any entry, read [the release notes guide](CONVENTIONS.md#release-notes)
+  and [the Studio glossary](docs/CHANGELOG_GLOSSARY.md). Match the changed code to a
+  module and verify the term and UI label in the release. Clarify unresolved ambiguity
+  before writing. Add new terms to the glossary in the same change.
+- Start with `# YYYY-MM-DD` (release date). Use only the lowercase headings `## added`,
+  `## changed`, `## fixed`, `## removed`, in that order. Omit empty groups.
+- Write Russian bullets starting with `- [style] ` for visual changes or `- [func] `
+  for changes in behaviour. Merge related changes into one useful entry. Check every
+  claim against the release diff. Exclude internal changes, tests, commit IDs and promotion.
+- The desktop build embeds these files. Startup copies them to the shared
+  `ZVS\AI Studio\changelogs` directory (`AI Studio-Dev` in development).
 
 ## Working here
 

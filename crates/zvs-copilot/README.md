@@ -34,20 +34,17 @@ and output tokens; they add up across calls and replace the local estimate on th
 that model row (and kept across model refreshes that report none), so `auto` shows a real window
 in the context meter from the second turn on.
 
-Limits use the provider usage hook (`providers.usage`, the «Лимиты провайдера» block and the CLI
-`/context` panel). The adapter calls `account.getQuota` (name inferred from the SDK's
-`AccountGetQuotaRequest`/`AccountGetQuotaResult` types; an unknown method is ignored) and otherwise
-shows the last `quotaSnapshots` seen in an `assistant.usage` event, kept in memory per identity.
-`premium_interactions` comes first, then `chat`; `hasQuota: false` is skipped and
+Limits use the provider usage hook (`providers.usage`, the «Лимиты провайдера» block). The adapter
+calls `account.getQuota` (name inferred from the SDK's
+`AccountGetQuotaRequest`/`AccountGetQuotaResult` types; an unknown method is ignored) and
+otherwise shows the last `quotaSnapshots` seen in an `assistant.usage` event, kept in memory per
+identity. `premium_interactions` comes first, then `chat`; `hasQuota: false` is skipped and
 `entitlementRequests: -1` or `isUnlimitedEntitlement` means unlimited. Before the first turn after
 a restart, and without the account call, the block says the remainder arrives with the answer.
 `session.quota.*` is not called: its result type was not published at the time of writing.
 
 Desktop: choose GitHub Copilot in the account sign-in menu, then select its models in the
-composer. CLI: `/connect` signs in and discovers models; `/models` selects a model and
-`/effort` configures supported reasoning. Esc cancels sign-in; `/context` also shows the limits. The pipe
-exposes only the Copilot-specific login/cancel channels and the read-only `providers.usage`, not
-general account or provider editing.
+composer.
 
 Protocol observations checked 2026-10-31 against Copilot CLI 1.0.105 (protocol 3).
 On 2026-11-30, Copilot CLI 1.0.117 accepted the isolated creation settings but rejected

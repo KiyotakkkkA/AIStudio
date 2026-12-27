@@ -29,7 +29,7 @@ implements, and `apps/studio/src-tauri/src/lib.rs` is the composition root that 
 | `platform::long_path`      | `to_extended_path`, `from_extended_path`, `extended` (the `\\?\` prefix)                                          |
 | `platform::picker`         | The `PickerPort` behind `vectorStores.sources.pick` (`tauri-plugin-dialog` in `zvs-studio`)                       |
 | `services::crypto`         | `CryptoBackend`, `CryptoService`, `Plaintext`, `UnavailableBackend`                                               |
-| `services::secrets`        | `SecretService`, the summary and DTO mapping, `secret_policy`, `secret_fields`                                    |
+| `services::secrets`        | `SecretService`, the summary and DTO mapping, `secret_policy`                                                     |
 | `services::providers`      | `ProviderService`, `DriverSource`, `probe_outcome`, `provider_status`                                             |
 | `services::health_check`   | `HealthCheckService`, the `providers.healthcheck.*` settings keys                                                 |
 | `services::vector_stores`  | `VectorStoreService`, `VectorSearchOptions`, `effective_mode`, `StoreLease`, `Stopwatch`                          |
@@ -45,6 +45,14 @@ implements, and `apps/studio/src-tauri/src/lib.rs` is the composition root that 
 | `drivers::ai`              | AI ports, `HttpClient`, transports, adapters, `ProviderRegistry` (see below)                                      |
 | `drivers::core`            | `TextCore`, `VectorCore`, `GraphCore`, `InProcessCore`, `GraphRegistry`                                           |
 | `drivers::sidecar`         | `SidecarDriver`, `SidecarJobs`, `JobRunOptions`, the NDJSON protocol                                              |
+| `access`                   | The access pipeline that admits every tool call (`src/access/README.md`)                                          |
+| `policy`                   | The execution policy: modes, rule packs, the judge (`src/policy/README.md`)                                       |
+| `projects`                 | `ProjectFolders` and the project files; `services::projects` is `ProjectService`                                  |
+| `notes`                    | Note files of dialogs and projects (`src/notes/README.md`)                                                        |
+| `services::memory`         | Saved facts, scoped to all dialogs, one project or one dialog                                                     |
+| `workspace`, `files`       | Folder access, the explorer and the Git panel; the `fs.*` tools                                                   |
+| `commands`, `background`   | The `shell.run` tool with its sandbox; background shells                                                          |
+| `dialog_history`           | The JSONL dialog history that SQLite projects (`src/data/README.md`)                                              |
 | `testing`                  | `temporary_directory`, `temporary_database`, `test_services`, `FakeCrypto`, `FakeDriver`, `FakeSessionGateway`, … |
 | `browser::policy`          | `is_web_url`, `navigation_url`, `profile_dir`, `BROWSER_PARTITION`, the heights, `TAB_LIMIT`                      |
 | `browser::lifecycle`       | `BrowserLifecycle`, `BrowserLifecycleEvent`, `LifecycleSubscription`                                              |
@@ -56,14 +64,14 @@ implements, and `apps/studio/src-tauri/src/lib.rs` is the composition root that 
 | `services::permissions`    | `PermissionService`: grants, revocation, `admit` / `admit_subject` with `off > ask > auto`                        |
 | `services::approvals`      | `ApprovalService`: persisted pending approvals, timeout, decisions, `always` grants                               |
 | `services::retention`      | `RetentionService`: prunes step payloads and events past `runs.retention.days`                                    |
-| `tools`                    | `ToolRegistry` (tiers, ceiling, defaults, usage, references), `ToolInvoker`, `register_kernel_tools`              |
+| `tools`                    | `ToolRegistry` (tiers, ceiling, defaults, usage), `register_kernel_tools`                                         |
 | `services::mcp`            | `McpService`: servers, supervision, discovery into the registry, health, autostart, `derive_namespace`            |
 | `drivers::mcp`             | The `rmcp` client, `StdioTransport`, `McpHttpClient`, Windows `.cmd` launch, the isolated toolchain env           |
 | `skills`                   | `SkillLibrary` (`SKILL.md` folders, index, checks), `SkillService` (trigger match, runs), `skill.*` nodes         |
 | `services::chat`           | `ChatService`, the `chat.prepare` / `chat.generate` / `chat.persist` nodes, the tool-calling loop                 |
 | `services::chat_history`   | `window_chat_history` (budget, passages, neighbours, related documents, citations), `join_chunks`, `fence_source` |
 | `services::chat_tools`     | `offered_tools`, `wire_tool_name`, result budget, capping and fencing, the loop caps                              |
-| `services::token_estimate` | `estimate_tokens`, the script-aware conservative estimate                                                         |
+| `services::token_estimate` | `estimate_tokens` and `truncate_tokens` over the `o200k_base` tokenizer                                           |
 
 `testing` is compiled for this crate's own tests and behind the `testing` feature for other
 crates' tests. `debug-panic` adds `InProcessCore::debug_panic`, `vector_debug_panic` and
@@ -84,7 +92,9 @@ and `skill.path`, absolute prefixes in every text column in native, JSON-escaped
 form), checkpointed and renamed last, so a rerun after a crash resumes where it stopped. The
 old root is never modified; `sweep_legacy` removes it 30 days after the migration when nothing
 in it changed since, and only from a packaged build. `sweep_temp` empties `temp/staging` and
-`temp/runs` at startup.
+`temp/runs` at startup. Step 1 → 2 moves the dialog history into JSONL files
+(`dialog_upgrade`), and step 2 → 3 moves the state root to the desktop folder, with skills and
+OpenAI credentials in the shared root (`desktop_upgrade`).
 
 ## Core and sidecar
 
@@ -97,7 +107,7 @@ panicked») and the next call works. Core errors keep their code (`core_error`).
 edges and queries are trimmed and checked against `MAX_HOPS` and `MAX_NODE_BUDGET`
 («Некорректный запрос к графу»). `upsert` takes the caller's `CancellationToken` and passes it
 into `VectorIndex::upsert`; a token that is already cancelled answers `RUN_CANCELLED` without
-touching the store. The graph registry keyed by `graphId` lives in `InProcessCore`, so the
+touching the store. The graph registry keyed by `graph_id` lives in `InProcessCore`, so the
 composition root's single instance is the process-wide registry.
 
 `SidecarDriver` runs `zvs-jobd` over `tokio::process`: the child is spawned on demand
@@ -247,14 +257,15 @@ Row structs never select `cipher` except `SecretCipherRow`, and its `Debug` prin
 (`CryptProtectData` / `CryptUnprotectData`, current user, ciphertext prefixed with version byte
 `0x01`) and `UnavailableBackend` elsewhere, which makes `CryptoService` refuse with
 `SECRET_DECRYPT_FAILED` rather than store anything. macOS Keychain and Linux Secret Service are
-follow-ups. Field validation against a type schema (`services::secret_fields`) applies strict
-keys, defaults, and URL fields through the WHATWG `url` crate.
+follow-ups.
 
 ## AI drivers
 
-`drivers::ai` holds the AI drivers (PASSPORT §12): API mode, and account mode over the
-`SessionGateway` port with `AccountTransport`, `qwen-web` and the identity probe. Qwen is the only account family; why DeepSeek was removed is
-in `docs/adr/0001-account-provider-limitations.md`.
+`drivers::ai` holds the AI drivers (PASSPORT §12): API mode, and account mode for four account
+families (Qwen, Z.ai, OpenAI and GitHub Copilot). Qwen and Z.ai go over the `SessionGateway`
+port with `AccountTransport` and an identity probe. Why DeepSeek was removed is in
+`docs/adr/0001-account-provider-limitations.md`; migration `0002_remove_deepseek_web` deletes
+what earlier builds left of it.
 
 | Module             | Contents                                                                                                          |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
@@ -264,7 +275,7 @@ in `docs/adr/0001-account-provider-limitations.md`.
 | `transport`        | `Transport`, `RequestSpec`, `TransportResponse`, `join_url`, `ApiTransport`, `AccountTransport`, `SessionGateway` |
 | `sse`              | Streaming UTF-8 decoding, `sse_data` (stops at `[DONE]`) and `ndjson_lines`                                       |
 | `errors`           | `http_failure`, `network_failure`, `cancelled`, `timed_out`, `session_expired`, raw text                          |
-| `adapters`         | `openai-compatible`, `ollama`, `local`, `qwen-web`, the family table                                              |
+| `adapters`         | `openai-compatible`, `anthropic`, `local`, `qwen-web`, `zai-web`, `copilot`, `openai`                             |
 | `identity`         | Identity probes per account family, `ProbeAccountCredentials`, `AccountCredentialStore`                           |
 | `tool_dialect`     | `ToolDialect`, the `zvs_call_tool` prompt protocol, `with_tool_dialect`; web adapters wrap themselves             |
 | `stream_to_events` | Deltas re-emitted as `token` events, ended with the run outcome                                                   |
@@ -272,7 +283,7 @@ in `docs/adr/0001-account-provider-limitations.md`.
 
 Every driver call takes a `tokio_util::sync::CancellationToken`. A fired token ends a request
 or a stream with `RUN_CANCELLED` and drops the `reqwest` response, which aborts the vendor
-request. The provider timeout (default 60 s) is one deadline from the send, covering the body
+request. The provider timeout (default 60 s, 600 s for Qwen and Z.ai accounts) is one deadline from the send, covering the body
 and every stream chunk.
 
 `ApiTransport` holds the secret **id** and a `SecretResolver`, never the key. Each request
@@ -319,8 +330,9 @@ request nobody reads.
 
 ### Identity
 
-`identity::IdentityProbe` has one implementation per account family: `QwenIdentityProbe`
-(`GET https://chat.qwen.ai/api/v1/auths/`). It sends the captured bearer when the gateway has
+`identity::IdentityProbe` has one implementation per account family; the OpenAI and Copilot ones
+only answer an authentication error, since those accounts do not sign in through the browser.
+`QwenIdentityProbe` (`GET https://chat.qwen.ai/api/v1/auths/`) sends the captured bearer when the gateway has
 one, gives up after 20 s, maps a redirect or HTML to `PROVIDER_SESSION_EXPIRED`, and validates
 the payload field by field (a malformed profile is `VALIDATION_FAILED`).
 
@@ -335,28 +347,18 @@ the payload field by field (a malformed profile is `VALIDATION_FAILED`).
 
 ### Account adapters
 
-`qwen-web` lists models from `/models/` (one entry that fails validation fails the whole
-list, inactive and duplicate ids are skipped, `reasoning` comes from `capabilities.thinking`,
-else `abilities.thinking`), and generates by streaming `/chat/completions?chat_id=…` into a
-vendor chat. Chats are leased per model: a turn takes an idle chat, or creates one with
-`/chats/new` when none is idle (so concurrent turns get separate chats), and returns it after a
-finished answer; a chat is retired after 200 turns. A reused chat that fails before any delta
-with an error that is not a cancellation, a session expiry or `PROVIDER_UNREACHABLE` is
-dropped and the turn retried once on a new chat; a session expiry forgets every idle chat.
-History is flattened into one role-labelled prompt and each turn is a root message
-(`parent_id: null`).
-`thinking_summary` frames become reasoning deltas (only the new suffix of each summary line),
-`answer` frames text deltas; a stream that ends without `status: finished` is
-`PROVIDER_UNREACHABLE` «Поток вендора оборвался». Vendor frames with `401`/`403` or an
-auth-like code are `PROVIDER_SESSION_EXPIRED`, other error frames `UNKNOWN` «Вендор прервал
-генерацию». Migration `0002_remove_deepseek_web` deletes any `deepseek-web` account, its
-token secret and its providers left from earlier builds.
+`qwen-web` and `zai-web` call the vendor chat APIs through the account transport. A turn whose
+history is already known continues the vendor chat through the chat-chain cache
+(`src/drivers/ai/README.md`); anything else starts a new one. The wire behaviour is specified
+in `crates/zvs-qwen-web/README.md` and `crates/zvs-zai-web/README.md`. `copilot` drives the
+GitHub Copilot CLI and `openai` calls ChatGPT with the OAuth token; neither uses the browser
+session.
 
 The registry builds account-mode transports through `DatabaseAccounts`: the provider's
 account must exist and be `linked` (else `PROVIDER_SESSION_EXPIRED`, with
 `reason: account-not-linked` or the status), the session comes from the `SessionFactory`
 (without one, `VALIDATION_FAILED` «Сессия браузера недоступна»), and the credentials are
-`ProbeAccountCredentials`. The `#[ignore]`d
+`ProbeAccountCredentials`. An `openai` provider gets `OpenaiTransport` instead. The `#[ignore]`d
 `live_qwen_identity_models_and_thinking_and_fast_generation` talks to chat.qwen.ai with
 `LIVE_QWEN_TOKEN`.
 
@@ -393,15 +395,16 @@ enabled, idle provider every `providers.healthcheck.minutes` (default 15, at lea
 ## Accounts
 
 In `AccountService`, `link(family)` joins a running link for the same
-family, cancels refreshes of that family, opens the vendor login through the `AccountBrowser`
-port, and polls the identity probe every 2 s (±10 % jitter) on its own event stream
+family and cancels refreshes of that family. OpenAI links through an OAuth sign-in and Copilot
+through its CLI (`services/accounts/`). For Qwen and Z.ai it opens the vendor login through the
+`AccountBrowser` port and polls the identity probe every 2 s (±10 % jitter) on its own event stream
 (`step` `waiting-for-sign-in`, `progress` against the 180 s deadline). A signed-out or
 unreachable probe waits and retries; any other failure ends the link as
 `PROVIDER_UNREACHABLE`. A found identity is saved in one transaction: other identities of the
-family are removed with their token secrets, the matching row keeps its id (and with it the
+family (OpenAI keeps several) are removed with their token secrets, the matching row keeps its id (and with it the
 providers and their default models), the token is created or updated in `SecretService`, and
 the masked email is stored. The stream ends `ok` with a `done` step, and the studio navigates
-to `/providers`. Cancelling, closing the link tab, closing the workspace, clearing the
+back to the page the link started from. Cancelling, closing the link tab, closing the workspace, clearing the
 vendor's cookies or `dispose` ends the link as `cancelled`; the deadline ends it as
 `timeout`. Either way nothing is written, and `link-finished` is emitted.
 
@@ -414,7 +417,7 @@ providers (`failed`, «no account linked»); the browser session stays. `cookies
 vendor host (or a parent domain) cancels its link and refreshes and marks its accounts
 `needs-relink` without a network call.
 
-The `accounts.*` channels (`list`, `link`, `cancelLink`, `unlink`, `refresh`) are thin
+The `accounts.*` channels (`list`, `link`, `cancelLink`, `unlink`, `refresh`, `openUsage`) are thin
 handlers in `ipc::accounts`. No DTO carries a token, a partition or an unmasked email.
 
 ## Shutdown
@@ -426,8 +429,9 @@ together, and the whole run is capped at `DEFAULT_SHUTDOWN_CAP` (5 s). Every sta
 `request_exit` from `RunEvent::ExitRequested`: the first call prevents the exit and starts the
 run, which ends with `AppHandle::exit`; calls during the run keep preventing it; afterwards the
 exit goes through and `RunEvent::Exit` logs `Shutdown`. Today it holds `health-check.stop`,
-`retention.stop`, `downloads` and `runtimes` (`Stop`), `runs` (`Drain`) and `providers`,
-`health-check`, `accounts`, `account-gateway` and `sidecar` (`Dispose`). New services register
+`retention.stop`, `downloads`, `explorer`, `terminals`, `shells`, `runtimes`, `integrations`
+and `workers` (`Stop`), `runs` (`Drain`) and `providers`, `mcp`, `health-check`, `accounts`,
+`account-gateway` and `sidecar` (`Dispose`). New services register
 their own tasks in the stage that fits them.
 
 ## Downloads
@@ -486,8 +490,8 @@ re-run the test binary as a stub `llama-server` (`runtimes::llama_server::tests:
 In `ToolRegistry`, a tool row's tier is the permission ceiling: registering
 writes the `global` grant (`granted_by = registry`), `set_tier` rewrites it, and `RunService`
 (given `tools`) refuses a disabled or unavailable tool before composing scopes and counts a use
-after every admitted step. `register_kernel_tools` registers every tool-gated kernel node except
-`llm.generate`, with its `schemars` input schema.
+after every admitted step. `register_kernel_tools` registers every tool-gated kernel node outside
+`NOT_TOOLS`, with its `schemars` input schema.
 
 `McpService` works over the official SDK, `rmcp =3.5.0` (client side only, no
 default features). `rmcp` speaks the protocol (handshake, requests, timeouts with
@@ -523,9 +527,9 @@ conversation runs one turn at a time, and removal and truncation refuse a busy o
 derived from the first question after the first answer.
 
 The tool loop offers the conversation's picked tools that are enabled, available and not `off`,
-under wire-safe names. It runs at most 4 rounds and 8 calls, then asks for an answer with the
-budget note. Each call is a kernel step `generate.callN` through `StepContext::invoke_tool`, which
-admits it as a model call (`AdmissionOrigin::Model`, the ceiling and the run gate apply, a
+under wire-safe names. Its call budget comes from the profile (15 by default, or unlimited); once
+rounds or executed calls reach it, it asks for an answer with the budget note. Each call is a
+kernel step `generate.callN` through `StepContext::invoke_tool`, which admits it as a model call (`AdmissionOrigin::Model`, the ceiling and the run gate apply, a
 destructive tool needs at least `ask`) and reports approvals to the call record. Tool results are
 always fenced. Web adapters apply their `ToolDialect` inside the driver and emit native tool-call
 deltas, several per reply, so services never branch on `ToolMode::Injected`.

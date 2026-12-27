@@ -11,7 +11,7 @@ skill descriptions and loads a skill on demand with `skill.load`.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `manifest.rs` | `SKILL.md` front matter: `name`, `description`, `allowed-tools`, `metadata` (`display-name`, `version`, `author`, `read-first`, `requires`) |
 | `library.rs`  | `SkillLibrary`: the skills folder on disk, load, find, author, import/export, script lookup                                                 |
-| `bundled.rs`  | `BUNDLED_SKILLS`: `browser-use`, `chat-ui`, `computer-use`, `pdf`, `docx`, `xlsx`, `skill-creator`, `dashboard` (embedded at compile time)  |
+| `bundled.rs`  | `BUNDLED_SKILLS`: `ai-studio-helper`, `browser-use`, `chat-ui`, `computer-use`, `pdf`, `docx`, `xlsx`, `skill-creator`, `dashboard`         |
 | `service.rs`  | `SkillService`: CRUD, enable/disable, bundled updates, catalogue for a turn, `command_skill`                                                |
 | `matching.rs` | `lexical_score`, `cosine`: ranking skills against the user's message                                                                        |
 | `nodes.rs`    | Kernel tools `skill.load`, `skill.generate`, `skill.save`                                                                                   |
@@ -34,7 +34,8 @@ The system prompt lists at most `catalogue_limit` enabled skills. When there are
 
 ## Loading and active skills
 
-`skill.load(key)` returns the instructions plus the files listed in `read-first`, inlined. Its
+`skill.load(key)` returns the instructions plus the files listed in `read-first`, inlined up to
+`READ_FIRST_BUDGET` (16 000 characters). Its
 result may be up to 6× the normal tool-result limit, capped at 40 000 characters
 (`result_limit`). A loaded skill stays _active_ for later turns of the dialog: its
 instructions are re-sent in the system prompt (`active_skills_text`), at most 3 skills and
@@ -46,7 +47,7 @@ tracks which skill files were inlined or read with `fs.read` during the turn and
 
 ## Bundled skills
 
-Bundled skills are compiled into the binary (`include_str!` / `include_bytes!` of
+Bundled skills are compiled into the binary (`include_str!` of
 `crates/zvs-host/skills/<name>/…`). `install_bundled` seeds each one once: a marker file
 records which keys were seeded, with the shipped version and a digest of the installed folder
 (relative path, size and mtime of every file, hashed with SHA-256). A skill the user already

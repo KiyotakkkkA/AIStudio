@@ -7,7 +7,7 @@ validation, archives and persistence.
 
 ## Scope
 
-Categories are projects, conversations, vector stores, scenarios, skills, memory, connections and
+Categories are projects, conversations, vector stores, skills, memory, connections and
 portable application settings. Connections include provider configuration, discovered model
 metadata, MCP configuration and integration configuration. Conversation transfer includes
 messages, tool-call records, compactions, managed attachments, work files, outputs, notes and
@@ -32,7 +32,7 @@ Secrets, account sessions, cookies, OAuth state, grants, browser profiles, cache
 packages and device-specific settings are excluded. Secret bindings are removed; credentials
 must be assigned again. Portable settings are an explicit allowlist maintained in the
 transfer repository. Selecting settings replaces those values; other categories are added.
-Imported providers, MCP servers, integrations, skills and scenarios start disabled.
+Imported providers, MCP servers, integrations and skills start disabled.
 
 ## Format versions
 
@@ -48,8 +48,8 @@ of the row readers and SQLite's schema introspection. JSON-valued fields are JSO
 other fields are strings, numbers or null. Future database changes must preserve this
 mapping or add an explicit format reader/migration. Unknown format versions are rejected.
 Field interpretation includes the record kind: `chat_compaction.summary` is plain text and
-`chat_compaction.trigger` is `manual` or `auto`; `scenario_version.summary` and
-`scenario.trigger` are JSON. Compaction summaries are preserved verbatim during import.
+`chat_compaction.trigger` is `manual` or `auto`. Compaction summaries are preserved verbatim
+during import. The `scenarios` category and scenario records of older archives are skipped.
 
 Version 3 adds `project` records, `conversation.project_id`, `conversation.working_folder`,
 `memory.project_id` and project files. Versions 1 and 2 remain readable: the reader fills the

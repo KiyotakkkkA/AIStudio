@@ -2,11 +2,11 @@
 
 `ImageLoader` is a host service independent of the composer and provider protocols. It accepts
 trusted paths from a native picker, stores conversation-owned copies, and resolves references
-to `ImageInput { attachment, bytes: Arc<[u8]> }` before generation. Tools and scenarios can reuse
+to `ImageInput { attachment, bytes: Arc<[u8]> }` before generation. Tools can reuse
 these stages without implementing file selection, storage or vendor uploads again.
 
-1. Construct `ImageLoader::new(artifact_store.clone())` with the application's conversation store.
-2. Call `import(owner, picked_paths)` from a blocking task. Paths must come from an authorized
+1. Construct `ImageLoader::new(artifacts.clone())` with the application's `ArtifactStore`.
+2. Call `import(owner, paths)` from a blocking task. Paths must come from an authorized
    host picker or an existing host permission flow; never accept arbitrary renderer/model paths.
 3. Store the returned `ImageAttachmentDto` references with the owning message or pipeline input.
    They contain an opaque UUID, name, MIME and size; no filesystem path or vendor credential.
@@ -21,10 +21,11 @@ these stages without implementing file selection, storage or vendor uploads agai
 
 Studio uses `chat.attachments.import` for the native file picker, composer file drops, and
 composer clipboard pastes. The host checks selected paths and routes supported images and
-clipboard PNG bytes to the same image store. Image import validates file signatures rather than
-trusting extensions, caps each image at 20 MiB and each message at five images, bounds reads and
-rolls back a failed batch. It does not decode or resize images. Unsupported/corrupt image
-contents beyond header validation may still be refused by the provider.
+clipboard PNG bytes to the same image store; other files are copied under `attachments/files/`
+(`../chat_attachments.rs`). Image import validates file signatures rather than trusting
+extensions, caps each image at 20 MiB and each message at five images, bounds reads and rolls back
+a failed batch. It does not decode or resize images. Unsupported/corrupt image contents beyond
+header validation may still be refused by the provider.
 
 Copies and SHA-256 manifests live under `conversations/<owner>/attachments/`. Copies stored by
 earlier builds under `work/_images/` are moved there on first access. The files survive restart,
@@ -53,25 +54,25 @@ references. Unsupported providers receive names, MIME types and sizes without pi
 
 ## Tool images (2026-11-04)
 
-`fs.read` accepts `viewImage: true` per path entry. Chat, delegated turns and Agentic Build set
+`fs.read` accepts `viewImage: true` per path entry. Chat and delegated turns set
 the hidden `imageViewing` capability from the selected provider; model-supplied values are
 overwritten. Existing folder permissions run before the authorized paths reach `ImageLoader::import`.
 The result and tool metadata carry immutable image references with `imageOwner`. Pixels are loaded
 for a separate user-role message after the complete batch of tool responses, through the existing
-provider upload pipeline. Historical tool references are carried with their results; Agentic Build
-transcripts persist references without bytes and reload them when a paused session resumes.
+provider upload pipeline. Historical tool references are carried with their results.
 
 `browser.screenshot` saves JPEGs to
-`conversations/<owner>/attachments/browser/screen-<short-id>-<timestamp>.jpg`, and returns the absolute
-path in its text and structured result. The image is attached to the next model request. The shared
-`VirtualRoots` resolver grants file tools read/write access to the entire current owner's directory,
-including attachments, and lets process tools use it as cwd without a folder grant. Plain and extended
-Windows paths, case variants, and forward slashes resolve consistently. Other owners and app data
-remain forbidden, junction escapes are refused, and process approvals and disabled tools still apply.
-Screenshot previews use an immutable
-copy in the attachment store. Both copies count toward the existing conversation quota and follow
-branch/deletion lifecycle. Chat and Agentic Build show thumbnails and an expanded image inside tool
-cards, using `chat.images.read`; that endpoint validates either a conversation or an agentic owner.
+`conversations/<owner>/attachments/browser/screen-<short-id>-<timestamp>.jpg`, and returns the
+absolute path in its text and structured result. The image is attached to the next model request.
+Computer use captures are saved the same way under `attachments/computer/`. The shared
+`VirtualRoots` resolver grants file tools read/write access to the entire current owner's
+directory, including attachments, and lets process tools use it as cwd without a folder grant.
+Plain and extended Windows paths, case variants, and forward slashes resolve consistently. Other
+owners and app data remain forbidden, junction escapes are refused, and process approvals and
+disabled tools still apply. Screenshot previews use an immutable copy in the attachment store.
+Both copies count toward the existing conversation quota and follow branch/deletion lifecycle.
+Chat shows thumbnails and an expanded image inside tool cards, using `chat.images.read`; that
+endpoint validates the conversation.
 
 Tool rounds retain at most the five latest images as pixels, replacing older ones with textual
 references. The existing image format, size, ownership and integrity checks also apply to tool images.

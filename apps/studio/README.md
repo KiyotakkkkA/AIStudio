@@ -8,10 +8,12 @@ host behind it is `crates/zvs-host`. Architecture and the decisions behind it li
 | ------------------------ | -------------------------------------------------------------------------- |
 | `src/renderer`           | The studio window: React + MobX, the `window.zvs` bridge, the event router |
 | `src/browser-ui`         | The browser workspace chrome (tabs, address bar, cookies)                  |
+| `src/computer-ui`        | The computer-use overlay: the panel and the glow                           |
+| `src/boot`               | The progress window shown while boot migrates the data layout              |
 | `src/recovery`           | The page shown when a migration fails at boot                              |
 | `src-tauri/src/lib.rs`   | The composition root: paths, logger, database, services, IPC, shutdown     |
 | `src-tauri/src/browser`  | The browser workspace, the site webviews and the account gateway           |
-| `src-tauri/capabilities` | What each webview may call: `studio` and `browser-ui`                      |
+| `src-tauri/capabilities` | What each webview may call: `studio`, `browser-ui` and `computer-ui`       |
 
 | Script      | What it does                                                                 |
 | ----------- | ---------------------------------------------------------------------------- |
@@ -19,19 +21,21 @@ host behind it is `crates/zvs-host`. Architecture and the decisions behind it li
 | `build`     | `scripts/tauri.mjs build --no-bundle`: `zvs-jobd`, `build:web`, `zvs-studio` |
 | `package`   | `scripts/tauri.mjs build`, for the installer (TASK_056)                      |
 | `dev:web`   | Vite alone on `localhost:5183`; Tauri starts it as `beforeDevCommand`        |
-| `build:web` | Vite into `dist/` (studio, browser-ui and recovery pages)                    |
+| `build:web` | Vite into `dist/` (studio, browser-ui, computer-ui, boot and recovery pages) |
 
-`scripts/tauri.mjs` points `PROTOC` at `target/tools/protoc` when it exists, builds the
+`scripts/tauri.mjs` points `PROTOC` at `.tools/protoc` or `target/tools/protoc` when unset, builds the
 `zvs-jobd` sidecar next to `zvs-studio.exe` (where `StudioPaths::sidecar_path` looks for it),
 and drops a literal `--` when passing build arguments. With the `e2e` feature it sets
-`ZVS_E2E_BUILD` for native WebView2 integration tests.
+`ZVS_E2E_BUILD` for native WebView2 integration tests. `dev --app <name>` opens one surface:
+`studio`, `boot`, `browser`, `computer` or `recovery`.
 
 ## The bridge
 
 `src/renderer/app/tauriBridge.ts` defines `window.zvs` with exactly two functions:
 `call(channel, payload)`, which invokes the `ipc_call` command, and `subscribe(handler)`, which
 opens one `Channel` through `events_subscribe` and returns its own unsubscribe. The browser
-chrome has its own bridge over `browser_command` and `browser_subscribe`. Adding a command is a
+chrome and the computer-use overlay have their own bridges over `browser_*` and `computer_*`
+commands. Adding a command is a
 security decision, not a convenience: it needs a capability entry too.
 
 ## The event channel

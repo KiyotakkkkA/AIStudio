@@ -64,7 +64,8 @@ On Windows with MXC available, run the native boundary test with
 6. **Run.** Foreground runs go through `toolchain::run_process` with time and output limits
    and the step's cancellation token. `background: true` hands the process to
    `BackgroundShells` and returns its id at once; `notify: true` asks the chat to continue
-   with the result when it ends.
+   with the result when it ends. `waitMs` (1–10 000) starts the process the same way and waits that
+   long for it, returning the finished output or the id of the still running shell.
 7. **Artifacts.** Before and after the run the working folder is snapshotted and new or
    changed result files are registered (`../artifacts/README.md`), skipping working files
    whose path has a `_`-prefixed component.

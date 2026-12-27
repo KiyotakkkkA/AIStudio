@@ -13,6 +13,7 @@ pieces split out of `chat.rs`: the message queue, ended-process wake-ups, and su
 | `chat/wake.rs`                                                     | Continuing the conversation when a `notify` background process ends                                   |
 | `chat/subagent.rs`                                                 | Delegated runs (`agent.delegate`): presets, budgets, report back                                      |
 | `chat/compact.rs`                                                  | Compaction (`/compact`, automatic), the summarizer, recaps, the `chat.compact/recap` nodes            |
+| `chat/activity.rs`                                                 | Activity statistics: daily tokens, streaks, the longest turn                                          |
 | `chat_prompt.rs`                                                   | `PromptParts`: the system prompt assembled from dialog, profile, project, memory, knowledge, tools, … |
 | `chat_history.rs`                                                  | `window_chat_history`: fits sources and history into the context window                               |
 | `chat_carry.rs`                                                    | Carrying earlier answers' tool results, sources and reasoning into later turns                        |
@@ -23,6 +24,7 @@ pieces split out of `chat.rs`: the message queue, ended-process wake-ups, and su
 | `chat_ask.rs`, `chat_goal.rs`, `chat_memory.rs`, `chat_plugins.rs` | The ask-user tool, `/goal`, memory tools, plugin tools                                                |
 | `chat_notes.rs`                                                    | The notes directory of the dialog and its project, the note rules and `NotesTurn` (note sources)      |
 | `chat_project.rs`                                                  | The Project prompt section: instructions and the file listing                                         |
+| `chat_plan.rs`                                                     | Plan step helpers used by `/goal`                                                                     |
 
 ## Pipeline: `send`
 

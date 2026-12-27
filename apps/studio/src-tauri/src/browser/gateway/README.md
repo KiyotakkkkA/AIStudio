@@ -36,10 +36,13 @@ the response headers (never `Set-Cookie`) and the body bytes, and nothing else.
 `page.js` is one constant function, called with `Runtime.callFunctionOn` and a single JSON
 argument. The URL, method, headers and body are never part of the source.
 
-| `op`    | Effect                                                                      |
-| ------- | --------------------------------------------------------------------------- |
-| `probe` | Returns `location.href` and `document.readyState`                           |
-| `start` | Starts `fetch(url, { credentials: "include" })` under an id; returns `true` |
+| `op`    | Effect                                                                                                                                               |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `probe` | Returns `location.href` and `document.readyState`                                                                                                    |
+| `start` | Starts `fetch(url, { credentials: "include" })` under an id; returns `true`                                                                          |
+| `ack`   | Gives the request `credit` more chunks                                                                                                               |
+| `abort` | Aborts the request's `AbortController`                                                                                                               |
+| `renew` | Awaited. Refresh the vendor session as its client does (`session`); returns `status`, `success`, `code`, `details`, field names, `stored`, `changed` |
 
 `start` also carries the origin's request plan: `transport` (`fetch`, or `xhr` for Qwen's
 `chats/new`, the page API its client uses there) and `challenge`, a pattern for the vendor's
@@ -58,9 +61,6 @@ check. Its action calls `focus_verification` to reveal the still-shown page agai
 pattern over the page's own script URLs (`/qwen-chat-fe/<build>/`); when the request carries that
 header, the page replaces it with the build it actually loaded. `timezone` adds the browser's
 `timezone` header as the client does. Both are computed in the page, from the page.
-| `ack` | Gives the request `credit` more chunks |
-| `abort` | Aborts the request's `AbortController` |
-| `renew` | Awaited. Refresh the vendor session as its client does (`session`); returns `status`, `success`, `code`, `details`, field names, `stored`, `changed` |
 
 `start` and `renew` carry `session` for origins whose plan has a page bearer key and a session
 refresh (Qwen): the refresh URL, its headers, the client's storage keys and channel, and
@@ -108,7 +108,7 @@ it to the bearer its app keeps, as the client sends it.
 
 Site tabs register `WebResourceRequested` for the allow-listed origins (document requests).
 `bearer::captured` keeps an `Authorization: Bearer <token>` only when the request origin is
-allow-listed and equals the tab's top-level origin, as `sessionGateway.ts` did. Gateway pages
+allow-listed and equals the tab's top-level origin. Gateway pages
 are not observed, so the host's own requests never set a token. Tokens live in memory
 (`BearerTokens`).
 
@@ -116,8 +116,6 @@ are not observed, so the host's own requests never set a token. Tokens live in m
 
 - `cargo test -p zvs-studio`: the CDP client against a fake transport, routing, the gateway
   against a fake page that follows `page.js`, the page watch and the bearer rule.
-- `apps/studio/tests/accountGatewayPage.test.ts`: `page.js` itself in Node against a local
-  HTTP server.
 - `cargo test -p zvs-studio --features e2e --test account_gateway`: real WebView2 against a
   local fixture server (cookies from a tab login, bearer capture and a third-party frame,
   a 1 MiB body, an incremental stream, a failing status, cancellation, a lost connection, a

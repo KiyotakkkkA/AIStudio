@@ -56,6 +56,8 @@ Use these rather than rolling your own — `test/helpers/`:
 - `fakeClock.ts` — `createFakeClock()` is a controllable clock. Stores take a clock
   dependency (PASSPORT §15) precisely so time-dependent logic is testable; pass this one.
 - `fakeMcpServer.mjs` — a scriptable MCP server the Rust MCP tests launch with `node`.
+- `fakeCodexServer.mjs`, `fakeCopilot.mjs` — stand-ins for the ChatGPT (Codex) and GitHub
+  Copilot processes, launched by the Rust driver tests.
 
 Rust helpers, in `crates/zvs-host`'s `testing` module:
 `temporary_database()` (a migrated SQLite in a temp directory, dropped with the guard; every
@@ -77,7 +79,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-CI runs the same set. Unit gates and the Rust workspace (except `zvs-studio`) run on Linux.
+CI runs the same set plus `node scripts/contract-channels.mjs --check`, `pnpm exec knip` (flags
+in `README.md`) and `python3 test/test_computer_server.py`. Unit gates and the Rust workspace (except `zvs-studio`) run on Linux.
 `zvs-studio` clippy and the Tauri build run on Windows, the only verified target.
 
 ## Landing work

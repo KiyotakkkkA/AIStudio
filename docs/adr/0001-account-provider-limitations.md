@@ -1,7 +1,8 @@
 # ADR 0001 — Account-mode providers: Qwen only, no DeepSeek web account
 
 - **Status:** accepted, 2026-10-19; decisions 4–5 and the Qwen clarification superseded for
-  `qwen-web` by [ADR 0002](0002-chat-ai-web-browser-client-emulation.md)
+  `qwen-web` by [ADR 0002](0002-chat-ai-web-browser-client-emulation.md); decisions 1 and 5 by
+  [ADR 0007](0007-account-families-beyond-qwen.md) for the families it lists
 - **Task:** TASK_074_EXTRA_1
 - **Supersedes:** the `deepseek-web` adapter family declared in TASK_014_EXTRA_2
 

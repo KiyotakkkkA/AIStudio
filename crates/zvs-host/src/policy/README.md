@@ -47,6 +47,11 @@ tool that declares itself destructive with an unknown effect is `Declared`. The 
 access pipeline (`../access/README.md`) and holds in every mode. The `safety ask` rules cell
 applies to processes only; destructive file changes still ask there.
 
+A sandboxed `shell.run` (`Effect::Process { sandboxed: true }`, see `../commands/README.md`)
+that no rule names, or that matches `vendor.process.review-script-strings`, runs in `safety ask`
+and `auto` without the judge or a prompt (`RulesStage`, source `sandbox`). `always ask`, `deny`
+rules and other `ask` rules still apply.
+
 ## Review pipeline
 
 `ExecPolicyService::pipeline` runs **hard rules → mode → rules → judge**:
@@ -95,8 +100,8 @@ provider or model is gone without changing the mode.
 ## Vendor pack
 
 No rule allows every command. `compile_pack` refuses an `allow` process rule whose argv is
-`*` followed only by `**`, in any pack. A command no rule names is unmatched: it goes to the
-judge in `auto` and to the person otherwise (TASK_079 decision a; «always for this program in
+`*` followed only by `**`, in any pack. A command no rule names is unmatched: outside the
+sandbox it goes to the judge in `auto` and to the person otherwise (TASK_079 decision a; «always for this program in
 this folder» follows with TASK_080). The pack names, besides its `deny` and `ask` families:
 package runners (`npx`, `bunx`, `uvx`, `npm exec`, `pnpm dlx`, `yarn dlx`, `bun x`,
 `pipx run`, `uv tool run`, `go run` and `deno run` with a remote module) and Windows script

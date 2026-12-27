@@ -134,7 +134,9 @@ in those recordings, so the app falls back to the site's own `/favicon.ico` (202
 
 Observed 2026-10-29 (`protocol::NATIVE_CALL_OBSERVATION`, FE `0.3.22`). The app offers its tools
 in the prompt (the host's injected dialect). The model usually answers with a
-`{"zvs_call_tool": …}` object in `content`, but it may instead call a tool in its own format,
+`{"zvs_call_tool": …}` object in `content` (the Qwen grammar in
+`adapters/qwen_web/dialect.rs` also accepts `<tool_call>` tags, a `name` key and aliases for
+Python-runner names), but it may instead call a tool in its own format,
 and the vendor then tries to run that tool on its side:
 
 | Frame (all `phase: answer`)                                 | Meaning                                     |

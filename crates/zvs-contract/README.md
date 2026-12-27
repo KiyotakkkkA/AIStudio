@@ -1,9 +1,10 @@
 # zvs-contract
 
 The serde mirror of `packages/shared`: every DTO that crosses `ipc_call` or the event channel
-exists here under the **same name** as its Zod schema. The crate is pure data. It depends on
-`serde`, `serde_json`, `uuid`, `thiserror` and `zeroize` and never on Tauri, so the IPC server
-(TASK_060) and every port task can share it.
+exists here under the **same name** as its Zod schema. The crate is pure data apart
+from `layout`, which reads and writes `aistudio.toml` and resolves the state folder. It depends on
+`serde`, `serde_json`, `toml`, `url`, `uuid`, `thiserror` and `zeroize` (plus `dirs` on Windows)
+and never on Tauri, so the host and the shell can share it.
 
 The optional `schema` feature adds `schemars` (pinned) and derives `JsonSchema` for the
 branded ids, every `wire_enum!` enum, `VectorSearchInput` and `VectorSearchHitDto`, so kernel
@@ -18,7 +19,7 @@ What lives here today:
 | `errors`        | `AppErrorCode`, `AppError`, `ErrorDetails`                                                           |
 | `envelope`      | `ResultEnvelope<T>`, the `{ ok, data }` / `{ ok, error }` wire envelope                              |
 | `events`        | `HostEvent`, `HostEventDraft`, `RunOutcomeDto`, `DeltaKind`, `EVENT_CHANNEL`                         |
-| `secrets`       | The secret DTOs, `SecretInput`, the type registry and the `secrets.*` channel I/O                    |
+| `secrets`       | The secret DTOs, `SecretInput`, the field descriptors of plugin forms and the `secrets.*` I/O        |
 | `settings`      | `SettingKey` validation and the `settings.*` channel inputs/outputs                                  |
 | `system`        | `DeviceProfileDto`, `ResourceSampleDto` and the `system.*` channel inputs/outputs                    |
 | `ai`            | `AdapterFamily`, `AuthMode`, `ToolMode`, `AdapterCapabilitiesDto`, `AdapterDescriptorDto`            |
@@ -29,12 +30,14 @@ What lives here today:
 | `tools`         | `ToolTier`, `ToolSource`, the tool, detail, usage, defaults and invoke DTOs and the `tools.*` I/O    |
 | `mcp`           | `McpValue`, the server, capability, test, health and call-result DTOs and the `mcp.*` I/O            |
 | `accounts`      | `AccountDto`, `AccountLinkResult` (tagged on `status`) and the `accounts.*` I/O                      |
+| `layout`        | The on-disk layout: state folder names, schema versions and the `aistudio.toml` state file           |
 | `enums`         | `WireEnum` and `wire_enum!`, for string enums with `ALL`, `as_str` and `parse`                       |
 | `channels`      | `CHANNELS`, generated from `packages/shared/contract.channels.json`                                  |
 | `validate`      | The `Validate` trait, `parse`, the `check::*` helpers, `js_trim`, `normalize_url`                    |
 | `wire`          | `present` and `nullable`, the two field deserialisers the wire rules need                            |
 
-Domain DTOs arrive with their port task (TASK_061 – TASK_074), following the recipe below.
+Every other module in `src/` (`chat`, `notes`, `projects`, `memory`, `browser*` and so on)
+holds the DTOs and channel I/O of its domain. New ones follow the recipe below.
 
 ## Wire rules
 

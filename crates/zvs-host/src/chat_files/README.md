@@ -1,6 +1,6 @@
 # chat_files
 
-The per-conversation working folder: a private folder each conversation (or agentic session)
+The per-conversation working folder: a private folder each conversation
 gets for files the model writes when no workspace folder is bound. The module root is
 `../chat_files.rs`; this folder holds its tests. Skill scripts and process tools find the
 folder through the `ZVS_CHAT_DIR` environment variable (`CHAT_DIR_ENV`).

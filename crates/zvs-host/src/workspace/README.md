@@ -11,6 +11,7 @@ with live updates. Every file, process and document tool resolves paths through 
 | `service.rs`  | `FolderAccessService`: working folder, grants, revoke, `covered`, `plan`, `ensure_access`  |
 | `paths.rs`    | Path normalisation and comparison, `covers`, `ForbiddenFolders`, removable-drive detection |
 | `explorer.rs` | `ExplorerService`: list and read inside a conversation's root, file watching with debounce |
+| `git.rs`      | The Git panel: changes of the working folder and the commit, push and branch actions       |
 
 ## Path comparison (`paths.rs`)
 
@@ -31,8 +32,7 @@ uncovered folders and the grants it used. A node declares the uncovered folders 
 its `access` (`FolderAccess::describe`), and the access pipeline raises the folder approval
 before the call runs; `ensure_access` does the same for a folder met during `execute`, through
 `access::grant`. The service's `Attendant` records the pending request and turns the user's
-answer (this conversation, always, once, or deny) into a grant or a refusal. The CLI shows the
-same request in its access prompt.
+answer (this conversation, always, once, or deny) into a grant or a refusal.
 
 ## Forbidden folders (`ForbiddenFolders`)
 

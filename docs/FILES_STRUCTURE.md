@@ -91,20 +91,20 @@ The top level classifies files by lifecycle. `StudioPaths` in
 │   ├── studio.sqlite
 │   ├── conversations/<conversation-id>/
 │   │   ├── history.jsonl
+│   │   ├── .settings
 │   │   ├── attachments/
 │   │   ├── work/
+│   │   │   └── notes/
 │   │   ├── outputs/
 │   │   └── snapshots/<run-id>/
 │   ├── projects/<project-id>/work/
 │   │   ├── files/
 │   │   └── notes/
-│   ├── scenarios/
 │   ├── imports/<batch-id>/stores/<store-id>/
 │   ├── transfer-journals/<batch-id>.json
-│   ├── library/
-│   │   ├── dashboards/
-│   │   └── policy/
-│   └── settings/
+│   └── library/
+│       ├── dashboards/
+│       └── policy/
 ├── assets/
 │   ├── models/
 │   ├── embeddings/
@@ -171,9 +171,10 @@ Desktop uninstall preserves the Desktop state tree by default. The app-data opti
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | `aistudio.toml`                | Versions of the on-disk schemas and the legacy migration record. See [Boot and schema migrations](#boot-and-schema-migrations). |
 | `data/studio.sqlite`           | Source of truth for settings and structured records, together with its `-wal` and `-shm` files.                                 |
-| `data/conversations`           | Attachments, working files, retained outputs with their `manifest.json`, and pre-run snapshots owned by a conversation.         |
+| `data/conversations`           | History, settings, attachments, working files and notes, retained outputs with their `manifest.json`, and pre-run snapshots.    |
 | `data/projects`                | Knowledge files and notes of a project. Its working folder stays where the user selected it.                                    |
-| `data/scenarios`               | Persistent files written by scenarios.                                                                                          |
+| `data/imports`                 | Document copies of vector stores imported from a `.dbox` archive, one folder per import batch.                                  |
+| `data/transfer-journals`       | Journals that let startup finish or roll back an interrupted import.                                                            |
 | `data/library`                 | User-authored or adopted dashboards and policy packs.                                                                           |
 | `assets/models`, `embeddings`  | Downloaded model files. Discovery reads the folder, so the purpose is part of the location.                                     |
 | `assets/runtimes`              | Engines such as llama.cpp and whisper.cpp, one folder per runtime id.                                                           |
@@ -279,7 +280,9 @@ logger, the database, the sidecar or any webview starts:
 
 | State on disk                                                 | Action                                                      |
 | ------------------------------------------------------------- | ----------------------------------------------------------- |
-| No `aistudio.toml`, no `data/studio.sqlite`, legacy root      | Run every step from version 0                               |
+| No `aistudio.toml`, `data/studio.sqlite` present              | Run the steps from version 1                                |
+| No `aistudio.toml` or database, legacy root                   | Run every step from version 0                               |
+| None of these, previous `AIStudio` root                       | Run the steps from version 2                                |
 | No `aistudio.toml`, otherwise                                 | Record the current versions and start                       |
 | A recorded version lower than expected                        | Run the missing steps in order                              |
 | All recorded versions equal to expected                       | Start                                                       |
@@ -323,7 +326,6 @@ modifies the source, so the old root is the backup of the step.
 | ---------------------------------------------- | ------------------------------------------- | ---------- |
 | `studio.sqlite` with `-wal` and `-shm`         | `data/studio.sqlite`                        | Copy, last |
 | `conversations/`                               | `data/conversations/`                       | Copy       |
-| `scenario-files/`                              | `data/scenarios/`                           | Copy       |
 | `skills/`                                      | `data/library/skills/`                      | Copy       |
 | `dashboards/`                                  | `data/library/dashboards/`                  | Copy       |
 | `policy/`                                      | `data/library/policy/`                      | Copy       |

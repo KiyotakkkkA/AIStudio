@@ -33,7 +33,7 @@ A page is _live_ when `.zvs/<stem>/meta.json` exists; otherwise it is a static a
 Each fetch script is identified by its SHA-256. `approve` stores the hashes of the scripts as
 they are now; `run` refuses with `NEEDS_APPROVAL` if any current script's hash is not in the
 approved set. Editing a script (by the model or by hand) changes its hash, so the page asks for
-approval again (`STALE_APPROVAL` in the status) instead of running code the user never saw.
+approval again instead of running code the user never saw.
 
 ## Pipeline: refresh
 
@@ -50,8 +50,8 @@ approval again (`STALE_APPROVAL` in the status) instead of running code the user
 ## Interval
 
 A page may refresh on a timer. The effective interval is the user's preference, else
-`meta.json`, clamped to `DASHBOARD_INTERVAL_MIN`..`DASHBOARD_INTERVAL_MAX` (15 s to 24 h);
-`set_interval` rejects a value outside that range instead of clamping it. Approving scripts
+`meta.json`, clamped to `DASHBOARD_INTERVAL_MIN`..`DASHBOARD_INTERVAL_MAX` (15 s to 24 h; 0
+turns the timer off); `set_interval` rejects a value outside that range instead of clamping it. Approving scripts
 whose hashes changed since the status was read fails with `STALE_APPROVAL`, so the user always
 approves what they were shown. Preferences are written to `settings.json`; entries with
 neither an interval nor approvals are dropped.

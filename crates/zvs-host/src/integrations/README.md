@@ -11,10 +11,10 @@ The service manages accounts, workers and the activity journal.
 | `mod.rs`     | `IntegrationProvider`, `IntegrationToolSpec`, `IntegrationSession`, credential-field rules |
 | `service.rs` | `IntegrationService`: accounts CRUD, enable/disable, test, sign-in, workers, journal       |
 | `tools.rs`   | Kernel nodes for plugin tools, per-account tool keys, the `IntegrationGateway` port        |
-| `oauth.rs`   | Browser sign-in for plugins that use OAuth (loopback redirect, PKCE)                       |
+| `oauth.rs`   | OAuth for plugins: loopback redirect with PKCE, device code, token refresh                 |
 | `common.rs`  | Field descriptor helpers, `clip` for untrusted text                                        |
 | `telegram/`  | Bot API client (`getUpdates` long polling, send message/file), chat allow-list             |
-| `mail/`      | IMAP and SMTP clients, message parsing, TLS, a local test server                           |
+| `mail/`      | IMAP and SMTP clients, message parsing, TLS, OAuth presets, a local test server            |
 | `git/`       | GitHub/GitLab REST client with rate-limit tracking, repository discovery                   |
 | `stub.rs`    | Test-only HTTP stub server                                                                 |
 
@@ -54,7 +54,8 @@ the bot can send. An empty list allows all chats.
 connection. Search and read fetch mail on demand and leave messages unread.
 
 **Git (GitHub, GitLab)** — tools `readFile`, `listIssues`, `createIssue`, `comment`,
-`createPullRequest`. The worker verifies the account.
+`createPullRequest`. An account without write access offers only the read tools. The worker
+verifies the account.
 The client keeps, per account, the remaining rate limit and the reset time (a call during a
 limit fails fast with `RATE_LIMITED` and the wait). Its tools follow the tool tier like any other tool.
 

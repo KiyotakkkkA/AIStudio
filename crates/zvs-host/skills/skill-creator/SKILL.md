@@ -3,7 +3,7 @@ name: skill-creator
 description: "Use this skill when the user wants to create or improve a skill, save a recurring workflow as a skill, or teach the app a new task. Clarify the task, write a description that specifies when to use the skill, prepare instructions, references, scripts, and templates, then validate and save the skill to the library."
 metadata:
   display-name: Skill Creator
-  version: "1.3.2"
+  version: "1.3.3"
   author: ZVS AI Studio
 ---
 
@@ -22,14 +22,14 @@ A skill is a folder the app offers to the model when a request matches it: `SKIL
 
 ## Saving
 
-- **`skill.save` is offered:** call it with `key`, `name`, `description`, `instructions` (the Markdown body without frontmatter), `files` (each with `path` and text `content`) and, when the skill needs them, `readFirst` and `requires` (see `references/anatomy.md`). The user confirms every call. The result reports `status` and `issues`; when it reports issues, fix them and call again with `replace: true`.
+- **`skill.save` is offered:** call it with `key`, `name`, `description`, `instructions` (the Markdown body without frontmatter), `files` (each with `path` and text `content`), `version` (`1.0.0` when omitted) and, when the skill needs them, `readFirst` and `requires` (see `references/anatomy.md`). The user confirms every call. The result reports `status` and `issues`; when it reports issues, fix them and call again with `replace: true`.
 - An error ending with a list such as `key (duplicate)` or `files.0 (path)` names the fields to fix. `duplicate` means a skill with that identifier exists: pick another identifier, or set `replace: true` only when the user asked to rewrite their own skill. Bundled skills are never overwritten; suggest a new identifier instead.
 - **`skill.save` is not offered, but `fs.apply` is:** write the folder `<key>/` with `SKILL.md` and its files into the conversation's workspace, run `skill:skill-creator/scripts/check_skill.py` on it with `shell.run` when it is offered, and tell the user to add it with «Импорт папки» on the «Навыки» page.
 - **Neither is offered:** give the complete `SKILL.md` and every file in code blocks, each with its path, and say how to create the folder and import it. Mention that enabling the `skill.save` tool for the conversation lets the skill be saved directly.
 
 ## Improving an existing skill
 
-Load it with `skill.load` and read the files you need with `fs.read` at `skill:<key>/<path>`. Ask what went wrong: a request it missed (fix the description), a request it took that it should not have (narrow the description), or a wrong result (fix the instructions or the files). Keep the identifier, raise the version (`1.0.0` → `1.1.0` for additions, `2.0.0` when the behaviour changes), and save with `replace: true`. A bundled skill cannot be replaced: save the improved copy under a new identifier and suggest turning the bundled one off.
+Load it with `skill.load` and read the files you need with `fs.read` at `skill:<key>/<path>`. Ask what went wrong: a request it missed (fix the description), a request it took that it should not have (narrow the description), or a wrong result (fix the instructions or the files). Keep the identifier, raise the version (`1.0.0` → `1.1.0` for additions, `2.0.0` when the behaviour changes), and save with `replace: true` and the new `version`. A bundled skill cannot be replaced: save the improved copy under a new identifier and suggest turning the bundled one off.
 
 ## Rules
 

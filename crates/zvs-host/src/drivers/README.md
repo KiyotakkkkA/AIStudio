@@ -3,12 +3,12 @@
 Everything the host talks to outside its own process or crate, behind ports so services and
 the kernel can be tested with fakes (`../testing.rs`).
 
-| Submodule | Talks to                                                                                                                       | README          |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------- |
-| `ai`      | Model vendors: OpenAI-dialect APIs, Ollama, local embedding engines, Qwen / Z.ai web accounts, GitHub Copilot, ChatGPT (Codex) | `ai/README.md`  |
-| `mcp`     | MCP servers over stdio and streamable HTTP, OAuth                                                                              | `mcp/README.md` |
-| `core`    | `zvs-core` in-process: chunking, hashing, vectors, graph                                                                       | this file       |
-| `sidecar` | The `zvs-jobd` process: downloads and document jobs                                                                            | this file       |
+| Submodule | Talks to                                                                                                                 | README          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| `ai`      | Model vendors: OpenAI-dialect APIs, Anthropic, Ollama, local embedding engines, Qwen / Z.ai web, GitHub Copilot, ChatGPT | `ai/README.md`  |
+| `mcp`     | MCP servers over stdio and streamable HTTP, OAuth                                                                        | `mcp/README.md` |
+| `core`    | `zvs-core` in-process: chunking, hashing, vectors, graph                                                                 | this file       |
+| `sidecar` | The `zvs-jobd` process: downloads and document jobs                                                                      | this file       |
 
 ## core (`core/`)
 
@@ -24,7 +24,7 @@ Three ports: `TextCore` (chunk, hash), `VectorCore` (LanceDB-backed indexes) and
   hop counts (`MAX_HOPS`) and node budgets (`MAX_NODE_BUDGET`).
 - `upsert` passes the caller's `CancellationToken` into `VectorIndex::upsert`; an already
   cancelled token returns `RUN_CANCELLED` without touching the store.
-- `GraphRegistry` (graphs keyed by `graphId`) lives inside `InProcessCore`, so the one
+- `GraphRegistry` (graphs keyed by `graph_id`) lives inside `InProcessCore`, so the one
   instance built by the composition root is the process-wide registry.
 
 ## sidecar (`sidecar/`)
@@ -32,9 +32,9 @@ Three ports: `TextCore` (chunk, hash), `VectorCore` (LanceDB-backed indexes) and
 `SidecarDriver` runs `zvs-jobd` (`crates/zvs-jobd/README.md`) and multiplexes jobs over its
 stdin/stdout.
 
-Protocol: newline-delimited JSON (`protocol.rs`). The host sends `{ id, method, params }`;
-the sidecar answers with progress frames and one result or error per id. A line over 8 MiB
-kills the child.
+Protocol: newline-delimited JSON (`protocol.rs`), tagged by `type`. The host sends `job.start`
+(`id`, `job`, `params`), `job.cancel` and `ping`; the sidecar answers with `job.progress` frames
+and one `job.done` or `job.error` per id. A line over 8 MiB kills the child.
 
 Lifecycle:
 

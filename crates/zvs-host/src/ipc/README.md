@@ -15,11 +15,12 @@ through the Tauri `ipc_call` command, which calls
 - `mod.rs` — `register(server)`, which calls each domain's `register`, and the test that pins
   the exact channel list.
 - One file (or folder, for large domains such as `chat/`, `runs/`, `mcp/`, `vector_stores/`)
-  per channel prefix: `accounts`, `agentic`, `artifacts`, `browser_*`, `chat`,
-  `computer`, `documents`, `downloads`, `exec_policy`, `folders`, `graph_relations`,
-  `integrations`, `mcp`, `memory`, `notes`, `notifications`, `projects`, `providers`, `runs`, `runtimes`,
-  `scenarios`, `secrets`, `settings`, `shells`, `sites`, `skills`, `storage`, `system`,
-  `terminal`, `toolchain`, `tools`, `vector_stores`, `voice`, `workspace`.
+  per channel prefix: `access`, `accounts`, `artifacts`, `browser_*`, `chat`, `computer`,
+  `data_transfer`, `documents`, `downloads`, `exec_policy`, `folders`, `graph_relations`,
+  `integrations`, `mcp`, `memory`, `notes`, `notifications`, `profile`, `projects`,
+  `providers`, `runs`, `runtimes`, `secrets`, `settings`, `shells`, `sites`, `skills`,
+  `storage`, `system`, `terminal`, `toolchain`, `tools`, `vector_stores`, `voice`,
+  `workspace`.
 
 Handlers are thin: parse, call one service method, return its DTO. Business rules live in
 `services` and the domain modules (PASSPORT §5).

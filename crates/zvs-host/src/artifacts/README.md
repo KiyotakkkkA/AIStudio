@@ -50,7 +50,7 @@ approval (`approve_dashboard`).
 
 `gallery()` lists library folders and conversation outputs as `GalleryItemDto`s, newest
 first, capped at `GALLERY_ITEMS_MAX`; `kind_of` classifies by format (dashboard, document,
-spreadsheet, image, archive, …).
+table, image, other).
 
 `thumbnail(id)`:
 

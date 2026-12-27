@@ -34,7 +34,9 @@ tool calls alike (`kernel/registry.rs`):
    it needs granted, `always_ask`, and the prompt the person sees (action, scope, extra fields,
    denial message, an `Attendant`). A model call with a destructive minimum is raised after this
    (`AccessRequest::raised`), so a node cannot lower it.
-4. **Admit.** `Gatekeeper::admit`:
+4. **Admit.** `Gatekeeper::admit`. Screening and admission first call `ExecReview::check_tool`,
+   which refuses what the dialog's restrictions exclude (`dialog_settings.rs`,
+   `metadata/dialog-access.toml`: tools, MCP servers, folders, apps), whatever the tier:
    - `Gating::Open` (no tool, a kernel step, an empty `fs.apply`, `computer.request_access`)
      asks only for the resources it lists;
    - `Gating::AppFolder` runs the floor and the hard rules, records `auto` and asks for

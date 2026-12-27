@@ -1,7 +1,7 @@
 # documents
 
-The document viewer's backend: opening a file (by path, citation, store document or artifact),
-detecting its real format, caching an immutable copy by content hash, paging text, and saving
+The document viewer's backend: opening a file (by path, chat attachment, project file, citation,
+store document or artifact), detecting its real format, caching an immutable copy by content hash, paging text, and saving
 a copy elsewhere. The viewer always reads the cached copy, so a citation keeps pointing at the
 exact bytes that were indexed even if the original changes.
 
@@ -27,6 +27,8 @@ exact bytes that were indexed even if the original changes.
 1. **Resolve** the `DocumentRef`:
    - `Path`: must be absolute; canonicalised; its folder must not be refused by the
      forbidden-folder policy (`DOCUMENT_FORBIDDEN`);
+   - `Attachment`: a file stored with the conversation (`../chat_attachments.rs`);
+   - `ProjectFile`: a file of a project, looked up by project id and name;
    - `Citation`: the cited store document, with the cited page as the initial page;
    - `StoreDocument` / `Document`: the indexed source path;
    - `Artifact`: through `ArtifactStore::resolve` (`../artifacts/README.md`).

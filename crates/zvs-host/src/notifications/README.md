@@ -2,7 +2,7 @@
 
 Desktop notifications (Windows toasts through the shell's `Toaster`) for things that need the
 user while the app is in the background, and the navigation that happens when a toast is
-clicked. Also owns the tray setting.
+clicked. Also owns the tray and autostart settings.
 
 ## Files
 
@@ -23,8 +23,8 @@ events and maps the run to a subject (a chat conversation or a download):
 | chat     | run ended ok / failed | `turn`     | answer ready / answer failed     | the conversation |
 | download | ended ok / failed     | `download` | download finished / failed       | downloads        |
 
-Cancelled runs never notify. Each kind can be turned off in settings (`enabled(kind)`);
-`announce` raises ad-hoc notices (for example from the CLI).
+Cancelled runs never notify. Each kind, or all notifications at once, can be turned off in
+settings (`enabled(kind)`).
 
 ## Coalescing
 

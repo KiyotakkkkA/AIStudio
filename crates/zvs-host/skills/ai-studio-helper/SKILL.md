@@ -3,7 +3,7 @@ name: ai-studio-helper
 description: "Use when the user needs help using ZVS AI Studio, from first launch to troubleshooting. Explain where a control is, what a setting changes, or how to complete a task in Studio. Covers secrets, API and account providers, model selection, chat, documents, vector search, permissions, MCP servers, plugins, skills, browser and desktop control, downloads, tasks, logs and data transfer. Use for missing options, failed connections and onboarding. Exclude unrelated AI questions and requests to perform the underlying task without Studio guidance."
 metadata:
   display-name: AI Studio Helper
-  version: "1.0.0"
+  version: "1.1.0"
   author: ZVS AI Studio
 ---
 
@@ -38,7 +38,7 @@ Guide the user from their current screen to an observable result. Answer in the 
 - `references/pages/navigation.md` — Orient a new user, locate a missing page, search Studio or use the command palette.
 - `references/pages/secrets.md` — Explain credential fields, masked edits, rotation, references and blocked deletion.
 - `references/pages/providers.md` — Choose a provider tab, adapter, authentication, model filter, sampling parameter or connection action.
-- `references/pages/chat.md` — Explain the conversation list, composer, model controls, attachments, sources, queues and response actions.
+- `references/pages/chat.md` — Explain the conversation list, projects, composer, model controls, attachments, sources, queues and response actions.
 - `references/pages/chat-panels.md` — Find hidden panels, files, Git, notes, artifacts, terminal or context and token statistics.
 - `references/pages/vector-stores.md` — Understand storage creation, immutable embedding choices, chunking, OCR, reranking and index health.
 - `references/pages/vector-search.md` — Interpret test results, quality measurements, relation direction and chat retrieval modes.

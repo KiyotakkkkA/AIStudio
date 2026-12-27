@@ -59,6 +59,11 @@ PDF page or slide — and it returns owned chunks carrying the `section` path an
   sentence start; with no such start the next chunk begins right after the
   previous one.
 
+## PDF
+
+`pdf::extract_pages` returns the text of each page and `pdf::page_images` the images of
+selected pages. The sidecar's `job.document.extract` uses both.
+
 ## Hashing and errors
 
 `hash::content_hash` returns the lowercase, 64-character BLAKE3 digest of raw bytes,
@@ -98,7 +103,7 @@ release checked for TASK_021_EXTRA_1.
 Lance requires the Protocol Buffers compiler (`protoc`, verified with 36.1).
 Install it from the official Protocol Buffers release and put it on PATH or set
 `PROTOC` to its executable. CI provisions it in every Rust-building job.
-`scripts/tauri.mjs` also recognises `target/tools/protoc/bin/protoc[.exe]` for a local
+`scripts/tauri.mjs` also recognises `.tools/protoc/bin` and `target/tools/protoc/bin` for a local
 installation. For direct Cargo commands in PowerShell with that installation:
 `$env:PROTOC = (Resolve-Path target/tools/protoc/bin/protoc.exe).Path`.
 
@@ -108,7 +113,7 @@ artifacts remain specific to the current machine.
 
 The `seed_vectors` example writes rows straight into an existing store:
 `seed_vectors <store directory>` reads a JSON array of `VectorRow`s (camelCase) from stdin
-and prints the count. The e2e suite uses it for fixture data; an e2e build compiles it.
+and prints the count.
 
 ## Vector storage
 

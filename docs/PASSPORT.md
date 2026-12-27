@@ -10,7 +10,8 @@
 > the revision. Version 1.1 is in git history.
 
 This is the binding reference for stack and structure. Design mockups for all fifteen
-surfaces live in `/design` (canvas: `zvs-ai-studio-maket.html`). Anything in this document
+surfaces live in `/design`, kept local and not in the repository (canvas:
+`zvs-ai-studio-maket.html`). Anything in this document
 marked **Assumption** was not explicitly specified and may be changed cheaply before
 bootstrap; anything marked **Locked** was decided and should only change through a new
 revision of this file.
@@ -19,21 +20,21 @@ revision of this file.
 
 ## 1. What the product is
 
-A local-first desktop studio for building and running AI automations. Fifteen routed
-pages behind one navigation rail, plus two surfaces that are not routes:
+A local-first desktop studio for building and running AI automations. Fifteen pages on one
+navigation rail, two more routed pages (Profile, opened from the rail identity, and Changelog,
+opened from the title bar), plus one surface that is not a route:
 
 | Group | Pages |
 | --- | --- |
-| Workspace | Secrets & Identity · AI Providers · Vector Stores |
-| Build | Chat |
-| Extend | Skills · Connections (MCP) · Integrations · Tools |
-| System | Tasks · Downloads · Runs & Logs · Permissions · Settings |
-
-Two non-route surfaces:
+| Workspace | Chat · Workshop · AI Providers |
+| Storage | Secrets · Vector Stores · Gallery |
+| Extend | Skills · Connections (MCP) · Plugins · Tools · Browser |
+| System | Downloads · Settings |
+| Logging | Tasks · Runs & Logs |
 
 - **Document viewer** — docks into whatever page is open; never a route of its own (§20).
-- **Browser workspace** — real websites in child webviews attached to the studio window, in a
-  persistent profile the agent can drive. It is opened from the rail's `Browser` item (§21).
+- **Browser** — real websites in child webviews attached to the studio window, in a persistent
+  profile the agent can drive (§21). The rail item is hidden while the browser is disabled.
 
 Guiding constraints: everything runs on the user's machine; no server component; secrets
 never leave the device; the host and all heavy work (indexing, OCR, embedding, vector search)
@@ -55,7 +56,7 @@ are Rust.
 | D8 | Document viewer | **Right dock that expands to overlay; every kind renders in the renderer, office included (ADR 0003)** | No converter to install or keep alive; read-while-chatting stays possible | Office layout is approximate |
 | D9 | Agent browser | **Child webviews attached to the studio window, in their own WebView2 profile, driven over WebView2's CDP; tiered approval** *(rev. 2.0; was `BrowserWindow` + `WebContentsView`)* | No second browser to ship, every action visible live, instant takeover; the user logs into sites once | We own the automation primitives, a logged-in profile raises the stakes on prompt injection, and CDP access is WebView2-only, so automation is Windows-only |
 | D10 | Shell and host | **Tauri 2 (WebView2 on Windows); the whole host in Rust; no Node runtime in the shipped app** *(decided 2026-10-10; complete 2026-10-19, TASK_076)* | One language for host and core, so no FFI layer, no Node ABI rebuilds and no JSON hop to reach `zvs-core`. A much smaller install and memory footprint than a bundled Chromium. Capability-scoped IPC instead of a preload convention | A rewrite of ~22k lines of host TypeScript (Phase M). Multi-webview needs Tauri's `unstable` feature. Only WebView2 is verified. Electron APIs are replaced one by one, as listed below |
-| D11 | Account-mode providers | **Qwen only; no vendor whose web API demands a proof of work or other anti-automation challenge** *(decided 2026-10-19, ADR 0001)* | Account mode sends the requests the user's own signed-in page sends and nothing more; solving a vendor's anti-bot challenge would mean shipping code that defeats its abuse protection | DeepSeek is offered only through its official API (`openai-compatible`) or OpenRouter; existing `deepseek-web` rows are deleted by migration 0002 |
+| D11 | Account-mode providers | **Qwen, Z.ai, OpenAI and GitHub Copilot; the host never solves or forges a vendor's anti-automation challenge** *(ADR 0001, revised by ADR 0002, 0005 and 0007)* | Web families send the requests the user's own signed-in page sends and nothing more, OpenAI and Copilot use the vendor's OAuth; solving a vendor's anti-bot challenge would mean shipping code that defeats its abuse protection | DeepSeek is offered only through its official API (`openai-compatible`) or OpenRouter; existing `deepseek-web` rows are deleted by migration 0002 |
 | D12 | Inbound events | **No webhooks; integrations pull through supervised background workers (long polling, IDLE, interval polling)** *(decided 2026-10-28, ADR 0004)* | A desktop app has no public endpoint, and a listener open to the internet is a server product with its own attack surface | Event latency is the poll interval; events arrive only while the app runs |
 | D13 | Secrets | **A secret has a name, a value and metadata. Every picker lists every user secret.** *(ADR 0006, revised after scenarios were retired)* | Secret usage is recorded by consumer | Choosing the right secret is the user's job, helped by search |
 | D14 | Computer use | **The live Windows desktop driven by a Python sidecar (`uv run --script`) shipped in the bundled `computer-use` skill; generic function tools for every vision-capable provider; per-app grants** *(decided 2026-11-04)* | Screenshots, OS input and UI Automation come from the mature Windows Python stack (mss, Pillow, uiautomation, Win32 `SendInput`) without a native dependency in the host; the same tool set works for every provider that can read images | Needs uv (managed or global); one dialog controls the desktop at a time; Windows-only; providers without image input cannot use it |
@@ -84,10 +85,10 @@ bundler (NSIS). Electron user data is **not** migrated: the Tauri build starts f
 
 | Piece | Version | Note |
 | --- | --- | --- |
-| Node | 26.7.0 | dev toolchain only (renderer build, Vitest); not shipped |
+| Node | 26.x (`engines`: `>=26 <27`) | dev toolchain only (renderer build, Vitest); not shipped |
 | pnpm | 12.3.4 | workspace manager |
-| Rust / cargo | 1.93.1 | stable channel, edition 2024; the host, the core and the sidecar |
-| `@kiyotakkkka/zvs-uikit-lib` | 8.3.0 | ESM-only; peers `react@^19`, `react-dom@^19`; subpaths `.`, `./chart`, `./code-view`, `./server`, `./styles.css`; brings `clsx`, `tailwind-merge`, `shiki`, `recharts`, `@tanstack/react-virtual` |
+| Rust / cargo | stable | no toolchain pin (CI uses `stable`), edition 2024; the host, the core and the sidecar |
+| `@kiyotakkkka/zvs-uikit-lib` | 8.7.3 | ESM-only; peers `react@^19`, `react-dom@^19`; subpaths `.`, `./chart`, `./code-view`, `./server`, `./styles.css`; brings `clsx`, `tailwind-merge`, `shiki`, `recharts`, `@tanstack/react-virtual` |
 
 ### Chosen, pin exact versions at bootstrap
 
@@ -97,7 +98,7 @@ bootstrap and pin there.
 | Layer | Choice |
 | --- | --- |
 | Shell | Tauri 2 (current stable, `unstable` feature for multi-webview); WebView2 on Windows |
-| Build | Vite (renderer + browser-ui + recovery page), Tauri CLI, cargo, Turborepo |
+| Build | Vite (renderer, browser-ui, computer-ui, boot and recovery pages), Tauri CLI, cargo, Turborepo |
 | Language | Renderer: TypeScript, `strict: true`, `verbatimModuleSyntax`, ESM. Host: Rust, edition 2024, `unsafe_code` denied outside named Win32/COM modules |
 | UI | React 19, Tailwind CSS, `@kiyotakkkka/zvs-uikit-lib` |
 | State | MobX + `mobx-react-lite` |
@@ -108,7 +109,7 @@ bootstrap and pin there.
 | Vector | LanceDB (Rust crate) in `zvs-core`, linked in-process |
 | Native | tokio (async), `tokio-util` cancellation, a plain Rust binary for the sidecar, the `windows` crate for DPAPI/DXGI/WebView2 COM |
 | Test | Vitest (`packages`, renderer), `cargo test` (host, core, sidecar); native WebView2 integration tests |
-| Viewer | `pdf.js` (renderer), sidecar conversion for DOCX/XLSX/PPTX |
+| Viewer | `pdf.js`, `docx-preview` and `jszip` in the renderer; sidecar text extraction for indexing |
 | Browser | Tauri child webviews in a dedicated WebView2 profile + WebView2's DevTools Protocol API (CDP) |
 | Package | Tauri bundler, NSIS, per-user install |
 
@@ -138,9 +139,11 @@ bootstrap and pin there.
 **Rules.** On the TypeScript side, `shared` never imports from `renderer`, and `ui/` never
 imports features or stores. This is enforced by ESLint boundary rules and TypeScript project
 references. On the Rust side, the crate graph is one-way:
-`zvs-studio → zvs-host → { zvs-contract, zvs-core }` and `zvs-jobd → zvs-core`.
+`zvs-studio → zvs-host → { zvs-contract, zvs-core }` and `zvs-jobd → zvs-core`. The vendor
+protocol crates (`zvs-qwen-web`, `zvs-zai-web`, `zvs-openai`, `zvs-copilot`) are leaves used by
+`zvs-host` (the web ones also by `zvs-studio`).
 **`zvs-host` has no Tauri dependency**: anything that needs the shell (dialogs, theme,
-webviews, GPU, DPAPI) reaches it through a port trait that `zvs-studio` implements. `zvs-core`
+webviews, GPU) reaches it through a port trait that `zvs-studio` implements. `zvs-core`
 and `zvs-contract` depend on nothing of ours. A violation fails the build, not review.
 
 ---
@@ -151,7 +154,8 @@ and `zvs-contract` depend on nothing of ours. A violation fails the build, not r
 zvs-ai-studio/
 ├─ apps/
 │  └─ studio/                    # the Tauri app
-│     ├─ vite.config.ts          # web entries: studio renderer, browser-ui, recovery page
+│     ├─ vite.config.ts          # web entries: renderer, browser-ui, computer-ui, boot, recovery
+│     ├─ tests/renderer/         # renderer Vitest suites
 │     ├─ src/                    # web code only — no host code lives here any more
 │     │  ├─ renderer/            # React — see §13
 │     │  │  ├─ app/              # bootstrap, bridge, router, providers, theme
@@ -159,17 +163,22 @@ zvs-ai-studio/
 │     │  │  ├─ features/         # one folder per domain
 │     │  │  ├─ pages/            # one per route, composition only
 │     │  │  ├─ viewer/           # document viewer dock — see §20
+│     │  │  ├─ hooks/            # shared React hooks
 │     │  │  └─ stores/           # root store + cross-cutting stores
-│     │  └─ browser-ui/          # chrome for the browser workspace — see §21
+│     │  ├─ browser-ui/          # chrome for the browser workspace — see §21
+│     │  ├─ computer-ui/         # computer use panel and glow — see §22
+│     │  └─ boot/ recovery/      # upgrade progress and failed-migration pages
 │     └─ src-tauri/              # crate `zvs-studio`: the shell and composition root
 │        ├─ tauri.conf.json      # windows, CSP, isolation pattern, bundle
 │        ├─ capabilities/        # what each webview label may invoke
+│        ├─ isolation/           # the isolation-pattern page
 │        └─ src/
 │           ├─ lib.rs            # composition root: builds zvs-host, registers commands
-│           ├─ commands.rs       # ipc_call · events_subscribe · browser_* — label-checked
+│           ├─ commands.rs       # ipc_call · events_subscribe · browser_* · computer_* — label-checked
 │           ├─ browser/          # child webviews, tabs, account gateway, CDP client
-│           └─ platform/         # windows, theme, window state, dialogs,
-│              └─ windows/       #   DPAPI · DXGI · WebView2 COM (the only `unsafe`)
+│           ├─ window.rs …       # theme, window chrome, picker, toast, computer panel
+│           └─ platform/         # OS adapters
+│              └─ windows/       #   DXGI · WebView2 COM · shell, audio, clipboard (the `unsafe`)
 ├─ packages/
 │  ├─ shared/                    # Zod DTOs + contract + error codes + event types + fixtures
 │  ├─ ipc/                       # renderer client (`call`/`subscribe` → typed client)
@@ -177,17 +186,23 @@ zvs-ai-studio/
 ├─ crates/
 │  ├─ zvs-core/                  # pure logic: chunking, OCR, embedding, lance, graph
 │  ├─ zvs-contract/              # serde mirror of packages/shared
+│  ├─ zvs-qwen-web/ zvs-zai-web/ zvs-openai/ zvs-copilot/  # vendor protocols, no I/O
 │  ├─ zvs-host/                  # the host — no Tauri dependency — see §8
 │  │  ├─ migrations/             # NNNN_name.sql, embedded, checksummed
+│  │  ├─ skills/                 # bundled skills
 │  │  └─ src/
 │  │     ├─ ipc/                 # IpcServer + channel handlers, thin
 │  │     ├─ services/            # ALL business logic
 │  │     ├─ kernel/              # execution kernel — see §11
-│  │     ├─ drivers/             # core, sidecar, ai, mcp, mail, telegram, git
+│  │     ├─ drivers/             # core, sidecar, ai, mcp
+│  │     ├─ integrations/        # mail, telegram, git
+│  │     ├─ access/              # the access pipeline — §11, §14
 │  │     ├─ data/                # schema rows, repositories, migration runner
+│  │     ├─ boot/                # state layout upgrades, run before the database
 │  │     ├─ indexing/ downloads/ runtimes/ tools/ documents/
+│  │     ├─ skills/ computer/ images/ notes/ terminal/ toolchain/ …
 │  │     ├─ browser/             # pure browser policy, lifecycle, automation policy
-│  │     └─ platform/            # paths, logger, ids, clock, events, archive, metrics
+│  │     └─ platform/            # paths, logger, ids, clock, events, DPAPI, archive, metrics
 │  └─ zvs-jobd/                  # sidecar binary, thin wrapper over zvs-core
 ├─ design/                       # the maket (source of truth for UI)
 ├─ docs/                         # this file, ADRs
@@ -215,8 +230,8 @@ rewrite.
 | `host/browser/policy.ts`, `lifecycle.ts` | `crates/zvs-host/src/browser/` |
 | `host/browser/BrowserViewManager.ts`, `sessionGateway.ts` | `apps/studio/src-tauri/src/browser/` |
 | `host/platform/{paths,logger,ids,events,eventRecorder,archive,longPath,metrics,device}.ts` | `crates/zvs-host/src/platform/` |
-| `host/platform/{windows,windowState,theme,gpu}.ts` | `apps/studio/src-tauri/src/platform/` |
-| `host/services/CryptoService.ts` backend (`safeStorage`) | `apps/studio/src-tauri/src/platform/windows/dpapi.rs` behind `CryptoBackend` |
+| `host/platform/{windows,windowState,theme,gpu}.ts` | `apps/studio/src-tauri/src/{window,theme}.rs`, `src/platform/windows/dxgi.rs`; ports in `crates/zvs-host/src/platform/` |
+| `host/services/CryptoService.ts` backend (`safeStorage`) | `crates/zvs-host/src/platform/dpapi.rs` behind `CryptoBackend` |
 | `src/preload/*` | gone; `capabilities/*.json` + `src/renderer/app/tauriBridge.ts` |
 | `crates/zvs-napi` | gone |
 | `apps/studio/tests/*.test.ts` (host) | `#[cfg(test)]` modules and `crates/zvs-host/tests/` |
@@ -238,7 +253,7 @@ Rules:
 - Optional means optional; never `null | undefined` both.
 - One file per DTO, named `<Thing>Dto`. Type is derived, never hand-written:
   `export type ProviderDto = z.infer<typeof ProviderDto>`.
-- DTOs are **not** entities. A DB row shape lives in `host/data/schema`; mapping to a DTO is
+- DTOs are **not** entities. A DB row shape lives in `zvs-host/src/data/schema`; mapping to a DTO is
   explicit and lives in the service. They will diverge, and that is correct.
 - Breaking a DTO means a new channel version (`providers.list@2`), not a silent edit.
 
@@ -266,15 +281,15 @@ Russian messages that do not round-trip.
 
 ### Contract registry
 
-`packages/shared/src/contract.ts` is the single source of truth for every channel:
+`packages/shared/src/ipc/contract.ts` is the single source of truth for every channel:
 
 ```ts
 export const contract = defineContract({
-  'providers.list':  { input: z.void(),          output: z.array(ProviderDto) },
-  'providers.test':  { input: TestProviderInput, output: ProviderProbeDto },
-  'vector.search':   { input: VectorSearchInput, output: VectorSearchResultDto },
-  'runs.start':      { input: StartRunInput,     output: RunHandleDto },
-  'runs.cancel':     { input: RunIdInput,        output: z.void() },
+  'providers.list':      { input: ProviderListFilter, output: z.array(ProviderSummaryDto) },
+  'providers.probe':     { input: ProbeRequest,       output: ProbeResultDto },
+  'vectorStores.search': { input: VectorSearchInput,  output: z.array(VectorSearchHitDto) },
+  'runs.start':          { input: StartRunInput,      output: RunHandleDto },
+  'runs.cancel':         { input: RunIdInput,         output: z.void() },
 } as const);
 
 export type Contract = typeof contract;
@@ -282,7 +297,7 @@ export type Contract = typeof contract;
 
 From that one object:
 
-- `packages/ipc/client` produces a typed renderer client — `await ipc.call('providers.test', input)`
+- `packages/ipc` (`src/client.ts`) produces a typed renderer client — `await ipc.call('providers.probe', input)`
   is fully inferred in both directions.
 - `zvs-host::ipc::IpcServer` is the host registrar. Handlers are typed by their `zvs-contract`
   input and output, and `finish()` checks the registered set against the generated channel
@@ -314,7 +329,9 @@ error strings. Stack traces stay on the host and go to the log file.
 
 One channel carries a discriminated union. Under Tauri it is a `Channel` the renderer hands
 to the host once, through `events_subscribe`; the host's `EventBus` writes to it through an
-`EventSink` port (the Electron name `zvs:events` survives only in history):
+`EventSink` port (the constant `EVENT_CHANNEL` still holds the Electron-era name
+`zvs:events`; nothing reads it). Every variant also carries `ts`, and `token` an optional
+delta `kind`:
 
 ```ts
 export const HostEvent = z.discriminatedUnion('type', [
@@ -369,12 +386,14 @@ Strict one-way dependency:
 ```
 ipc/  →  services/  →  data/repositories/  →  rusqlite
              ↓
-         drivers/  (zvs-core in-process · sidecar · ai adapters · mail · telegram · git · mcp)
+         drivers/  (zvs-core in-process · sidecar · ai adapters · mcp)
+         integrations/  (mail · telegram · git)
 ```
 
 All of this lives in `crates/zvs-host`, which has no Tauri dependency. Shell capabilities
-(file dialogs, window theme, webviews and the account gateway, GPU enumeration, DPAPI) are
-port traits implemented in `zvs-studio` and handed in by the composition root. Async code is
+(file dialogs, window theme, webviews and the account gateway, GPU enumeration) are
+port traits implemented in `zvs-studio` and handed in by the composition root. DPAPI sits
+behind the `CryptoBackend` port inside `zvs-host` itself. Async code is
 tokio. Cancellation is a `CancellationToken`, the Rust form of `AbortSignal`. A database lock
 is never held across an `.await`.
 
@@ -466,7 +485,7 @@ repositories.
   SQLite histories, validates them in a staged index, and publishes each JSONL into its existing
   dialog folder. Startup rebuilds the Desktop projection from JSONL. Scoped grants and memory link
   to projected dialog IDs. The message history retains run IDs after audit retention prunes a run.
-- One folder per conversation: `<app data>/conversations/<id>/` with
+- One folder per conversation: `data/conversations/<id>/` under the state root, with
   `work/` (the chat folder), `outputs/manifest.json` (created files, recorded by reference,
   never copied) and `snapshots/<runId>/` (`fs.apply` originals). A run without a conversation
   uses its own id as the folder. Removing the conversation removes the folder. Retention
@@ -484,10 +503,10 @@ repositories.
   The sibling lock file survives reset. A pending reset prevents new hosts from opening the
   state root and resumes after its current users close.
 
-Aggregates (initial): `secret`, `identity`, `provider`, `model`, `vector_store`,
-`vector_document`, `conversation`, `message`, `run`, `step`,
-`skill`, `mcp_server`, `tool`, `access_grant`, `integration`, `download`, `task`,
-`setting`.
+Aggregates: `secret`, `account`, `provider`, `model`, `vector_store`, `vector_source`,
+`vector_document`, `graph_edge`, `conversation`, `message`, `project`, `memory`, `run`,
+`step`, `skill`, `mcp_server`, `tool`, `access_grant`, `integration_account`, `download`,
+`browser_*`, `setting`.
 
 **Secrets at rest**: the secret *value* is encrypted with **Windows DPAPI** (current-user
 scope, called through the `windows` crate behind a `CryptoBackend` port; on other platforms
@@ -522,13 +541,13 @@ on `spawn_blocking`, so the async host never blocks. Every port method is wrappe
 `catch_unwind`, which turns a panic into `NATIVE_ERROR` and costs one call, not the app.
 Cancellation is a `CancellationToken` passed into the core.
 
-**Sidecar protocol.** One long-lived child process, newline-delimited JSON-RPC over
+**Sidecar protocol.** One long-lived child process, newline-delimited JSON over
 stdin/stdout, stderr to the log file. Messages: `job.start`, `job.cancel`, `job.progress`,
 `job.done`, `job.error`, `ping`. The host owns the lifecycle: spawn on demand, health-check,
 restart with backoff, and hard-kill on cancel. Because the sidecar is a separate process,
 "pause"/"cancel" on the Tasks page are real, and a crash costs one job, not the app.
 
-The sidecar ships as a Tauri `externalBin` next to the main executable and is located through
+The sidecar ships as a bundled resource next to the main executable and is located through
 `platform::paths`.
 
 **Per D2**, neither `zvs-core` nor the sidecar opens SQLite. They return results; the host
@@ -543,8 +562,8 @@ One core in `zvs-host/src/kernel/`, three front-ends.
 ```rust
 #[async_trait]
 pub trait NodeDef: Send + Sync {
-    type Input: DeserializeOwned + JsonSchema + Send;  // schema also feeds tool exposure
-    type Output: Serialize + JsonSchema;
+    type Input: DeserializeOwned + JsonSchema + Validate + Send;  // schema also feeds tool exposure
+    type Output: Serialize + JsonSchema + Validate;
     type Prepared: Send + Sync;              // what the node will do: plan, diff, element, window
     fn node_type(&self) -> &str;             // "llm.generate", "vector.search", "mail.send"
     fn permission(&self) -> PermissionRequirement;  // resolved against the tool ceiling — §14
@@ -808,11 +827,12 @@ known dialect must be a row, not a file.**
 
 - **`api` mode** — base URL plus a `secret` reference. `SecretService.resolve()` at point of
   use, `Authorization` header, ordinary host fetch. This is the classic path.
-- **`account` mode** — no API key exists. The user signs into the vendor's own web app inside
+- **`account` mode** — no API key exists. OpenAI uses OAuth and Copilot an installed CLI (see
+  *Accounts*). For the web families, Qwen and Z.ai, the user signs into the vendor's own web app inside
   the integrated browser (§21). The host then issues requests **from inside the work
   profile** (decided 2026-10-10). An *account gateway* keeps one hidden webview per vendor
-  origin in that profile, parked on a static, script-free same-origin document. Each request
-  is a `fetch()` run in that page over WebView2's DevTools Protocol. The status, headers and
+  origin in that profile, showing the vendor's own app. Each request
+  is a `fetch()` or XHR run in that page over WebView2's DevTools Protocol. The status, headers and
   body stream back through a `Runtime.addBinding` function that exists only in that hidden
   page. The vendor's cookies ride along exactly as they do in the browser tab, because it *is*
   the browser. No Tauri capability is granted to any remote origin. Where the vendor also
@@ -820,11 +840,11 @@ known dialect must be a row, not a file.**
   (WebView2 `WebResourceRequested`, only when the tab's origin matches the request origin) and
   stored through `SecretService` like any other credential: encrypted at rest, never in a
   DTO, never in the renderer. **Cookies are never copied out of the profile**. Reading them
-  into a Rust HTTP client was considered and rejected. Account mode is plain authenticated
-  requests only: a vendor that gates its web API behind a proof of work, a CAPTCHA or another
-  anti-automation challenge is offered through its official API instead. That is why Qwen is
-  the only account family (and only works while Qwen does not challenge its chat
-  endpoints) and DeepSeek is API-only (D11, `docs/adr/0001-account-provider-limitations.md`).
+  into a Rust HTTP client was considered and rejected. A challenge is answered only by the
+  vendor's own SDK in the vendor's page, or by the person when it shows a puzzle: this is how
+  Qwen's verification and the captcha token of each Z.ai completion work. The host never solves
+  or forges one, which is why DeepSeek, whose web API needs a computed proof of work, is
+  API-only (D11, `docs/adr/0007-account-families-beyond-qwen.md`).
 
 ### Structure
 
@@ -840,7 +860,7 @@ known dialect must be a row, not a file.**
   requires an account?) so services and UI degrade honestly instead of guessing.
 - `drivers/ai/identity/` — per-family identity probes for `account` mode: a small mapper from
   the vendor's "current user" endpoint onto our `AccountIdentity`
-  (`chat.qwen.ai/api/v1/auths/`).
+  (`chat.qwen.ai/api/v1/auths/`, `chat.z.ai/api/v1/auths/`).
 - A **provider registry** maps a `provider` row to a configured driver: pick the adapter
   family, build the transport for the auth mode, cache the client per provider id, invalidate
   on provider, secret or account change. **Never cache a resolved plaintext credential.**
@@ -875,7 +895,7 @@ without image bytes, and rebuilds the offered schemas and prompt without image-v
 folder checks before immutable copies are imported. The host overwrites the hidden provider
 capability, so a model cannot enable it itself. Tool results carry references, not pixels;
 Chat loads them for a user-role message after the batch of tool results and
-show previews inside the expandable tool card. Agentic transcripts persist image references.
+show previews inside the expandable tool card.
 
 Vendor protocol crates build upload metadata without I/O. Z.ai multipart uploads use the
 existing account gateway and its page-owned credentials. Qwen obtains temporary OSS grants
@@ -895,6 +915,9 @@ are independent. Its provider setting selects direct Responses or Codex app-serv
 same OAuth grant. The context meter reads `providers.usage`, showing reported windows or an
 explicit unavailable state. See [ADR 0005](adr/0005-openai-chatgpt-plan-oauth.md).
 
+The `copilot` family runs an installed GitHub Copilot CLI and reuses its OAuth identity. The CLI
+keeps its credentials; ZVS stores only the identity (`crates/zvs-copilot/README.md`).
+
 An `account` row is an identity linked from the browser session: external id, masked email,
 display name, avatar, optional bearer-token secret ref, expiry, status, profile (the column
 keeps its Electron-era name, `partition`). Its
@@ -910,7 +933,8 @@ session per vendor for now.
 
 ## 13. Renderer
 
-React 19 + MobX. **One component per `.tsx`**, file named for the component, default export.
+React 19 + MobX. **One component per `.tsx`**, file named for the component, default
+export. Entry points and files that group small related pieces use named exports.
 
 ### Two axes (D6)
 
@@ -919,7 +943,7 @@ React 19 + MobX. **One component per `.tsx`**, file named for the component, def
   `organisms/` → `templates/` (page skeletons: the nav rail, the three-column shell).
 - **`features/<domain>/`** — everything that knows about a domain: its store, its view-models,
   its domain-aware organisms, its IPC calls. Example: `features/providers/` holds
-  `ProviderStore.ts`, `ProviderFormVm.ts`, `ProviderCard.tsx`, `ModelGrid.tsx`.
+  `ProviderStore.ts`, `ProviderFormVm.ts`, `ConnectionCard.tsx`, `ModelGrid.tsx`.
 - **`pages/`** — one per route, composition only: pick a template, mount feature organisms,
   wire nothing else.
 
@@ -942,9 +966,10 @@ useful to another domain moves down into `ui/`.
 ### Styling
 
 Tailwind, with the palette exposed as CSS custom properties exactly as the maket names them:
-`--color-main-50` … `--color-main-900`, `--color-accent-light|medium|dark`, plus
-`--color-ok|warn|error`. The kit's `styles.css` is imported once at app root. Dark is the only
-theme shipped at v1; tokens are defined so a light theme is a token swap, not a refactor.
+`--color-main-50` … `--color-main-950`, `--color-accent-light|medium|dark`, plus
+`--color-ok|warn|error`. The kit's `styles.css` is imported once at app root. Light and dark
+themes ship, following the system by default, with selectable palettes per mode; a theme is a
+token swap.
 
 ---
 
@@ -954,13 +979,15 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   `tauri.conf.json` (no `unsafe-inline`, no `unsafe-eval`), the isolation pattern on, no
   remote code, navigation and new windows denied.
 - IPC surface is capability-scoped (§7). The `studio` webview gets two commands, the browser
-  chrome one, and site and account-gateway webviews **none**: no capability ever lists a
-  remote URL. Every command checks the caller's webview label.
+  chrome two, the computer-use panel and glow windows three between them (§22), and site and
+  account-gateway webviews **none**: no capability ever lists a remote URL. Every command
+  checks the caller's webview label.
 - Secrets: encrypted at rest via DPAPI, decrypted only inside a host service, zeroised after
   use, never in a DTO, never logged, never in the renderer.
-- `unsafe` Rust exists only in named Win32/COM modules under
-  `src-tauri/src/platform/windows/` and the WebView2 glue, each block with a `// SAFETY:`
-  comment. `zvs-core` forbids it outright.
+- `unsafe` Rust exists only in named modules that opt in with `allow(unsafe_code)`: the
+  Win32/COM and WebView2 glue under `src-tauri/src/platform/windows/`, the host's
+  `platform/dpapi.rs` and `platform/console_text.rs`, the shell's build script and its `e2e`
+  module. `zvs-core` forbids it outright.
 - No debugging surface in shipped builds. WebView2's remote-debugging port exists only in
   builds with the `e2e` cargo feature. Release builds clear `WEBVIEW2_*` environment
   overrides before the first webview is created.
@@ -988,7 +1015,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   through `/`: commands, then one entry per plugin kind with an enabled account (`/mail`,
   `/github`, `/gitlab`, `/telegram`), and a kind with several accounts opens a sub-list of them.
   The chips clear after each message. Pages can carry prompt injection, so the browser is never reachable by
-  search. Core tools (`fs.*`, `shell.run`, `skill.load`) always go out with their
+  search. Core tools (`fs.*`, `shell.*`, `skill.load`) always go out with their
   schemas. Attached plugin schemas count toward the discovery allowance but stay fixed.
   The allowance is one eighth of the model input window after reserving output, clamped
   to 256–2000 estimated tokens. When the remaining schemas exceed the unused allowance, those
@@ -1042,9 +1069,9 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   separately.
   - *Ceiling.* `explore` offers `fs.list`, `fs.read`, `fs.search`, the knowledge and memory
     tools the parent was offered, and `tool.search` over the parent's read-only deferred
-    tools; `general` offers the parent turn's tool set. Both drop `browser.*`, `chat.ask`,
-    `agent.delegate` (depth stays at 1) and the goal bridges. The child set is always a subset
-    of the parent's, and the child graph's `allowedTools` holds exactly those keys, so
+    tools; `general` offers the parent turn's tool set. Both drop `browser.*`, `computer.*`,
+    `chat.ask`, `agent.delegate` (depth stays at 1) and the goal bridges. The child set is
+    always a subset of the parent's, and the child graph's `allowedTools` holds exactly those keys, so
     admission refuses anything else; tiers are the same global tiers, so a child is never
     above its parent and anything `off` does not exist for it. A child never asks the user;
     it reports what it could not resolve. Optional `allowedTools`, `allowedMcpServers`,
@@ -1180,9 +1207,10 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   everything already written if any write fails. NTFS has no cross-file transaction: this is
   all-or-nothing by rollback, not atomic. Line endings and a BOM are kept.
   **Conversation-owned paths** (2026-11-04). Absolute paths anywhere inside
-  `conversations/<owner>/` have the same app-owned access as `chat:` for that conversation or
-  agentic session. All file tools can read, list, search, create and change files in `work`,
-  `attachments`, `outputs` and `snapshots` without a folder grant or diff confirmation.
+  `conversations/<owner>/` have the same app-owned access as `chat:` for that conversation,
+  and absolute paths inside the folder of its project follow the `project:` rules. All file
+  tools can read, list, search, create and change files in `work`, `attachments`, `outputs`
+  and `snapshots` without a folder grant or diff confirmation.
   `VirtualRoots::locate` is shared by file tools and process cwd resolution; it normalizes
   extended Windows prefixes, canonicalizes existing ancestors, and checks component boundaries
   case-insensitively. Missing paths stay under the owner; junctions and symlinks resolving
@@ -1205,8 +1233,8 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   a read-only project cwd and write access to scratch and conversation work. In
   `workspace-write`, a non-skill command running inside the approved workspace can write to
   that root, never an arbitrary cwd. In safety
-  and automatic modes an isolated unmatched or vendor-review command can run without
-  a judge. Manual mode, denials and resource checks still apply. Failure never retries
+  and automatic modes an isolated command that no rule names, or that only matches
+  `vendor.process.review-script-strings`, can run without a judge. Manual mode, denials and resource checks still apply. Failure never retries
   natively. A separate `outsideSandbox` request requires explicit one-time confirmation
   in every mode while enabled. With the setting off the existing native policy applies:
   folder grants do not constrain a process running with the user's rights.
@@ -1222,7 +1250,7 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   row and the same `kind: "process"` approval, whose plan carries `background: true` so the
   person and the judge see that the process stays running. A call with `stdin` cannot go to
   the background, and a call outside a dialog is refused.
-  The process belongs to its dialog or session (the host injects the owner; the model never
+  The process belongs to its dialog (the host injects the owner; the model never
   names it) and lives in `BackgroundShells`: at most 4 running per owner and 16 in total, a
   60-minute lifetime after which its tree is killed (`timed-out`), stdout and stderr merged into
   a 256 KiB buffer addressed by a monotonic byte `seq`, the last 8 ended processes per owner
@@ -1231,11 +1259,11 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
   from one snapshot; incremental reads advance only past the returned page. There
   is no model-facing list tool, because
   the start result carries the id and ended processes reach the next turn (the chat tool
-  catalogue stays under its 15 000-character budget). Each process has its own
+  catalogue stays under its 16 000-character budget). Each process has its own
   event stream: output as `token` events, status as a `step` with `domain: "shell"`
   (`BackgroundShellStatusDto`). Processes that ended since the previous turn are listed in the
-  next turn's system prompt, once, with their last 20 lines fenced. Removing the dialog or the
-  session, and quitting the app (`ShutdownStage::Stop`), kills every process tree; nothing is
+  next turn's system prompt, once, with their last 20 lines fenced. Removing the dialog, and
+  quitting the app (`ShutdownStage::Stop`), kills every process tree; nothing is
   resumed after a restart. The «Терминал» dock is unchanged: it stays the person's own shell.
   **Code and scripts** (2026-11-03). Model-written code is saved with `fs.apply` in
   `chat:_work/`, the conversation cache folder, and executed with `shell.run` and
@@ -1727,17 +1755,17 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
 
 | Kind | Convention | Example |
 | --- | --- | --- |
-| DTO | `<Thing>Dto`, one per file, same name in Rust | `ProviderDto.ts` / `zvs_contract::providers::ProviderDto` |
-| Rust module | snake_case file, PascalCase type | `services/provider.rs` holds `ProviderService` |
+| DTO | `<Thing>Dto`, grouped by domain, same name in Rust | `ProviderDto.ts` / `zvs_contract::providers::ProviderDto` |
+| Rust module | snake_case file, PascalCase type | `services/providers.rs` holds `ProviderService` |
 | Entity / table | snake_case table, snake_case Rust field | `vector_store` / `VectorStoreRow` |
 | Repository | `<Aggregate>Repository` | `data/repositories/provider.rs` |
 | Service | `<Domain>Service` | `ProviderService` |
-| Driver | `<Thing>Driver` + a port trait | `OllamaDriver: TextGenerationDriver` |
+| Driver | a `<Thing>Driver` port trait; AI adapters are `<Family>Adapter` | `QwenWebAdapter: TextGenerationDriver` |
 | Shell port | `<Thing>Port` trait in `zvs-host`, implemented in `zvs-studio` | `PickerPort`, `ThemePort` |
 | Tauri command | snake_case, label-checked | `ipc_call`, `browser_command` |
 | Store | `<Domain>Store` | `ProviderStore.ts` |
-| Component | PascalCase, one per file, default export | `ProviderCard.tsx` |
-| IPC channel | `domain.verb`, dot-separated, lowercase | `providers.test` |
+| Component | PascalCase, one per file, default export (§13) | `ConnectionCard.tsx` |
+| IPC channel | `domain.verb`, dot-separated | `providers.probe` |
 | Kernel node | `namespace.verb` | `vector.search` |
 
 ---
@@ -1755,11 +1783,12 @@ theme shipped at v1; tokens are defined so a light theme is a token swap, not a 
    passphrase-derived key, so no passphrase prompt at launch. Stored values are also
    **write-only** — there is no reveal channel and no IPC path that returns a plaintext;
    a value can be replaced but never read back into the renderer.
-5. Single window; no multi-window or tray-only mode in v1.
+5. **Revised:** one studio window. The app can keep running in the tray (§15), and computer use
+   adds its own panel and glow windows (§22).
 6. **Confirmed (TASK_003):** all app labels and user-facing messages are Russian from the
    start, without a `t()` shim. Developer communication and code identifiers remain English.
-7. `@kiyotakkkka/zvs-uikit-lib` is ESM-only and Tailwind-based; the app's Tailwind config
-   must include its `dist` in `content` for class scanning.
+7. `@kiyotakkkka/zvs-uikit-lib` is ESM-only and Tailwind-based; the app's `theme.css` must
+   name its `dist` in `@source` for class scanning.
 8. **Revised (ADR 0003, 2026-10-23):** there is no office converter. LibreOffice integration
    (TASK_043) was removed after the managed copy crashed on almost every conversion; DOCX,
    XLSX and PPTX render in the renderer (docx-preview, an OOXML sheet reader over jszip,
@@ -1819,13 +1848,14 @@ or a document row in a vector store can open it.
 Nothing is converted. Every kind is cached as a copy of the source at
 `<app data>/cache/documents/<hash>.<ext>`, keyed by its content hash — so reopening is instant,
 one file at two paths is one document, and the cache is safe to delete at any time. Eviction is
-LRU against a size ceiling set in Settings.
+LRU against a size ceiling (2 GiB until Settings owns it).
 
 ### Dock
 
 `renderer/viewer/ViewerDock` sits in the chat workspace in the slot beside the thread (where the
-explorer's file view sits), keeps the thread at least 420 px wide, covers the chat below
-1250 px with «Назад к диалогу», and expands to a fixed overlay over the window. Header: page
+explorer's file view sits), keeps the thread at least 420 px wide, covers the chat area when
+that area is narrower than 820 px, with «Назад к диалогу», and expands to a fixed overlay
+over the window. Header: page
 navigation (input, `PageUp`/`PageDown`, `Alt+←/→`), zoom presets and «По ширине», search
 (`Ctrl+F`, CSS Custom Highlight API, no DOM mutation), download (`documents.save`, the OS save
 dialog), reveal, expand, close. PDFs render one canvas per visible page at the device pixel
@@ -1884,7 +1914,9 @@ viewer at the right page, and a selection there feeds the next turn.
 
 `documents.open`, `documents.page`, `documents.close`, `documents.list` (the registry,
 newest first, each with `open`), `documents.reveal` (shows the source file in the OS file
-manager), `documents.save` (copies the cached file through the save dialog). `documents.open`
+manager), `documents.save` (copies the cached file through the save dialog), and for the PDF
+editor in «Мастерская» `documents.pickPdf` and `documents.export` (writes the edited bytes
+through the save dialog). `documents.open`
 also takes `{ source: "artifact", artifactId }`, resolved through the artifact store, which is
 how a file a skill produced in app data opens despite the forbidden-folder rule.
 `artifacts.open` and `artifacts.application` hand an artifact to the OS default application
@@ -1918,8 +1950,9 @@ studio window
 ```
 
 The chrome webview's capability grants one command, `browser_command`, and a state channel.
-**Site webviews are in no capability at all.** The page has no bridge, no IPC, and no
-knowledge that it is being automated beyond what a normal browser reveals. The profile denies
+**Site webviews are in no capability at all.** The page has no bridge and no IPC. While the
+agent works in a tab, a site can detect that from the `zvs-agent-presence` element in the page.
+The profile denies
 every permission request, cancels downloads, refuses non-web navigation in any frame, and
 turns popups into tabs (adopting the created webview, so POST and OAuth openers survive).
 
@@ -1966,7 +1999,7 @@ absent.
 | `browser.navigate` | browse | allow | Blocked schemes: `file:`, `data:`, `javascript:`; `newTab` keeps the current page; `history` moves back or forward after the rule of the target site is checked |
 | `browser.tabs` | browse | allow | Lists open Studio tabs with an effective `allow` rule for browsing; `tabId` selects an existing tab after a site check; `close` closes only a tab the agent opened |
 | `browser.read_page` | browse | allow | Accessibility tree with a snapshot ID; `since` requests an incremental update, `query` or `role` finds handles, `waitFor` waits for a bounded condition, `fromLine` continues a truncated page, and `scroll` moves less than one viewport before reading. Same-origin iframes are read in place; frames of other origins are not |
-| `browser.screenshot` | browse | allow | Saves JPEG to the owner's attachments/browser folder, returns its path and attaches the image to the next request |
+| `browser.screenshot` | browse | allow | Saves JPEG to the owner's attachments/browser folder and returns its path; a provider that accepts images also gets the image with the next request |
 | `browser.click` · `browser.type` | click · type | ask | «Всегда на этом сайте» in the agent panel writes `allow` for the origin. A click can be double or a hover |
 | `browser.key` · `browser.select` | type | ask | One of 13 named keys, never Enter; options of a native list. Both follow the typing rule of the site |
 | `browser.submit` · `browser.download` | submit · download | ask | Changed only in Preferences, never from the agent panel. `pressEnter` sends a field without a form; Enter exists nowhere else |
@@ -2014,9 +2047,9 @@ exceed what Tools allows, only narrow it.
 > under the chosen point, submits a form, or when another element covers every tried point. Downloads are
 > held for the user unless `browser.download` armed one for that tab; an armed file goes to
 > the download folder from Preferences (§21 *Preferences*). The driver (`src-tauri/src/browser/automation.rs`) enables
-> `Page`, `DOM` and `Accessibility` on a tab's first action and drops the session with the tab.
-> It runs only five fixed functions in an isolated world (element facts, hit test, focus check,
-> list selection, form submit) and never sends `Runtime.evaluate`.
+> `Page`, `DOM`, `Accessibility` and `Overlay` on a tab's first action and drops the session with the tab.
+> It runs only fixed functions in an isolated world (element facts, hit test, focus check,
+> list selection, form submit, page-loaded check, agent presence) and never sends `Runtime.evaluate`.
 
 ### Network recording
 
@@ -2050,13 +2083,17 @@ runaway loop stops itself.
 > through `RunService::cancel`. The chrome reaches the agent only through `browser_command`
 > (`agent`, `agentApprove`, `agentAlways`, `agentDeny`, `agentControl`, `agentResume`,
 > `agentStop`, `agentRevoke`); the host acts only on the approval the agent is waiting for, and
-> `agentAlways` writes a `browser_grant` only for click and type. The outline is CDP
+> `agentAlways` writes an `allow` site rule only for click and type. The outline is CDP
 > `Overlay.highlightNode`, drawn by the browser outside the page's DOM, set before the approval
 > and cleared after the action; the label is in the chrome's panel. The 344 px panel and the
 > 76 px approval bar are regions the host keeps the site webview clear of
 > (`AGENT_PANEL_WIDTH`, `APPROVAL_HEIGHT`). The panel log is the agent's own record of the
 > browser steps, kept in memory (200 entries); the steps themselves stay in the run's event
 > stream.
+
+While the agent works a tab, the driver also draws a glowing frame and the agent's cursor in
+the page (`src-tauri/src/browser/automation/presence.js`): one `zvs-agent-presence` element
+that takes no pointer input, removed when the agent leaves the tab.
 
 ### Prompt injection
 
@@ -2198,7 +2235,7 @@ resolution.
   and Escape. When the focused element cannot be identified, input is refused.
 - **Every batch asks** (as `browser.submit`: asks unless the execution policy is
   `no-restrictions`): terminals, the registry editor, Task Manager, system settings and
-  installers (`policy::SENSITIVE_APPS`), and Windows-key or Ctrl+Alt+Del shortcuts. The approval lists
+  installers, Visual Studio (`policy::SENSITIVE_APPS`), and Windows-key or Ctrl+Alt+Del shortcuts. The approval lists
   every action with the full text to be typed.
 - The host probes each action's target window before asking; the sidecar checks the target
   again immediately before input against the granted set and refuses anything else, so a window
@@ -2236,7 +2273,8 @@ the action log and a correction field). Both are excluded from screen capture
 the correction field. A correction cancels the running turn and sends the text as the next user
 message; the session continues with the new run. LShift+Esc is a low-level keyboard hook that
 ignores injected input, so only a physical key press stops the run. The windows reach the host
-only through `computer_command` (panel) and `computer_subscribe` (both), label-checked.
+only through `computer_command` (panel), `computer_subscribe` (both) and `computer_pointer`
+(glow, the pointer position it follows), label-checked.
 
 ### Observability
 

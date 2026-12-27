@@ -11,6 +11,7 @@ owner, one migration runner.
 | `migrate.rs`                  | `MIGRATIONS`, the runner, backups, `MigrationFailed`, `prepare_database`                            |
 | `schema/`                     | One row struct per table (`SettingRow`), with `COLUMNS` and `from_row`                              |
 | `repositories/`               | The only code that writes SQL. `Repositories::new(&connection)` hands out every repository          |
+| `dialogs.rs`, `dialogs_*.sql` | The SQLite projection of dialog history and its change capture                                      |
 | `../../migrations/*.sql`      | Embedded with `include_str!`. `0000_baseline.sql` is the frozen starting schema                     |
 | `../../migrations/snapshots/` | `sqlite_master` after the baseline, pinned by a test                                                |
 
@@ -19,7 +20,7 @@ The connection is opened with `journal_mode = WAL`, `foreign_keys = ON`,
 
 ## Rules for repositories
 
-1. **Intention-revealing methods only.** `find_enabled_by_capability`, never a leaked
+1. **Intention-revealing methods only.** `find_by_adapter_and_external_id`, never a leaked
    statement and never a raw `WHERE` passthrough. SQL stays inside the repository, so the set
    of ways a table can be read stays finite and reviewable. There is no ORM and no query
    builder.

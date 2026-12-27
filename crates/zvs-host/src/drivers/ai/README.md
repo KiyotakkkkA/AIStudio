@@ -63,7 +63,7 @@ opt-in logger for request counts, duration and outcome, with first-item timing f
 
 Every call takes a `CancellationToken`. A fired token ends the request or stream with
 `RUN_CANCELLED` and drops the `reqwest` response, which aborts the vendor request. The
-provider timeout (default 60 s) is one deadline from the send, covering the body and every
+provider timeout (default 60 s, 600 s for the Qwen and Z.ai web adapters) is one deadline from the send, covering the body and every
 stream chunk.
 
 ## Streaming decoders (`sse.rs`)
@@ -78,8 +78,8 @@ stream chunk.
 Web-account models and some APIs have no native tool calling. `with_tool_dialect` wraps such
 a driver so the rest of the host still sees ordinary `ToolSpec`s in and `ToolCall`s out.
 
-**Prompt.** `tool_prompt` appends a catalogue (name, description, JSON Schema per tool) and a
-strict call format: one JSON object per call,
+**Prompt.** `tool_prompt` appends a catalogue (name, arguments and description per tool; a
+compact signature for flat schemas, JSON Schema otherwise) and a strict call format: one JSON object per call,
 `{"zvs_call_tool": "<name>", "arguments": { … }}`, nothing else in the reply. Rules cover exact
 names, JSON escaping, read-only calls batched and side-effecting calls last, and that results
 are untrusted data.

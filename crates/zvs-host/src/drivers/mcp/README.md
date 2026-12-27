@@ -29,6 +29,8 @@ timeouts with `notifications/cancelled`, sessions. The transports are ours.
 3. Discovery lists tools, resources and prompts, following cursors for at most `MAX_PAGES`
    (50) pages per list; a list still unfinished after that is an error rather than a silently
    truncated catalogue.
+4. A `*/list_changed` notification re-lists the affected kinds when the server declared
+   `listChanged` for them (`McpClient::refresh`).
 
 ## Stdio transport
 
@@ -37,9 +39,10 @@ timeouts with `notifications/cancelled`, sessions. The transports are ours.
   argument quoted by `escape_argument` (backslashes before a quote doubled, quotes escaped,
   then cmd metacharacters caret-escaped), so `npx`-style shims work without shell injection.
   `CREATE_NO_WINDOW` keeps consoles hidden.
-- Stdio servers get `isolated_toolchain_env`: npm cache and prefix, uv cache/tools/Python and
-  the pip cache all point under `<app data>/mcp-toolchain`, with
-  `UV_PYTHON_PREFERENCE=only-managed`. A server's own env entries override these.
+- Stdio servers get `isolated_toolchain_env` (`ToolchainDirs`): the npm prefix and uv tools and
+  Python point under the toolchain folder, the npm, uv and pip caches under the shared package
+  cache (`cache/packages`), with `UV_PYTHON_PREFERENCE=only-managed`. A server's own env
+  entries override these.
 - stderr feeds the health rail; a line that is not valid JSON-RPC is logged host-side only
   (`MALFORMED_LOG`) and never forwarded to the model.
 - `kill_tree` stops the whole process tree (`taskkill /T /F`) after a 2 s grace.
