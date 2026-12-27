@@ -20,12 +20,13 @@ describe("boot progress", () => {
         done: 1024 ** 3,
         total: 3 * 1024 ** 3,
       }),
-    ).toEqual({ label: "Перенос", percent: 33, amount: "1,0 ГБ из 3,0 ГБ" });
+    ).toEqual({ label: "Перенос", step: "", percent: 33, amount: "1,0 ГБ из 3,0 ГБ" });
   });
 
   it("names the step only when there are several and treats an empty step as complete", () => {
     expect(describeProgress({ step: 2, steps: 3, label: "Перенос", done: 0, total: 0 })).toEqual({
-      label: "Перенос (шаг 2 из 3)",
+      label: "Перенос",
+      step: "Шаг 2 из 3",
       percent: 100,
       amount: "",
     });

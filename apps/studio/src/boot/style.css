@@ -1,161 +1,79 @@
-@import "@fontsource-variable/onest";
-@import "@fontsource-variable/jetbrains-mono";
-
-/* Standalone boot surface, following the studio's ZVS Warm palette. */
-:root {
-  color-scheme: light dark;
-  --surface: #ffffff;
-  --ink: #1e1915;
-  --muted: #6c6258;
-  --track: #f2ede6;
-  --line: rgb(90 60 30 / 0.085);
-  --accent: #c2571c;
-  --accent-soft: #fbece1;
-  --accent-line: #f0c9ad;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #181513;
-    --ink: #f7f1e8;
-    --muted: #a89b8d;
-    --track: #2a2521;
-    --line: rgb(255 235 210 / 0.065);
-    --accent: #e57532;
-    --accent-soft: rgb(229 117 50 / 0.14);
-    --accent-line: rgb(229 117 50 / 0.38);
-  }
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--surface);
-  color: var(--ink);
-  font:
-    13px/1.5 "Onest Variable",
-    "Onest",
-    "Segoe UI",
-    system-ui,
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  user-select: none;
-}
+@import "../startup.css";
 
 main {
-  display: flex;
-  min-height: 100svh;
-  flex-direction: column;
-  justify-content: center;
-  gap: 28px;
-  padding: 28px;
+  background:
+    linear-gradient(transparent 53%, #04020ad9 80%),
+    url("./pulse.jpg") center / cover;
 }
 
-.intro {
+.details {
   display: flex;
-  align-items: center;
   gap: 14px;
-}
-
-.state-icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex-shrink: 0;
-  place-items: center;
-  border: 1px solid var(--accent-line);
-  border-radius: 12px;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-svg {
-  width: 22px;
-  height: 22px;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-p {
-  margin: 0;
-}
-
-.eyebrow {
-  margin-bottom: 6px;
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-
-.progress-details {
-  display: flex;
-  align-items: baseline;
   justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 12px;
-  color: var(--muted);
-  font-size: 12px;
+  align-items: end;
+  margin-bottom: 17px;
 }
 
-#label {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.details p:has(span:not(:empty)) {
+  margin-top: 5px;
 }
 
-.amount {
-  flex-shrink: 0;
-  font:
-    10px/1.6 "JetBrains Mono Variable",
-    "JetBrains Mono",
-    Consolas,
-    monospace;
+#step:not(:empty) + #amount:not(:empty)::before {
+  content: "·";
+  margin: 0 9px;
+  color: #ff935e;
+}
+
+#percent {
+  font-size: clamp(26px, 5vw, 40px);
+  font-weight: 400;
+  letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
-.track {
-  height: 5px;
+progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
   overflow: hidden;
-  border-radius: 3px;
-  background: var(--track);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.bar {
-  width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transition: width 200ms ease-out;
+progress::-webkit-progress-bar {
+  background: #ffffff30;
 }
 
-@media (max-width: 420px) {
+progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #ef4656, #ff722d 70%, #ffda98);
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  progress::-webkit-progress-value {
+    transition: width 180ms ease-out;
+  }
+
+  progress:indeterminate::-webkit-progress-bar {
+    background:
+      linear-gradient(90deg, transparent, #ff8c50, transparent) 100% 0 / 200% 100% no-repeat,
+      #ffffff30;
+    animation: prepare 1.6s ease-in-out infinite alternate;
+  }
+
+  @keyframes prepare {
+    to {
+      background-position: 0 0;
+    }
+  }
+}
+
+@media (max-height: 320px), (max-width: 480px) {
   main {
-    padding: 24px;
-  }
-  .progress-details {
-    flex-wrap: wrap;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bar {
-    transition: none;
+    background:
+      linear-gradient(#04020a99, transparent 35%, #04020aee 75%),
+      url("./pulse.jpg") center / cover;
   }
 }

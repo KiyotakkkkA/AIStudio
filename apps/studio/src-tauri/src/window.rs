@@ -22,6 +22,7 @@ pub const BOOT: &str = "boot";
 const RECOVERY_PAGE: &str = "recovery/index.html";
 const RECOVERY_QUIT: &str = "/recovery/quit";
 const BOOT_PAGE: &str = "boot/index.html";
+const STARTUP_SIZE: (f64, f64) = (740.0, 444.0);
 pub const BROWSER_ONLY_PAGE: &str = "index.html#/standalone/browser";
 const BOOT_REPORT_INTERVAL: Duration = Duration::from_millis(200);
 
@@ -198,7 +199,10 @@ pub fn create_recovery<R: Runtime>(
     let mut builder =
         WebviewWindowBuilder::new(app, RECOVERY, WebviewUrl::App(recovery_url(failure).into()))
             .title("AI Studio Desktop — восстановление")
-            .inner_size(720.0, 480.0)
+            .inner_size(STARTUP_SIZE.0, STARTUP_SIZE.1)
+            .center()
+            .resizable(false)
+            .maximizable(false)
             .on_navigation(move |url| {
                 let allowed = origin
                     .as_ref()
@@ -222,7 +226,8 @@ pub fn create_boot<R: Runtime>(app: &AppHandle<R>, closable: bool) -> tauri::Res
     let origin = app_origin(app, false);
     let mut builder = WebviewWindowBuilder::new(app, BOOT, WebviewUrl::App(BOOT_PAGE.into()))
         .title("AI Studio Desktop")
-        .inner_size(520.0, 220.0)
+        .inner_size(STARTUP_SIZE.0, STARTUP_SIZE.1)
+        .center()
         .resizable(false)
         .maximizable(false)
         .closable(closable)

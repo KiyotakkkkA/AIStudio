@@ -8,6 +8,7 @@ export type BootProgress = {
 
 export type BootView = {
   label: string;
+  step: string;
   percent: number;
   amount: string;
 };
@@ -33,10 +34,10 @@ export function describeProgress(progress: BootProgress): BootView {
   const total = Math.max(progress.total, 0);
   const done = Math.min(Math.max(progress.done, 0), total);
   const percent = total === 0 ? 100 : Math.floor((done / total) * 100);
-  const label =
+  const step =
     progress.steps > 1
-      ? `${progress.label} (шаг ${progress.step.toLocaleString("ru-RU")} из ${progress.steps.toLocaleString("ru-RU")})`
-      : progress.label;
+      ? `Шаг ${progress.step.toLocaleString("ru-RU")} из ${progress.steps.toLocaleString("ru-RU")}`
+      : "";
   const amount = total === 0 ? "" : `${formatSize(done)} из ${formatSize(total)}`;
-  return { label, percent, amount };
+  return { label: progress.label, step, percent, amount };
 }
