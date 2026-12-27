@@ -49,14 +49,6 @@ const SourceContext = createContext<MarkdownSource>({
 const MARKER_CHIP =
   "mx-0.5 inline-flex h-4.5 min-w-4.5 -translate-y-px items-center justify-center rounded-full bg-accent-soft px-1 align-middle font-mono text-meta font-semibold text-accent-medium no-underline tabular-nums";
 
-function PlainCode({ code }: { readonly code: string }) {
-  return (
-    <pre className="m-0 font-mono text-code leading-relaxed whitespace-pre text-main-50">
-      <code>{code}</code>
-    </pre>
-  );
-}
-
 const CLOSED_WIDGET = /^(`{3,})zvs-ui[^\n]*\n[\s\S]*\n[ \t]*\1`*[ \t]*$/u;
 
 function WidgetBlock({ code, closed }: { readonly code: string; readonly closed: boolean }) {
@@ -98,14 +90,7 @@ function CodeBlock({ children, node }: ComponentProps<"pre"> & ExtraProps) {
     const block = source.text.slice(node?.position?.start.offset, node?.position?.end.offset);
     return <WidgetBlock key={code} code={code} closed={CLOSED_WIDGET.test(block)} />;
   }
-  return (
-    <CodeView
-      code={code}
-      language={language}
-      streaming={open}
-      loadingFallback={<PlainCode code={code} />}
-    />
-  );
+  return <CodeView code={code} language={language} streaming={open} />;
 }
 
 function Link({ children, href }: ComponentProps<"a"> & ExtraProps) {

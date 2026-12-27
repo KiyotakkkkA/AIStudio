@@ -18,7 +18,7 @@ export type IconDropdownButtonProps = Omit<
 };
 
 const BASE =
-  "flex-none justify-center gap-0 border-none p-0 cursor-auto disabled:pointer-events-none disabled:opacity-40";
+  "flex-none justify-center gap-0 border-none p-0 disabled:pointer-events-none disabled:opacity-40";
 
 const TONE = "bg-transparent text-main-400 hover:bg-main-700 hover:text-main-100";
 

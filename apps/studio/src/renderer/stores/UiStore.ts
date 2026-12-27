@@ -21,6 +21,7 @@ const FX_PRESET_KEY = "ui.fx.preset";
 const FX_MOTION_KEY = "ui.fx.motion";
 const FX_EFFECTS_KEY = "ui.fx.effects";
 const BACKGROUND_BLUR_KEY = "ui.fx.blur";
+const POINTER_CURSOR_KEY = "ui.cursor.pointer";
 const PALETTE_KEYS: Readonly<Record<PaletteMode, string>> = {
   dark: "ui.palette.dark",
   light: "ui.palette.light",
@@ -88,6 +89,7 @@ export class UiStore {
   customMotion: FxLevel = "full";
   customEffects: FxLevel = "full";
   backgroundBlur = false;
+  pointerCursor = false;
   osReducedMotion = false;
   osDark = false;
   palettes: Record<PaletteMode, string> = { ...DEFAULT_PALETTES };
@@ -145,6 +147,7 @@ export class UiStore {
       motion,
       effects,
       backgroundBlur,
+      pointerCursor,
       darkPalette,
       lightPalette,
     ] = await Promise.all([
@@ -158,6 +161,7 @@ export class UiStore {
       this.read(FX_MOTION_KEY),
       this.read(FX_EFFECTS_KEY),
       this.read(BACKGROUND_BLUR_KEY),
+      this.read(POINTER_CURSOR_KEY),
       this.read(PALETTE_KEYS.dark),
       this.read(PALETTE_KEYS.light),
     ]);
@@ -174,6 +178,7 @@ export class UiStore {
       if (isFxLevel(motion)) this.customMotion = motion;
       if (isFxLevel(effects)) this.customEffects = effects;
       if (typeof backgroundBlur === "boolean") this.backgroundBlur = backgroundBlur;
+      if (typeof pointerCursor === "boolean") this.pointerCursor = pointerCursor;
       this.customChosen = isFxLevel(motion) || isFxLevel(effects);
       if (typeof collapsed === "boolean") this.railCollapsed = collapsed;
       if (isRoutePath(route)) this.activeRoute = route;
@@ -261,6 +266,12 @@ export class UiStore {
     if (this.backgroundBlur === enabled) return;
     this.backgroundBlur = enabled;
     void this.write(BACKGROUND_BLUR_KEY, enabled);
+  }
+
+  setPointerCursor(enabled: boolean): void {
+    if (this.pointerCursor === enabled) return;
+    this.pointerCursor = enabled;
+    void this.write(POINTER_CURSOR_KEY, enabled);
   }
 
   openPreferences(section: PreferenceSection = "general"): void {

@@ -4,6 +4,7 @@ import {
   DEFAULT_PALETTES,
   PALETTE_TOKEN_NAMES,
   PALETTES,
+  SYNTAX_CONTRAST,
   contrast,
   defaultPalette,
   findPalette,
@@ -85,6 +86,20 @@ test("every palette is complete hex and reads in its own mode", () => {
     assert.equal(surfaceDarker, palette.mode === "dark", palette.id);
     assert.ok(contrast(palette.text, palette.surface) >= 4.5, `${palette.id} text`);
     assert.ok(contrast(palette.muted, palette.surface) >= 2.8, `${palette.id} muted`);
+  }
+});
+
+test("every palette colours code legibly on its own surface", () => {
+  for (const palette of PALETTES) {
+    const tokens = paletteTokens(palette);
+    for (const [name, color] of Object.entries(palette.syntax)) {
+      assert.match(color, HEX, `${palette.id}.syntax.${name}`);
+      const applied = tokens[`--zvs-syntax-${name}`] ?? "";
+      assert.ok(
+        contrast(applied, palette.surface) >= SYNTAX_CONTRAST,
+        `${palette.id} syntax ${name}`,
+      );
+    }
   }
 });
 

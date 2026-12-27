@@ -83,6 +83,8 @@ import {
   INSTALLATION_TITLE,
   NOTIFICATION_KIND_ROWS,
   NOTIFICATIONS_ROW,
+  POINTER_CURSOR_HINT,
+  POINTER_CURSOR_LABEL,
   PREFERENCE_GROUPS,
   PREFERENCES_TITLE,
   RAIL_PICKER_HINT,
@@ -288,7 +290,7 @@ const AppearanceSection = observer(function AppearanceSection() {
           />
         </SettingRow>
       </PreferenceContainer>
-      <PreferenceContainer title="Текст">
+      <PreferenceContainer title="Интерфейс">
         <SettingRow id={SETTING_IDS.fontFamily} label={FONT_FAMILY_LABEL} hint={FONT_FAMILY_HINT}>
           <div className="w-52">
             <SelectInput
@@ -316,6 +318,18 @@ const AppearanceSection = observer(function AppearanceSection() {
               const size = FONT_SIZES.find((option) => String(option) === value);
               if (size !== undefined) ui.setFontSize(size);
             }}
+          />
+        </SettingRow>
+        <SettingRow
+          id={SETTING_IDS.pointerCursor}
+          label={POINTER_CURSOR_LABEL}
+          hint={POINTER_CURSOR_HINT}
+        >
+          <Toggle
+            accessibleLabel={POINTER_CURSOR_LABEL}
+            label={ui.pointerCursor ? TOGGLE_ON : TOGGLE_OFF}
+            checked={ui.pointerCursor}
+            onChange={ui.setPointerCursor}
           />
         </SettingRow>
       </PreferenceContainer>

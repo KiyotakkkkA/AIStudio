@@ -1,22 +1,47 @@
 import { mdiCheck, mdiContentCopy, mdiCodeTags, mdiGraphOutline, mdiArrowExpandAll } from "@mdi/js";
-import { ScrollArea, Tooltip } from "@kiyotakkkka/zvs-uikit-lib";
-import {
-  CodeView as KitCodeView,
-  type CodeViewProps,
-  type CodeViewContentProps,
-} from "@kiyotakkkka/zvs-uikit-lib/code-view";
+import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { useEffect, useState } from "react";
 import Button from "../atoms/buttons/Button";
 import IconButton from "../atoms/buttons/IconButton";
 import PreviewLightbox from "./PreviewLightbox";
 import Icon from "../atoms/Icon";
+import CodeLines, { splitLines } from "../code/CodeLines";
+import { plural } from "../plural";
 import MermaidPreview from "./MermaidPreview";
 
-type Props = Pick<CodeViewProps, "code" | "language" | "fileName"> &
-  Pick<CodeViewContentProps, "loadingFallback"> & { streaming?: boolean };
+interface CodeViewProps {
+  readonly code: string;
+  readonly language?: string;
+  readonly fileName?: string | undefined;
+  readonly streaming?: boolean;
+}
 
-export default function CodeView({ loadingFallback, streaming = false, ...props }: Props) {
-  const mermaid = props.language?.toLowerCase() === "mermaid";
+const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
+  js: "javascript",
+  ts: "typescript",
+  py: "python",
+  sh: "bash",
+  md: "markdown",
+  yml: "yaml",
+};
+
+function languageLabel(language: string): string {
+  const name = language.trim().toLowerCase();
+  return (LANGUAGE_NAMES[name] ?? (name || "text")).toUpperCase();
+}
+
+export function lineCount(code: string): string {
+  const count = splitLines(code).length;
+  return plural(count, "строка", "строки", "строк");
+}
+
+export default function CodeView({
+  code,
+  language = "text",
+  fileName,
+  streaming = false,
+}: CodeViewProps) {
+  const mermaid = language.toLowerCase() === "mermaid";
   const [showCode, setShowCode] = useState(false);
   const [modalView, setModalView] = useState<"code" | "diagram" | null>(null);
   const [copied, setCopied] = useState(false);
@@ -28,12 +53,12 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(props.code);
+      await navigator.clipboard.writeText(code);
       setCopied(true);
     } catch {
       // Keep the kit's fallback for webviews without clipboard access.
       const field = document.createElement("textarea");
-      field.value = props.code;
+      field.value = code;
       field.style.cssText = "position:fixed;opacity:0";
       const previous = document.activeElement;
       document.body.append(field);
@@ -59,13 +84,7 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
     const diagram = modal ? modalView === "diagram" : inlineDiagram;
     return (
       <div className="flex shrink-0 items-center gap-1">
-        {modal ? (
-          <Tooltip placement="top-right" label={copyLabel}>
-            {copyButton}
-          </Tooltip>
-        ) : (
-          copyButton
-        )}
+        {copyButton}
         {mermaid && (
           <IconButton
             tooltip={modal ? "top-right" : "top-center"}
@@ -88,27 +107,16 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
     );
   }
   function body(modal: boolean) {
-    const maxHeight = modal ? "100cqh" : 1000;
-    const fallback =
-      modal && loadingFallback != null ? (
-        <ScrollArea orientation="both" className="max-h-[calc(100cqh-1.5rem)]">
-          {loadingFallback}
-        </ScrollArea>
-      ) : (
-        loadingFallback
-      );
-    const content = streaming ? (
-      <div
-        className={modal ? "p-3" : "overflow-auto p-3"}
-        style={modal ? undefined : { maxHeight }}
+    const content = (
+      <ScrollArea
+        orientation="both"
+        className={modal ? (mermaid ? "h-full p-4" : "min-h-0 flex-1 p-4") : "max-h-250 p-3"}
       >
-        {fallback}
-      </div>
-    ) : (
-      <KitCodeView.Content loadingFallback={fallback} maxHeight={maxHeight} />
+        <CodeLines code={code} language={language} streaming={streaming} />
+      </ScrollArea>
     );
     const preview = (
-      <MermaidPreview code={props.code} streaming={streaming} modal={modal}>
+      <MermaidPreview code={code} streaming={streaming} modal={modal}>
         {content}
       </MermaidPreview>
     );
@@ -136,27 +144,36 @@ export default function CodeView({ loadingFallback, streaming = false, ...props 
   }
 
   return (
-    <KitCodeView
-      {...props}
-      className="zvs-code-view"
-      code={streaming ? "" : props.code}
-      downloadable={false}
-    >
-      <KitCodeView.Header actions={actions(false)} />
+    <div className="overflow-hidden rounded-xl border border-main-700/80 bg-main-900">
+      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-main-700/80 bg-main-800/60 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 rounded-md bg-main-800 px-1.5 py-0.5 text-meta font-medium tracking-wide text-main-400">
+            {languageLabel(language)}
+          </span>
+          {fileName ? (
+            <span className="min-w-0 truncate text-caption text-main-400">{fileName}</span>
+          ) : null}
+        </div>
+        {actions(false)}
+      </div>
       {body(false)}
       <PreviewLightbox
         open={modalView !== null}
-        label={
-          props.fileName || (mermaid ? "Mermaid" : props.language?.toUpperCase()) || "Просмотр кода"
-        }
+        label={fileName || (mermaid ? "Mermaid" : languageLabel(language))}
+        detail={modalView === "code" ? lineCount(code) : undefined}
         actions={actions(true)}
+        fill={mermaid}
         closeLabel="Закрыть просмотр"
         close={() => setModalView(null)}
       >
-        <div className="zvs-code-view relative min-h-0 flex-1 overflow-hidden rounded-b-card [container-type:size]">
-          {body(true)}
-        </div>
+        {mermaid ? (
+          <div className="relative min-h-0 flex-1 overflow-hidden [--text-code:14px] [container-type:size]">
+            {body(true)}
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col [--text-code:14px]">{body(true)}</div>
+        )}
       </PreviewLightbox>
-    </KitCodeView>
+    </div>
   );
 }

@@ -28,6 +28,7 @@ export function bindAppearance(ui: UiStore, root: HTMLElement = document.documen
       root.dataset.motion = ui.motion;
       root.dataset.effects = ui.effects;
       root.toggleAttribute("data-background-blur", ui.backgroundBlur);
+      root.toggleAttribute("data-pointer-cursor", ui.pointerCursor);
     }),
     autorun(() => {
       const stack = fontStack(ui.fontFamily);

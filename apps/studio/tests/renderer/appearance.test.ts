@@ -30,6 +30,7 @@ test("the restored theme, palette and font land on the root before anything rend
     "ui.font.family": "mono",
     "ui.fx.preset": "none",
     "ui.fx.blur": true,
+    "ui.cursor.pointer": true,
   });
   const root = document.createElement("html");
   const dispose = bindAppearance(ui, root);
@@ -43,6 +44,9 @@ test("the restored theme, palette and font land on the root before anything rend
   assert.equal(root.dataset.motion, "none");
   assert.equal(root.dataset.effects, "none");
   assert.equal(root.hasAttribute("data-background-blur"), true);
+  assert.equal(root.hasAttribute("data-pointer-cursor"), true);
+  ui.setPointerCursor(false);
+  assert.equal(root.hasAttribute("data-pointer-cursor"), false);
   ui.setBackgroundBlur(false);
   assert.equal(root.hasAttribute("data-background-blur"), false);
   dispose();

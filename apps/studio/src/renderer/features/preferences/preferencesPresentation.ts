@@ -201,6 +201,9 @@ export const FONT_FAMILY_OPTIONS: readonly { value: FontFamily; label: string }[
 export const FONT_SIZE_LABEL = "Размер шрифта";
 export const FONT_SIZE_HINT = "Масштаб текста и элементов интерфейса.";
 
+export const POINTER_CURSOR_LABEL = "Курсор-указатель";
+export const POINTER_CURSOR_HINT = "Вид курсора «рука» при наведении на интерактивные элементы.";
+
 export const BACKGROUND_BLUR_LABEL = "Размытие фона";
 export const BACKGROUND_BLUR_HINT =
   "Полупрозрачные заголовок окна, боковая навигация, меню и фон диалоговых окон.";

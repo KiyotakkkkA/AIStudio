@@ -96,7 +96,7 @@ const ShellTab = observer(function ShellTab({
       tabIndex={active ? 0 : -1}
       onClick={() => void background.view(shell.id)}
       title={`${AGENT_TAB}: ${command} · ${status}\n${shell.cwd}`}
-      className={`group flex h-7 max-w-56 min-w-0 flex-none cursor-default items-center gap-1.5 rounded-control pr-1 pl-2.5 text-[12px] ${active ? "bg-main-700 text-main-50" : "text-main-400 hover:bg-main-800 hover:text-main-100"}`}
+      className={`group flex h-7 max-w-56 min-w-0 flex-none items-center gap-1.5 rounded-control pr-1 pl-2.5 text-[12px] ${active ? "bg-main-700 text-main-50" : "text-main-400 hover:bg-main-800 hover:text-main-100"}`}
     >
       <StatusDot tone={shellTone(shell)} title={status} />
       <Icon path={mdiRobotOutline} size={13} className="flex-none text-accent-medium" />
@@ -147,7 +147,7 @@ const SessionTab = observer(function SessionTab({
         setEditing(true);
       }}
       title={`${session.title} · ${status.label}\n${session.cwd}`}
-      className={`group flex h-7 max-w-48 min-w-0 flex-none cursor-default items-center gap-1.5 rounded-control pr-1 pl-2.5 text-[12px] ${active ? "bg-main-700 text-main-50" : "text-main-400 hover:bg-main-800 hover:text-main-100"}`}
+      className={`group flex h-7 max-w-48 min-w-0 flex-none items-center gap-1.5 rounded-control pr-1 pl-2.5 text-[12px] ${active ? "bg-main-700 text-main-50" : "text-main-400 hover:bg-main-800 hover:text-main-100"}`}
     >
       <StatusDot tone={status.tone} title={status.label} />
       {editing ? (

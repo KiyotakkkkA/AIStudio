@@ -52,6 +52,7 @@
     "rehype-katex": "7.0.1",
     "remark-gfm": "4.0.1",
     "remark-math": "6.0.0",
+    "shiki": "4.8.2",
     "zod": "4.5.4"
   }
 }

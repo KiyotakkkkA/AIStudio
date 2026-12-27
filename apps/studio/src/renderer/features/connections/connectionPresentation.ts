@@ -1,3 +1,4 @@
+import { plural } from "../../ui/plural";
 import { mdiCancel, mdiCheckCircleOutline, mdiHelpCircleOutline } from "@mdi/js";
 import type {
   McpHealthDto,
@@ -7,6 +8,8 @@ import type {
   ToolTier,
 } from "@zvs/shared";
 import type { StatusTone } from "../../ui/atoms/statusTone";
+
+export { plural };
 
 export type ServerState =
   "never" | "stopped" | "starting" | "connected" | "reauth" | "restarting" | "failed" | "disabled";
@@ -78,15 +81,6 @@ export function serverState(server: McpServerDto, health: McpHealthDto | null): 
     return health?.restarting === true ? "restarting" : "failed";
   }
   return server.lastConnectedAt === null ? "never" : "stopped";
-}
-
-export function plural(count: number, one: string, few: string, many: string): string {
-  const tail = count % 100;
-  const last = count % 10;
-  if (tail >= 11 && tail <= 14) return `${String(count)} ${many}`;
-  if (last === 1) return `${String(count)} ${one}`;
-  if (last >= 2 && last <= 4) return `${String(count)} ${few}`;
-  return `${String(count)} ${many}`;
 }
 
 export function toolsWord(count: number): string {

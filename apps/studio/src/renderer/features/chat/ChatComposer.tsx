@@ -327,7 +327,7 @@ export default observer(function ChatComposer({
               <Dropdown.Trigger
                 title="Провайдер и модель"
                 icon={<Icon path={mdiChevronDown} size={15} className="shrink-0 text-main-500" />}
-                className="h-8 w-auto max-w-64 min-w-0 gap-1 border-none cursor-auto bg-transparent px-2 text-ui text-main-200 hover:bg-main-700 hover:text-main-50"
+                className="h-8 w-auto max-w-64 min-w-0 gap-1 border-none bg-transparent px-2 text-ui text-main-200 hover:bg-main-700 hover:text-main-50"
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   {store.provider ? (

@@ -154,6 +154,7 @@ pub fn portable_setting(key: &str) -> bool {
             | "ui.rail.themepicker"
             | "ui.font.family"
             | "ui.font.size"
+            | "ui.cursor.pointer"
             | "ui.fx.preset"
             | "ui.fx.motion"
             | "ui.fx.effects"

@@ -1765,7 +1765,7 @@ or a document row in a vector store can open it.
 | --- | --- |
 | PDF | `pdf.js` in the renderer, rendered to canvas per page, virtualised |
 | Images | Native `<img>` with pan/zoom |
-| Markdown / code / CSV | Rendered in-app; code via the kit's `./code-view` (shiki) |
+| Markdown / code / CSV | Rendered in-app; code via `ui/code` (Shiki with its JavaScript regex engine, since the CSP allows no WebAssembly; colours come from the palette's `syntax` set) |
 | DOCX · XLSX · PPTX | `kind: "office"` bytes rendered in the renderer (ADR 0003): DOCX with `docx-preview`, XLSX with the OOXML reader in `viewer/ooxml.ts` into the virtualised grid, PPTX as slide text |
 
 Nothing is converted. Every kind is cached as a copy of the source at

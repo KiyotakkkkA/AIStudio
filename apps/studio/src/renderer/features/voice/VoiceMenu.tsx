@@ -106,7 +106,7 @@ function VoiceMenu({ store: voice, setup, disabled, onText }: VoiceMenuProps) {
         <Tooltip label={VOICE_OPTIONS} placement="top-center" className="">
           <Dropdown.Trigger
             rounded=""
-            className={`h-8 w-5 flex-none cursor-auto justify-center gap-0 border-none bg-transparent p-0 ${
+            className={`h-8 w-5 flex-none justify-center gap-0 border-none bg-transparent p-0 ${
               recording ? "text-white" : "text-main-400 hover:text-main-50"
             }`}
             icon={<Icon path={mdiChevronUp} size={15} />}

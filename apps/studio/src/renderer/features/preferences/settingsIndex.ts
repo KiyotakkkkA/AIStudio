@@ -84,6 +84,7 @@ import {
   NOTIFICATION_KIND_ROWS,
   NOTIFICATIONS_ROW,
   PALETTES_LABEL,
+  POINTER_CURSOR_LABEL,
   RAIL_PICKER_LABEL,
   SECTION_LABELS,
   THEME_LABEL,
@@ -108,6 +109,7 @@ export const SETTING_IDS = {
   railPicker: "appearance.railPicker",
   fontFamily: "appearance.fontFamily",
   fontSize: "appearance.fontSize",
+  pointerCursor: "appearance.pointerCursor",
   backgroundBlur: "appearance.backgroundBlur",
   fx: "appearance.fx",
   fxMotion: "appearance.fxMotion",
@@ -170,6 +172,7 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { id: SETTING_IDS.railPicker, section: "appearance", label: RAIL_PICKER_LABEL },
   { id: SETTING_IDS.fontFamily, section: "appearance", label: FONT_FAMILY_LABEL },
   { id: SETTING_IDS.fontSize, section: "appearance", label: FONT_SIZE_LABEL },
+  { id: SETTING_IDS.pointerCursor, section: "appearance", label: POINTER_CURSOR_LABEL },
   { id: SETTING_IDS.backgroundBlur, section: "appearance", label: BACKGROUND_BLUR_LABEL },
   { id: SETTING_IDS.fx, section: "appearance", label: FX_LABEL },
   {

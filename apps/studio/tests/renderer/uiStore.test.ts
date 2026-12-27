@@ -41,7 +41,7 @@ test("the store restores rail and route from the host through the real bridge co
   assert.equal(ui.railWidth, 64);
   assert.deepEqual(
     bridge.calls.map((call) => call.channel),
-    Array.from({ length: 12 }, () => "settings.get"),
+    Array.from({ length: 13 }, () => "settings.get"),
   );
 });
 
@@ -227,6 +227,23 @@ test("background blur defaults off and persists independently of the effects pre
   const reopened = new UiStore(client(bridge));
   await reopened.restore();
   assert.equal(reopened.backgroundBlur, true);
+});
+
+test("the pointer cursor defaults off, ignores malformed values and persists", async () => {
+  const { bridge, stored } = settingsBridge({ "ui.cursor.pointer": "true" });
+  const ui = new UiStore(client(bridge));
+  await ui.restore();
+  assert.equal(ui.pointerCursor, false);
+
+  ui.setPointerCursor(true);
+  ui.setPointerCursor(true);
+  await Promise.resolve();
+  assert.equal(stored.get("ui.cursor.pointer"), true);
+  assert.equal(bridge.calls.filter((call) => call.channel === "settings.set").length, 1);
+
+  const reopened = new UiStore(client(bridge));
+  await reopened.restore();
+  assert.equal(reopened.pointerCursor, true);
 });
 
 test("events pushed through the bridge reach the router that subscribed to the stream", () => {

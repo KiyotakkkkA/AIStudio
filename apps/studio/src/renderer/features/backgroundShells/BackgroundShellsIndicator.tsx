@@ -91,7 +91,7 @@ export default observer(function BackgroundShellsIndicator({
       <Tooltip label={label} placement="bottom-center" className="">
         <Dropdown.Trigger
           rounded=""
-          className="flex h-7 flex-none cursor-auto items-center gap-1 rounded-control border-none bg-accent-soft px-2 text-[12px] font-medium text-accent-medium hover:text-accent-light"
+          className="flex h-7 flex-none items-center gap-1 rounded-control border-none bg-accent-soft px-2 text-[12px] font-medium text-accent-medium hover:text-accent-light"
           icon={<Icon path={mdiCogPlayOutline} size={15} />}
         >
           <span aria-hidden="true">{running.length}</span>
