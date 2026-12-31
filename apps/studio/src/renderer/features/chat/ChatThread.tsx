@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { HolidayContext, HolidayWeather } from "../../ui/holiday/HolidayScene";
+import { HolidayLandscape } from "../../ui/holiday/HolidayLandscape";
 import { observer } from "mobx-react-lite";
 import { AnimatePresence, motion } from "motion/react";
 import { ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
@@ -38,6 +40,7 @@ export default observer(function ChatThread({
   readonly voice?: VoiceBinding;
 }) {
   const { ui } = useStore();
+  const holiday = useContext(HolidayContext);
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -183,7 +186,8 @@ export default observer(function ChatThread({
         />
       ) : null}
       <div className={`relative min-h-0 flex-1 flex-col ${statsOpen ? "hidden" : "flex"}`}>
-        {empty && !statsOpen && <ChatFlow viewport={viewport} palette={ui.palette} />}
+        {empty && !statsOpen && !holiday && <ChatFlow viewport={viewport} palette={ui.palette} />}
+        {!statsOpen && holiday && <HolidayWeather empty={empty} />}
         <ThreadScrollArea
           ref={viewport}
           layoutScroll
@@ -228,10 +232,13 @@ export default observer(function ChatThread({
             )}
             {empty && (
               <div className="flex flex-col items-center py-20 text-center">
-                <AssistantAvatar
-                  size={56}
-                  className="zvs-greeting mb-4 fx-full:drop-shadow-[0_8px_20px_rgb(180_80_20/0.3)]"
-                />
+                <div className="relative mb-4">
+                  <HolidayLandscape placement="greeting" />
+                  <AssistantAvatar
+                    size={56}
+                    className="zvs-greeting fx-full:drop-shadow-[0_8px_20px_rgb(180_80_20/0.3)]"
+                  />
+                </div>
                 <h2 className="mb-1.5 text-page font-semibold tracking-[-0.02em] text-main-50">
                   Начните диалог
                 </h2>

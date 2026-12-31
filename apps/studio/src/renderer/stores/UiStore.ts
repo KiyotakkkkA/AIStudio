@@ -1,6 +1,7 @@
 import { makeAutoObservable, runInAction } from "mobx";
 import type { IpcClient } from "@zvs/ipc";
-import type { Contract } from "@zvs/shared";
+import type { Contract, Json } from "@zvs/shared";
+import { parseHoliday, type HolidaySetting } from "../app/holiday";
 import { DEFAULT_ROUTE, isRoutePath, type RoutePath } from "../app/routes";
 import { FX_LEVELS, type FxLevel } from "../ui/motion/levels";
 import {
@@ -22,6 +23,7 @@ const FX_MOTION_KEY = "ui.fx.motion";
 const FX_EFFECTS_KEY = "ui.fx.effects";
 const BACKGROUND_BLUR_KEY = "ui.fx.blur";
 const POINTER_CURSOR_KEY = "ui.cursor.pointer";
+const HOLIDAY_KEY = "ui.holiday";
 const PALETTE_KEYS: Readonly<Record<PaletteMode, string>> = {
   dark: "ui.palette.dark",
   light: "ui.palette.light",
@@ -90,6 +92,7 @@ export class UiStore {
   customEffects: FxLevel = "full";
   backgroundBlur = false;
   pointerCursor = false;
+  holiday: HolidaySetting = { mode: "none", choice: null };
   osReducedMotion = false;
   osDark = false;
   palettes: Record<PaletteMode, string> = { ...DEFAULT_PALETTES };
@@ -148,6 +151,7 @@ export class UiStore {
       effects,
       backgroundBlur,
       pointerCursor,
+      holiday,
       darkPalette,
       lightPalette,
     ] = await Promise.all([
@@ -162,6 +166,7 @@ export class UiStore {
       this.read(FX_EFFECTS_KEY),
       this.read(BACKGROUND_BLUR_KEY),
       this.read(POINTER_CURSOR_KEY),
+      this.read(HOLIDAY_KEY),
       this.read(PALETTE_KEYS.dark),
       this.read(PALETTE_KEYS.light),
     ]);
@@ -179,6 +184,7 @@ export class UiStore {
       if (isFxLevel(effects)) this.customEffects = effects;
       if (typeof backgroundBlur === "boolean") this.backgroundBlur = backgroundBlur;
       if (typeof pointerCursor === "boolean") this.pointerCursor = pointerCursor;
+      this.holiday = parseHoliday(holiday);
       this.customChosen = isFxLevel(motion) || isFxLevel(effects);
       if (typeof collapsed === "boolean") this.railCollapsed = collapsed;
       if (isRoutePath(route)) this.activeRoute = route;
@@ -268,6 +274,13 @@ export class UiStore {
     void this.write(BACKGROUND_BLUR_KEY, enabled);
   }
 
+  setHoliday(change: Partial<HolidaySetting>): void {
+    const next = { ...this.holiday, ...change };
+    if (next.mode === this.holiday.mode && next.choice === this.holiday.choice) return;
+    this.holiday = next;
+    void this.write(HOLIDAY_KEY, next);
+  }
+
   setPointerCursor(enabled: boolean): void {
     if (this.pointerCursor === enabled) return;
     this.pointerCursor = enabled;
@@ -309,7 +322,7 @@ export class UiStore {
     }
   }
 
-  private async write(key: string, value: boolean | string | number): Promise<void> {
+  private async write(key: string, value: Json): Promise<void> {
     try {
       await this.ipc.call("settings.set", { key, value });
     } catch {

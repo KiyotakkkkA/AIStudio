@@ -2,6 +2,7 @@ import { observer } from "mobx-react-lite";
 import { mdiLockOutline } from "@mdi/js";
 import type { DocumentSelectionDto } from "@zvs/shared";
 import Icon from "../../../ui/atoms/Icon";
+import { ComposerOrnament } from "../../../ui/holiday/HolidayScene";
 import type { ExecPolicyBinding } from "../../execPolicy/ExecPolicyMenu";
 import type { VoiceBinding } from "../../voice/VoiceMenu";
 import ChatApprovals from "../ChatApprovals";
@@ -36,6 +37,7 @@ export default observer(function ThreadFooter({
   ) : (
     <>
       <div className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-3">
+        <ComposerOrnament running={store.generating} />
         <div className="mx-auto flex w-[92%] flex-col divide-y divide-line overflow-clip rounded-t-[18px] border border-b-0 border-line bg-main-850">
           <ChatApprovals store={store} />
           <ChatWorkingFolder store={store} />

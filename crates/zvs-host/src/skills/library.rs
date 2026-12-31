@@ -1181,8 +1181,19 @@ impl SkillLibrary {
         fs::create_dir_all(&self.inner.root).map_err(|error| storage(&error))?;
         let mut seeded = self.read_marker();
         let mut installed = Vec::new();
+        let mut update_failure = None;
         for skill in self.inner.bundled {
             if seeded.contains_key(skill.key) {
+                // Deleted skills stay deleted. A missing or mismatched digest requires
+                // explicit confirmation in the skill detail view.
+                if let Some(row) = self.find_key(skill.key)?
+                    && self
+                        .update_of(&row, &seeded)
+                        .is_some_and(|update| !update.modified)
+                    && let Err(error) = self.apply_update(&row, &mut seeded)
+                {
+                    update_failure.get_or_insert(error);
+                }
                 continue;
             }
             let taken =
@@ -1204,7 +1215,7 @@ impl SkillLibrary {
                 &[("skills", json!(installed))],
             );
         }
-        Ok(installed)
+        update_failure.map_or(Ok(installed), Err)
     }
 
     fn apply_update(

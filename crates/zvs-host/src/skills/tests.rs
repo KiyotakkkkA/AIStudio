@@ -1415,7 +1415,7 @@ fn every_bundled_skill_declares_its_version_and_author_and_ships_every_file() {
 }
 
 #[test]
-fn a_newer_bundled_version_is_offered_and_replaces_the_skill_in_place() {
+fn startup_updates_unmodified_bundled_skills_in_place_and_preserves_disabled_state() {
     let host = host();
     let first = library_of(&host, NOTES_V1);
     assert_eq!(first.install_bundled().expect("installs"), ["notes"]);
@@ -1429,14 +1429,7 @@ fn a_newer_bundled_version_is_offered_and_replaces_the_skill_in_place() {
 
     let next = library_of(&host, NOTES_V2);
     assert!(next.install_bundled().expect("installs").is_empty());
-    assert_eq!(
-        notes_in(&next).update,
-        Some(SkillUpdateDto {
-            version: "1.1.0".to_owned(),
-            modified: false,
-        })
-    );
-    let updated = next.update_bundled(&installed.id).expect("updates");
+    let updated = next.get(&installed.id).expect("reads automatic update");
     assert_eq!(updated.skill.id, installed.id);
     assert_eq!(updated.skill.version.as_deref(), Some("1.1.0"));
     assert_eq!(updated.skill.update, None);
@@ -1447,7 +1440,15 @@ fn a_newer_bundled_version_is_offered_and_replaces_the_skill_in_place() {
         .read_file(&installed.id, "references/style.md")
         .expect("reads");
     assert_eq!(style.text.as_deref(), Some("Кратко и по делу."));
+    assert!(next.install_bundled().expect("restarts").is_empty());
     assert_eq!(notes_in(&next).update, None);
+    assert!(
+        first
+            .install_bundled()
+            .expect("older build starts")
+            .is_empty()
+    );
+    assert_eq!(notes_in(&first).version.as_deref(), Some("1.1.0"));
 
     let error = next
         .update_bundled(&installed.id)
@@ -1472,6 +1473,11 @@ fn a_bundled_skill_changed_by_the_user_reports_the_update_as_modified() {
     )
     .expect("edits a file");
     let next = library_of(&host, NOTES_V2);
+    assert!(next.install_bundled().expect("starts").is_empty());
+    let preserved = next
+        .read_file(&notes_in(&next).id, "references/style.md")
+        .expect("reads local version");
+    assert_eq!(preserved.text.as_deref(), Some("Моя версия."));
     assert_eq!(
         notes_in(&next).update,
         Some(SkillUpdateDto {

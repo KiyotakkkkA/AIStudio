@@ -61,6 +61,7 @@ export default function SegmentedControl<T extends string>({
     <LayoutGroup id={group}>
       <div
         role="radiogroup"
+        data-segmented-control=""
         aria-label={label}
         onKeyDown={onKeyDown}
         className="inline-flex w-fit flex-wrap items-center gap-0.5 rounded-control bg-main-800 p-1"

@@ -4,6 +4,7 @@ import {
   mdiWeatherNight,
   mdiWhiteBalanceSunny,
 } from "@mdi/js";
+import { HolidayLandscape } from "../holiday/HolidayLandscape";
 import { Dropdown, ScrollArea } from "@kiyotakkkka/zvs-uikit-lib";
 import { motion } from "motion/react";
 import SegmentedControl from "../atoms/SegmentedControl";
@@ -98,6 +99,7 @@ export default function NavRail({
         </nav>
       </ScrollArea>
 
+      {!collapsed && <HolidayLandscape placement="rail" />}
       <div className={`flex flex-none items-center gap-2 ${collapsed ? "p-2.5" : "p-3"}`}>
         <Dropdown
           className="w-full flex-1"

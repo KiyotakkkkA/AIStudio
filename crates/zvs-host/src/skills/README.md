@@ -52,5 +52,6 @@ Bundled skills are compiled into the binary (`include_str!` of
 records which keys were seeded, with the shipped version and a digest of the installed folder
 (relative path, size and mtime of every file, hashed with SHA-256). A skill the user already
 has under that key is never overwritten, and a skill the user deleted is not re-seeded.
-`skills.updateBundled` / `updateAllBundled` replace a seeded skill with the shipped version on
-request; the digest tells whether the user edited it since seeding.
+On startup, `install_bundled` also applies newer versions to existing bundled skills
+whose digest still matches, preserving the enabled flag. Missing or changed digests
+leave the update for explicit review in the individual skill view.

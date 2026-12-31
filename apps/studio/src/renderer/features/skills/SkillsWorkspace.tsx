@@ -28,12 +28,9 @@ import SkillList from "./SkillList";
 import SkillManifestView from "./SkillManifestView";
 import { MANIFEST_PATH } from "./SkillStore";
 import {
-  UPDATE_ALL_TITLE,
   UPDATE_CONFIRM_LABEL,
   UPDATE_MODIFIED_WARNING,
   UPDATE_SKILL_TITLE,
-  updateAllLabel,
-  updateAllWarning,
   updateLabel,
 } from "./skillPresentation";
 import Alert from "../../ui/molecules/Alert";
@@ -83,24 +80,6 @@ function SkillsWorkspace() {
         subtitle="Инструкции и материалы для выполнения специализированных задач"
         actions={
           <>
-            {store.updatable.length === 0 ? null : (
-              <IconButton
-                path={mdiUpdate}
-                label={updateAllLabel(store.updatable.length)}
-                tooltip="bottom-center"
-                iconSize={16}
-                size="md"
-                className="bg-main-800"
-                disabled={store.updatingAll}
-                needConfirm={store.modifiedUpdates > 0}
-                modalSetup={{
-                  title: UPDATE_ALL_TITLE,
-                  content: updateAllWarning(store.modifiedUpdates),
-                  confirmLabel: UPDATE_CONFIRM_LABEL,
-                }}
-                onClick={() => void store.updateAll().then(announce)}
-              />
-            )}
             <Button
               tone="secondary"
               disabled={store.importing}

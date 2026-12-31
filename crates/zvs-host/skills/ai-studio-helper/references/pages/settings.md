@@ -6,7 +6,7 @@ Open «Система» → «Параметры». In «Поиск параме
 
 - «Общие» controls startup, tray behavior, tool budgets, command isolation, permissions, summaries and delegation.
 - «Профиль» sets response style and background for new conversations. The local profile page has a different purpose.
-- «Внешний вид» changes theme, palettes, type and motion. «Уведомления» selects system alerts.
+- «Внешний вид» changes theme, palettes, type, motion and holiday decorations. «Уведомления» selects system alerts.
 - «Память» manages reusable facts and who may change them. «Данные» measures disk use, moves selected content and offers cleanup.
 - «О приложении» identifies the installed version. «Диагностика» changes logging detail.
 

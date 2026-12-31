@@ -128,13 +128,8 @@ export function linesWord(count: number): string {
   return plural(count, "строка", "строки", "строк");
 }
 
-function skillsCount(count: number): string {
-  return plural(count, "навык", "навыка", "навыков");
-}
-
 export const UPDATE_CONFIRM_LABEL = "Обновить";
 export const UPDATE_SKILL_TITLE = "Обновить навык?";
-export const UPDATE_ALL_TITLE = "Обновить встроенные навыки?";
 export const UPDATE_MODIFIED_WARNING =
   "Файлы навыка будут заменены версией из приложения. Изменения будут потеряны.";
 export const UPDATE_GUARD = "Сохраните или отмените изменения перед обновлением.";
@@ -143,24 +138,12 @@ export function updateLabel(update: SkillUpdateDto): string {
   return `Обновить до версии ${update.version}`;
 }
 
-export function updateAllLabel(count: number): string {
-  return `Обновить всё: ${skillsCount(count)}`;
-}
-
-export function updateAllWarning(modified: number): string {
-  return `Навыки будут заменены версиями из приложения. Изменения в ${plural(modified, "навыке", "навыках", "навыках")} будут потеряны.`;
-}
-
 export function updatedNotice(name: string, version: string | null): ToastNotice {
   return {
     group: "skill-update",
     message: "Навык обновлён",
     detail: version === null ? name : `${name}, версия ${version}`,
   };
-}
-
-export function updatedAllNotice(count: number): ToastNotice {
-  return { group: "skill-update", message: "Навыки обновлены", detail: skillsCount(count) };
 }
 
 export function exportedNotice(path: string): ToastNotice {

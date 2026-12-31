@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { HolidayContext } from "../holiday/HolidayScene";
 
 export interface AppShellProps {
   readonly header: ReactNode;
@@ -8,7 +9,10 @@ export interface AppShellProps {
 
 export default function AppShell({ header, rail, children }: AppShellProps) {
   return (
-    <div className="flex size-full min-h-0 flex-col overflow-hidden bg-window-canvas">
+    <div
+      data-holiday={useContext(HolidayContext) ?? undefined}
+      className="flex size-full min-h-0 flex-col overflow-hidden bg-window-canvas"
+    >
       {header}
       <div className="flex min-h-0 flex-1">
         {rail}

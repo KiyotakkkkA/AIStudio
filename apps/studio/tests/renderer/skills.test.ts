@@ -17,7 +17,6 @@ import {
   slugify,
   SKILL_INVALID_BANNER,
   UPDATE_GUARD,
-  updatedAllNotice,
   updatedNotice,
 } from "../../src/renderer/features/skills/skillPresentation.ts";
 import { markdownLines } from "../../src/renderer/features/skills/markdownTokens.ts";
@@ -213,14 +212,13 @@ test("an outdated bundled skill updates in place and the open form follows the n
     .handle("skills.get", () => outdated())
     .handle("skills.updateBundled", () => current());
   await store.mount();
-  expect(store.updatable.map((skill) => skill.id)).toEqual([SKILL_ID]);
-  expect(store.modifiedUpdates).toBe(0);
+  expect(store.selectedSkill?.update).toEqual(outdated().update);
   const notice = await store.updateSkill(SKILL_ID);
   expect(bridge.calls.at(-1)).toEqual({
     channel: "skills.updateBundled",
     payload: { id: SKILL_ID },
   });
-  expect(store.updatable).toEqual([]);
+  expect(store.selectedSkill?.update).toBeNull();
   expect(store.selectedSkill?.version).toBe("1.1.0");
   expect(store.form?.instructions).toBe("# Заметки по разделам");
   expect(notice).toEqual(updatedNotice("Заметки о выпуске", "1.1.0"));
@@ -233,24 +231,15 @@ test("unsaved changes in a skill block its update", async () => {
   await store.mount();
   store.form?.setName("Другое имя");
   expect(await store.updateSkill(SKILL_ID)).toBeNull();
-  expect(await store.updateAll()).toBeNull();
   expect(store.error).toBe(UPDATE_GUARD);
   expect(bridge.calls.some((call) => call.channel.startsWith("skills.update"))).toBe(false);
 });
 
-test("updating everything replaces the list with the host's", async () => {
+test("opening a locally edited skill leaves its pending update for explicit review", async () => {
   const { store, bridge } = setup();
-  bridge
-    .handle("skills.list", () => [outdated(true)])
-    .handle("skills.get", () => outdated(true))
-    .handle("skills.updateAllBundled", () => [current()]);
+  bridge.handle("skills.list", () => [outdated(true)]).handle("skills.get", () => outdated(true));
   await store.mount();
-  expect(store.modifiedUpdates).toBe(1);
-  bridge.handle("skills.get", () => current());
-  const notice = await store.updateAll();
-  expect(store.updatable).toEqual([]);
-  expect(store.skills[0]?.version).toBe("1.1.0");
-  expect(store.form?.instructions).toBe("# Заметки по разделам");
-  expect(notice).toEqual(updatedAllNotice(1));
-  expect(store.updatingAll).toBe(false);
+  expect(store.selectedSkill?.update?.modified).toBe(true);
+  expect(store.selectedSkill?.version).toBe("1.0.0");
+  expect(bridge.calls.some((call) => call.channel.startsWith("skills.update"))).toBe(false);
 });

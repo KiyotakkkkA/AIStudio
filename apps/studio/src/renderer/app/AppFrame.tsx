@@ -12,6 +12,7 @@ import { ConversationId, HostEvent, NAVIGATION_STEP_DOMAIN } from "@zvs/shared";
 import { ROUTES } from "./routes";
 import { FxContext } from "../ui/motion/fx";
 import StudioTitleBar from "./StudioTitleBar";
+import { HolidayProvider } from "../ui/holiday/HolidayScene";
 import ToastProvider from "../ui/molecules/ToastProvider";
 
 function AppFrame() {
@@ -103,27 +104,29 @@ function AppFrame() {
     <FxContext value={fx}>
       <MotionConfig reducedMotion={ui.motion === "none" ? "always" : "never"}>
         <ToastProvider>
-          <AppShell
-            header={
-              <StudioTitleBar railCollapsed={ui.railCollapsed} onToggleRail={ui.toggleRail} />
-            }
-            rail={
-              <NavRail
-                groups={visibleNavGroups(browserSettings.enabled)}
-                identity={RAIL_IDENTITY}
-                avatarUrl={avatarUrl}
-                onOpenProfile={() => navigation.go(ROUTES.profile)}
-                collapsed={ui.railCollapsed}
-                theme={ui.theme}
-                themePicker={ui.railThemePicker}
-                isActive={isActive}
-                onSelect={select}
-                onThemeChange={ui.setTheme}
-              />
-            }
-          >
-            <Outlet context={avatarUrl} />
-          </AppShell>
+          <HolidayProvider setting={ui.holiday}>
+            <AppShell
+              header={
+                <StudioTitleBar railCollapsed={ui.railCollapsed} onToggleRail={ui.toggleRail} />
+              }
+              rail={
+                <NavRail
+                  groups={visibleNavGroups(browserSettings.enabled)}
+                  identity={RAIL_IDENTITY}
+                  avatarUrl={avatarUrl}
+                  onOpenProfile={() => navigation.go(ROUTES.profile)}
+                  collapsed={ui.railCollapsed}
+                  theme={ui.theme}
+                  themePicker={ui.railThemePicker}
+                  isActive={isActive}
+                  onSelect={select}
+                  onThemeChange={ui.setTheme}
+                />
+              }
+            >
+              <Outlet context={avatarUrl} />
+            </AppShell>
+          </HolidayProvider>
         </ToastProvider>
       </MotionConfig>
     </FxContext>

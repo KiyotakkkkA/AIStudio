@@ -56,7 +56,7 @@ export default function ActivityCalendar({ activity }: { readonly activity: Chat
   return (
     <section
       aria-label="Активность по токенам"
-      className="rounded-card border border-main-750 bg-main-850 p-4 sm:p-5"
+      className="profile-calendar rounded-frame border border-line bg-main-850 p-4 sm:p-5"
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-main-50">Активность по токенам</h2>
@@ -68,7 +68,7 @@ export default function ActivityCalendar({ activity }: { readonly activity: Chat
         />
       </div>
       <ScrollArea orientation="horizontal">
-        <div className="min-w-130">
+        <div className="min-w-160">
           <div className="grid gap-0.75" style={columns}>
             {weeks.map(({ days, start, value }, index) => (
               <div
@@ -83,6 +83,7 @@ export default function ActivityCalendar({ activity }: { readonly activity: Chat
                     ) : (
                       <span
                         key={timestamp}
+                        data-level={intensity(tokens, dailyPeak)}
                         title={`${DATE.format(timestamp)} · ${tokenLabel(tokens)}`}
                         className={`aspect-square rounded-[2px] ${LEVELS[intensity(tokens, dailyPeak)]}`}
                       />
@@ -91,7 +92,7 @@ export default function ActivityCalendar({ activity }: { readonly activity: Chat
                 ) : (
                   <div
                     title={`${DATE.format(start)} · ${tokenLabel(value)}`}
-                    className="w-full rounded-t-[2px] bg-accent-medium/75"
+                    className="profile-bar w-full rounded-t-[3px] bg-accent-medium/75"
                     style={{ height: peak === 0 ? 0 : `${(value / peak) * 100}%` }}
                   />
                 )}
@@ -99,9 +100,13 @@ export default function ActivityCalendar({ activity }: { readonly activity: Chat
             ))}
           </div>
           <div className="mt-2 grid gap-0.75 text-[10px] text-main-400" style={columns}>
-            {weeks.map(({ start, monthLabel }) => (
-              <span key={start} className="whitespace-nowrap">
-                {monthLabel}
+            {weeks.map(({ start, monthLabel }, index) => (
+              <span key={start} className="relative whitespace-nowrap">
+                <span className={index >= weekCount - 2 ? "absolute right-0" : ""}>
+                  {index === 0 && weeks.slice(1, 3).some((week) => week.monthLabel)
+                    ? ""
+                    : monthLabel}
+                </span>
               </span>
             ))}
           </div>
@@ -111,11 +116,21 @@ export default function ActivityCalendar({ activity }: { readonly activity: Chat
         {view === "daily" && (
           <div className="flex items-center gap-1">
             <span className="mr-1">Меньше</span>
-            {LEVELS.map((level) => (
-              <span key={level} aria-hidden="true" className={`size-2.5 rounded-[2px] ${level}`} />
+            {LEVELS.map((level, index) => (
+              <span
+                key={level}
+                data-level={index}
+                aria-hidden="true"
+                className={`size-2.5 rounded-[2px] ${level}`}
+              />
             ))}
             <span className="ml-1">Больше</span>
           </div>
+        )}
+        {dailyTokens.length > 0 && (
+          <span className="ml-auto tabular-nums">
+            {DATE.formatRange(firstDay, firstDay + (dailyTokens.length - 1) * DAY_MS)}
+          </span>
         )}
       </div>
     </section>

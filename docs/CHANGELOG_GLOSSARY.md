@@ -80,6 +80,10 @@ On «Загрузки», «Фильтры» groups «Вид» and «Состоя
 
 ## Documents and settings
 
+«Профиль» shows usage statistics and the «Активность по токенам» calendar. See `features/profile/`.
+
+Under «Параметры» → «Внешний вид» → «Интерфейс», «Включить праздничные оформления» selects «Нет», «Пользовательские» or «Авто». «Новый год» and «Хэллоуин» are mutually exclusive. See `preferences/PreferencesWorkspace.tsx` and `ui/holiday/`.
+
 | User term                                  | What to look for                                                                                                         | Source                                                       |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | просмотр документа, «Мастерская»           | Viewing, quoting and zooming a document belong to the viewer. Editing a PDF belongs to the workshop.                     | `apps/studio/src/renderer/viewer/`, `workshop/pdf-editor/`   |

@@ -18,7 +18,7 @@ export default function EmptyState({ icon, title, description, action, compact }
       }`}
       icon={
         <span
-          className={`mx-auto flex items-center justify-center rounded-card bg-accent-soft text-accent-medium ${
+          className={`holiday-empty relative mx-auto flex items-center justify-center rounded-card bg-accent-soft text-accent-medium ${
             compact ? "size-10" : "size-12"
           }`}
         >

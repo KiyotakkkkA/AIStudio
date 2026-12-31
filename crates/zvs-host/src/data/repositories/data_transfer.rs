@@ -161,6 +161,7 @@ pub fn portable_setting(key: &str) -> bool {
             | "ui.font.family"
             | "ui.font.size"
             | "ui.cursor.pointer"
+            | "ui.holiday"
             | "ui.fx.preset"
             | "ui.fx.motion"
             | "ui.fx.effects"

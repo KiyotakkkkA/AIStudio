@@ -9,7 +9,6 @@ import {
   skillIssuesOf,
   exportedNotice,
   UPDATE_GUARD,
-  updatedAllNotice,
   updatedNotice,
 } from "./skillPresentation";
 
@@ -44,7 +43,6 @@ export default class SkillStore {
   duplicating = false;
   importing = false;
   exporting = false;
-  updatingAll = false;
   switchingIds: SkillId[] = [];
   updatingIds: SkillId[] = [];
   error: string | null = null;
@@ -74,14 +72,6 @@ export default class SkillStore {
     );
   }
 
-  get updatable(): SkillDto[] {
-    return this.skills.filter((skill) => skill.update !== null);
-  }
-
-  get modifiedUpdates(): number {
-    return this.updatable.filter((skill) => skill.update?.modified === true).length;
-  }
-
   get selectedSkill(): SkillDto | null {
     return this.skills.find((skill) => skill.id === this.selectedId) ?? null;
   }
@@ -91,7 +81,7 @@ export default class SkillStore {
   }
 
   isUpdating(id: SkillId): boolean {
-    return this.updatingAll || this.updatingIds.includes(id);
+    return this.updatingIds.includes(id);
   }
 
   async mount(): Promise<void> {
@@ -398,36 +388,6 @@ export default class SkillStore {
       runInAction(() => {
         this.updatingIds = this.updatingIds.filter((entry) => entry !== id);
       });
-    }
-  }
-
-  async updateAll(): Promise<ToastNotice | null> {
-    if (this.updatingAll) return null;
-    if (this.form?.dirty === true && (this.selectedSkill?.update ?? null) !== null) {
-      this.error = UPDATE_GUARD;
-      return null;
-    }
-    const count = this.updatable.length;
-    if (count === 0) return null;
-    this.updatingAll = true;
-    this.error = null;
-    try {
-      const skills = await this.ipc.call("skills.updateAllBundled", undefined);
-      runInAction(() => {
-        this.skills = [...skills];
-        this.updatingAll = false;
-      });
-      const selected = this.selectedId;
-      if (selected !== null && this.form?.dirty !== true) await this.select(selected);
-      return updatedAllNotice(count);
-    } catch (error: unknown) {
-      const message = skillErrorCopy(error);
-      await this.load();
-      runInAction(() => {
-        this.updatingAll = false;
-        this.error = message;
-      });
-      return null;
     }
   }
 

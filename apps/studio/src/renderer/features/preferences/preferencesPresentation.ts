@@ -1,5 +1,6 @@
 import {
   mdiCancel,
+  mdiCalendarClock,
   mdiCircleHalfFull,
   mdiCircleSlice8,
   mdiMonitor,
@@ -202,6 +203,13 @@ export const FONT_SIZE_LABEL = "Размер шрифта";
 export const FONT_SIZE_HINT = "Масштаб текста и элементов интерфейса.";
 
 export const POINTER_CURSOR_LABEL = "Курсор-указатель";
+export const HOLIDAY_LABEL = "Включить праздничные оформления";
+export const HOLIDAY_OPTIONS = [
+  { value: "none", icon: mdiCancel, label: "Нет" },
+  { value: "custom", icon: mdiTune, label: "Пользовательские" },
+  { value: "auto", icon: mdiCalendarClock, label: "Авто" },
+];
+export const HOLIDAY_NAMES = { newYear: "Новый год", halloween: "Хэллоуин" };
 export const POINTER_CURSOR_HINT = "Вид курсора «рука» при наведении на интерактивные элементы.";
 
 export const BACKGROUND_BLUR_LABEL = "Размытие фона";

@@ -1,0 +1,109 @@
+.profile-activity {
+  container-type: inline-size;
+  --profile-highlight: var(--season-light, var(--color-accent-medium));
+  --profile-ink: color-mix(in srgb, var(--profile-highlight) 72%, var(--color-main-50));
+}
+
+.profile-cover {
+  background-image: radial-gradient(
+    ellipse 68% 190% at 85% 100%,
+    color-mix(in srgb, var(--season-shadow, var(--color-accent-medium)) 16%, transparent),
+    transparent
+  );
+}
+
+.profile-portrait {
+  flex: none;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 4px var(--color-main-850),
+    0 0 0 6px color-mix(in srgb, var(--profile-highlight) 50%, transparent);
+}
+
+.profile-hat {
+  position: absolute;
+  top: -1.8rem;
+  left: -0.55rem;
+  width: 4.9rem;
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+.holiday-landscape-profile {
+  position: absolute;
+  bottom: -2px;
+  right: 0;
+  width: min(48%, 28rem);
+  mask-image: linear-gradient(to right, transparent, black 22%);
+}
+
+.profile-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.profile-stats svg {
+  color: var(--profile-ink);
+}
+.profile-stats dd {
+  overflow-wrap: anywhere;
+}
+.profile-calendar [data-level] {
+  border-radius: 3px;
+}
+.profile-calendar [data-level]:hover {
+  outline: 1px solid var(--profile-ink);
+  outline-offset: 1px;
+}
+[data-holiday] .profile-calendar {
+  --peak: color-mix(in srgb, var(--season-light) 78%, var(--color-main-50));
+}
+[data-holiday] .profile-calendar [data-level="1"] {
+  background: color-mix(in srgb, var(--season-shadow) 58%, var(--color-main-750));
+}
+[data-holiday] .profile-calendar [data-level="2"] {
+  background: var(--season-shadow);
+}
+[data-holiday] .profile-calendar [data-level="3"] {
+  background: color-mix(in srgb, var(--season-shadow) 45%, var(--peak));
+}
+[data-holiday] .profile-calendar [data-level="4"] {
+  background: var(--peak);
+}
+[data-holiday] .profile-bar {
+  background: linear-gradient(var(--peak), var(--season-shadow));
+}
+
+@container (width < 60rem) {
+  .profile-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .profile-stats > div {
+    grid-column: span 2;
+  }
+  .profile-stats > div:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+}
+@container (width < 48rem) {
+  .holiday-landscape-profile {
+    width: 36%;
+  }
+}
+@container (width < 38rem) {
+  .holiday-landscape-profile {
+    display: none;
+  }
+  .profile-stats > div {
+    grid-column: span 3;
+  }
+  .profile-stats > div:first-child {
+    grid-column: span 6;
+  }
+}
+@container (width < 24rem) {
+  .profile-stats > div:nth-child(n) {
+    grid-column: span 6;
+  }
+  .profile-cover {
+    flex-direction: column;
+    text-align: center;
+  }
+}

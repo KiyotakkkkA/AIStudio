@@ -48,6 +48,8 @@ import { MeterBar, StackedBar, percent } from "../../ui/molecules/StackedBar";
 import ActivePill from "../../ui/motion/ActivePill";
 import FadeIn from "../../ui/motion/FadeIn";
 import { useStore } from "../../stores/useStore";
+import { HOLIDAYS, HOLIDAY_MODES } from "../../app/holiday";
+import { HolidayLandscape } from "../../ui/holiday/HolidayLandscape";
 import {
   FONT_FAMILIES,
   FONT_SIZES,
@@ -85,6 +87,9 @@ import {
   NOTIFICATIONS_ROW,
   POINTER_CURSOR_HINT,
   POINTER_CURSOR_LABEL,
+  HOLIDAY_LABEL,
+  HOLIDAY_NAMES,
+  HOLIDAY_OPTIONS,
   PREFERENCE_GROUPS,
   PREFERENCES_TITLE,
   RAIL_PICKER_HINT,
@@ -336,6 +341,51 @@ const AppearanceSection = observer(function AppearanceSection() {
             onChange={ui.setPointerCursor}
           />
         </SettingRow>
+        <SettingRow
+          id={SETTING_IDS.holiday}
+          label={HOLIDAY_LABEL}
+          hint={
+            ui.effects === "none" && ui.holiday.mode !== "none"
+              ? "Для праздничного оформления включите визуальные эффекты."
+              : ui.holiday.mode === "custom"
+                ? "Можно выбрать только одно оформление."
+                : "В режиме «Авто» оформление выбирается автоматически в зависимости от текущей даты."
+          }
+        >
+          <SegmentedControl
+            label={HOLIDAY_LABEL}
+            value={ui.holiday.mode}
+            options={HOLIDAY_OPTIONS}
+            onChange={(value) => {
+              const mode = HOLIDAY_MODES.find((option) => option === value);
+              if (mode) ui.setHoliday({ mode });
+            }}
+          />
+        </SettingRow>
+        {ui.holiday.mode === "custom" &&
+          HOLIDAYS.map((choice) => {
+            const checked = ui.holiday.choice === choice;
+            return (
+              <SettingRow
+                key={choice}
+                id={SETTING_IDS[choice]}
+                label={HOLIDAY_NAMES[choice]}
+                hint={
+                  choice === "newYear"
+                    ? "Зимняя деревня, гирлянда и снегопад."
+                    : "Замок в лунном свете, тыквы и летучие мыши."
+                }
+              >
+                <HolidayLandscape placement="preview" preview={choice} />
+                <Toggle
+                  accessibleLabel={HOLIDAY_NAMES[choice]}
+                  checked={checked}
+                  label={checked ? TOGGLE_ON : TOGGLE_OFF}
+                  onChange={(enabled) => ui.setHoliday({ choice: enabled ? choice : null })}
+                />
+              </SettingRow>
+            );
+          })}
       </PreferenceContainer>
       <PreferenceContainer title="Эффекты интерфейса">
         <SettingRow

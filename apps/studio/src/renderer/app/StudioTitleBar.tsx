@@ -20,6 +20,7 @@ import {
 } from "./titleBarCopy";
 import WindowControls, { useWindowFrame } from "./WindowControls";
 import StudioSearch from "./StudioSearch";
+import { HolidayIllustration } from "../ui/holiday/HolidayScene";
 
 interface StudioTitleBarProps {
   readonly railCollapsed: boolean;
@@ -97,7 +98,9 @@ export default function StudioTitleBar({ railCollapsed, onToggleRail }: StudioTi
           {CHANGELOG_TITLE}
         </button>
       </div>
-      <div className="h-full min-w-0 flex-1" />
+      <div className="flex h-full min-w-0 flex-1 justify-center overflow-hidden">
+        <HolidayIllustration />
+      </div>
       <StudioSearch />
       <WindowControls maximized={maximized} send={send} />
     </header>

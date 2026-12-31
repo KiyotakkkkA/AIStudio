@@ -5,6 +5,7 @@ import { contract, type Contract, type Json } from "@zvs/shared";
 import { createEventRouter, type RoutedEvent } from "../../src/renderer/app/EventRouter.ts";
 import { DEFAULT_ROUTE, ROUTES } from "../../src/renderer/app/routes.ts";
 import { UiStore } from "../../src/renderer/stores/UiStore.ts";
+import { calendarHoliday } from "../../src/renderer/app/holiday.ts";
 import { createFakeBridge } from "../../../../test/helpers/fakeBridge.ts";
 import { createFakeClock } from "../../../../test/helpers/fakeClock.ts";
 
@@ -41,8 +42,45 @@ test("the store restores rail and route from the host through the real bridge co
   assert.equal(ui.railWidth, 64);
   assert.deepEqual(
     bridge.calls.map((call) => call.channel),
-    Array.from({ length: 13 }, () => "settings.get"),
+    Array.from({ length: 14 }, () => "settings.get"),
   );
+});
+
+test("holiday windows include both local boundary days and cross the year", () => {
+  for (const [month, day, expected] of [
+    [10, 28, null],
+    [10, 29, "halloween"],
+    [11, 2, "halloween"],
+    [11, 3, null],
+    [12, 26, null],
+    [12, 27, "newYear"],
+    [12, 31, "newYear"],
+    [1, 1, "newYear"],
+    [1, 10, "newYear"],
+    [1, 11, null],
+  ] as const) {
+    for (const hour of [0, 23])
+      assert.equal(calendarHoliday(new Date(2026, month - 1, day, hour)), expected);
+  }
+});
+
+test("holiday choice is exclusive and survives automatic mode and restore", async () => {
+  const { bridge, stored } = settingsBridge({ "ui.holiday": { mode: "invalid", choice: true } });
+  const ui = new UiStore(client(bridge));
+  await ui.restore();
+  assert.equal(ui.holiday.mode, "none");
+  assert.equal(ui.holiday.choice, null);
+  ui.setHoliday({ mode: "custom", choice: "newYear" });
+  ui.setHoliday({ choice: "halloween" });
+  ui.setHoliday({ mode: "auto" });
+  assert.deepEqual(stored.get("ui.holiday"), { mode: "auto", choice: "halloween" });
+  const restored = new UiStore(client(bridge));
+  await restored.restore();
+  assert.equal(restored.holiday.mode, "auto");
+  restored.setHoliday({ mode: "custom" });
+  assert.equal(restored.holiday.choice, "halloween");
+  restored.setHoliday({ choice: null });
+  assert.equal(restored.holiday.choice, null);
 });
 
 test("stored values that are no longer routes fall back to the default", async () => {

@@ -10,4 +10,6 @@ Use «Поиск навыков» by name. Inspect «Сведения о нав�
 
 Use «Создать навык» or «Импорт папки» from a folder containing SKILL.md. Review instructions and scripts before enabling unfamiliar material. «Применить» stages file changes where shown. «Сохранить» commits the edit. Resolve reported fields if the skill has errors.
 
-«Действия с навыком» includes «Изменить», «Дублировать», «Экспорт в папку» and «Удалить навык» where available. Duplicate before customizing a bundled skill. «Обновить» can replace local changes. Review modified entries before bulk updates. Deleting a skill removes its folder and files.
+Studio updates unmodified bundled skills automatically at startup when a newer version ships with the app. Disabled skills stay disabled. Locally edited skills are kept. To replace one, open its details and review the warning before confirming «Обновить».
+
+«Действия с навыком» includes «Изменить», «Дублировать», «Экспорт в папку» and «Удалить навык» where available. Duplicate before customizing a bundled skill. Deleting a skill removes its folder and files.
