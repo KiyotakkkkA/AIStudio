@@ -229,7 +229,7 @@ test("dirty tracking sees connection, name and settings edits", () => {
   assert.equal(vm.dirty, true);
 });
 
-test("the local family is offered only on the embedding tab and asks for nothing but a name", () => {
+test("local providers use the active text or embedding tab without credentials", () => {
   const onText = new ProviderFormVm({
     adapters: ADAPTERS,
     accounts: ACCOUNTS,
@@ -238,8 +238,22 @@ test("the local family is offered only on the embedding tab and asks for nothing
   });
   assert.equal(
     onText.adapterOptions.some((entry) => entry.family === "local"),
-    false,
+    true,
   );
+  onText.setAdapter("local");
+  onText.setName("Локальный чат");
+  assert.equal(onText.validate(), true);
+  const text = CreateProviderInput.parse(onText.toCreateInput());
+  assert.deepEqual(text.capabilities, ["text"]);
+  assert.equal(text.baseUrl, "local://models");
+  assert.equal(text.secretId, null);
+  const image = new ProviderFormVm({
+    adapters: ADAPTERS,
+    accounts: ACCOUNTS,
+    capability: "image",
+    provider: null,
+  });
+  assert.equal(image.adapterOptions.some((entry) => entry.family === "local"), false);
 
   const vm = new ProviderFormVm({
     adapters: ADAPTERS,

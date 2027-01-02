@@ -17,6 +17,10 @@ const VOICE_DEFAULT_DEVICE = "Системное устройство";
 export const VOICE_DEVICE_MISSING = "Устройство не подключено";
 export const VOICE_REFRESH = "Обновить список устройств";
 export const VOICE_SETUP = "Настроить";
+export const VOICE_CHAT = "Голосовой чат";
+export const VOICE_PACK = "Стиль ответа";
+export const VOICE_PACK_REQUIRED =
+  "Для озвучивания нужен голосовой пакет и uv из раздела «Среды выполнения».";
 export const VOICE_DEVICES_FAILED = "Не удалось получить список устройств записи.";
 export const VOICE_SELECT_MISSING = "Устройство записи не подключено.";
 export const VOICE_SELECT_FAILED = "Не удалось сохранить устройство записи.";

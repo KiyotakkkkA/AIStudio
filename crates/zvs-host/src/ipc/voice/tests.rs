@@ -235,6 +235,35 @@ async fn an_absent_device_cannot_be_chosen_and_a_probe_failure_is_native() {
 }
 
 #[tokio::test]
+async fn voice_packs_require_installed_assets_and_a_managed_runtime() {
+    let (_host, server) = registered();
+    let packs = data(
+        server
+            .dispatch(crate::ipc::Caller::Studio, "voice.packs", Value::Null)
+            .await,
+    );
+    assert_eq!(packs["models"].as_array().map(Vec::len), Some(1));
+    assert_eq!(packs["models"][0]["ref"], "curated:voice:xenia");
+    assert_eq!(packs["selectedRef"], Value::Null);
+    let unavailable = server
+        .dispatch(
+            crate::ipc::Caller::Studio,
+            "voice.selectPack",
+            json!({"modelRef":"curated:voice:xenia"}),
+        )
+        .await;
+    assert_eq!(code(&unavailable), "CONFLICT");
+    let unavailable = server
+        .dispatch(
+            crate::ipc::Caller::Studio,
+            "voice.synthesize",
+            json!({"text":"Тест"}),
+        )
+        .await;
+    assert_eq!(code(&unavailable), "CONFLICT");
+}
+
+#[tokio::test]
 async fn the_model_list_recommends_one_model_and_nothing_is_installed_yet() {
     let (_host, server) = registered();
     let models = data(
@@ -250,6 +279,10 @@ async fn the_model_list_recommends_one_model_and_nothing_is_installed_yet() {
     assert_eq!(models["selectedRef"], Value::Null);
     assert_eq!(models["engineState"], json!("available"));
     assert_eq!(model_state(&models, SMALL), &json!("available"));
+    assert_eq!(
+        model_state(&models, crate::voice::catalogue::GIGAAM),
+        &json!("available")
+    );
 }
 
 #[tokio::test]
@@ -370,6 +403,18 @@ async fn a_dictation_is_recorded_recognised_and_its_clip_removed() {
         )
         .await;
     assert_eq!(code(&busy), "CONFLICT");
+    assert_eq!(
+        data(
+            server
+                .dispatch(
+                    crate::ipc::Caller::Studio,
+                    "voice.recordingLevel",
+                    Value::Null
+                )
+                .await
+        ),
+        json!(0)
+    );
     let transcript = data(
         server
             .dispatch(

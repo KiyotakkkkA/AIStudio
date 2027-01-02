@@ -12,6 +12,7 @@ import ViewerDock from "../../viewer/ViewerDock";
 import { THREAD_MIN_WIDTH } from "../../viewer/viewerModel";
 import { JUDGE_ROW } from "../execPolicy/execPolicyCopy";
 import { VOICE_DEVICE_ROW } from "../voice/voiceCopy";
+import VoiceSession from "../voice/VoiceSession";
 
 export default observer(function ChatWorkspace() {
   const { chat, projects, viewer, execPolicy, ui, voice } = useStore();
@@ -44,9 +45,14 @@ export default observer(function ChatWorkspace() {
     [execPolicy, ui],
   );
   const voiceBinding = useMemo(
-    () => ({ store: voice, setup: () => ui.revealPreference("voice", VOICE_DEVICE_ROW.key) }),
-    [voice, ui],
+    () => ({
+      store: voice,
+      session: new VoiceSession(voice, chat),
+      setup: () => ui.revealPreference("voice", VOICE_DEVICE_ROW.key),
+    }),
+    [voice, ui, chat],
   );
+  useEffect(() => voiceBinding.session.close, [voiceBinding]);
   const file = chat.isPanelShown("files") && chat.explorer.openPath !== null;
   const note = chat.isPanelShown("notes") && chat.notes.viewOpen;
   return (

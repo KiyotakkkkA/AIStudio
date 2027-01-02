@@ -1,7 +1,7 @@
 #![allow(unsafe_code)]
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -147,6 +147,7 @@ fn drain(capture: &IAudioCaptureClient, samples: &mut Vec<i16>) -> Result<(), St
 fn capture(
     device: Option<String>,
     stop: &AtomicBool,
+    level: &AtomicU16,
     ready: &mpsc::Sender<Result<(), String>>,
 ) -> Result<Vec<i16>, String> {
     let _com = ComScope::enter();
@@ -164,7 +165,9 @@ fn capture(
     let mut outcome = Ok(());
     while !stop.load(Ordering::SeqCst) {
         std::thread::sleep(POLL);
+        let offset = samples.len();
         outcome = drain(&capture, &mut samples);
+        level.fetch_max(frame_level(&samples[offset..]), Ordering::Relaxed);
         if outcome.is_err() {
             break;
         }
@@ -176,12 +179,25 @@ fn capture(
     outcome.map(|()| samples)
 }
 
+fn frame_level(frame: &[i16]) -> u16 {
+    let sum: u64 = frame
+        .iter()
+        .map(|value| u64::from(value.unsigned_abs()))
+        .sum();
+    u16::try_from(sum / frame.len().max(1) as u64).unwrap_or(u16::MAX)
+}
+
 struct WasapiRecording {
+    level: Arc<AtomicU16>,
     stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<Result<Vec<i16>, String>>>,
 }
 
 impl Recording for WasapiRecording {
+    fn level(&self) -> u16 {
+        self.level.swap(0, Ordering::Relaxed)
+    }
+
     fn finish(mut self: Box<Self>) -> Result<Vec<i16>, String> {
         self.stop.store(true, Ordering::SeqCst);
         match self.worker.take() {
@@ -229,12 +245,15 @@ impl AudioInput for WasapiInput {
         let (ready, started) = mpsc::channel();
         let device = device_id.map(str::to_owned);
         let flag = Arc::clone(&stop);
+        let level = Arc::new(AtomicU16::new(0));
+        let monitor = Arc::clone(&level);
         let worker = std::thread::Builder::new()
             .name("voice-capture".to_owned())
-            .spawn(move || capture(device, &flag, &ready))
+            .spawn(move || capture(device, &flag, &monitor, &ready))
             .map_err(|error| format!("capture thread: {error}"))?;
         match started.recv() {
             Ok(Ok(())) => Ok(Box::new(WasapiRecording {
+                level,
                 stop,
                 worker: Some(worker),
             })),
@@ -254,6 +273,14 @@ impl AudioInput for WasapiInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn amplitude_handles_empty_frames_and_signed_pcm() {
+        assert_eq!(frame_level(&[]), 0);
+        assert_eq!(frame_level(&[0, 0]), 0);
+        assert_eq!(frame_level(&[-700, 300]), 500);
+        assert_eq!(frame_level(&[i16::MIN]), 32768);
+    }
 
     #[test]
     fn the_real_capture_endpoints_are_enumerated() {

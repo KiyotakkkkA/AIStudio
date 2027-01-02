@@ -6,7 +6,7 @@ import {
   mdiViewGridOutline,
 } from "@mdi/js";
 import { observer } from "mobx-react-lite";
-import { CatalogueItemState, DownloadItemKind } from "@zvs/shared";
+import { CatalogueItemState } from "@zvs/shared";
 import FilterRailButton from "../../ui/molecules/FilterRailButton";
 import DiskBreakdown from "./DiskBreakdown";
 import type DownloadStore from "./DownloadStore";
@@ -24,7 +24,15 @@ const STATE_ICONS = {
   downloading: mdiProgressDownload,
   queued: mdiClockOutline,
 };
-const KIND_FILTERS = DownloadItemKind.options.filter((kind) => kind !== "mcp" && kind !== "skill");
+const KIND_FILTERS = [
+  "model",
+  "speech",
+  "vision",
+  "reranker",
+  "embedding",
+  "runtime",
+  "voice",
+] as const;
 
 export default observer(function DownloadFilterRail({ store }: { readonly store: DownloadStore }) {
   return (

@@ -475,7 +475,7 @@ queues it; `unpack_download` extracts an engine archive, deletes it and records 
 `llama-server` it found. `embed`, `read_image` (the OCR entry point, projector found by name
 overlap) and `rerank` pick the installed build that loads the format (an accelerated one first)
 and keep one `LlamaServer` per build and role. The registry gets the service as its
-`LocalEmbeddingEngine` and the vector store service gets `local_rerankers` over it.
+`LocalModelEngine` and the vector store service gets `local_rerankers` over it.
 
 `LlamaServer` spawns `llama-server` with `CREATE_NO_WINDOW` and `kill_on_drop`, on a free
 loopback port with a random API key, polls `/health` every 250 ms up to 180 s, keeps the last

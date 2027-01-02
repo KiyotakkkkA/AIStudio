@@ -5,6 +5,7 @@ import Icon from "../../../ui/atoms/Icon";
 import { ComposerOrnament } from "../../../ui/holiday/HolidayScene";
 import type { ExecPolicyBinding } from "../../execPolicy/ExecPolicyMenu";
 import type { VoiceBinding } from "../../voice/VoiceMenu";
+import VoiceChat from "../../voice/VoiceChat";
 import ChatApprovals from "../ChatApprovals";
 import ChatComposer from "../ChatComposer";
 import ChatFolderBlock from "../ChatFolderBlock";
@@ -25,6 +26,19 @@ export default observer(function ThreadFooter({
   readonly voice?: VoiceBinding;
   readonly onOpenQuote: (selection: DocumentSelectionDto) => void;
 }) {
+  if (voice?.session.active) {
+    return (
+      <>
+        <div className="mx-auto w-full max-w-4xl shrink-0 px-6">
+          <ChatApprovals store={store} />
+          <ChatGoalBar store={store} />
+          <ChatQueueBar store={store} />
+        </div>
+        <FolderAccessModal store={store} />
+        <VoiceChat session={voice.session} store={store} />
+      </>
+    );
+  }
   return store.otherChatRunning ? (
     <div role="status" className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-3 pb-4">
       <div className="mx-auto flex w-[92%] items-center justify-center gap-2 rounded-2xl border border-line bg-main-850 px-4 py-5 text-center text-ui text-main-300">

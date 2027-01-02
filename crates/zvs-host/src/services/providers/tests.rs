@@ -715,7 +715,7 @@ fn adapter_descriptors_list_every_family_with_its_wiring_state() {
         .expect("the local family")
         .capabilities;
     assert!(local.embedding);
-    assert!(!local.streaming);
+    assert!(local.streaming);
 }
 
 struct CredentialCheckingDriver {

@@ -19,8 +19,10 @@ import {
   VOICE_STOP,
 } from "./voiceCopy";
 import type VoiceStore from "./VoiceStore";
+import type VoiceSession from "./VoiceSession";
 
 export interface VoiceBinding {
+  readonly session: VoiceSession;
   readonly store: VoiceStore;
   readonly setup: () => void;
 }
@@ -30,7 +32,7 @@ interface VoiceMenuProps extends VoiceBinding {
   readonly onText: (text: string) => void;
 }
 
-function InfoRow({ label, value }: { readonly label: string; readonly value: string }) {
+export function InfoRow({ label, value }: { readonly label: string; readonly value: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="text-[12px] text-main-500">{label}</span>
@@ -41,7 +43,9 @@ function InfoRow({ label, value }: { readonly label: string; readonly value: str
 
 function VoiceMenu({ store: voice, setup, disabled, onText }: VoiceMenuProps) {
   useEffect(() => {
-    void voice.load();
+    void voice.refresh();
+    void voice.loadModels();
+    void voice.loadPacks();
     return voice.dispose;
   }, [voice]);
 

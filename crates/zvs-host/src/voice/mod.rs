@@ -1,4 +1,5 @@
 pub mod catalogue;
+mod packs;
 pub mod whisper;
 
 use std::collections::HashMap;
@@ -51,6 +52,7 @@ const MAX_THREADS: usize = 8;
 
 #[derive(Clone)]
 pub struct VoiceServiceOptions {
+    pub toolchain: crate::toolchain::ToolchainService,
     pub settings: SettingService,
     pub downloads: DownloadService,
     pub audio: SharedAudioInput,
@@ -65,6 +67,8 @@ pub struct VoiceServiceOptions {
 struct Inner {
     options: VoiceServiceOptions,
     recording: Mutex<Option<Box<dyn Recording>>>,
+    speaker: tokio::sync::Mutex<Option<packs::Worker>>,
+    gigaam: tokio::sync::Mutex<Option<packs::Worker>>,
 }
 
 #[derive(Clone)]
@@ -132,6 +136,8 @@ impl VoiceService {
             inner: Arc::new(Inner {
                 options,
                 recording: Mutex::new(None),
+                speaker: tokio::sync::Mutex::new(None),
+                gigaam: tokio::sync::Mutex::new(None),
             }),
         }
     }
@@ -239,6 +245,12 @@ impl VoiceService {
             None => None,
         };
         let (recommended, reason) = recommend(profile.as_ref());
+        let selected = self.selected_model()?;
+        let engine_state = if selected.is_some_and(|model| model.item_ref == catalogue::GIGAAM) {
+            packs::runtime(&self.options().toolchain)?
+        } else {
+            state_of(ENGINE_REF)
+        };
         Ok(VoiceModelsDto {
             models: SPEECH_MODELS
                 .iter()
@@ -251,10 +263,8 @@ impl VoiceService {
                     recommended: model.item_ref == recommended.item_ref,
                 })
                 .collect(),
-            selected_ref: self
-                .selected_model()?
-                .map(|model| model.item_ref.to_owned()),
-            engine_state: state_of(ENGINE_REF),
+            selected_ref: selected.map(|model| model.item_ref.to_owned()),
+            engine_state,
             recommended_ref: recommended.item_ref.to_owned(),
             reason,
         })
@@ -271,19 +281,25 @@ impl VoiceService {
             AppError::new(AppErrorCode::NotFound, SPEECH_MODEL_UNKNOWN)
                 .with_detail("modelRef", input.model_ref.clone())
         })?;
-        let current = self.models().await?;
+        let states = self.states().await?;
+        let state = |key: &str| {
+            states
+                .get(key)
+                .copied()
+                .unwrap_or(CatalogueItemState::Available)
+        };
         let downloads = &self.options().downloads;
-        if missing(current.engine_state) && !self.engine_ready() {
+        if model.item_ref == catalogue::GIGAAM {
+            let tools = &self.options().toolchain;
+            if missing(packs::runtime(tools)?) {
+                tools.install(zvs_contract::ToolchainRuntime::Uv).await?;
+            }
+        } else if !self.engine_ready() && missing(state(ENGINE_REF)) {
             downloads
                 .start(&StartDownloadInput::new(ENGINE_REF))
                 .await?;
         }
-        let model_state = current
-            .models
-            .iter()
-            .find(|candidate| candidate.model_ref == model.item_ref)
-            .map_or(CatalogueItemState::Available, |candidate| candidate.state);
-        if missing(model_state) {
+        if missing(state(model.item_ref)) {
             downloads
                 .start(&StartDownloadInput::new(model.item_ref))
                 .await?;
@@ -344,15 +360,20 @@ impl VoiceService {
         self.engine_executable().is_some()
     }
 
-    fn ready(&self) -> Result<(PathBuf, PathBuf), AppError> {
+    fn ready(&self) -> Result<(Option<PathBuf>, &'static SpeechModel), AppError> {
         let not_ready = || AppError::new(AppErrorCode::Conflict, SPEECH_NOT_READY);
-        let executable = self.engine_executable().ok_or_else(not_ready)?;
         let model = self.selected_model()?.ok_or_else(not_ready)?;
         let path = self.model_path(model);
         if !path.is_file() {
             return Err(not_ready());
         }
-        Ok((executable, path))
+        if model.item_ref == catalogue::GIGAAM {
+            if packs::runtime(&self.options().toolchain)? != CatalogueItemState::Installed {
+                return Err(not_ready());
+            }
+            return Ok((None, model));
+        }
+        Ok((Some(self.engine_executable().ok_or_else(not_ready)?), model))
     }
 
     async fn recording_device(&self) -> Result<Option<String>, AppError> {
@@ -388,6 +409,13 @@ impl VoiceService {
         Ok(())
     }
 
+    pub fn recording_level(&self) -> Result<u16, AppError> {
+        lock(&self.inner.recording)
+            .as_ref()
+            .map(|recording| recording.level())
+            .ok_or_else(|| AppError::new(AppErrorCode::Conflict, NOT_RECORDING))
+    }
+
     fn take_recording(&self) -> Result<Box<dyn Recording>, AppError> {
         lock(&self.inner.recording)
             .take()
@@ -420,9 +448,14 @@ impl VoiceService {
         tokio::fs::write(&audio, wav_bytes(&samples))
             .await
             .map_err(|error| native(whisper::RECOGNITION_FAILED, error.to_string()))?;
+        let Some(executable) = executable else {
+            let result = self.transcribe_gigaam(model, &audio).await;
+            let _ = tokio::fs::remove_file(&audio).await;
+            return result.map(transcript);
+        };
         let request = TranscribeRequest {
             executable,
-            model,
+            model: self.model_path(model),
             audio: audio.clone(),
             output_base: directory.join(&id),
             threads: std::thread::available_parallelism()

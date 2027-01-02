@@ -37,6 +37,7 @@ and the component that renders the affected control.
 | User term                                               | What to look for                                                                                                                                 | Source                                                          |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
 | «Чат», диалог                                           | «Чат» is the page. A saved exchange has a title and appears as one диалог in the list.                                                           | `chat/ConversationList.tsx`                                     |
+| «Голосовой чат», «Голосовые пакеты»                     | Voice mode in the current conversation and the downloadable voices for spoken answers.                                                           | `voice/VoiceChat.tsx`, `downloads/downloadPresentation.ts`      |
 | диаграмма Mermaid, «Показать код», «Показать диаграмму» | A Mermaid code block in a message switches between the diagram and its source.                                                                   | `chat/ChatMarkdown.tsx`, `../ui/molecules/CodeView.tsx`         |
 | «Развернуть код», «Развернуть диаграмму»                | Open the current view of a code block in the preview overlay.                                                                                    | `../ui/molecules/CodeView.tsx`                                  |
 | список диалогов                                         | The list on the left. Hovering over a title reveals the last update and an optional folder path.                                                 | `chat/ConversationList.tsx`                                     |
@@ -77,6 +78,8 @@ and the component that renders the affected control.
 ## Downloads
 
 On «Загрузки», «Фильтры» groups «Вид» and «Состояние». «Детали загрузки» shows the selected item. See `downloads/DownloadsWorkspace.tsx` and `downloads/DownloadFilterRail.tsx`.
+
+Under «Провайдеры», «Локальные модели» lists installed «Модели генерации» on «Текст» and «Модели эмбеддингов» on «Эмбеддинги». See `providers/ConnectionCard.tsx` and `downloads/downloadPresentation.ts`.
 
 ## Documents and settings
 

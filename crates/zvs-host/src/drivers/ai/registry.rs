@@ -5,7 +5,7 @@ use serde_json::json;
 use zvs_contract::{AdapterFamily, AppError, AppErrorCode, AuthMode, ErrorDetails, Timestamp};
 
 use super::adapters::{
-    AdapterContext, QWEN_DEFAULT_TIMEOUT_SECONDS, SharedEmbeddingEngine, SharedModelStore,
+    AdapterContext, QWEN_DEFAULT_TIMEOUT_SECONDS, SharedModelEngine, SharedModelStore,
     ZAI_DEFAULT_TIMEOUT_SECONDS, adapter_entry_named,
 };
 use super::capabilities::AdapterCapabilities;
@@ -266,7 +266,7 @@ pub struct ProviderRegistryOptions {
     pub accounts: Arc<dyn AccountPort>,
     pub http: HttpClient,
     pub local_models: Option<SharedModelStore>,
-    pub local_engine: Option<SharedEmbeddingEngine>,
+    pub local_engine: Option<SharedModelEngine>,
     pub logger: SharedLogger,
     pub extended_logger: Option<ExtendedLogger>,
 }
@@ -303,7 +303,7 @@ pub struct ProviderRegistry {
     accounts: Arc<dyn AccountPort>,
     http: HttpClient,
     local_models: Option<SharedModelStore>,
-    local_engine: RwLock<Option<SharedEmbeddingEngine>>,
+    local_engine: RwLock<Option<SharedModelEngine>>,
     logger: SharedLogger,
     extended_logger: Option<ExtendedLogger>,
     cache: Mutex<HashMap<String, CacheEntry>>,
@@ -321,6 +321,7 @@ fn unsupported(provider_id: &str, capability: &str) -> AppError {
 fn fingerprint_of(row: &ProviderRow) -> String {
     [
         format!("adapter={}", row.adapter),
+        format!("text={}", row.cap_text),
         format!("auth={}", row.auth_mode),
         format!("base={}", row.base_url),
         format!("secret={}", row.secret_id.as_deref().unwrap_or_default()),
@@ -353,7 +354,7 @@ impl ProviderRegistry {
         self.cache().len()
     }
 
-    pub fn attach_local_engine(&self, engine: SharedEmbeddingEngine) {
+    pub fn attach_local_engine(&self, engine: SharedModelEngine) {
         *self
             .local_engine
             .write()
@@ -431,6 +432,7 @@ impl ProviderRegistry {
                 Some(diagnostics.transport(self.transport(row)?))
             },
             logger: self.logger.clone(),
+            local_text: row.cap_text,
             local_models: self.local_models.clone(),
             local_engine: self
                 .local_engine
@@ -606,7 +608,7 @@ mod tests {
     use crate::data::repositories::{ProviderDraft, ProviderPatch};
     use crate::data::schema::ProviderSettings;
     use crate::drivers::ai::adapters::{
-        FileSystemModelStore, LOCAL_CAPABILITIES, LocalEmbeddingEngine,
+        FileSystemModelStore, LOCAL_CAPABILITIES, LocalModelEngine,
         OPENAI_COMPATIBLE_CAPABILITIES,
     };
     use crate::drivers::ai::mock::{CountingKey, MockServer, Reply, direct_http, transport_for};
@@ -1345,7 +1347,7 @@ mod tests {
     struct NoEngine;
 
     #[async_trait::async_trait]
-    impl LocalEmbeddingEngine for NoEngine {
+    impl LocalModelEngine for NoEngine {
         async fn embed(
             &self,
             _model_name: &str,
@@ -1399,6 +1401,13 @@ mod tests {
                 direct_http(),
             )
         });
+        let mut text_row = local_row();
+        text_row.cap_text = true;
+        text_row.cap_embedding = false;
+        text_row.capabilities = vec![ProviderCapability::Text];
+        let text_driver = registry.ephemeral_driver(&text_row).expect("builds");
+        assert!(text_driver.embedding.is_none());
+        assert!(text_driver.text.is_some());
         let driver = registry.ephemeral_driver(&local_row()).expect("builds");
         assert!(driver.text.is_none());
         let embedding = driver.embedding.expect("an embedding driver");

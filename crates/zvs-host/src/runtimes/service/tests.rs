@@ -112,6 +112,13 @@ impl RuntimeDownloads for FakeDownloads {
         Ok(download(input.item_ref(), DownloadStatus::Queued))
     }
 
+    async fn text_driver(&self, _cancel: &CancellationToken) -> Result<SharedTextDriver, AppError> {
+        Ok(Arc::new(crate::drivers::ai::adapters::OpenAiCompatibleAdapter::new(
+            crate::drivers::ai::mock::transport_for("http://127.0.0.1:9/v1"),
+            self.options.logger.clone(),
+        )))
+    }
+
     fn list(&self, filter: &DownloadListFilter) -> Result<Vec<DownloadDto>, AppError> {
         Ok(lock(&self.rows)
             .iter()
@@ -666,6 +673,24 @@ async fn an_onnx_file_is_refused_with_its_own_reason_not_the_missing_engine_one(
         AppErrorCode::UnsupportedFormat
     );
     assert!(!fixture.service.supports(ModelFormat::Gguf));
+}
+
+#[tokio::test]
+async fn local_text_and_embeddings_cannot_load_each_others_weights() {
+    let fixture = Fixture::new(None).await;
+    fixture.mark_installed("llama-cpp-cpu", "llama-server.exe");
+    let model = "Qwen3.5-9B-Q4_K_M.gguf";
+    fixture.weights("models", model);
+    fixture.weights("embeddings", "bge-m3-FP16.gguf");
+    let service = &fixture.service;
+    assert!(service.text_driver("bge-m3-FP16.gguf", &cancel()).await.is_err());
+    assert!(service.embed(model, &["тест".to_owned()], &cancel()).await.is_err());
+    assert!(fixture.spawned().is_empty());
+    service.text_driver(model, &cancel()).await.expect("loads");
+    let spawned = fixture.spawned();
+    assert_eq!(spawned.len(), 1);
+    assert_eq!(spawned[0].role, LlamaServerRole::Text);
+    assert!(spawned[0].model_path.ends_with(model));
 }
 
 #[tokio::test]

@@ -1,4 +1,5 @@
 pub mod definitions;
+pub(crate) mod gguf;
 pub mod llama_server;
 pub mod releases;
 pub mod service;

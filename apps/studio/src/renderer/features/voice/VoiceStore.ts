@@ -43,15 +43,19 @@ export default class VoiceStore {
   modelsLoaded = false;
   modelBusy = false;
   modelError: string | null = null;
+  packs: VoiceModelsDto | null = null;
+  packBusy = false;
+  packError: string | null = null;
+  private packPoll: ReturnType<typeof setTimeout> | undefined;
 
   phase: RecordingPhase = "idle";
   recordError: string | null = null;
   private poll: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly ipc: IpcClient<Contract>) {
-    makeAutoObservable<VoiceStore, "ipc" | "poll">(
+    makeAutoObservable<VoiceStore, "ipc" | "poll" | "packPoll">(
       this,
-      { ipc: false, poll: false },
+      { ipc: false, poll: false, packPoll: false },
       { autoBind: true },
     );
   }
@@ -83,6 +87,82 @@ export default class VoiceStore {
 
   get speechReady(): boolean {
     return this.engineState === "installed" && this.selectedModel !== undefined;
+  }
+
+  get installedPacks() {
+    return this.packs?.models.filter((model) => model.state === "installed") ?? [];
+  }
+
+  get pack() {
+    return this.installedPacks.find((item) => item.ref === this.packs?.selectedRef);
+  }
+
+  get deviceReady() {
+    return this.deviceId === null
+      ? this.devices.some((device) => device.isDefault)
+      : this.selected !== undefined;
+  }
+
+  get chatReady() {
+    return (
+      this.speechReady &&
+      this.deviceReady &&
+      this.pack !== undefined &&
+      this.packs?.engineState === "installed"
+    );
+  }
+
+  get packPending() {
+    return (
+      this.packs !== null &&
+      (PENDING.includes(this.packs.engineState) ||
+        this.packs.models.some((m) => PENDING.includes(m.state)))
+    );
+  }
+
+  async loadPacks() {
+    if (this.packBusy) return;
+    await this.changePack(() => this.ipc.call("voice.packs", undefined));
+  }
+
+  async selectPack(modelRef: string) {
+    if (modelRef === this.pack?.ref || !this.installedPacks.some((item) => item.ref === modelRef))
+      return;
+    await this.changePack(() => this.ipc.call("voice.selectPack", { modelRef }));
+  }
+
+  async installPack(modelRef: string) {
+    await this.changePack(() => this.ipc.call("voice.installPack", { modelRef }));
+  }
+
+  private async changePack(request: () => Promise<VoiceModelsDto>) {
+    if (this.packBusy) return;
+    this.packBusy = true;
+    clearTimeout(this.packPoll);
+    try {
+      const result = await request();
+      runInAction(() => {
+        this.packs = result;
+        this.packError = null;
+        if (this.packPending) this.packPoll = setTimeout(this.loadPacks, MODELS_POLL_MS);
+      });
+    } catch {
+      runInAction(() => {
+        this.packError = "Не удалось обновить голосовые пакеты. Проверьте раздел «Загрузки».";
+      });
+    } finally {
+      runInAction(() => {
+        this.packBusy = false;
+      });
+    }
+  }
+
+  recordingLevel() {
+    return this.ipc.call("voice.recordingLevel", undefined);
+  }
+
+  synthesize(text: string) {
+    return this.ipc.call("voice.synthesize", { text });
   }
 
   get installPending(): boolean {
@@ -201,6 +281,7 @@ export default class VoiceStore {
   }
 
   dispose(): void {
+    clearTimeout(this.packPoll);
     clearTimeout(this.poll);
     this.poll = undefined;
   }

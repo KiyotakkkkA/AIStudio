@@ -30,7 +30,7 @@ detail; this file is the map and the algorithms.
 | ------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------ |
 | `openai_compatible.rs`          | any OpenAI-dialect API, API key | Chat completions with SSE; `ToolCallAssembler` joins streamed tool-call fragments          |
 | `anthropic.rs`                  | Anthropic Messages API, API key | Models pagination, native tools, images, SSE, and cache usage                              |
-| `local.rs`                      | local embedding models          | `LocalModelStore` scans model folders; `LocalEmbeddingEngine` port                         |
+| `local.rs`                      | local generation and embeddings | `FileSystemModelStore` checks Downloads entries by category. `LocalModelEngine` runs them. |
 | `qwen_web.rs` + `qwen_web/`     | chat.qwen.ai account            | See `crates/zvs-qwen-web/README.md`                                                        |
 | `zai_web.rs` + `zai_web/`       | chat.z.ai account               | See `crates/zvs-zai-web/README.md`                                                         |
 | `copilot.rs`                    | GitHub Copilot account          | Drives the `copilot` CLI headless over stdio; quota windows                                |

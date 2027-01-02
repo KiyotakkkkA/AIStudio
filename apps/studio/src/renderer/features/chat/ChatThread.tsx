@@ -13,6 +13,7 @@ import { LoadingStatus, SkeletonLines } from "../../ui/molecules/LoadingSkeleton
 import { useFx, useTransition } from "../../ui/motion/fx";
 import type { ExecPolicyBinding } from "../execPolicy/ExecPolicyMenu";
 import type { VoiceBinding } from "../voice/VoiceMenu";
+import VoiceSphere from "../voice/VoiceSphere";
 import ChatFlow from "./ChatFlow";
 import type ChatStore from "./ChatStore";
 import { ImageLightbox } from "./ImageAttachments";
@@ -53,6 +54,11 @@ export default observer(function ChatThread({
   const [focusId, setFocusId] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImageAttachmentDto | null>(null);
   const statsOpen = store.stats.open;
+  const session = voice?.session;
+  const talking = session?.active === true;
+  useEffect(() => {
+    if (statsOpen) session?.close();
+  }, [session, statsOpen]);
   const empty = !store.loading && messageCount === 0 && !store.generating;
   const { motion: level } = useFx();
   const pop = useTransition("reveal");
@@ -79,7 +85,7 @@ export default observer(function ChatThread({
   }, [store, activeId, store.revealed, store.opening]);
   useLayoutEffect(() => {
     if (pinned.current) scrollLatest();
-  }, [messageCount, store.generating]);
+  }, [messageCount, store.generating, talking]);
   const pinIds = store.pinnedMessages.map((message) => message.id).join(",");
   const trackPin = () => {
     const element = viewport.current;
@@ -185,9 +191,20 @@ export default observer(function ChatThread({
           }}
         />
       ) : null}
-      <div className={`relative min-h-0 flex-1 flex-col ${statsOpen ? "hidden" : "flex"}`}>
-        {empty && !statsOpen && !holiday && <ChatFlow viewport={viewport} palette={ui.palette} />}
-        {!statsOpen && holiday && <HolidayWeather empty={empty} />}
+      <div
+        className={`relative min-h-0 flex-1 flex-col ${statsOpen ? "hidden" : "flex"}`}
+      >
+        {empty && talking && session && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="h-2/3 max-h-72">
+              <VoiceSphere session={session} />
+            </div>
+          </div>
+        )}
+        {empty && !statsOpen && !talking && !holiday && (
+          <ChatFlow viewport={viewport} palette={ui.palette} />
+        )}
+        {!statsOpen && !talking && holiday && <HolidayWeather empty={empty} />}
         <ThreadScrollArea
           ref={viewport}
           layoutScroll
@@ -230,7 +247,7 @@ export default observer(function ChatThread({
                 </div>
               </LoadingStatus>
             )}
-            {empty && (
+            {empty && !talking && (
               <div className="flex flex-col items-center py-20 text-center">
                 <div className="relative mb-4">
                   <HolidayLandscape placement="greeting" />

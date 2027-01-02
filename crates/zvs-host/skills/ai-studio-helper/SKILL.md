@@ -1,9 +1,9 @@
 ---
 name: ai-studio-helper
-description: "Use when the user needs help using ZVS AI Studio, from first launch to troubleshooting. Explain where a control is, what a setting changes, or how to complete a task in Studio. Covers secrets, API and account providers, model selection, chat, documents, vector search, permissions, MCP servers, plugins, skills, browser and desktop control, downloads, tasks, logs and data transfer. Use for missing options, failed connections and onboarding. Exclude unrelated AI questions and requests to perform the underlying task without Studio guidance."
+description: "Use when the user needs help using ZVS AI Studio, from first launch to troubleshooting. Explain where a control is, what a setting changes, or how to complete a task in Studio. Covers secrets, local models, API and account providers, context limits, chat, dictation and voice chat, documents, vector search, permissions, MCP servers, plugins, skills, browser and desktop control, downloads, tasks, logs and data transfer. Use for missing options, failed connections and onboarding. Exclude unrelated AI questions and requests to perform the underlying task without Studio guidance."
 metadata:
   display-name: AI Studio Helper
-  version: "1.1.2"
+  version: "1.2.0"
   author: ZVS AI Studio
 ---
 
@@ -32,7 +32,7 @@ Guide the user from their current screen to an observable result. Answer in the 
 - `references/pages/settings/about.md` — Identify the installed version and release channel for support.
 - `references/pages/settings/diagnostics.md` — Collect a reproducible failure with minimal extra logging.
 - `references/pages/settings/components.md` — Choose a managed, PATH or manual runtime for an MCP server.
-- `references/pages/settings/voice.md` — Install speech recognition, pick a microphone or fix silent dictation.
+- `references/pages/settings/voice.md` — Set up GigaAM or Whisper, choose a voice pack, dictate a draft or troubleshoot voice chat.
 - `references/pages/settings/device.md` — Enable desktop interaction and inspect or revoke app grants.
 - `references/pages/settings/browser.md` — Configure link routing, browsing data, imports, downloads, extensions and site permissions.
 - `references/pages/navigation.md` — Orient a new user, locate a missing page, search Studio or use the command palette.
@@ -50,16 +50,16 @@ Guide the user from their current screen to an observable result. Answer in the 
 - `references/pages/tools.md` — Interpret tool sources, input schemas, destructive flags and effective access.
 - `references/pages/browser.md` — Navigate the embedded browser, manage tabs and distinguish site sessions from system browsing.
 - `references/pages/standalone-browser.md` — Explain a browser-only window or missing Studio navigation around a website.
-- `references/pages/downloads.md` — Choose a model or runtime, manage the download queue, verify files or reclaim disk space.
+- `references/pages/downloads.md` — Choose a download category, model, voice pack or runtime, manage the download queue, verify files or reclaim disk space.
 - `references/pages/tasks.md` — Find active work, pending decisions, queues and the effects of stopping or clearing tasks.
 - `references/pages/runs.md` — Trace a failure by time, ID or step and understand missing logs or retained timing.
 - `references/pages/profile.md` — Explain local activity, token charts, peaks and streaks.
 - `references/pages/changelog.md` — Check what changed in a release and whether a described feature is installed.
-- `references/usecases/first-chat.md` — Start from an empty installation or choose between a key, subscription and existing provider.
+- `references/usecases/first-chat.md` — Start from an empty installation or choose between local generation, a key, a subscription and an existing provider.
 - `references/usecases/api-provider.md` — Save an API secret and connect OpenAI-compatible or Anthropic-compatible text generation.
 - `references/usecases/account-provider.md` — Link ChatGPT, GitHub Copilot, Qwen or Z.ai, then turn the session into a usable chat connection.
 - `references/usecases/relink-account.md` — Recover expired access, change vendor identity or disconnect without stranding providers.
-- `references/usecases/local-server.md` — Use an already running local text API and distinguish it from downloaded embedding models.
+- `references/usecases/local-server.md` — Run downloaded Qwen locally, refresh GGUF context limits (8.2k) or connect an existing local text API.
 - `references/usecases/provider-diagnosis.md` — Troubleshoot missing models, failed tests, timeouts, limited service or rejected credentials.
 - `references/usecases/rotate-secret.md` — Replace a key without breaking dependents or resolve a secret-in-use warning.
 - `references/usecases/embedding-provider.md` — Prepare local or remote embeddings before creating a vector store.

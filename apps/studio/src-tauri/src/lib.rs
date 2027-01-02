@@ -1029,6 +1029,7 @@ fn compose(
     downloads.attach_installer(Arc::new(toolchain.clone()));
     catalogue.add_provider(toolchain.catalogue_provider());
     let voice = VoiceService::new(VoiceServiceOptions {
+        toolchain: toolchain.clone(),
         settings: settings.clone(),
         downloads: downloads.clone(),
         audio: platform::audio_input(),

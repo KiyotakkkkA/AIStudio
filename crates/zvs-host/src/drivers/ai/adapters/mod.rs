@@ -14,8 +14,8 @@ use zvs_contract::{AdapterFamily, AppError, AppErrorCode};
 
 pub use account_family::{AccountAdapterCore, AccountAdapterOptions, flatten_prompt};
 pub use local::{
-    FileSystemModelStore, LOCAL_CAPABILITIES, LocalEmbeddingAdapter, LocalEmbeddingEngine,
-    LocalModelStore, SharedEmbeddingEngine, SharedModelStore,
+    FileSystemModelStore, LOCAL_CAPABILITIES, LocalAdapter, LocalModelEngine, SharedModelEngine,
+    SharedModelStore,
 };
 pub use openai_compatible::{
     OPENAI_COMPATIBLE_CAPABILITIES, OpenAiCompatibleAdapter, ToolCallAssembler,
@@ -39,8 +39,9 @@ pub struct AdapterContext {
     pub openai_codex: bool,
     pub transport: Option<SharedTransport>,
     pub logger: SharedLogger,
+    pub local_text: bool,
     pub local_models: Option<SharedModelStore>,
-    pub local_engine: Option<SharedEmbeddingEngine>,
+    pub local_engine: Option<SharedModelEngine>,
 }
 
 impl Default for AdapterContext {
@@ -49,6 +50,7 @@ impl Default for AdapterContext {
             openai_codex: false,
             transport: None,
             logger: silent_logger(),
+            local_text: false,
             local_models: None,
             local_engine: None,
         }
@@ -132,15 +134,18 @@ impl AdapterFamilyEntry {
                         "Каталог локальных моделей недоступен",
                     )
                 })?;
-                Ok(AiDriver {
-                    text: None,
-                    embedding: Some(Arc::new(LocalEmbeddingAdapter::new(
-                        models,
-                        context.local_engine.clone(),
-                        context.logger.clone(),
-                    ))),
-                    image: None,
-                })
+                let adapter = Arc::new(LocalAdapter::new(
+                    models,
+                    context.local_engine.clone(),
+                    context.logger.clone(),
+                ));
+                let mut driver = AiDriver::default();
+                if context.local_text {
+                    driver.text = Some(adapter);
+                } else {
+                    driver.embedding = Some(adapter);
+                }
+                Ok(driver)
             }
             AdapterFamily::QwenWeb => Ok(AiDriver {
                 text: Some(qwen_web_driver(context.account_options()?)),
@@ -215,7 +220,7 @@ mod tests {
             assert!(adapter_entry(*family).implemented, "{family}");
         }
         assert!(adapter_capabilities(AdapterFamily::Local).embedding);
-        assert!(!adapter_capabilities(AdapterFamily::Local).streaming);
+        assert!(adapter_capabilities(AdapterFamily::Local).streaming);
         let error = adapter_entry_named("made-up").expect_err("refuses");
         assert_eq!(error.code, AppErrorCode::Unknown);
         assert_eq!(error.message, "adapter made-up is not implemented yet");

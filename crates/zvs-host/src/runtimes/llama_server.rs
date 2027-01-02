@@ -17,6 +17,9 @@ use zvs_contract::validate::js_slice;
 use zvs_contract::{AppError, AppErrorCode};
 
 use crate::drivers::ai::HttpClient;
+use crate::drivers::ai::adapters::OpenAiCompatibleAdapter;
+use crate::drivers::ai::ports::SharedTextDriver;
+use crate::drivers::ai::transport::{ApiTransport, ApiTransportOptions};
 use crate::platform::logger::{LogLevel, SharedLogger};
 
 pub const DEFAULT_IDLE: Duration = Duration::from_secs(5 * 60);
@@ -41,6 +44,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LlamaServerRole {
+    Text,
     Embedding,
     Vision,
     Rerank,
@@ -49,6 +53,7 @@ pub enum LlamaServerRole {
 impl LlamaServerRole {
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::Text => "text",
             Self::Embedding => "embedding",
             Self::Vision => "vision",
             Self::Rerank => "rerank",
@@ -110,6 +115,7 @@ impl LlamaServerOptions {
         let batch = self.batch_size.unwrap_or(DEFAULT_BATCH_SIZE).to_string();
         let mut argv = vec!["--model".to_owned(), self.model_path.clone()];
         match self.role {
+            LlamaServerRole::Text => argv.extend(["--parallel".to_owned(), "1".to_owned()]),
             LlamaServerRole::Embedding => argv.push("--embeddings".to_owned()),
             LlamaServerRole::Vision => {
                 argv.push("--mmproj".to_owned());
@@ -218,6 +224,8 @@ pub trait EngineServer: Send + Sync {
     fn model_path(&self) -> String;
 
     fn role(&self) -> LlamaServerRole;
+
+    async fn text_driver(&self, cancel: &CancellationToken) -> Result<SharedTextDriver, AppError>;
 
     async fn embed(
         &self,
@@ -365,8 +373,11 @@ impl LlamaServer {
         }
     }
 
-    fn command(&self, port: u16, api_key: &str) -> Command {
-        let options = &self.inner.options;
+    async fn command(&self, port: u16, api_key: &str) -> Command {
+        let mut options = self.inner.options.clone();
+        if options.role == LlamaServerRole::Text && options.context_size.is_none() {
+            options.context_size = super::gguf::context_window(Path::new(&options.model_path)).await;
+        }
         let argv = options.argv(port, api_key);
         let mut command = match &options.launcher {
             Some(launcher) => launcher(&options.executable_path, &argv),
@@ -412,7 +423,7 @@ impl LlamaServer {
                 ("port", json!(port)),
             ],
         );
-        let mut child = self.command(port, &key).spawn().map_err(|error| {
+        let mut child = self.command(port, &key).await.spawn().map_err(|error| {
             AppError::new(AppErrorCode::Unknown, EXITED_AT_START)
                 .with_detail("exitCode", Value::Null)
                 .with_detail("stderr", error.to_string())
@@ -737,6 +748,21 @@ impl EngineServer for LlamaServer {
 
     fn role(&self) -> LlamaServerRole {
         self.inner.options.role
+    }
+
+    async fn text_driver(&self, cancel: &CancellationToken) -> Result<SharedTextDriver, AppError> {
+        let base = self.start(Some(cancel.clone())).await?;
+        self.touch();
+        let key = self.state().api_key.clone();
+        let options = ApiTransportOptions {
+            headers: vec![("authorization".to_owned(), format!("Bearer {key}"))],
+            logger: self.inner.options.logger.clone(),
+            ..ApiTransportOptions::new(format!("{base}/v1"), self.inner.options.http.clone())
+        };
+        Ok(Arc::new(OpenAiCompatibleAdapter::new(
+            Arc::new(ApiTransport::new(options)),
+            self.inner.options.logger.clone(),
+        )))
     }
 
     async fn embed(

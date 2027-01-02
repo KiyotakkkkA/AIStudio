@@ -2,8 +2,12 @@ import {
   mdiBookOpenPageVariantOutline,
   mdiChip,
   mdiCubeOutline,
+  mdiImageSearchOutline,
+  mdiMicrophoneOutline,
   mdiPowerPlugOutline,
+  mdiSortVariant,
   mdiVectorTriangle,
+  mdiWaveform,
 } from "@mdi/js";
 import type {
   CatalogueItemDto,
@@ -23,44 +27,74 @@ export const KIND_LABELS: Record<DownloadItemKind, string> = {
   skill: "набор навыков",
 };
 
-export const KIND_FILTER_LABELS: Record<DownloadItemKind, string> = {
-  model: "Модели",
+export type CatalogueKind = DownloadItemKind | "speech" | "vision" | "reranker" | "voice";
+
+export const KIND_FILTER_LABELS: Record<CatalogueKind, string> = {
+  model: "Модели генерации",
+  speech: "Модели распознавания речи",
+  vision: "Модели распознавания изображений",
+  reranker: "Модели реранкеры",
+  voice: "Голосовые пакеты",
   embedding: "Модели эмбеддингов",
   runtime: "Локальные движки",
   mcp: "MCP-серверы",
   skill: "Наборы навыков",
 };
 
-export const KIND_ICONS: Record<DownloadItemKind, string> = {
+export const KIND_ICONS: Record<CatalogueKind, string> = {
   model: mdiCubeOutline,
+  speech: mdiMicrophoneOutline,
+  vision: mdiImageSearchOutline,
+  reranker: mdiSortVariant,
+  voice: mdiWaveform,
   embedding: mdiVectorTriangle,
   runtime: mdiChip,
   mcp: mdiPowerPlugOutline,
   skill: mdiBookOpenPageVariantOutline,
 };
 
-export type CatalogueSection = "model" | "embedding" | "engine" | "toolchain" | "mcp" | "skill";
+export type CatalogueSection = Exclude<CatalogueKind, "runtime"> | "engine" | "toolchain";
 
 export const CATALOGUE_SECTIONS: readonly CatalogueSection[] = [
   "model",
+  "speech",
+  "vision",
+  "reranker",
   "embedding",
   "engine",
+  "voice",
   "toolchain",
   "mcp",
   "skill",
 ];
 
 export const SECTION_LABELS: Record<CatalogueSection, string> = {
-  model: "Модели",
-  embedding: "Модели эмбеддингов",
-  engine: "Локальные движки",
+  model: KIND_FILTER_LABELS.model,
+  speech: KIND_FILTER_LABELS.speech,
+  vision: KIND_FILTER_LABELS.vision,
+  reranker: KIND_FILTER_LABELS.reranker,
+  embedding: KIND_FILTER_LABELS.embedding,
+  engine: KIND_FILTER_LABELS.runtime,
+  voice: KIND_FILTER_LABELS.voice,
   toolchain: "Среды выполнения",
   mcp: "MCP-серверы",
   skill: "Наборы навыков",
 };
 
-export function sectionOf(item: Pick<CatalogueItemDto, "kind" | "ref">): CatalogueSection {
-  if (item.kind !== "runtime") return item.kind;
+type CatalogueEntry = Pick<CatalogueItemDto, "kind" | "ref" | "tags">;
+
+export function catalogueKind(item: CatalogueEntry): CatalogueKind {
+  if (item.kind !== "model") return item.kind;
+  if (item.ref.startsWith("curated:speech:")) return "speech";
+  if (item.ref.startsWith("curated:voice:")) return "voice";
+  if (item.ref.includes("reranker") || item.tags.includes("переранжирование")) return "reranker";
+  if (item.tags.includes("OCR") || item.tags.includes("зрение")) return "vision";
+  return "model";
+}
+
+export function sectionOf(item: CatalogueEntry): CatalogueSection {
+  const kind = catalogueKind(item);
+  if (kind !== "runtime") return kind;
   return isToolchainRef(item.ref) ? "toolchain" : "engine";
 }
 

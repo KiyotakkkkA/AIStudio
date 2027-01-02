@@ -29,6 +29,8 @@ pub struct SpeechModel {
     pub tier: DeviceTier,
 }
 
+pub const GIGAAM: &str = "curated:speech:gigaam-v4-rnnt";
+
 pub const SPEECH_MODELS: &[SpeechModel] = &[
     SpeechModel {
         item_ref: "curated:speech:whisper-base-q8_0",
@@ -61,6 +63,17 @@ pub const SPEECH_MODELS: &[SpeechModel] = &[
         file_name: "ggml-large-v3-turbo-q5_0.bin",
         size_bytes: 574_041_195,
         sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+        tier: DeviceTier::High,
+    },
+    SpeechModel {
+        item_ref: GIGAAM,
+        name: "gigaam-v4-rnnt",
+        display_name: "GigaAM v4 RNNT",
+        description: "Распознавание русской речи для диктовки и голосового чата. Требуется uv.",
+        version: "v4",
+        file_name: "v4_rnnt.ckpt",
+        size_bytes: 0, // The download worker reads Content-Length from the checkpoint CDN.
+        sha256: "3b44d3f09af3619e5a36efa86debc2807158e077457d41f683b9155ca7bd5f19",
         tier: DeviceTier::High,
     },
 ];
@@ -113,7 +126,7 @@ pub fn recommend(device: Option<&DeviceProfileDto>) -> (&'static SpeechModel, St
     (model, reason)
 }
 
-fn checksum(value: &str) -> Option<ChecksumDto> {
+pub(super) fn checksum(value: &str) -> Option<ChecksumDto> {
     Some(ChecksumDto {
         algorithm: ChecksumAlgorithm::Sha256,
         value: value.to_owned(),
@@ -144,16 +157,21 @@ pub fn engine_item() -> CatalogueItem {
 }
 
 pub fn model_item(model: &SpeechModel) -> CatalogueItem {
+    let (base, family) = if model.item_ref == GIGAAM {
+        ("https://cdn.chatwm.opensmodel.sberdevices.ru/GigaAM", "GigaAM")
+    } else {
+        (MODEL_BASE_URL, "Whisper")
+    };
     CatalogueItem {
         display_name: model.display_name.to_owned(),
         description: model.description.to_owned(),
         version: Some(model.version.to_owned()),
         size_bytes: model.size_bytes,
-        url: format!("{MODEL_BASE_URL}/{}", model.file_name),
+        url: format!("{base}/{}", model.file_name),
         file_name: model.file_name.to_owned(),
         checksum: checksum(model.sha256),
         tags: vec![
-            "Whisper".to_owned(),
+            family.to_owned(),
             SPEECH_TAG.to_owned(),
             model.version.to_owned(),
         ],
@@ -186,6 +204,7 @@ impl CatalogueProvider for SpeechCatalogueProvider {
         }
         Ok(std::iter::once(engine_item())
             .chain(SPEECH_MODELS.iter().map(model_item))
+            .chain(super::packs::items())
             .collect())
     }
 }

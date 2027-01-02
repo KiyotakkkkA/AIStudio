@@ -186,6 +186,22 @@ test("byte, rate and percentage formatting reads the way the mockup draws it", (
   expect(shortChecksum("sha256", "4c1f0000000000000000000000009ab2")).toBe("sha256:4c1f…9ab2");
 });
 
+test("GigaAM installation goes through speech setup to include managed uv", async () => {
+  const ref = "curated:speech:gigaam-v4-rnnt";
+  const { store, bridge } = setup();
+  bridge.handle("voice.installModel", () => ({
+    models: [],
+    selectedRef: null,
+    engineState: "downloading",
+    recommendedRef: ref,
+    reason: "",
+  }));
+  await store.install(catalogueItem({ ref, kind: "model" }));
+  expect(bridge.calls.some((call) => call.channel === "voice.installModel")).toBe(true);
+  expect(bridge.calls.some((call) => call.channel === "downloads.start")).toBe(false);
+  store.dispose();
+});
+
 test("progress events move the row without a single extra list call", async () => {
   const { store, bridge, progress } = setup();
   await store.mount();
@@ -255,6 +271,7 @@ test("filters and counts are derived from the whole catalogue, not the filtered 
         kind: "model",
         name: "qwen2.5-vl:7b",
         displayName: "Qwen2.5-VL 7B Instruct (OCR)",
+        tags: ["OCR", "зрение"],
         state: "available",
         downloadable: false,
         blockedReason: "Недостаточно места на диске: нужно 5.7 ГБ, свободно 1.0 ГБ",
@@ -263,15 +280,17 @@ test("filters and counts are derived from the whole catalogue, not the filtered 
   });
   await store.mount();
 
-  expect(store.kindCounts).toMatchObject({ model: 2, embedding: 1 });
+  expect(store.kindCounts).toMatchObject({ model: 0, vision: 1, reranker: 1, embedding: 1 });
   expect(store.stateCounts).toMatchObject({ available: 2, installed: 1 });
 
-  store.setKind("model");
-  expect(store.visible).toHaveLength(2);
+  store.setKind("vision");
+  expect(store.visible.map((item) => item.name)).toEqual(["qwen2.5-vl:7b"]);
   store.setState("installed");
+  expect(store.visible).toHaveLength(0);
+  store.setKind("reranker");
   expect(store.visible.map((item) => item.name)).toEqual(["bge-reranker-v2-m3"]);
   store.setState("installed");
-  expect(store.visible).toHaveLength(2);
+  expect(store.visible).toHaveLength(1);
 
   store.setKind("all");
   store.setQuery("ocr");
@@ -348,7 +367,22 @@ test("the catalogue splits into sections and engines apart from toolchains", asy
   const { store } = setup({
     catalogue: [
       catalogueItem(),
+      catalogueItem({ ref: "curated:model:qwen3.5-9b-q4_k_m", kind: "model", name: "qwen" }),
+      catalogueItem({ ref: "curated:speech:gigaam-v4-rnnt", kind: "model", name: "gigaam" }),
+      catalogueItem({ ref: "curated:speech:whisper-small-q8_0", kind: "model", name: "whisper" }),
+      catalogueItem({
+        ref: "curated:model:qwen2.5-vl-3b-instruct-mmproj-q8_0",
+        kind: "model",
+        name: "mmproj",
+        tags: ["OCR", "проектор"],
+      }),
       catalogueItem({ ref: "toolchain:uv", kind: "runtime", name: "uv", displayName: "uv" }),
+      catalogueItem({
+        ref: "curated:voice:xenia",
+        kind: "model",
+        name: "silero-xenia",
+        displayName: "Silero",
+      }),
       catalogueItem({
         ref: "runtime:llama-cpp-cpu",
         kind: "runtime",
@@ -362,10 +396,17 @@ test("the catalogue splits into sections and engines apart from toolchains", asy
   expect(
     store.sections.map(({ section, items }) => [section, items.map((item) => item.name)]),
   ).toEqual([
+    ["model", ["qwen"]],
+    ["speech", ["gigaam", "whisper"]],
+    ["vision", ["mmproj"]],
     ["embedding", ["bge-m3"]],
     ["engine", ["llama-cpp-cpu"]],
+    ["voice", ["silero-xenia"]],
     ["toolchain", ["uv"]],
   ]);
+  store.setKind("speech");
+  expect(store.visible.map((item) => item.name)).toEqual(["gigaam", "whisper"]);
+  expect(store.kindCounts).toMatchObject({ model: 1, speech: 2, vision: 1, voice: 1 });
 
   store.dispose();
 });

@@ -314,7 +314,7 @@ export default class ChatStore {
         memoryTool: false,
         commandSwitch: false,
         lastSeq: false,
-        revision: false,
+        revision: true,
         mounted: false,
         pendingOpen: false,
         remembered: false,
@@ -1577,6 +1577,16 @@ export default class ChatStore {
       });
       return false;
     }
+  }
+
+  get voiceScope() {
+    return this.revision;
+  }
+
+  async sendVoice(text: string) {
+    const prompt = text.trim();
+    if (!this.readyForTurn || !prompt || prompt.length > 100000) return false;
+    return this.startTurn(prompt, [], true);
   }
 
   async send() {

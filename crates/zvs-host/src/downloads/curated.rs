@@ -19,6 +19,20 @@ struct Curated {
 
 const CURATED: &[Curated] = &[
     Curated {
+        item_ref: "curated:model:qwen3.5-9b-q4_k_m",
+        kind: DownloadItemKind::Model,
+        name: "qwen3.5:9b",
+        display_name: "Qwen3.5 9B",
+        description: "Локальная модель для диалогов на русском и других языках. Формат GGUF для llama.cpp.",
+        version: "Q4_K_M",
+        size_bytes: 5_680_522_464,
+        dimension: None,
+        file_name: "Qwen3.5-9B-Q4_K_M.gguf",
+        url: "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
+        sha256: "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+        tags: &["Qwen", "9B", "GGUF", "Q4_K_M"],
+    },
+    Curated {
         item_ref: "curated:model:qwen2.5-vl-3b-instruct-q4_k_m",
         kind: DownloadItemKind::Model,
         name: "qwen2.5-vl:3b",
@@ -104,6 +118,21 @@ const CURATED: &[Curated] = &[
     },
 ];
 
+/// The only local provider weights are downloadable generation and embedding GGUFs.
+pub fn provider_models(kind: DownloadItemKind) -> impl Iterator<Item = CatalogueItem> {
+    curated_catalogue().into_iter().filter(move |item| {
+        item.kind == kind
+            && item.file_name.ends_with(".gguf")
+            && match kind {
+                DownloadItemKind::Embedding => true,
+                DownloadItemKind::Model => !item.tags.iter().any(|tag| {
+                    matches!(tag.as_str(), "OCR" | "зрение" | "переранжирование")
+                }) && !item.item_ref.contains("reranker"),
+                _ => false,
+            }
+    })
+}
+
 pub fn curated_catalogue() -> Vec<CatalogueItem> {
     CURATED
         .iter()
@@ -140,7 +169,7 @@ mod tests {
     #[test]
     fn every_curated_entry_is_a_valid_downloadable_row() {
         let items = curated_catalogue();
-        assert_eq!(items.len(), 6);
+        assert_eq!(items.len(), 7);
         assert_eq!(
             items
                 .iter()

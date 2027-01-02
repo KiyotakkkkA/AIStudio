@@ -152,7 +152,7 @@ export class ProviderFormVm {
 
   get adapterOptions(): readonly AdapterDescriptorDto[] {
     return this.adapters.filter(
-      (entry) => !isLocalFamily(entry.family) || this.tab === "embedding" || this.isLocal,
+      (entry) => !isLocalFamily(entry.family) || this.tab !== "image",
     );
   }
 
@@ -190,8 +190,8 @@ export class ProviderFormVm {
   }
 
   capabilityDisabledReason(capability: ProviderCapability): string | null {
-    if (this.isLocal && capability !== "embedding") {
-      return "Локальное семейство пока отдаёт только эмбеддинги.";
+    if (this.isLocal && capability !== this.tab) {
+      return "Вид локальной модели определяется вкладкой провайдера.";
     }
     if (capability === "embedding" && !this.descriptor.embedding) {
       return `Семейство ${this.adapter} не отдаёт эмбеддинги.`;
@@ -214,7 +214,7 @@ export class ProviderFormVm {
     }
     if (isLocalFamily(adapter)) {
       this.authMode = "api";
-      this.capabilities = ["embedding"];
+      this.capabilities = [this.tab];
       this.clearError("baseUrl");
       this.clearError("secretId");
       this.clearError("capabilities");
@@ -376,7 +376,7 @@ export class ProviderFormVm {
       baseUrl: this.effectiveBaseUrl(),
       secretId: this.isLocal || this.authMode !== "api" ? null : this.secretId,
       accountId: this.isLocal || this.authMode !== "account" ? null : this.accountId,
-      capabilities: this.isLocal ? ["embedding"] : [...this.capabilities],
+      capabilities: [...this.capabilities],
       settings: this.settingsPayload(),
     };
   }

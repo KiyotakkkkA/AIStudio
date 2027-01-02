@@ -1,10 +1,17 @@
 # voice
 
 Voice input for the chat composer: record from a microphone, transcribe locally with
-whisper.cpp, insert the text. Nothing leaves the machine. The engine and the speech models are
+whisper.cpp or GigaAM v4 RNNT, then insert the text. The engine and speech models are
 installed through the download queue like any other model.
 
 ## Files
+
+Voice chat reuses the same microphone and recognition pipeline. The shell reports only a
+frame amplitude to the renderer for silence detection. Voice replies use Silero v5.6 (xenia, 24 kHz).
+Studio starts separate workers through managed uv. Both check model digests before loading.
+GigaAM reads the completed 16 kHz recording in chunks and returns the final E2E transcript.
+Its first run fetches tokenizer files alongside the checkpoint. Silero returns base64 WAV. The renderer plays the WAV and resumes listening after
+playback. No Studio tool, provider prompt or external app is involved in audio processing.
 
 | File           | Contents                                                                                    |
 | -------------- | ------------------------------------------------------------------------------------------- |

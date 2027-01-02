@@ -115,7 +115,7 @@ export default observer(function DownloadDetailRail({ store }: { readonly store:
         <div className="flex justify-between gap-2">
           <dt className="text-main-400">Загружено</dt>
           <dd className="m-0 font-mono">
-            {formatBytes(done)} / {formatBytes(size)}
+            {formatBytes(done)} / {size > 0 ? formatBytes(size) : "—"}
           </dd>
         </div>
         <div className="h-1.25 rounded-full bg-main-700">

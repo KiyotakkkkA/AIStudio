@@ -40,6 +40,8 @@ import type { DocumentSelectionDto, ImageAttachmentDto } from "@zvs/shared";
 import type ChatStore from "./ChatStore";
 import VoiceMenu, { type VoiceBinding } from "../voice/VoiceMenu";
 import { appendDictation } from "../voice/dictation";
+import VoiceChatButton from "../voice/VoiceChatButton";
+import { voiceAction } from "../voice/VoiceSession";
 
 const MESSAGE_MAX = 100000;
 const CHAT_FILE_DROP = "zvs:chat-file-drop";
@@ -399,6 +401,12 @@ export default observer(function ChatComposer({
                 disabled={!store.run || store.stopping}
                 onClick={() => void store.stop()}
               />
+            ) : voice &&
+              voiceAction(
+                store.composer.text,
+                store.composer.hasAttachments || store.composer.selections.length > 0,
+              ) ? (
+              <VoiceChatButton binding={voice} disabled={!store.readyForTurn} />
             ) : (
               <IconButton
                 type="submit"

@@ -43,11 +43,11 @@ export const ADAPTERS: AdapterDescriptorDto[] = [
   {
     family: "local",
     authModes: ["api"],
-    streaming: false,
+    streaming: true,
     liveModelList: true,
     embedding: true,
     image: false,
-    honours: { temperature: false, topK: false, topP: false, maxOutputTokens: false },
+    honours: { temperature: true, topK: false, topP: true, maxOutputTokens: true },
     tools: "native",
     implemented: true,
   },

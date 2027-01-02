@@ -44,6 +44,7 @@ import TextComposer from "../../ui/molecules/TextComposer";
 import PreferenceContainer from "../../ui/molecules/PreferenceContainer";
 import AppLogo from "../../ui/atoms/AppLogo";
 import Reveal from "../../ui/motion/Reveal";
+import VoicePackSelect from "../voice/VoicePackSelect";
 import { MeterBar, StackedBar, percent } from "../../ui/molecules/StackedBar";
 import ActivePill from "../../ui/motion/ActivePill";
 import FadeIn from "../../ui/motion/FadeIn";
@@ -183,6 +184,7 @@ import {
   VOICE_DOWNLOADING,
   VOICE_INSTALL,
   VOICE_MODEL_ROW,
+  VOICE_PACK,
   VOICE_NO_MODEL,
   VOICE_NO_MODELS,
   VOICE_RECOMMENDED,
@@ -1045,6 +1047,7 @@ const VoiceSection = observer(function VoiceSection() {
   useEffect(() => {
     void voice.refresh();
     void voice.loadModels();
+    void voice.loadPacks();
   }, [voice]);
   const options = [
     { value: "", label: voice.systemLabel },
@@ -1054,7 +1057,7 @@ const VoiceSection = observer(function VoiceSection() {
       : []),
   ];
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <PreferenceContainer title="Распознавание речи">
         <SettingRow
           id={VOICE_DEVICE_ROW.key}
@@ -1084,6 +1087,16 @@ const VoiceSection = observer(function VoiceSection() {
           </div>
         </SettingRow>
         <VoiceModelRow />
+      </PreferenceContainer>
+      <PreferenceContainer title="Голосовой чат">
+        <SettingRow
+          id="voice.output.pack"
+          label={VOICE_PACK}
+          hint="Голос для озвучивания ответов."
+          error={voice.packError ?? undefined}
+        >
+          <VoicePackSelect store={voice} />
+        </SettingRow>
       </PreferenceContainer>
     </div>
   );

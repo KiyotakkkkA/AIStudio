@@ -26,7 +26,8 @@ use crate::downloads::{
     InstalledItem, RefMatcher,
 };
 use crate::drivers::ai::HttpClient;
-use crate::drivers::ai::adapters::LocalEmbeddingEngine;
+use crate::drivers::ai::adapters::LocalModelEngine;
+use crate::drivers::ai::ports::SharedTextDriver;
 use crate::platform::archive::{ExtractOptions, extract_archive};
 use crate::platform::device::DeviceProbe;
 use crate::platform::logger::{LogLevel, SharedLogger};
@@ -417,13 +418,10 @@ impl RuntimeService {
     ) -> RuntimeDto {
         let supported = definition.supported(self.platform());
         let record = installed.get(definition.id);
+        let prefix = format!("{}:", definition.id);
         let running = lock(&self.inner.servers)
-            .get(&format!(
-                "{}:{}",
-                definition.id,
-                LlamaServerRole::Embedding.as_str()
-            ))
-            .is_some_and(|server| server.running());
+            .iter()
+            .any(|(key, server)| key.starts_with(&prefix) && server.running());
         let refs = Self::refs_of(active, definition.id);
         let state = if !supported {
             RuntimeState::Unsupported
@@ -763,13 +761,11 @@ impl RuntimeService {
         self.engine_for(format).is_ok()
     }
 
-    fn model_path(&self, model_name: &str) -> Result<String, AppError> {
+    fn model_path(&self, kind: DownloadKind, model_name: &str) -> Result<String, AppError> {
         let safe = file_name(model_name);
-        for kind in [DownloadKind::Embedding, DownloadKind::Model] {
-            let candidate = kind.dir(&self.inner.options.assets_dir).join(&safe);
-            if candidate.is_file() {
-                return Ok(candidate.to_string_lossy().into_owned());
-            }
+        let candidate = kind.dir(&self.inner.options.assets_dir).join(&safe);
+        if candidate.symlink_metadata().is_ok_and(|meta| meta.is_file()) {
+            return Ok(candidate.to_string_lossy().into_owned());
         }
         Err(AppError::new(
             AppErrorCode::NotFound,
@@ -851,7 +847,7 @@ impl RuntimeService {
     ) -> Result<Vec<Vec<f32>>, AppError> {
         let format = format_of(model_name).ok_or_else(|| unsupported_format(model_name))?;
         let (definition, record) = self.engine_for(format)?;
-        let model_path = self.model_path(model_name)?;
+        let model_path = self.model_path(DownloadKind::Embedding, model_name)?;
         let server = self.server_for(
             definition,
             &record,
@@ -872,7 +868,7 @@ impl RuntimeService {
     ) -> Result<String, AppError> {
         let item = self.inner.options.catalogue.find(model_ref).await?;
         let (definition, record) = self.engine_for(ModelFormat::Gguf)?;
-        let model_path = self.model_path(&item.file_name)?;
+        let model_path = self.model_path(DownloadKind::Model, &item.file_name)?;
         let mmproj_path = Self::projector_for(&model_path)?;
         let server = self.server_for(
             definition,
@@ -899,7 +895,7 @@ impl RuntimeService {
             return Err(unsupported_format(&item.file_name));
         }
         let (definition, record) = self.engine_for(ModelFormat::Gguf)?;
-        let model_path = self.model_path(&item.file_name)?;
+        let model_path = self.model_path(DownloadKind::Model, &item.file_name)?;
         let server = self.server_for(
             definition,
             &record,
@@ -994,7 +990,22 @@ impl DownloadInstaller for RuntimeService {
 }
 
 #[async_trait]
-impl LocalEmbeddingEngine for RuntimeService {
+impl LocalModelEngine for RuntimeService {
+    async fn text_driver(
+        &self,
+        model: &str,
+        cancel: &CancellationToken,
+    ) -> Result<SharedTextDriver, AppError> {
+        let item = crate::downloads::curated::provider_models(DownloadItemKind::Model)
+            .find(|item| item.file_name == model)
+            .ok_or_else(|| AppError::new(AppErrorCode::NotFound, "Модель генерации не найдена"))?;
+        let path = self.model_path(DownloadKind::Model, &item.file_name)?;
+        let (definition, record) = self.engine_for(ModelFormat::Gguf)?;
+        self.server_for(definition, &record, &path, LlamaServerRole::Text, None)
+            .text_driver(cancel)
+            .await
+    }
+
     async fn embed(
         &self,
         model_name: &str,

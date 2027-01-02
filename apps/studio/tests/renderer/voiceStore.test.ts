@@ -122,6 +122,51 @@ const NOTHING: VoiceModelsDto = {
   reason: "16 ГБ оперативной памяти.",
 };
 
+test("chat requires a selected device, recognition, installed voice and managed runtime", async () => {
+  const { store, bridge } = setup([REALTEK]);
+  const pack = { ...MODEL, ref: "curated:voice:xenia", state: "installed" as const };
+  const packs = { ...NOTHING, models: [pack], selectedRef: pack.ref, recommendedRef: pack.ref };
+  bridge
+    .handle("voice.models", () => ({
+      ...NOTHING,
+      selectedRef: MODEL.ref,
+      engineState: "installed",
+      models: [{ ...MODEL, state: "installed" }],
+    }))
+    .handle("voice.packs", () => packs)
+    .handle("voice.installPack", () => ({ ...packs, engineState: "installed" }));
+  await store.load();
+  await store.loadPacks();
+  expect(store.speechReady).toBe(true);
+  expect(store.chatReady).toBe(false);
+  await store.installPack(pack.ref);
+  expect(store.chatReady).toBe(true);
+  store.dispose();
+});
+
+test("the response style selector lists installed voices and never starts a download", async () => {
+  const { store, bridge } = setup([REALTEK]);
+  const installed = { ...MODEL, state: "installed" as const, ref: "curated:voice:xenia" };
+  const other = { ...installed, ref: "curated:voice:alternative", recommended: false };
+  const missing = { ...other, ref: "curated:voice:missing", state: "available" as const };
+  const list = {
+    ...NOTHING,
+    models: [installed, other, missing],
+    selectedRef: installed.ref,
+    recommendedRef: installed.ref,
+  };
+  bridge
+    .handle("voice.packs", () => list)
+    .handle("voice.selectPack", ({ modelRef }) => ({ ...list, selectedRef: modelRef }));
+  await store.loadPacks();
+  expect(store.installedPacks.map((item) => item.ref)).toEqual([installed.ref, other.ref]);
+  await store.selectPack(missing.ref);
+  expect(store.pack?.ref).toBe(installed.ref);
+  await store.selectPack(other.ref);
+  expect(store.pack?.ref).toBe(other.ref);
+  expect(store.packError).toBeNull();
+});
+
 test("installing polls the host until the downloads land and the model becomes ready", async () => {
   vi.useFakeTimers();
   try {

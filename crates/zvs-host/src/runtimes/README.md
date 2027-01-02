@@ -1,7 +1,7 @@
 # runtimes
 
 Local inference engines: llama.cpp builds downloaded from GitHub releases and run as
-`llama-server` processes for local embeddings, OCR (vision models) and reranking. The crate
+`llama-server` processes for text generation, embeddings, OCR and reranking. The crate
 README's "Runtimes" section is the contract summary; this file maps it to code.
 
 ## Files

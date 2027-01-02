@@ -395,19 +395,6 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
     });
     downloads.attach_installer(Arc::new(runtimes.clone()));
     catalogue.add_provider(runtimes.catalogue_provider());
-    let voice = crate::voice::VoiceService::new(crate::voice::VoiceServiceOptions {
-        settings: settings.clone(),
-        downloads: downloads.clone(),
-        audio: audio.clone(),
-        device: None,
-        recognizer: recognizer.clone(),
-        assets_dir: assets_dir.clone(),
-        cache_dir: workspace.join("cache"),
-        platform: crate::runtimes::Platform::new("win32", "x64"),
-        logger: silent_logger(),
-    });
-    downloads.attach_installer(Arc::new(voice.clone()));
-    catalogue.add_provider(voice.catalogue_provider());
     let picker = FakePicker::shared();
     let toolchain_probe = FakeProbe::shared();
     let toolchain =
@@ -437,6 +424,20 @@ fn test_services_for(system: SystemService, stored_history: bool) -> TestService
         });
     downloads.attach_installer(Arc::new(toolchain.clone()));
     catalogue.add_provider(toolchain.catalogue_provider());
+    let voice = crate::voice::VoiceService::new(crate::voice::VoiceServiceOptions {
+        toolchain: toolchain.clone(),
+        settings: settings.clone(),
+        downloads: downloads.clone(),
+        audio: audio.clone(),
+        device: None,
+        recognizer: recognizer.clone(),
+        assets_dir: assets_dir.clone(),
+        cache_dir: workspace.join("cache"),
+        platform: crate::runtimes::Platform::new("win32", "x64"),
+        logger: silent_logger(),
+    });
+    downloads.attach_installer(Arc::new(voice.clone()));
+    catalogue.add_provider(voice.catalogue_provider());
     crate::kernel::register_download_nodes(&nodes).expect("registers the download nodes");
     nodes
         .register(crate::kernel::nodes::VectorIndexNode)

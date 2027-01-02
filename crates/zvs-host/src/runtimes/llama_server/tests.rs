@@ -135,6 +135,14 @@ fn handle(stream: TcpStream, key: &str, ready: &dyn Fn() -> bool) {
             respond(&mut stream, 200, &json!({ "results": results }).to_string());
         }
         "/v1/chat/completions" => {
+            if let Some(text) = request["messages"][0]["content"].as_str() {
+                respond(
+                    &mut stream,
+                    200,
+                    &json!({ "choices": [{ "message": { "content": text } }] }).to_string(),
+                );
+                return;
+            }
             let image = request["messages"][0]["content"][1]["image_url"]["url"]
                 .as_str()
                 .unwrap_or_default();
@@ -435,6 +443,32 @@ async fn a_real_child_answers_rerank_in_passage_order_over_loopback_with_its_key
     server.stop();
     server.stopped().await;
     assert!(!server.is_running());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn text_generation_uses_the_authenticated_local_chat_endpoint() {
+    use crate::drivers::ai::ports::{ChatMessage, GenerateRequest};
+
+    let stub = Stub::new();
+    let path = stub.workspace.join("qwen.gguf");
+    std::fs::write(&path, crate::runtimes::gguf::tests::fixture(262_144)).expect("writes");
+    let server = stub.server_with(LlamaServerRole::Text, Vec::new(), |mut options| {
+        options.model_path = path.to_string_lossy().into_owned();
+        options
+    });
+    let cancel = deadline();
+    let driver = server.text_driver(&cancel).await.expect("starts");
+    let request = GenerateRequest::new("qwen.gguf", vec![ChatMessage::user("Привет")]);
+    let answer = driver.generate(&request, &cancel).await.expect("generates");
+    assert_eq!(answer.text, "Привет");
+    let args = stub.spawned();
+    assert_eq!(value_of(&args[0], "--ctx-size").as_deref(), Some("262144"));
+    assert_eq!(value_of(&args[0], "--parallel").as_deref(), Some("1"));
+    for flag in ["--embeddings", "--reranking", "--mmproj"] {
+        assert!(!args[0].iter().any(|arg| arg == flag));
+    }
+    server.stop();
+    server.stopped().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

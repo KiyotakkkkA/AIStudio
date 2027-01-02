@@ -10,6 +10,11 @@ pub struct CaptureDevice {
 }
 
 pub trait Recording: Send {
+    /// Peak frame amplitude since the last reading. PCM stays in the host.
+    fn level(&self) -> u16 {
+        0
+    }
+
     fn finish(self: Box<Self>) -> Result<Vec<i16>, String>;
 }
 

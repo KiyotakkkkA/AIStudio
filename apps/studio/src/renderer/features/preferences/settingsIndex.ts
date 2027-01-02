@@ -34,7 +34,7 @@ import {
   STORAGE_CLEAR_CACHE,
   STORAGE_CLEAR_ID,
 } from "./storageCopy";
-import { VOICE_DEVICE_ROW, VOICE_MODEL_ROW } from "../voice/voiceCopy";
+import { VOICE_DEVICE_ROW, VOICE_MODEL_ROW, VOICE_PACK } from "../voice/voiceCopy";
 import {
   BROWSER_ENABLED_ID,
   BROWSER_ENABLED_LABEL,
@@ -227,6 +227,7 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { id: SETTING_IDS.components, section: "components", label: SECTION_LABELS.components },
   { id: VOICE_DEVICE_ROW.key, section: "voice", label: VOICE_DEVICE_ROW.label },
   { id: VOICE_MODEL_ROW.key, section: "voice", label: VOICE_MODEL_ROW.label },
+  { id: "voice.output.pack", section: "voice", label: VOICE_PACK },
   { id: DEVICE_ENABLED_ID, section: "device", label: DEVICE_ENABLED_LABEL },
   { id: APP_PERMISSIONS_ID, section: "device", label: APP_PERMISSIONS_TITLE },
   { id: BROWSER_ENABLED_ID, section: "browser", label: BROWSER_ENABLED_LABEL },

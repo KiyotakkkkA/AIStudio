@@ -18,6 +18,7 @@ import {
   EMBEDDER,
   MODEL,
   OLLAMA,
+  model,
   provider,
   SECRET,
   SECRETS,
@@ -302,6 +303,35 @@ test("creating a provider keeps the probe result attached to the saved form", as
   assert.equal(saved, true);
   assert.equal(store.probeResult?.outcome.kind, "ok");
   assert.equal(store.detail?.id, OLLAMA);
+});
+
+test("saving local discovery persists the GGUF window under the new provider ID", async () => {
+  const { bridge, store } = storeWith();
+  const local = provider({
+    adapter: "local",
+    baseUrl: "local://models",
+    secretId: null,
+    models: [],
+  });
+  const qwen = model({ id: MODEL, externalId: "qwen.gguf", contextWindow: 262_144 });
+  bridge.handle("providers.create", () => local);
+  bridge.handle("providers.probe", (input) => ({
+    providerId: "id" in input ? local.id : null,
+    outcome: { kind: "ok" as const, latencyMs: 1, live: true, models: [qwen] },
+    status: "ok" as const,
+    statusDetail: null,
+    checkedAt: 1_700_000_100_000,
+    provider: "id" in input ? { ...local, models: [qwen] } : null,
+  }));
+  await store.load();
+  store.startCreate();
+  store.form?.setAdapter("local");
+  store.form?.setName("Локальный чат");
+  await store.probe();
+  assert.equal(store.rows[0]?.contextWindow, 262_144);
+  assert.equal(await store.submit(), true);
+  assert.equal(store.detail?.models[0]?.contextWindow, 262_144);
+  assert.equal(store.rows[0]?.modelId, MODEL);
 });
 
 test("a failing host leaves the page usable and maps the copy", async () => {

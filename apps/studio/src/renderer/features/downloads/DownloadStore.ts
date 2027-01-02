@@ -8,7 +8,6 @@ import {
   type DiskUsageDto,
   type DownloadDto,
   type DownloadId,
-  type DownloadItemKind,
   type Json,
   type RuntimeOverviewDto,
   type StreamId,
@@ -17,7 +16,13 @@ import {
 import type { EventRouter, RoutedEvent } from "../../app/EventRouter";
 import { estimateEta, smoothRate, type RateState } from "../progressRate";
 import { toolchainErrorCopy, toolchainRuntimeOf } from "../toolchain/toolchainPresentation";
-import { CATALOGUE_SECTIONS, sectionOf, type CatalogueSection } from "./downloadPresentation";
+import {
+  CATALOGUE_SECTIONS,
+  catalogueKind,
+  sectionOf,
+  type CatalogueKind,
+  type CatalogueSection,
+} from "./downloadPresentation";
 
 const CONCURRENCY_KEY = "downloads.concurrency";
 const OPTIONS_KEY = "downloads.options";
@@ -39,7 +44,7 @@ export default class DownloadStore {
   runtimeBusyId: string | null = null;
   runtimeError: string | null = null;
   concurrency = DEFAULT_CONCURRENCY;
-  kind: DownloadItemKind | "all" = "all";
+  kind: CatalogueKind | "all" = "all";
   state: CatalogueItemState | null = null;
   query = "";
   selectedRef: string | null = null;
@@ -107,7 +112,7 @@ export default class DownloadStore {
     const query = this.query.trim().toLowerCase();
     return this.catalogue.filter(
       (item) =>
-        (this.kind === "all" || item.kind === this.kind) &&
+        (this.kind === "all" || catalogueKind(item) === this.kind) &&
         (this.state === null || item.state === this.state) &&
         (query === "" ||
           item.displayName.toLowerCase().includes(query) ||
@@ -126,15 +131,19 @@ export default class DownloadStore {
     return this.busyId !== null || this.runtimeBusyId !== null;
   }
 
-  get kindCounts(): Record<DownloadItemKind, number> {
-    const counts: Record<DownloadItemKind, number> = {
+  get kindCounts(): Record<CatalogueKind, number> {
+    const counts: Record<CatalogueKind, number> = {
       model: 0,
+      speech: 0,
+      vision: 0,
+      reranker: 0,
+      voice: 0,
       embedding: 0,
       runtime: 0,
       mcp: 0,
       skill: 0,
     };
-    for (const item of this.catalogue) counts[item.kind] += 1;
+    for (const item of this.catalogue) counts[catalogueKind(item)] += 1;
     return counts;
   }
 
@@ -185,7 +194,7 @@ export default class DownloadStore {
     return this.options[ref] ?? DEFAULT_OPTIONS;
   }
 
-  setKind(value: DownloadItemKind | "all") {
+  setKind(value: CatalogueKind | "all") {
     this.kind = value;
   }
 
@@ -284,6 +293,15 @@ export default class DownloadStore {
    * resolve-then-download that the host owns.
    */
   install(item: CatalogueItemDto) {
+    const kind = catalogueKind(item);
+    if (kind === "speech") {
+      this.select(item.ref);
+      return this.act(item.ref, () => this.ipc.call("voice.installModel", { modelRef: item.ref }));
+    }
+    if (kind === "voice") {
+      this.select(item.ref);
+      return this.act(item.ref, () => this.ipc.call("voice.installPack", { modelRef: item.ref }));
+    }
     const toolchain = toolchainOf(item);
     if (toolchain !== undefined) {
       return this.toolchainAction(

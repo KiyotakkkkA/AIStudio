@@ -64,8 +64,11 @@ export class ProviderStore {
   }
 
   get rows(): ModelRow[] {
-    if (this.models.length > 0) return modelRows(this.models);
     const outcome = this.probeResult?.outcome;
+    if (this.form?.isLocal && this.probeResult?.providerId === null && outcome?.kind === "ok") {
+      return discoveredRows(outcome.models);
+    }
+    if (this.models.length > 0) return modelRows(this.models);
     return outcome?.kind === "ok" ? discoveredRows(outcome.models) : [];
   }
 
@@ -335,6 +338,10 @@ export class ProviderStore {
         if (probeResult !== null) this.form?.setProbeResult(probeResult);
         this.mergeSummary(provider);
       });
+      // A draft probe has no provider ID against which the host can persist GGUF metadata.
+      if (form.isLocal && probeResult?.providerId === null && probeResult.outcome.kind === "ok") {
+        await this.probe();
+      }
       await this.refreshCounts();
       return true;
     } catch (error: unknown) {

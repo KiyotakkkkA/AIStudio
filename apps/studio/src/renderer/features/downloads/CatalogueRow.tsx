@@ -39,7 +39,7 @@ export default function CatalogueRow({
   const updatable = item.state === "update";
   const inFlight = item.state === "downloading" || item.state === "queued";
   const subline = [
-    formatBytes(item.sizeBytes),
+    item.sizeBytes > 0 ? formatBytes(item.sizeBytes) : undefined,
     item.dimension === undefined ? undefined : `${String(item.dimension)} dim`,
     updatable && item.installedVersion !== undefined
       ? `установлено ${item.installedVersion} · доступно ${item.version ?? "новее"}`

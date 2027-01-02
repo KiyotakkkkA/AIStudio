@@ -15,6 +15,7 @@ Choose «Новый чат» for a fresh conversation. «Поиск по диа�
 - «Прикрепить файлы» adds inputs for a request. Review and remove unintended items with «Убрать вложение». «Добавить контекст» → «Подключить векторное хранилище» adds searchable knowledge. «Рабочая папка» grants a different kind of access to a project.
 - «Память» in the header lists «Общая память», «Этот проект» and «Этот диалог». «Управление памятью» opens the settings section.
 - Type / for «Команды и плагины». Check the selected command and «Аккаунты плагина» before sending. «Убрать команду» or «Убрать плагин» removes that selection.
+- For an editable draft use «Начать запись». For a spoken conversation clear the draft, attachments and selected commands so «Голосовой чат» appears in place of «Отправить». The exchange stays in the same conversation. See `references/pages/settings/voice.md` for setup and playback controls.
 - Enter or «Отправить» sends. Shift+Enter inserts a line. During work check «Очередь сообщений» to edit or remove follow-ups. «Отправить все сейчас» requests delivery after the current step.
 
 ## While reading a response

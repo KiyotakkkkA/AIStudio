@@ -38,6 +38,43 @@ pub fn register(server: &mut IpcServer) {
             |services: Arc<Services>, (): ()| async move { services.voice.start_recording().await },
         )
         .handle(
+            "voice.packs",
+            |services: Arc<Services>, (): ()| async move {
+                services.voice.packs(&services.toolchain).await
+            },
+        )
+        .handle(
+            "voice.installPack",
+            |services: Arc<Services>, input: VoiceModelInput| async move {
+                services
+                    .voice
+                    .install_pack(&services.toolchain, &input)
+                    .await
+            },
+        )
+        .handle(
+            "voice.selectPack",
+            |services: Arc<Services>, input: VoiceModelInput| async move {
+                services
+                    .voice
+                    .select_pack(&services.toolchain, &input)
+                    .await
+            },
+        )
+        .handle(
+            "voice.synthesize",
+            |services: Arc<Services>, input: zvs_contract::VoiceTranscriptDto| async move {
+                services
+                    .voice
+                    .synthesize(&services.toolchain, &input.text)
+                    .await
+            },
+        )
+        .handle(
+            "voice.recordingLevel",
+            |services: Arc<Services>, (): ()| async move { services.voice.recording_level() },
+        )
+        .handle(
             "voice.stopRecording",
             |services: Arc<Services>, (): ()| async move { services.voice.stop_recording().await },
         )

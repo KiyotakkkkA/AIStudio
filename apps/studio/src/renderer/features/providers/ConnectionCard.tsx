@@ -14,6 +14,7 @@ import SelectInput from "../../ui/atoms/SelectInput";
 import StatusDot from "../../ui/atoms/StatusDot";
 import TextInput from "../../ui/atoms/TextInput";
 import Field from "../../ui/molecules/Field";
+import { SECTION_LABELS } from "../downloads/downloadPresentation";
 import type { ProviderFormVm } from "./ProviderFormVm";
 import {
   ADAPTER_LABELS,
@@ -88,7 +89,7 @@ function ConnectionCard({ vm, onManageSecrets, actions }: ConnectionCardProps) {
               id="provider-name"
               value={vm.name}
               maxLength={128}
-              placeholder="Ollama"
+              placeholder={vm.isLocal ? ADAPTER_LABELS.local : "Ollama"}
               invalid={vm.errorOf("name") !== undefined}
               onChange={(event) => {
                 vm.setName(event.target.value);
@@ -98,7 +99,12 @@ function ConnectionCard({ vm, onManageSecrets, actions }: ConnectionCardProps) {
         </div>
       </div>
 
-      {vm.isLocal ? null : (
+      {vm.isLocal ? (
+        <p className="m-0 text-caption text-main-400">
+          Поиск установленных моделей в разделе «Загрузки» → «
+          {vm.capabilities.includes("text") ? SECTION_LABELS.model : SECTION_LABELS.embedding}».
+        </p>
+      ) : (
         <div className="flex flex-col gap-3">
           {vm.usesAccount ? (
             <Field label="Связанный аккаунт" error={vm.errorOf("accountId")}>

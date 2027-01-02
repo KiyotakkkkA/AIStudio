@@ -1,40 +1,40 @@
-use std::cmp::Ordering;
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use futures::{StreamExt, TryStreamExt, stream};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
-use zvs_contract::{AdapterFamily, AppError, AppErrorCode, AuthMode, ToolMode};
+use zvs_contract::{AdapterFamily, AppError, AppErrorCode, DownloadItemKind, ModelCapability};
 
-use crate::drivers::ai::capabilities::{AdapterCapabilities, Honours};
+use super::OPENAI_COMPATIBLE_CAPABILITIES;
+use crate::downloads::curated::provider_models;
+use crate::drivers::ai::capabilities::AdapterCapabilities;
 use crate::drivers::ai::errors::cancelled;
-use crate::drivers::ai::ports::{DiscoveredModel, EmbeddingDriver};
+use crate::drivers::ai::ports::{
+    DeltaStream, DiscoveredModel, EmbeddingDriver, GenerateRequest, GenerateResult, SharedTextDriver,
+    TextGenerationDriver,
+};
 use crate::platform::logger::{LogLevel, SharedLogger};
+use crate::platform::paths::DownloadKind;
 
 pub const LOCAL_CAPABILITIES: AdapterCapabilities = AdapterCapabilities {
     family: AdapterFamily::Local,
-    auth_modes: &[AuthMode::Api],
-    streaming: false,
-    live_model_list: true,
-    embedding: true,
-    image: false,
-    honours: Honours::NONE,
-    tools: ToolMode::Native,
+    ..OPENAI_COMPATIBLE_CAPABILITIES
 };
 
-pub const WEIGHT_EXTENSIONS: [&str; 4] = ["gguf", "safetensors", "bin", "onnx"];
-pub const MODEL_DIRECTORIES: [&str; 2] = ["models", "embeddings"];
 pub const NO_ENGINE_MESSAGE: &str = "Локальный движок эмбеддингов не подключён";
 
 #[async_trait]
-pub trait LocalModelStore: Send + Sync {
-    async fn list(&self, cancel: &CancellationToken) -> Result<Vec<DiscoveredModel>, AppError>;
-}
+pub trait LocalModelEngine: Send + Sync {
+    async fn text_driver(
+        &self,
+        _model: &str,
+        _cancel: &CancellationToken,
+    ) -> Result<SharedTextDriver, AppError> {
+        Err(no_text_engine())
+    }
 
-#[async_trait]
-pub trait LocalEmbeddingEngine: Send + Sync {
     async fn embed(
         &self,
         model_name: &str,
@@ -43,102 +43,80 @@ pub trait LocalEmbeddingEngine: Send + Sync {
     ) -> Result<Vec<Vec<f32>>, AppError>;
 }
 
-pub type SharedModelStore = Arc<dyn LocalModelStore>;
-pub type SharedEmbeddingEngine = Arc<dyn LocalEmbeddingEngine>;
+fn no_text_engine() -> AppError {
+    AppError::new(
+        AppErrorCode::Conflict,
+        "Локальный движок генерации не подключён",
+    )
+}
+
+pub type SharedModelStore = Arc<FileSystemModelStore>;
+pub type SharedModelEngine = Arc<dyn LocalModelEngine>;
 
 pub struct FileSystemModelStore {
     root: PathBuf,
-    directories: Vec<String>,
 }
 
 impl FileSystemModelStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self {
-            root: root.into(),
-            directories: MODEL_DIRECTORIES
-                .iter()
-                .map(|name| (*name).to_owned())
-                .collect(),
-        }
+        Self { root: root.into() }
     }
 
-    fn scan(
-        directory: &Path,
+    async fn list(
+        &self,
+        kind: DownloadItemKind,
         cancel: &CancellationToken,
     ) -> Result<Vec<DiscoveredModel>, AppError> {
-        let Ok(entries) = std::fs::read_dir(directory) else {
-            return Ok(Vec::new());
+        let folder = match kind {
+            DownloadItemKind::Embedding => DownloadKind::Embedding,
+            DownloadItemKind::Model => DownloadKind::Model,
+            _ => return Ok(Vec::new()),
         };
-        let mut models = Vec::new();
-        for entry in entries.flatten() {
-            if cancel.is_cancelled() {
-                return Err(cancelled());
-            }
-            if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
-                continue;
-            }
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let path = Path::new(&name);
-            let Some(extension) = path
-                .extension()
-                .map(|extension| extension.to_string_lossy().to_lowercase())
-                .filter(|extension| WEIGHT_EXTENSIONS.contains(&extension.as_str()))
-            else {
-                continue;
-            };
-            let Ok(metadata) = entry.metadata() else {
-                continue;
-            };
-            let stem = path
-                .file_stem()
-                .map_or_else(|| name.clone(), |stem| stem.to_string_lossy().into_owned());
-            models.push(DiscoveredModel {
-                display_name: stem,
-                family: Some(extension),
-                size_bytes: i64::try_from(metadata.len()).ok(),
-                ..DiscoveredModel::named(name)
-            });
-        }
-        Ok(models)
-    }
-}
-
-fn collate(left: &str, right: &str) -> Ordering {
-    left.to_lowercase()
-        .cmp(&right.to_lowercase())
-        .then_with(|| left.cmp(right))
-}
-
-#[async_trait]
-impl LocalModelStore for FileSystemModelStore {
-    async fn list(&self, cancel: &CancellationToken) -> Result<Vec<DiscoveredModel>, AppError> {
-        let mut seen = HashSet::new();
+        let directory = folder.dir(&self.root);
         let mut found = Vec::new();
-        for folder in &self.directories {
+        for item in provider_models(kind) {
             if cancel.is_cancelled() {
                 return Err(cancelled());
             }
-            for model in Self::scan(&self.root.join(folder), cancel)? {
-                if seen.insert(model.external_id.clone()) {
-                    found.push(model);
-                }
+            let path = directory.join(&item.file_name);
+            let Ok(metadata) = tokio::fs::symlink_metadata(&path).await else {
+                continue;
+            };
+            if metadata.is_file() {
+                let context_window = if kind == DownloadItemKind::Model {
+                    crate::runtimes::gguf::context_window(&path).await.map(i64::from)
+                } else {
+                    None
+                };
+                found.push(DiscoveredModel {
+                    context_window,
+                    display_name: item.display_name,
+                    family: Some("gguf".to_owned()),
+                    capabilities: if kind == DownloadItemKind::Model {
+                        vec![ModelCapability::Streaming, ModelCapability::Tools]
+                    } else {
+                        Vec::new()
+                    },
+                    size_bytes: i64::try_from(metadata.len()).ok(),
+                    ..DiscoveredModel::named(item.file_name)
+                });
             }
         }
-        found.sort_by(|left, right| collate(&left.display_name, &right.display_name));
         Ok(found)
     }
 }
 
-pub struct LocalEmbeddingAdapter {
+#[derive(Clone)]
+pub struct LocalAdapter {
     store: SharedModelStore,
-    engine: Option<SharedEmbeddingEngine>,
+    engine: Option<SharedModelEngine>,
     logger: SharedLogger,
 }
 
-impl LocalEmbeddingAdapter {
+impl LocalAdapter {
     pub fn new(
         store: SharedModelStore,
-        engine: Option<SharedEmbeddingEngine>,
+        engine: Option<SharedModelEngine>,
         logger: SharedLogger,
     ) -> Self {
         Self {
@@ -147,10 +125,62 @@ impl LocalEmbeddingAdapter {
             logger,
         }
     }
+
+    async fn text_driver(
+        &self,
+        model: &str,
+        cancel: &CancellationToken,
+    ) -> Result<SharedTextDriver, AppError> {
+        if cancel.is_cancelled() {
+            return Err(cancelled());
+        }
+        self.engine
+            .as_ref()
+            .ok_or_else(no_text_engine)?
+            .text_driver(model, cancel)
+            .await
+    }
 }
 
 #[async_trait]
-impl EmbeddingDriver for LocalEmbeddingAdapter {
+impl TextGenerationDriver for LocalAdapter {
+    fn capabilities(&self) -> AdapterCapabilities {
+        LOCAL_CAPABILITIES
+    }
+
+    async fn generate(
+        &self,
+        request: &GenerateRequest,
+        cancel: &CancellationToken,
+    ) -> Result<GenerateResult, AppError> {
+        self.text_driver(&request.model, cancel)
+            .await?
+            .generate(request, cancel)
+            .await
+    }
+
+    fn stream(&self, request: &GenerateRequest, cancel: &CancellationToken) -> DeltaStream {
+        let adapter = self.clone();
+        let request = request.clone();
+        let cancel = cancel.clone();
+        stream::once(async move {
+            let driver = adapter.text_driver(&request.model, &cancel).await?;
+            Ok::<_, AppError>(driver.stream(&request, &cancel))
+        })
+        .try_flatten()
+        .boxed()
+    }
+
+    async fn list_models(
+        &self,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<DiscoveredModel>, AppError> {
+        self.store.list(DownloadItemKind::Model, cancel).await
+    }
+}
+
+#[async_trait]
+impl EmbeddingDriver for LocalAdapter {
     fn capabilities(&self) -> AdapterCapabilities {
         LOCAL_CAPABILITIES
     }
@@ -181,7 +211,7 @@ impl EmbeddingDriver for LocalEmbeddingAdapter {
         &self,
         cancel: &CancellationToken,
     ) -> Result<Vec<DiscoveredModel>, AppError> {
-        let models = self.store.list(cancel).await?;
+        let models = self.store.list(DownloadItemKind::Embedding, cancel).await?;
         self.logger.log(
             LogLevel::Debug,
             "ai",
@@ -214,7 +244,7 @@ mod tests {
     struct RecordingEngine(Mutex<Vec<(String, Vec<String>)>>);
 
     #[async_trait]
-    impl LocalEmbeddingEngine for RecordingEngine {
+    impl LocalModelEngine for RecordingEngine {
         async fn embed(
             &self,
             model_name: &str,
@@ -230,37 +260,33 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_local_store_lists_the_weight_files_on_disk_and_ignores_everything_else() {
+    async fn discovery_only_lists_installed_entries_for_the_requested_category() {
         let workspace = temporary_directory("local-models-");
         put(&workspace, "embeddings", "bge-m3-FP16.gguf", 64);
         put(&workspace, "models", "bge-reranker-v2-m3-FP16.gguf", 32);
-        put(&workspace, "models", "notes.txt", 8);
-        put(&workspace, "models", "qwen.gguf.part", 8);
-        put(&workspace, "models", "Encoder.ONNX", 4);
-        put(&workspace, "mcp", "server-filesystem.tgz", 8);
-        std::fs::create_dir_all(workspace.join("models").join("folder.gguf")).expect("a folder");
-
-        let models = store(&workspace)
-            .list(&CancellationToken::new())
+        std::fs::write(
+            workspace.join("models").join("Qwen3.5-9B-Q4_K_M.gguf"),
+            crate::runtimes::gguf::tests::fixture(262_144),
+        )
+        .expect("writes metadata");
+        put(&workspace, "models", "Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf", 16);
+        put(&workspace, "models", "ggml-small-q8_0.bin", 8);
+        put(&workspace, "embeddings", "unknown.gguf", 8);
+        let adapter = LocalAdapter::new(store(&workspace), None, silent_logger());
+        let cancel = CancellationToken::new();
+        let text = TextGenerationDriver::list_models(&adapter, &cancel)
             .await
-            .expect("lists");
-
-        assert_eq!(
-            models
-                .iter()
-                .map(|model| model.external_id.as_str())
-                .collect::<Vec<_>>(),
-            [
-                "bge-m3-FP16.gguf",
-                "bge-reranker-v2-m3-FP16.gguf",
-                "Encoder.ONNX"
-            ]
-        );
-        assert_eq!(models[0].display_name, "bge-m3-FP16");
-        assert_eq!(models[0].size_bytes, Some(64));
-        assert_eq!(models[0].family.as_deref(), Some("gguf"));
-        assert_eq!(models[2].family.as_deref(), Some("onnx"));
-        assert!(models[0].capabilities.is_empty());
+            .expect("lists generation models");
+        let vectors = EmbeddingDriver::list_models(&adapter, &cancel)
+            .await
+            .expect("lists embeddings");
+        assert_eq!(text.len(), 1);
+        assert_eq!(text[0].external_id, "Qwen3.5-9B-Q4_K_M.gguf");
+        assert_eq!(text[0].context_window, Some(262_144));
+        assert_eq!(vectors.len(), 1);
+        assert_eq!(vectors[0].context_window, None);
+        assert_eq!(vectors[0].external_id, "bge-m3-FP16.gguf");
+        assert_eq!(vectors[0].size_bytes, Some(64));
     }
 
     #[tokio::test]
@@ -268,7 +294,7 @@ mod tests {
         let workspace = temporary_directory("local-models-");
         assert!(
             store(&workspace)
-                .list(&CancellationToken::new())
+                .list(DownloadItemKind::Embedding, &CancellationToken::new())
                 .await
                 .expect("lists")
                 .is_empty()
@@ -276,18 +302,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_same_file_under_two_folders_is_listed_once() {
+    async fn a_misplaced_embedding_is_not_discovered_in_the_generation_folder() {
         let workspace = temporary_directory("local-models-");
         put(&workspace, "models", "bge-m3-FP16.gguf", 16);
-        put(&workspace, "embeddings", "bge-m3-FP16.gguf", 16);
-        assert_eq!(
-            store(&workspace)
-                .list(&CancellationToken::new())
+        for kind in [DownloadItemKind::Embedding, DownloadItemKind::Model] {
+            let models = store(&workspace)
+                .list(kind, &CancellationToken::new())
                 .await
-                .expect("lists")
-                .len(),
-            1
-        );
+                .expect("lists");
+            assert!(models.is_empty());
+        }
     }
 
     #[tokio::test]
@@ -297,7 +321,7 @@ mod tests {
         let cancel = CancellationToken::new();
         cancel.cancel();
         let error = store(&workspace)
-            .list(&cancel)
+            .list(DownloadItemKind::Model, &cancel)
             .await
             .expect_err("cancelled");
         assert_eq!(error.code, AppErrorCode::RunCancelled);
@@ -307,12 +331,11 @@ mod tests {
     async fn the_local_adapter_discovers_models_and_refuses_to_embed_until_an_engine_exists() {
         let workspace = temporary_directory("local-models-");
         put(&workspace, "embeddings", "bge-m3-FP16.gguf", 16);
-        let adapter = LocalEmbeddingAdapter::new(store(&workspace), None, silent_logger());
-        assert_eq!(adapter.capabilities(), LOCAL_CAPABILITIES);
+        let adapter = LocalAdapter::new(store(&workspace), None, silent_logger());
+        assert_eq!(EmbeddingDriver::capabilities(&adapter), LOCAL_CAPABILITIES);
         assert_eq!(adapter.dimensions(), None);
         assert_eq!(
-            adapter
-                .list_models(&CancellationToken::new())
+            EmbeddingDriver::list_models(&adapter, &CancellationToken::new())
                 .await
                 .expect("lists")
                 .len(),
@@ -340,7 +363,7 @@ mod tests {
         put(&workspace, "embeddings", "bge-m3-FP16.gguf", 16);
         let engine = Arc::new(RecordingEngine::default());
         let adapter =
-            LocalEmbeddingAdapter::new(store(&workspace), Some(engine.clone()), silent_logger());
+            LocalAdapter::new(store(&workspace), Some(engine.clone()), silent_logger());
         let vectors = adapter
             .embed(
                 &["привет".to_owned()],
@@ -366,10 +389,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn names_sort_case_insensitively() {
-        let mut names = vec!["beta", "Alpha", "alpha", "Gamma"];
-        names.sort_by(|left, right| collate(left, right));
-        assert_eq!(names, ["Alpha", "alpha", "beta", "Gamma"]);
-    }
 }
